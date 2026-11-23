@@ -1,0 +1,34 @@
+# 의존성
+node_modules/
+
+# 빌드 산출물
+dist/
+build/
+.astro/
+.next/
+out/
+.docusaurus/
+.wrangler/
+coverage/
+playwright-report/
+test-results/
+
+# 비밀정보 — .env.example 만 커밋한다
+.env
+.env.*
+!.env.example
+.dev.vars
+*.pem
+*.key
+
+# 로컬 에이전트 설정
+.claude/settings.local.json
+
+# OS·편집기
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
