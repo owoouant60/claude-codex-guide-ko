@@ -14,7 +14,7 @@ playwright-report/
 test-results/
 
 # POC 픽스처·측정 결과(가짜 문서, 커밋 금지)
-poc/
+/poc/
 
 # 비밀정보 — .env.example 만 커밋한다
 .env
