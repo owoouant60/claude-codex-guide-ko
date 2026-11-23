@@ -1,6 +1,6 @@
 # ADR-001 프론트엔드·콘텐츠·검색 스택
 
-- 상태: **제안 (사용자 승인 대기)**
+- 상태: **채택 (2026-11-23 사용자 승인 + POC 확인, §7)**
 - 작성일: 2026-11-23
 - 근거: `docs/SOURCES.md` (확인일 2026-11-23)
 - 관련: `docs/ARCHITECTURE.md`, `docs/ADR-002-hosting-auth-data-publishing.md`
@@ -59,3 +59,22 @@
 - 장점: 정적 산출물만으로 읽기·검색·실습·템플릿 생성이 서버 없이 동작한다. 0원 운영과 장애 격리에 유리하다.
 - 단점: 회원·관리자 기능은 클라이언트 + 외부 백엔드 조합이므로 보안 검증 부담이 백엔드(RLS·서버 함수)로 집중된다.
 - 재검토 조건: POC 1·2번이 실패하거나 Astro 주요 버전 변경으로 콘텐츠 컬렉션 API가 바뀌는 경우.
+
+## 7. POC 결과 (2026-11-23, 브랜치 `feature/step02-prototype`)
+환경: Windows 11, Node.js 26.13.1, npm 11.20.0, astro 7.4.13, @astrojs/react 7.1.9, @astrojs/mdx 8.1.6, pagefind 1.6.0, tailwindcss 4.3.5, typescript 6.0.3 (`@astrojs/check` 0.9.12가 TS 5·6만 지원하므로 7 미사용). 픽스처는 `CONTENT_BACKLOG.md` 128개 제목으로 만든 **가짜 문서**(published 120 / 비공개 8)이며 커밋하지 않는다.
+
+| # | 확인 항목 | 결과 | 증거(재현 명령) |
+|---|---|---|---|
+| 1 | 한글·공백 경로에서 빌드 | **통과.** 121페이지, `astro build` 약 4~12초, 전체 파이프라인 약 10~22초 | `npm run poc:fixtures` 후 `GUIDES_DIR=./poc/fixtures/guides npm run build` |
+| 2 | 한국어 검색 품질 | **통과(픽스처 기준).** 35개 질의 recall@5 35/35, top-1 34/35, 비공개 토큰 0건. 조사 결합('오차를', '회귀분석은'), 띄어쓰기 없는 질의('이름변경'), 영문 용어, 관련 용어 모두 검색됨 | `node scripts/poc/search-eval.mjs` → `poc/search-eval.json` |
+| 2-a | 발견: 가운뎃점(·, ・) 결합어 | Pagefind가 `·` 뒤를 단어 경계로 보지 않아 'CSV·Excel'의 'Excel', '이력서·포트폴리오'의 '포트폴리오'가 **검색되지 않음**. ZWSP 삽입도 효과 없음. 공백·쉼표·슬래시는 정상 | `node scripts/poc/separator-test.mjs` |
+| 2-b | 대응 | CLI 대신 `scripts/build-search-index.mjs`(Pagefind Node API)로 인덱싱하며 **인덱싱할 때만** `·` 뒤에 공백 삽입. 화면 표시는 그대로 | 대응 후 '분할', '포트폴리오 관리' 검색 성공 |
+| 3 | 비공개 문서 노출 0건 | **통과.** 페이지·사이트맵·검색 인덱스 모두 0건. 음성 테스트(초안 페이지를 dist에 강제 삽입) 시 검사가 **실패로 잡아냄** | `node scripts/verify-build.mjs` |
+| 4 | 커스텀 필터 | **통과.** 8종(category, level, tool, support_claude-code, support_codex, hands_on, paid, os). 필터 단독·조합 조회 정상 | search-eval 출력 |
+| 4-a | 발견: 인라인 다중 필터 | `data-pagefind-filter="a:x, b:y"`는 하나의 값으로 합쳐짐 → 요소 하나에 필터 하나(중첩 span)로 변경 | `poc/search-eval.json`의 filters |
+| 5 | 규모 | 128개 기준 dist 파일 267개(Cloudflare 한도 20,000의 1.3%) | verify 출력 |
+| 6 | 스키마 강제 | **통과.** 잘못된 문서 1개로 10개 규칙(ID-분야 불일치, 도구 지원 누락, 예시 URL, `javascript:` URL, passed 증거 없음, 공개 필수 필드 5종) 모두 빌드 실패 | `GUIDES_DIR=./poc/bad npx astro build` |
+| 7 | 타입 검사 | `astro check` 0 errors / 0 warnings / 0 hints | `npx astro check` |
+| 8 | 반응형·테마 | 360px·1280px × 라이트·다크 모두 가로 넘침 0px | `node scripts/poc/screenshot.mjs` |
+
+**한계:** 검색 측정은 짧은 가짜 문서(인덱스 단어 706개) 기준이다. 실제 문서는 길고 경쟁 결과가 많으므로 STEP 04에서 실제 8개 대표 문서로 다시 측정한다.

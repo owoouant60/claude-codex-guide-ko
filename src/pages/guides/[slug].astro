@@ -1,0 +1,137 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import StatusBadge from '@/components/StatusBadge.astro';
+import { getVisibleGuides, isPubliclyVisible, type Guide } from '@/lib/content';
+import { categoryByKey, levelName, toolName } from '@/lib/taxonomy';
+
+export async function getStaticPaths() {
+  const guides = await getVisibleGuides();
+  return guides.map((g) => ({ params: { slug: g.data.slug }, props: { guide: g } }));
+}
+
+interface Props {
+  guide: Guide;
+}
+const { guide } = Astro.props;
+const d = guide.data;
+const { Content, headings } = await render(guide);
+const cat = categoryByKey(d.category);
+const fmt = (v: Date | null) => (v ? v.toISOString().slice(0, 10) : '미확인');
+const visible = isPubliclyVisible(guide);
+const osName: Record<string, string> = { windows: 'Windows', macos: 'macOS', linux: 'Linux' };
+---
+
+<BaseLayout title={d.project_title} description={d.summary}>
+  {
+    !visible && (
+      <div role="alert" class="bg-warning/15 border-b border-warning text-fg">
+        <p class="mx-auto max-w-7xl px-4 py-2 text-sm">
+          개발 서버 전용 미리보기 — 이 문서는 <strong>{d.editorial_status}</strong> 상태라서 프로덕션 빌드와 검색에 포함되지 않습니다.
+        </p>
+      </div>
+    )
+  }
+  <div class="mx-auto max-w-7xl px-4 py-8 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-10">
+    <article data-pagefind-body data-pagefind-meta={`id:${d.id}`} class="min-w-0">
+      <p class="text-sm text-muted">
+        <a href={`/explore/${d.category}/`} data-pagefind-filter={`category:${d.category}`}>{cat?.name}</a>
+        <span aria-hidden="true"> · </span>
+        <span data-pagefind-filter={`level:${d.level}`}>{levelName(d.level)}</span>
+        <span aria-hidden="true"> · </span>
+        <span>{d.id}</span>
+        <span aria-hidden="true"> · </span>
+        <span class="sr-only">지원 운영체제:</span>
+        {d.supported_os.map((o, i) => (
+          <>
+            {i > 0 && ', '}
+            <span data-pagefind-filter={`os:${o}`}>{osName[o] ?? o}</span>
+          </>
+        ))}
+      </p>
+      <h1 class="text-3xl font-bold mt-2 leading-tight">{d.project_title}</h1>
+      <p class="mt-3 text-lg text-muted">{d.summary}</p>
+
+      <ul class="mt-4 flex flex-wrap gap-2" aria-label="도구별 지원 상태">
+        {
+          d.tools.map((t) => (
+            <li>
+              <StatusBadge
+                kind="support"
+                value={d.tool_support[t] ?? 'unsupported'}
+                label={toolName(t)}
+                filters={[`tool:${t}`, `support_${t}:${d.tool_support[t] ?? 'unsupported'}`]}
+              />
+            </li>
+          ))
+        }
+        <li>
+          <StatusBadge
+            kind="test"
+            value={d.hands_on_test_status}
+            label="실습"
+            filters={[`hands_on:${d.hands_on_test_status}`, `paid:${d.paid_requirements ? 'yes' : 'no'}`]}
+          />
+        </li>
+      </ul>
+
+      {
+        d.search_aliases.length > 0 && (
+          <p class="mt-3 text-sm text-muted">
+            관련 용어: {d.search_aliases.join(', ')}
+          </p>
+        )
+      }
+
+      <div class="prose-guide mt-8">
+        <Content />
+      </div>
+    </article>
+
+    <aside class="mt-10 lg:mt-0 text-sm" aria-label="문서 정보">
+      <div class="lg:sticky lg:top-6 space-y-6">
+        {
+          headings.filter((h) => h.depth === 2).length > 0 && (
+            <nav aria-label="이 문서의 목차">
+              <h2 class="font-semibold mb-2">목차</h2>
+              <ol class="space-y-1">
+                {headings
+                  .filter((h) => h.depth === 2)
+                  .map((h) => (
+                    <li>
+                      <a href={`#${h.slug}`} class="no-underline text-muted hover:text-fg">
+                        {h.text}
+                      </a>
+                    </li>
+                  ))}
+              </ol>
+            </nav>
+          )
+        }
+        <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          <dt class="text-muted">편집 상태</dt><dd><StatusBadge kind="editorial" value={d.editorial_status} /></dd>
+          <dt class="text-muted">출처 확인일</dt><dd>{fmt(d.source_checked_at)}</dd>
+          <dt class="text-muted">내용 갱신일</dt><dd>{fmt(d.content_updated_at)}</dd>
+          <dt class="text-muted">적용 환경</dt><dd>{d.applicability}</dd>
+          <dt class="text-muted">운영체제</dt><dd>{d.supported_os.join(', ')}</dd>
+          <dt class="text-muted">유료 필요</dt><dd>{d.paid_requirements ? '예' : '아니오'}</dd>
+          <dt class="text-muted">승인</dt><dd>{d.approved_by ? `${d.approved_by} (${fmt(d.approved_at)})` : '미승인'}</dd>
+        </dl>
+        {
+          d.source_urls.length > 0 && (
+            <div>
+              <h2 class="font-semibold mb-2">출처</h2>
+              <ul class="space-y-1 break-anywhere">
+                {d.source_urls.map((u) => (
+                  <li>
+                    <a href={u} rel="noopener noreferrer">{u}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
+        }
+      </div>
+    </aside>
+  </div>
+</BaseLayout>

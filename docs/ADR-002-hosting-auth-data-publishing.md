@@ -1,6 +1,6 @@
 # ADR-002 호스팅·인증/DB·저장소·공개 파이프라인
 
-- 상태: **제안 (사용자 승인 대기)**
+- 상태: **승인 (2026-11-23).** 단, 호스팅 세부(Workers 정적 자산 vs Pages)는 Cloudflare 계정 연결 승인 후 POC로 확정한다.
 - 작성일: 2026-11-23
 - 근거: `docs/SOURCES.md` (확인일 2026-11-23), 비용 분석은 `docs/COST_FREE_TIER.md`
 - 관련: `docs/ADR-001-frontend-content-search.md`, `docs/SECURITY_DATA_MODEL.md`

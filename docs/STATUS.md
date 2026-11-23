@@ -8,16 +8,51 @@
 | 2026-11-23 | STEP 01 전체 개발 계획 (`docs/PLAN_STEP01.md` §11): ADR-001·002 추천 1안, STEP 02~07 계획, 콘텐츠 6라운드, 비용 원칙, Node.js 26 LTS 설치. 기본값(비공개 저장소·관리자 1명·도메인 없음·한국어) 포함 | 사용자 채팅 응답 '승인' | 유료·외부 계정 연결·비밀정보·배포·`main` 병합·실데이터 삭제·보안 완화 |
 
 ## 현재 단계
-- **STEP 01 조사·계획: 완료, 사용자 승인 받음 (2026-11-23).** → STEP 02 POC 진행
-- 브랜치: `feature/step01-plan` (기준 커밋 `df0af7c`)
-- 구현: 0% (앱 코드 없음)
-- 콘텐츠: 128개 모두 `planned` (승인·공개 0)
+- **STEP 01 조사·계획: 완료, 사용자 승인 받음 (2026-11-23).**
+- **STEP 02: POC 완료(ADR-001 채택) → 시제품 구현 진행 중.**
+- 브랜치: `feature/step01-plan`(계획 문서) → `feature/step02-prototype`(POC·시제품)
+- 구현: 콘텐츠 스키마·가이드 상세 페이지·검색 인덱스·빌드 후 검사까지. 나머지 화면은 미구현
+- 콘텐츠: 실제 가이드 0개. 128개 모두 `planned` (승인·공개 0). POC 픽스처는 가짜 문서이며 커밋하지 않음
 
 | 구분 | 상태 |
 |---|---|
 | 프로토타입 완료 | 아니오 |
 | 콘텐츠 검토 완료 | 아니오 (0/128) |
 | 공개 가능 | 아니오 |
+
+## 2026-11-23 — STEP 02 POC
+
+### 한 일
+- Node.js 26.13.1 LTS를 winget으로 설치했다(승인 범위). npm 11.20.0.
+- Astro 7 프로젝트 골격을 만들었다:
+  - 콘텐츠 스키마 `src/content.config.ts`: CONTENT_STANDARD 필드와 상태별 필수 규칙 10개
+  - 공개 범위 규칙 `src/lib/content.ts`: 프로덕션은 published만
+  - 가이드 상세 `src/pages/guides/[slug].astro`
+  - 디자인 토큰 `src/styles/global.css`
+  - 테마·밀도 초기화 `src/layouts/BaseLayout.astro`
+- 빌드 후 검사 `scripts/verify-build.mjs`와 검색 인덱싱 `scripts/build-search-index.mjs`를 만들었다.
+- POC 도구 `scripts/poc/*`: 픽스처 생성, 검색 평가, 구분 기호 실험, 화면 캡처.
+- 결과는 `docs/ADR-001-frontend-content-search.md` §7에 기록했다. 결론: **ADR-001 채택.**
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| `winget install --id OpenJS.NodeJS.LTS --exact --source winget` | 설치 성공 (`node -v` v26.13.1) |
+| `npm install` | 319개 패키지, 취약점 0건 |
+| `npx playwright install chromium` | 성공 (테스트용 브라우저) |
+| `GUIDES_DIR=./poc/fixtures/guides npm run build` | 통과. 121페이지, 검색 인덱스 120페이지, dist 파일 267개, 비공개 노출 0, 비밀 키 패턴 0 |
+| 음성 테스트: 초안 페이지를 dist에 강제 삽입 후 `verify` | **실패로 잡아냄** (exit 1) — 검사가 동작함 |
+| `GUIDES_DIR=./poc/bad npx astro build` | **의도대로 실패**, 스키마 규칙 10개 모두 보고 |
+| `node scripts/poc/search-eval.mjs` | recall@5 35/35, top-1 34/35, 비공개 토큰 0건, 필터 8종 |
+| `node scripts/poc/separator-test.mjs` | 가운뎃점 결합어 검색 실패 발견 → 인덱싱 전처리로 해결 |
+| `npx astro check` | 0 errors, 0 warnings, 0 hints |
+| `npm run build` (실제 콘텐츠 0개) | 통과 (glob 로더가 콘텐츠 폴더 없음 경고) |
+| `node scripts/poc/screenshot.mjs` | 360·1280px × 라이트·다크, 가로 넘침 0px |
+
+### 미확인·리스크
+- 검색 품질은 짧은 가짜 문서 기준이다. 실제 문서로 STEP 04에서 다시 측정한다.
+- Cloudflare Workers와 Pages 중 최종 선택은 계정 연결 승인 전까지 보류한다.
+- 린트(ESLint)·단위 테스트(Vitest)·E2E(Playwright 테스트 스위트)는 아직 구성하지 않았다.
 
 ## 2026-11-23 — STEP 01
 

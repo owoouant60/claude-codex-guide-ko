@@ -1,0 +1,56 @@
+---
+// 지원 상태·실습 상태·편집 상태 배지. 색만으로 구분하지 않도록 아이콘+한국어+원어를 함께 표시한다.
+// filters: Pagefind 필터('키:값'). 요소 하나에는 필터 하나만 넣을 수 있어 중첩 span으로 단다(POC 확인).
+import { supportMeta, testMeta } from '@/lib/taxonomy';
+
+interface Props {
+  kind: 'support' | 'test' | 'editorial';
+  value: string;
+  label?: string;
+  filters?: string[];
+}
+const { kind, value, label, filters = [] } = Astro.props;
+
+const tone: Record<string, string> = {
+  official: 'text-success border-success',
+  passed: 'text-success border-success',
+  published: 'text-success border-success',
+  integration: 'text-info border-info',
+  approved: 'text-info border-info',
+  experimental: 'text-warning border-warning',
+  'not-run': 'text-warning border-warning',
+  in_review: 'text-warning border-warning',
+  draft: 'text-warning border-warning',
+  planned: 'text-muted border-line',
+  unsupported: 'text-danger border-danger',
+  failed: 'text-danger border-danger',
+  blocked: 'text-danger border-danger',
+  archived: 'text-muted border-line',
+};
+const editorialName: Record<string, string> = {
+  planned: '계획',
+  draft: '초안',
+  in_review: '검토 중',
+  approved: '승인됨',
+  published: '공개',
+  archived: '보관',
+};
+const meta = kind === 'support' ? supportMeta(value) : kind === 'test' ? testMeta(value) : undefined;
+const icon = meta?.icon ?? (kind === 'editorial' ? '●' : '');
+const name = meta?.name ?? editorialName[value] ?? value;
+const [f0, f1, f2] = filters;
+---
+
+<span
+  class:list={['inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-sm whitespace-nowrap', tone[value] ?? 'text-muted border-line']}
+  data-pagefind-filter={f0}
+>
+  <span data-pagefind-filter={f1} class="contents">
+    <span data-pagefind-filter={f2} class="contents">
+      <span aria-hidden="true">{icon}</span>
+      {label && <span class="text-fg">{label}:</span>}
+      <span>{name}</span>
+      <span class="text-muted">({value})</span>
+    </span>
+  </span>
+</span>

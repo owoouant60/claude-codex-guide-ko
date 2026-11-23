@@ -1,0 +1,210 @@
+/* 디자인 토큰: docs/DESIGN_SYSTEM.md 기준. 컴포넌트는 이 변수만 참조한다. */
+@import 'tailwindcss';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  color-scheme: light;
+  --color-bg: #ffffff;
+  --color-surface: #f7f7f8;
+  --color-surface-2: #efeff1;
+  --color-border: #e4e4e7;
+  --color-text: #18181b;
+  --color-text-muted: #52525b;
+  --color-primary: #2453d6;
+  --color-primary-contrast: #ffffff;
+  --color-focus: #2453d6;
+  --color-success: #15803d;
+  --color-info: #2453d6;
+  --color-warning: #a15c07;
+  --color-danger: #b91c1c;
+
+  --density-font: 16px;
+  --density-leading: 1.65;
+  --density-space: 1;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --font-sans: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'D2Coding', Consolas, ui-monospace, monospace;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #0f1115;
+  --color-surface: #171a21;
+  --color-surface-2: #1f232c;
+  --color-border: #2a2f3a;
+  --color-text: #e7e9ee;
+  --color-text-muted: #a1a7b3;
+  --color-primary: #7ca2ff;
+  --color-primary-contrast: #0f1115;
+  --color-focus: #7ca2ff;
+  --color-success: #4ade80;
+  --color-info: #7ca2ff;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
+}
+
+[data-density='comfortable'] {
+  --density-font: 17px;
+  --density-leading: 1.75;
+  --density-space: 1.25;
+}
+[data-density='compact'] {
+  --density-font: 15px;
+  --density-leading: 1.5;
+  --density-space: 0.75;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-surface-2: var(--color-surface-2);
+  --color-line: var(--color-border);
+  --color-fg: var(--color-text);
+  --color-muted: var(--color-text-muted);
+  --color-primary: var(--color-primary);
+  --color-primary-contrast: var(--color-primary-contrast);
+  --color-success: var(--color-success);
+  --color-info: var(--color-info);
+  --color-warning: var(--color-warning);
+  --color-danger: var(--color-danger);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+}
+
+/* 요소 기본 스타일은 base 레이어에 둔다(레이어 밖에 두면 Tailwind 유틸리티보다 우선해 버림) */
+@layer base {
+html {
+  font-size: var(--density-font);
+  line-height: var(--density-leading);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  word-break: keep-all;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+a {
+  color: var(--color-primary);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
+}
+
+pre,
+code,
+.break-anywhere {
+  overflow-wrap: anywhere;
+}
+
+}
+
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -100px;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
+  border-radius: var(--radius-sm);
+}
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+/* Shiki 이중 테마 전환 */
+[data-theme='dark'] .astro-code,
+[data-theme='dark'] .astro-code span {
+  color: var(--shiki-dark) !important;
+  background-color: var(--shiki-dark-bg) !important;
+}
+
+.prose-guide :where(h2) {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-top: calc(2.5rem * var(--density-space));
+  margin-bottom: calc(0.75rem * var(--density-space));
+}
+.prose-guide :where(h3) {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-top: calc(1.75rem * var(--density-space));
+  margin-bottom: calc(0.5rem * var(--density-space));
+}
+.prose-guide :where(p, ul, ol, pre, table, blockquote) {
+  margin-block: calc(1rem * var(--density-space));
+}
+.prose-guide :where(ul) {
+  list-style: disc;
+  padding-left: 1.5rem;
+}
+.prose-guide :where(ol) {
+  list-style: decimal;
+  padding-left: 1.5rem;
+}
+.prose-guide :where(pre) {
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+}
+.prose-guide :where(:not(pre) > code) {
+  background: var(--color-surface-2);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+.prose-guide :where(table) {
+  width: 100%;
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
+}
+.prose-guide :where(th, td) {
+  border: 1px solid var(--color-border);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+.prose-guide :where(blockquote) {
+  border-left: 4px solid var(--color-border);
+  padding-left: 1rem;
+  color: var(--color-text-muted);
+}

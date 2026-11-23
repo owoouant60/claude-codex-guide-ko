@@ -1,0 +1,37 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getVisibleGuides, guideHref } from '@/lib/content';
+import { CATEGORIES } from '@/lib/taxonomy';
+
+const guides = await getVisibleGuides();
+const countBy = (key: string) => guides.filter((g) => g.data.category === key).length;
+---
+
+<BaseLayout title="홈">
+  <section class="mx-auto max-w-7xl px-4 py-12">
+    <h1 class="text-3xl md:text-4xl font-bold leading-tight">Claude Code와 Codex로 무엇을 만들 수 있나요?</h1>
+    <p class="mt-3 text-lg text-muted">8개 분야의 프로젝트형 가이드로 입문부터 전문가까지 배웁니다.</p>
+    <h2 class="sr-only">활용 분야</h2>
+    <ul class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        CATEGORIES.map((c) => (
+          <li class="rounded-lg border border-line bg-surface p-4">
+            <a href={`/explore/${c.key}/`} class="font-semibold text-fg no-underline hover:underline">{c.name}</a>
+            <p class="text-sm text-muted mt-1">{c.en}</p>
+            <p class="text-sm mt-2">공개 문서 {countBy(c.key)}개</p>
+          </li>
+        ))
+      }
+    </ul>
+    <h2 class="text-xl font-bold mt-12">가이드</h2>
+    <ul class="mt-4 space-y-1">
+      {
+        guides.map((g) => (
+          <li>
+            <a href={guideHref(g)}>{g.data.id} {g.data.project_title}</a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</BaseLayout>

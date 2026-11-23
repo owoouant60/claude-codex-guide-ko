@@ -1,0 +1,89 @@
+---
+import '@/styles/global.css';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** 검색 인덱스에서 제외하려면 false (기본: 본문 표시 영역이 있는 페이지만 인덱싱) */
+  noindex?: boolean;
+}
+
+const { title, description = 'Claude Code와 OpenAI Codex로 무엇을 만들 수 있는지 배우는 한국어 전문 가이드', noindex = false } = Astro.props;
+const fullTitle = title === '홈' ? 'Claude Code × Codex 활용 가이드' : `${title} · Claude Code × Codex 활용 가이드`;
+const nav = [
+  { href: '/explore/', label: '활용 사례' },
+  { href: '/guides/', label: '가이드' },
+  { href: '/roadmap/', label: '로드맵' },
+  { href: '/compare/', label: '도구 비교' },
+  { href: '/prompts/', label: '프롬프트' },
+  { href: '/playground/', label: '실습' },
+  { href: '/ask/', label: '질문' },
+  { href: '/updates/', label: '업데이트' },
+];
+const path = Astro.url.pathname;
+---
+
+<!doctype html>
+<html lang="ko" data-theme="light" data-density="balanced">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <!-- 첫 페인트 전에 테마·밀도 적용(깜박임 방지). 저장값이 없으면 시스템 설정을 따른다. -->
+    <script is:inline>
+      (function () {
+        var d = document.documentElement;
+        var theme = 'system', density = 'balanced';
+        try {
+          theme = localStorage.getItem('theme') || 'system';
+          density = localStorage.getItem('density') || 'balanced';
+        } catch (e) {}
+        var dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        d.setAttribute('data-theme', dark ? 'dark' : 'light');
+        d.setAttribute('data-theme-pref', theme);
+        d.setAttribute('data-density', density);
+      })();
+    </script>
+  </head>
+  <body class="min-h-screen flex flex-col">
+    <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+    <header class="border-b border-line bg-bg">
+      <div class="mx-auto max-w-7xl px-4 py-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+        <a href="/" class="font-bold text-fg no-underline text-lg">Claude Code × Codex 가이드</a>
+        <nav aria-label="주요 메뉴" class="order-3 w-full lg:order-none lg:w-auto">
+          <ul class="flex flex-wrap gap-x-4 gap-y-1 text-[0.95rem]">
+            {
+              nav.map((n) => (
+                <li>
+                  <a
+                    href={n.href}
+                    class="inline-block py-1 no-underline text-muted hover:text-fg aria-[current=page]:text-fg aria-[current=page]:font-semibold"
+                    aria-current={path.startsWith(n.href) ? 'page' : undefined}
+                  >
+                    {n.label}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </nav>
+        <div class="ml-auto flex items-center gap-2">
+          <slot name="header-actions" />
+        </div>
+      </div>
+    </header>
+    <main id="main" class="flex-1">
+      <slot />
+    </main>
+    <footer class="border-t border-line mt-16">
+      <div class="mx-auto max-w-7xl px-4 py-8 text-sm text-muted flex flex-wrap gap-4">
+        <span>공식 문서와 검증된 자료를 근거로 작성합니다. 각 문서의 출처·확인일·실습 상태를 확인하세요.</span>
+        <a href="/about/labels/">라벨 설명</a>
+        <a href="/privacy/">개인정보 안내</a>
+      </div>
+    </footer>
+  </body>
+</html>

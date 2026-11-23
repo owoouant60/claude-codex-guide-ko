@@ -1,0 +1,102 @@
+// 가이드 콘텐츠 스키마. 필드 정의의 기준은 docs/CONTENT_STANDARD.md 이다.
+// 상태별 필수 조건을 여기서 강제해, 조건을 어긴 문서는 빌드 자체가 실패하게 한다.
+import { defineCollection } from 'astro:content';
+import { glob } from 'astro/loaders';
+import { z } from 'astro/zod';
+import {
+  CATEGORIES,
+  CATEGORY_KEYS,
+  EDITORIAL,
+  LEVEL_KEYS,
+  OS_KEYS,
+  SUPPORT_KEYS,
+  TEST_STATUS_KEYS,
+  TOOL_KEYS,
+} from './lib/taxonomy';
+
+// POC·테스트용 픽스처를 별도 폴더에서 읽을 수 있게 한다(실제 콘텐츠와 섞지 않음).
+const GUIDES_DIR = process.env.GUIDES_DIR ?? './src/content/guides';
+
+const nullableDate = z.preprocess(
+  (v) => (v === null || v === undefined || v === '' ? null : v instanceof Date ? v : new Date(String(v))),
+  z.date().nullable(),
+);
+
+const PLACEHOLDER_HOST = /(^|\.)example\.(com|org|net|invalid)$|\.invalid$|^localhost$/i;
+
+const changelogEntry = z.object({
+  date: z.preprocess((v) => (v instanceof Date ? v : new Date(String(v))), z.date()),
+  summary: z.string().min(1),
+});
+
+export const guideSchema = z
+  .object({
+    id: z.string().regex(/^(SW|AU|DA|AI|EN|IN|AD|CR)-\d{3}$/),
+    slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    category: z.enum(CATEGORY_KEYS),
+    level: z.enum(LEVEL_KEYS),
+    project_title: z.string().min(2),
+    summary: z.string().min(10),
+    tools: z.array(z.enum(TOOL_KEYS)).min(1),
+    tool_support: z.partialRecord(z.enum(TOOL_KEYS), z.enum(SUPPORT_KEYS)),
+    supported_os: z.array(z.enum(OS_KEYS)).min(1),
+    prerequisites: z.array(z.string()).default([]),
+    duration_estimate: z.string().nullable().default(null),
+    paid_requirements: z.boolean(),
+    external_dependencies: z.array(z.string()).default([]),
+    applicability: z.string().min(1),
+    // https만 허용(javascript: 등 위험 스킴 차단)
+    source_urls: z.array(z.url({ protocol: /^https$/ })).default([]),
+    source_checked_at: nullableDate.default(null),
+    content_updated_at: nullableDate.default(null),
+    hands_on_test_status: z.enum(TEST_STATUS_KEYS),
+    hands_on_test_evidence: z.array(z.string()).default([]),
+    editorial_status: z.enum(EDITORIAL),
+    approved_by: z.string().nullable().default(null),
+    approved_at: nullableDate.default(null),
+    changelog: z.array(changelogEntry).default([]),
+    license_notes: z.array(z.string()).default([]),
+    related_guides: z.array(z.string()).default([]),
+    // 확장 필드(ADR-001 §5-2): 화면에 '관련 용어'로 보이고 검색에도 쓰이는 동의어·영문 표기
+    search_aliases: z.array(z.string()).default([]),
+  })
+  .superRefine((d, ctx) => {
+    const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
+
+    const cat = CATEGORIES.find((c) => c.key === d.category);
+    if (cat && !d.id.startsWith(cat.prefix + '-')) issue('id', `분야(${d.category})와 ID 접두어(${d.id})가 맞지 않습니다.`);
+
+    for (const t of d.tools) if (!d.tool_support[t]) issue('tool_support', `${t}의 지원 상태가 없습니다.`);
+
+    for (const u of d.source_urls) {
+      try {
+        if (PLACEHOLDER_HOST.test(new URL(u).hostname)) issue('source_urls', `예시·로컬 URL은 출처로 쓸 수 없습니다: ${u}`);
+      } catch {
+        issue('source_urls', `잘못된 URL: ${u}`);
+      }
+    }
+
+    if ((d.hands_on_test_status === 'passed' || d.hands_on_test_status === 'failed') && d.hands_on_test_evidence.length === 0) {
+      issue('hands_on_test_evidence', `실습 상태가 ${d.hands_on_test_status}이면 증거가 1개 이상 필요합니다.`);
+    }
+
+    if (d.editorial_status === 'approved' || d.editorial_status === 'published') {
+      if (d.source_urls.length === 0) issue('source_urls', '승인·공개 문서는 출처가 1개 이상 필요합니다.');
+      if (!d.source_checked_at) issue('source_checked_at', '승인·공개 문서는 출처 확인일이 필요합니다.');
+      if (!d.content_updated_at) issue('content_updated_at', '승인·공개 문서는 내용 갱신일이 필요합니다.');
+      if (!d.approved_by) issue('approved_by', '승인·공개 문서는 승인자가 필요합니다.');
+      if (!d.approved_at) issue('approved_at', '승인·공개 문서는 승인일이 필요합니다.');
+    }
+    if (d.editorial_status === 'published' && d.changelog.length === 0) {
+      issue('changelog', '공개 문서는 변경 이력이 1개 이상 필요합니다.');
+    }
+  });
+
+export type GuideData = z.infer<typeof guideSchema>;
+
+const guides = defineCollection({
+  loader: glob({ base: GUIDES_DIR, pattern: '**/*.{md,mdx}' }),
+  schema: guideSchema,
+});
+
+export const collections = { guides };
