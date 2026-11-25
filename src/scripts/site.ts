@@ -1,6 +1,7 @@
 // 모든 페이지 공통 동작: 테마·밀도 설정, 모바일 메뉴, 코드·프롬프트 복사 버튼.
 // 첫 페인트 전 적용은 BaseLayout의 인라인 스크립트가 맡고, 여기서는 사용자의 변경을 처리한다.
 import { announce, copyText } from '@/lib/announce';
+import { initAccountSync } from '@/lib/account';
 
 const root = document.documentElement;
 const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -149,3 +150,6 @@ initNav();
 initPopover();
 initCodeBlocks();
 initCopy();
+// 서버가 있는 배포(Worker)에서 로그인했으면 즐겨찾기·진도·내 프롬프트를 동기화. 정적 배포에서는 서버 확인 한 번(탭당) 뒤 아무것도 하지 않는다.
+// 내 공간(/me/)에서만 로그인 여부를 항상 확인하고, 다른 페이지는 이 브라우저가 로그인한 적이 있을 때만 확인한다
+void initAccountSync(location.pathname.startsWith('/me'));

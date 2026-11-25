@@ -3,6 +3,53 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-26 (5) — ADR-003 단계 1: (b) 패스키 로그인·동기화·권한 시험 8종 (로컬)
+
+Cloudflare 로그인·리소스 생성·배포 없음. 모든 서버 시험은 로컬 `wrangler dev`(workerd + 로컬 D1).
+
+### 한 일
+- **서버 API**(`src/server/`, Worker 빌드에만 포함):
+  - 패스키 가입·로그인(`passkey.ts`, SimpleWebAuthn 14, 발견 가능한 자격 증명 → 이름 입력 없이 재로그인, 서명 횟수 검사)
+  - 세션(`session.ts`: 32바이트 난수, DB에는 SHA-256 해시, `HttpOnly; Secure; SameSite=Lax` 30일), 챌린지(5분·1회, `Path=/api/auth; SameSite=Strict`)
+  - 로그아웃, 내 정보·계정 데이터 내보내기·계정 삭제(`data.ts`), 감사 로그(가입·로그인·삭제)와 관리자 조회(`GET /api/admin/audit`)
+  - 동기화: `GET /api/sync`, `POST /api/sync/merge`(로그인 시 합치기, 합집합·같은 프롬프트 ID는 서버 우선), `PUT /api/sync/{favorites|progress|prompts}`(종류별 교체, **저장값과 차이만 씀**)
+  - 공통(`http.ts`): 상태 변경은 같은 출처 + JSON만(403 `bad-origin`·415 `json-only`), 본문 상한, API 응답 보안 헤더(`no-store`·CSP `default-src 'none'`·noindex). 모든 개인 쿼리는 세션의 `user_id`로만, 역할은 DB에서만(가입은 항상 `user`)
+- **브라우저**: `src/lib/account.ts`(서버 감지 `/api/health` 탭당 1회 → 없으면 로컬 모드, 로그인 시 합치기·이후 서버 기준, 바뀐 기록 0.4초 묶어 보내기, 세션 만료 시 로컬 모드로), `src/lib/accountAuth.ts`(패스키 버튼 누를 때만 불러옴), 입력 규칙 `src/lib/syncData.ts`(서버·브라우저 공용).
+  - 비로그인 방문은 `/api/health`만 부른다(`/api/me`는 내 공간이거나 이 브라우저가 로그인한 적이 있을 때만 — Workers 일 요청 한도 절약).
+  - '이 브라우저의 내 데이터 삭제'는 서버로 보내지 않고(빈 목록 덮어쓰기 방지) 이 브라우저에서 로그아웃한다.
+- **내 공간 계정 칸**(`src/components/AccountPanel.tsx`): 서버 없음(정적 배포) → '로그인 (준비 중)' 비활성 + "이 배포에는 서버 기능이 없어(정적 사이트)…" / 서버 있음 → 패스키로 로그인·가입 / 로그인 → 로그아웃(선택: 이 브라우저 기록도 지우기), 계정 데이터 내보내기, 계정 삭제(확인 후).
+- **Worker E2E**: `npm run e2e:worker`(`playwright.worker.config.ts`, `scripts/e2e-worker-server.mjs`): 픽스처로 Worker 빌드(`dist-worker-e2e`) → 빈 로컬 D1(`.wrangler/e2e-state`, 실제 상태와 분리) 마이그레이션 → `wrangler dev` → Chromium 가상 인증기(CDP WebAuthn). `test:all`에 포함.
+  - `tests/e2e-worker/permissions.spec.ts`: 권한 시험 8종(`docs/SECURITY_DATA_MODEL.md` §4).
+  - `tests/e2e-worker/account.spec.ts`: 가입·합치기·두 기기(패스키 복사) 동기화·로그아웃·재로그인·내보내기·계정 삭제(DB 6개 표 0행 확인)·복제 패스키 거부·로컬 삭제가 서버 기록을 지우지 않음, 서버 배포의 404·보안 헤더.
+- **문서**: `docs/SECURITY_DATA_MODEL.md`(D1·API 기준 전면 갱신, 권한 시험 8종 표), ADR-002 대체 표시(§2·§4), `docs/COST_FREE_TIER.md`(Workers·D1 행, Supabase 대체 표시), `docs/DEPLOY_CLOUDFLARE.md`(경로 A 정적 / 경로 B 서버 포함 — B는 사용자 승인 단계로만 기술), 개인정보 안내 페이지(로그인 시 서버 저장 항목).
+- 스키마(`src/content.config.ts`) 변경 없음. 콘텐츠 폴더 수정 없음.
+
+### 실행한 명령과 결과
+(2026-11-26 이 작업 폴더, Node v26.13.1, Windows 11)
+
+| 명령 | 결과 |
+|---|---|
+| `npx vitest run tests/unit/syncData.test.ts tests/unit/server-api.test.ts` | 17/17(첫 실행은 시험 파일 문법 오류 1건 → 수정) |
+| `npm run e2e:worker` 1차 | 9/10. 실패 1: 두 번째 기기에 패스키를 복사해 쓴 뒤 **첫 기기로 재로그인 400** — 서버의 서명 횟수 검사가 뒤처진 복사본을 거부(의도된 보안 동작). 시험을 '재로그인은 최신 기기에서, 뒤처진 복사본은 거부됨을 확인'으로 바꾸고, 화면 안내를 '등록 안 된 패스키'와 '확인 실패'로 나눔 |
+| `npm run e2e:worker` 2·3차(새로 빌드) | **10/10**(권한 시험 8종 + 흐름 2 + 서버 배포 헤더·404 1), 약 1분 |
+| `npm run test:all` 1차 | **실패**: `astro check` 1 error(권한 시험 파일의 헤더 배열 타입) → 타입 지정 |
+| `npm run test:all` 2차(최종 코드) | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 16파일 **172/172**, 렌더 검사 8/8, 운영 빌드 검사 통과(96개 파일), 정적 E2E **140/140**(내 공간 '로그인 (준비 중)' 비활성 포함 — 정적 빌드는 서버가 없어 로컬 모드), Worker E2E **10/10** |
+
+커밋: `1bf21b3` 서버 API·브라우저 동기화·계정 칸 · 이어서 Worker E2E·문서 커밋(아래 git log)
+
+### 미확인·리스크
+- **실제 Cloudflare에서 안 돌려 봄**(배포는 승인 사항). 원격 D1 지연, 실제 기기 패스키(휴대폰·Windows Hello·iCloud 동기 패스키), `workers.dev`의 쿠키·rpID는 경로 B 배포 후 확인해야 한다.
+- 동기화된 패스키(iCloud·Google)는 서명 횟수를 0으로 보내는 경우가 많아 카운터 검사가 사실상 꺼진다(라이브러리 기본 동작). 시험의 '복제 거부'는 가상 인증기 기준.
+- 여러 기기에서 **동시에** 같은 종류를 고치면 마지막 저장이 이긴다(종류별 교체). 페이지를 열 때 서버 값을 받아 대부분 피한다.
+- 요청 제한·봇 가입 방지(Turnstile)는 아직 없다(ADR-003 §5 계획). 무료 한도를 넘으면 과금 대신 그날 오류.
+- 관리자 콘텐츠 기능(초안 검토·승인)은 없다. `/admin/`은 여전히 DEMO.
+- WebKit·Firefox로는 Worker E2E를 돌리지 않았다(가상 인증기가 CDP 전용).
+
+### ff-only 확인(총괄 요청)
+- 확인 방법: 병합을 실행하지 않고 `git merge-base --is-ancestor`로만 판정.
+- 결과: **ff-only 불가(갈라짐).** `feature/step02-prototype`(`3deb6fc`)에는 이 브랜치에 없는 커밋 4개(병합 커밋 `53bce85`, 총괄 문서 `92d58b3`·`c8ea7bf`·`3deb6fc`)가 있고, 이 브랜치에는 (b) 커밋이 있다. 공통 조상 `d6d15a5`((a) 커밋). 통합 쪽 변경 파일은 `docs/STATUS.md` 하나(9줄 추가)라 (b)와 겹치는 파일은 없다.
+- 지시대로 일반 병합은 하지 않았다. 다음 작업 전에 총괄이 (b)를 통합에 병합하면 이 브랜치를 그 결과로 ff-only 할 수 있다.
+
 ## 2026-11-26 (4) — ADR-003 단계 1: (a) Cloudflare 어댑터 적용, 정적 배포 경로 유지
 
 시작: `git merge --ff-only feature/step02-prototype` → `27115cd`. Cloudflare 로그인·리소스 생성·배포 없음(로컬만).

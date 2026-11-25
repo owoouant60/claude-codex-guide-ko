@@ -1,5 +1,5 @@
-// 내 공간(로컬 모드): 즐겨찾기·학습 기록·내 프롬프트·데이터 내보내기/삭제(J10·J11의 로컬 부분).
-// 로그인·기기 간 동기화는 STEP 03(Supabase Auth + RLS)에서 연결한다. 지금은 이 브라우저에만 저장된다.
+// 내 공간: 즐겨찾기·학습 기록·내 프롬프트·데이터 내보내기/삭제(J10·J11).
+// 로그인 전에는 이 브라우저에만 저장. 서버가 있는 배포에서 패스키로 로그인하면 계정과 동기화한다(AccountPanel·src/lib/account.ts, ADR-003).
 import { useEffect, useState } from 'react';
 import { announce, copyText } from '@/lib/announce';
 import {
@@ -16,6 +16,7 @@ import {
 } from '@/lib/storage';
 import { toolName } from '@/lib/taxonomy';
 import { projectDate } from '@/lib/projectDate';
+import AccountPanel from './AccountPanel';
 
 interface Props {
   guides: { id: string; title: string; href: string }[];
@@ -83,26 +84,7 @@ export default function MyArea({ guides, levels }: Props) {
 
   return (
     <div className="space-y-8">
-      <section aria-labelledby="me-account" className="card">
-        <h2 id="me-account" className="font-semibold text-lg flex flex-wrap items-center gap-2">
-          계정 <span className="demo-badge">로컬 모드</span>
-        </h2>
-        <p className="mt-2 text-sm">
-          로그인하지 않아도 모든 공개 문서를 읽고 검색할 수 있습니다. 아래 기록은 <strong>이 브라우저에만</strong> 저장되며 서버로 전송되지 않습니다.
-        </p>
-        <p className="mt-2 text-sm text-muted">로그인과 기기 간 동기화는 준비 중입니다. 서버 권한 검사(RLS)와 보안 검토를 마친 뒤 연결합니다.</p>
-        <button type="button" className="btn mt-3" disabled aria-describedby="login-why">
-          로그인 (준비 중)
-        </button>
-        <p id="login-why" className="sr-only">
-          로그인 기능은 아직 서버에 연결되지 않아 사용할 수 없습니다.
-        </p>
-        {loaded && !available && (
-          <p className="notice notice-warning mt-3 text-sm" role="alert">
-            이 브라우저에서는 저장소를 쓸 수 없습니다(사생활 보호 모드 등). 기록이 저장되지 않습니다.
-          </p>
-        )}
-      </section>
+      <AccountPanel storageOk={!loaded || available} />
 
       <section aria-labelledby="me-favs">
         <h2 id="me-favs" className="text-xl font-bold">
@@ -210,7 +192,7 @@ export default function MyArea({ guides, levels }: Props) {
             </button>
           ) : (
             <div role="group" aria-label="삭제 확인" className="flex flex-wrap items-center gap-2">
-              <span className="text-sm">되돌릴 수 없습니다. 삭제할까요?</span>
+              <span className="text-sm">되돌릴 수 없습니다. 로그인 중이면 이 브라우저에서 로그아웃됩니다(서버의 계정 기록은 남음). 삭제할까요?</span>
               <button type="button" className="btn btn-danger" onClick={wipe}>
                 삭제
               </button>
@@ -221,7 +203,7 @@ export default function MyArea({ guides, levels }: Props) {
           )}
         </div>
         <p className="text-xs text-muted mt-2">
-          계정 데이터 내보내기·계정 삭제(서버에 저장된 데이터)는 로그인 기능과 함께 제공됩니다. <a href="/privacy/">개인정보 안내</a>
+          여기 버튼은 이 브라우저의 기록만 다룹니다. 서버에 저장된 계정 데이터의 내보내기·삭제는 위 '계정' 칸에 있습니다(로그인한 경우). <a href="/privacy/">개인정보 안내</a>
         </p>
       </section>
     </div>
