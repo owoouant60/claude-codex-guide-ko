@@ -26,6 +26,8 @@
 | **콘텐츠** | `content/round-01` | 1라운드 대표 가이드 8개(분야별 1개) 작성·출처 확인·실습 기록 | `src/content/guides/`, 가이드 실습 자료 | 코드·스키마·설정 파일 |
 | **검토** | `review/step02` | `prompts/CROSS_REVIEW.md`에 따른 STEP 02 독립 검토, 테스트 재실행 | `docs/reviews/` | 코드·콘텐츠 (발견만 하고 고치지 않음) |
 
+**작업 폴더** (각자 별도 git worktree, 저장소 밖 형제 폴더): 총괄 `claude-codex-guide/` · 개발 `../worktrees/dev/` · 콘텐츠 `../worktrees/content/` · 검토 `../worktrees/review/`. 각 폴더에서 `npm install`을 따로 한다.
+
 ### 1라운드 대표 가이드 (`docs/PLAN_STEP01.md` §6)
 SW-001 포트폴리오 웹사이트 · AU-001 파일 일괄 이름 변경과 드라이런 · DA-001 CSV 데이터 품질 점검 · AI-002 프롬프트 템플릿 라이브러리 · EN-001 단위 변환·공학 계산 도구 · IN-002 Git 기본과 충돌 해결 · AD-003 CLAUDE.md 프로젝트 지침 설계 · CR-003 마크다운에서 PDF 보고서 제작
 
