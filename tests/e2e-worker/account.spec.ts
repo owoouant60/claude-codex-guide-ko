@@ -7,7 +7,7 @@ type Sync = { favorites: string[]; progress: Record<string, boolean>; prompts: {
 
 test('서버가 있는 배포: 로그인 칸이 열리고 정적 자산·API 보안 헤더가 붙는다', async ({ page, request }) => {
   const health = await request.get('/api/health');
-  expect(await health.json()).toEqual({ ok: true, server: true, db: true });
+  expect(await health.json()).toEqual({ ok: true, server: true, db: true, login: true });
   expect(health.headers()['cache-control']).toBe('no-store');
   expect(health.headers()['content-security-policy']).toContain("default-src 'none'");
   const home = await request.get('/');
@@ -68,7 +68,7 @@ test('가입·합치기·두 기기 동기화·로그아웃·재로그인·내�
   await expect(a.page.getByText('저장한 프롬프트가 없습니다.')).toBeVisible();
 
   // 로그아웃: 그 세션은 서버에서 무효. 이 브라우저 기록은 남음
-  await a.page.getByRole('button', { name: '로그아웃' }).click();
+  await a.page.getByRole('button', { name: '로그아웃', exact: true }).click();
   await expect(panel(a.page)).toHaveAttribute('data-state', 'signed-out');
   expect((await api(tokenA, 'GET', '/api/me')).status).toBe(401);
   await expect(a.page.getByTestId('fav-list')).toContainText('AU-001');
@@ -76,7 +76,7 @@ test('가입·합치기·두 기기 동기화·로그아웃·재로그인·내�
   // 재로그인(이름 입력 없이) → 내보내기. 패스키를 복사한 기기 B에서 한다
   // (A의 복사본은 서명 횟수가 B보다 뒤처져 서버가 복제 의심으로 거부한다 — SimpleWebAuthn 카운터 검사, 아래에서 확인)
   const tokenB = await sid(b.ctx);
-  await b.page.getByRole('button', { name: '로그아웃' }).click();
+  await b.page.getByRole('button', { name: '로그아웃', exact: true }).click();
   await expect(panel(b.page)).toHaveAttribute('data-state', 'signed-out');
   expect((await api(tokenB, 'GET', '/api/me')).status).toBe(401);
   await signInUi(b.page);

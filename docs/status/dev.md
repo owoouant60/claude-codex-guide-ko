@@ -3,6 +3,60 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-26 (6) — 배포 전 보안 검토(`docs/reviews/2026-11-26-auth-security.md`) 결함 수정
+
+시작: `git merge --ff-only feature/step02-prototype` → `dec2aae..5e49049` 빨리 감기 성공. Cloudflare 로그인·리소스 생성·배포 없음(로컬만), 푸시 없음.
+공식 문서 확인(2026-11-26, 갱신일은 각 쪽 표기): Workers Rate Limiting 바인딩(11-12) — **무료 플랜 제공 여부가 문서에 없음** → 쓰지 않음 · Version URLs(11-19) — "운영 자원으로 실행", `preview_urls: false`로 끔 · Workers 한도(11-25) — 무료 Cron 계정당 5개·실행당 CPU 10 ms · D1 한도(11-20) — 문장 100 KB·바인딩 100개(묶음 안 문장마다).
+
+### 항목별 처리
+| 항목 | 처리 | 내용 |
+|---|---|---|
+| **H-1** 남용 방지 | **고침** | ① 익명 가입·로그인 옵션은 **DB 쓰기 0행**(챌린지를 HMAC 서명 쿠키로, 서명 키는 `app_config`에 한 번) ② 하루 가입 30명·전체 1,000명 상한(429·403) ③ 계정당 저장 상한 축소: 즐겨찾기 200·진도 100·프롬프트 50개(하나 8,000자, 합계 60,000자) — 넘으면 잘라 내지 않고 413 + 이유 코드 ④ 쓰기 예산: 계정별 하루 500행, 전체 동기화 4만·로그인 2만 행(429) ⑤ 바뀐 것 없는 PUT은 0행(시험으로 확인) ⑥ 화면은 이유·초기화 시각·"이 브라우저에는 저장됨"을 알리고 '다시 동기화' 제공 ⑦ 만료 행 정리는 요청마다가 아니라 Cron(하루 1번). 숫자 근거 `docs/SECURITY_DATA_MODEL.md` §2-1 |
+| H-1 중 Turnstile·WAF 속도 제한 | **보류**(사용자 작업) | 둘 다 계정 대시보드 설정이 필요. 선택 단계로 `docs/DEPLOY_CLOUDFLARE.md` §B-6에 적음. 남은 위험: 봇이 하루 30명씩 가입하면 약 33일 뒤 전체 인원 상한에 닿아 새 가입이 막힘(용량은 지켜짐) |
+| H-1 중 D1 사용량 80% 경보 | **보류** | 일별 사용량(`usage_daily`)은 기록하지만 경보를 보여 줄 관리자 화면이 아직 DEMO. 관리자 기능 구현 때 함께 |
+| **M-1** rpID·버전 URL | **고침** | `SITE_ORIGIN`(wrangler vars)으로 rpID·origin·같은 출처 검사 고정, 다른 호스트는 400 `wrong-host`, `/api/health`에 `login` 추가(화면 '로그인할 수 없음'), `preview_urls: false`. `build:worker`가 생성 설정을 검사(`--deploy`면 `SITE_URL`과 일치해야 통과). 실제 배포에서 버전 URL이 닫혔는지는 배포 후 확인(경로 B §B-3) |
+| **M-2** 페이지마다 전체 동기화 | **고침** | `users.sync_rev` 추가 → 페이지마다 `GET /api/sync?rev=` 1회, 판이 같으면 내용 없는 `unchanged`(이전: `/api/me` + 전체 `/api/sync` 2회). PUT은 그 종류만 읽음. 측정은 아래 |
+| **M-3** 안내·문서 불일치 | **고침** | 가입 중단 시 이름은 DB에 남지 않음(서명 쿠키 5분). `/privacy/`·`SECURITY_DATA_MODEL.md` §6에 실제 저장 항목(감사 기록·계정별 쓰기 횟수·일별 합계)과 **보관 기간 제안값(감사 기록 1년 등) — '사용자 확인 필요'** 표시, Cron으로 정리 |
+| **L-1** 챌린지 원자성 | **고침** | 확인 성공 묶음(트랜잭션)의 첫 문장으로 챌린지 해시를 `used_challenges` 기본 키에 넣음 → 동시·재전송은 키 충돌로 전체 취소(`RETURNING`은 D1 문서에서 지원 여부를 확인하지 못해 쓰지 않음) |
+| **L-2** `items` 없는 PUT | **고침** | 형식이 틀리면 400 `bad-items`, 프롬프트를 한 번에 10개 넘게 지우면 409 `bulk-delete-blocked` |
+| **L-3** 세션 관리 | **고침** | 만료 세션 Cron 정리, '모든 기기에서 로그아웃'(`POST /api/auth/logout-all` + 화면 버튼), 쿠키 `__Host-sid`(챌린지는 `Path=/api/auth`라 `__Secure-chal`) |
+| **L-4** 본문 전체 읽기 | **고침** | 스트림으로 읽으며 상한을 넘는 즉시 중단(길이 헤더 없는 청크 포함). 로그인 전 16 KB, 동기화 512 KB |
+| **L-5** 사용자 확인 | **고침** | 가입·로그인 모두 `userVerification: 'required'` + 서버 `requireUserVerification: true` |
+
+### 바뀐 파일
+- 서버: `migrations/0002_abuse_limits.sql`(챌린지 표 삭제, `used_challenges`·`app_config`·`usage_daily`, `users`에 `quota_day`·`quota_writes`·`sync_rev`, 정리용 색인), `src/server/config.ts`(설정·상한 기본값)·`limits.ts`(예산)·`maintenance.ts`(정리)·`worker.ts`(진입점: 어댑터 처리기 + `scheduled`), `session.ts`·`passkey.ts`·`data.ts`·`api.ts`·`http.ts`·`route.ts`·`d1.ts`
+- 설정: `wrangler.jsonc`(`main` → `src/server/worker.ts`, `workers_dev: true`, `preview_urls: false`, Cron `17 18 * * *`, `vars.SITE_ORIGIN`), `scripts/build-worker.mjs`(생성 설정 검사)
+- 공용·화면: `src/lib/syncData.ts`(상한·`limitError`·안내 문구), `src/lib/account.ts`·`accountAuth.ts`, `src/components/AccountPanel.tsx`, `src/pages/privacy.astro`
+- 시험: `tests/e2e-worker/abuse.spec.ts`(새, 보고서 재현 12개), `helpers.ts`, 기존 두 스펙 갱신, `tests/unit/syncData.test.ts`·`server-api.test.ts`, `scripts/e2e-worker-server.mjs`·`scripts/lib/e2e-worker.mjs`(시험용 상한·`--test-scheduled`)
+- 문서: `docs/SECURITY_DATA_MODEL.md`, `docs/DEPLOY_CLOUDFLARE.md`(§B, §B-6), `docs/COST_FREE_TIER.md`
+- 스키마 `src/content.config.ts` 변경 없음.
+
+### M-2 측정(로컬 Node, 같은 V8 — 실제 workerd CPU 시간은 아님)
+`node bench-sync.mjs <저장소>`(작업 폴더 밖 임시 스크립트: 서버가 하는 본문 파싱·정리·상한 검사·응답 직렬화·HMAC을 반복 측정, 예열 후 평균)
+| 구간 | 새 상한(본문 185,921바이트) | 옛 상한(6,035,640바이트) |
+|---|---|---|
+| PUT·합치기: `JSON.parse` + `cleanSync` + `limitError` | **0.378 ms** | 6.419 ms |
+| GET 전체 응답 `JSON.stringify` | **0.393 ms** | 7.096 ms |
+| 페이지마다 GET(`unchanged`, 100자) | 0.001 ms | (없었음) |
+| 챌린지 서명 확인(HMAC) / 세션 해시(SHA-256) | 0.085 ms / 0.043 ms | — |
+- 판단: 무료 CPU 10 ms에 대해 최악 경로(합치기: 파싱 + 직렬화 ≈ 0.8 ms + 패스키 서명 확인)는 한 자릿수 % 수준으로 추정. 검토 보고서의 옛 상한 측정(파싱 15.9 ms·합계 42.8 ms)과 방식이 달라 숫자는 다르지만, 옛 상한이 위험하고 새 상한은 여유가 크다는 결론은 같다. **배포 후 Workers Logs의 CPU 시간으로 실제 값을 기록해야 한다(미확인).**
+
+### 실행한 명령과 결과
+(2026-11-26 이 작업 폴더, Node v26.13.1, Windows 11)
+
+| 명령 | 결과 |
+|---|---|
+| `npx vitest run tests/unit/syncData.test.ts tests/unit/server-api.test.ts` | 1차 24/25 — 합계 상한 시험의 내 계산 실수(7 × 8,000 = 56,000은 상한 안) → 시험 수정 후 **25/25** |
+| `npm run e2e:worker` 1차(새로 빌드) | 19/22. 실패 3: ① 6 MB 본문을 서버가 다 받기 전에 413으로 끊어 클라이언트가 응답 대신 연결 끊김을 받음 ② 정리 작업 호출 주소가 wrangler 4에서 `/cdn-cgi/handler/scheduled`(시험이 옛 주소 `/__scheduled` 사용 — 직접 띄워 확인, 정리 로그 출력됨) ③ 청크 전송도 ①과 같은 이유. 서버 동작은 맞음(curl로 413 확인) → 보내는 도중 온 응답을 읽는 원시 HTTP 시험 도우미로 바꿈 |
+| 같은 스펙만 다시(빌드 생략) | 11/12 — 원시 요청을 POST로 고정해 PUT 경로가 404(시험 실수) → 메서드 인자 추가 후 **12/12** |
+| `npm run test:all`(최종 코드) | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 16파일 **180/180**, 렌더 검사 8/8, 운영 빌드 검사 통과, 정적 E2E **140/140**(정적 배포의 '로그인 (준비 중)' 비활성 그대로), Worker E2E **22/22**(보안 검토 재현 12 + 권한 8종 + 흐름 2), Worker 설정 검사 통과 |
+
+### 미확인·리스크
+- 실제 Cloudflare에서 안 돌려 봄(배포는 승인 사항): 버전 URL이 실제로 닫히는지, 운영 workerd의 CPU 시간, 원격 D1에서 `0002` 마이그레이션.
+- IP별 제한·사람 확인이 없어 봇이 가입 인원 상한을 채우면 새 가입이 막힌다(용량·비용은 지켜짐). §B-6 선택 장치 권장.
+- 보관 기간(감사 기록 1년 등)은 제안값 — 사용자 확정 필요.
+- 상한 숫자(가입 하루 30명·전체 1,000명·계정 하루 500행 등)는 운영 전 추정치. `wrangler.jsonc` vars로 바꿀 수 있다.
+
 ## 2026-11-26 (5) — ADR-003 단계 1: (b) 패스키 로그인·동기화·권한 시험 8종 (로컬)
 
 Cloudflare 로그인·리소스 생성·배포 없음. 모든 서버 시험은 로컬 `wrangler dev`(workerd + 로컬 D1).

@@ -26,7 +26,10 @@ if (!process.env.E2E_SKIP_BUILD) {
 rmSync(resolve(E2E_WORKER.state), { recursive: true, force: true });
 run(wranglerArgs('d1', 'migrations', 'apply', 'DB', '--local'), 'D1 마이그레이션');
 
-const dev = spawn(process.execPath, wranglerArgs('dev', '--port', String(port), '--ip', '127.0.0.1', '--show-interactive-dev-session=false'), {
+// 시험용 설정: 사이트 주소는 localhost(패스키 rpID), 상한은 시험이 끝까지 닿을 수 있게 작게. --test-scheduled → /__scheduled로 정리 작업 실행
+const vars = { SITE_ORIGIN: `http://localhost:${port}`, ...E2E_WORKER.vars };
+const varArgs = Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`]);
+const dev = spawn(process.execPath, wranglerArgs('dev', '--port', String(port), '--ip', '127.0.0.1', '--show-interactive-dev-session=false', '--test-scheduled', ...varArgs), {
   env,
   stdio: 'inherit',
 });

@@ -1,9 +1,14 @@
 // Worker E2E 도우미: 가상 인증기를 단 '기기'(브라우저 컨텍스트), 세션 쿠키로 직접 부르는 API, 로컬 D1 SQL.
 import { spawnSync } from 'node:child_process';
+import { request as httpRequest } from 'node:http';
 import { expect, request as pwRequest, type Browser, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
 import { E2E_WORKER } from '../../scripts/lib/e2e-worker.mjs';
 
 export const BASE = `http://localhost:${E2E_WORKER.port}`;
+/** 같은 서버를 사이트 주소가 아닌 호스트로 부를 때(버전 URL·다른 도메인 흉내) */
+export const OTHER_HOST = `http://127.0.0.1:${E2E_WORKER.port}`;
+/** 세션 쿠키 이름(__Host- 접두어: Secure·Path=/·Domain 없음만 허용, 검토 L-3) */
+export const SESSION_COOKIE = '__Host-sid';
 
 export interface Device {
   ctx: BrowserContext;
@@ -50,7 +55,7 @@ export async function signInUi(page: Page): Promise<void> {
 }
 
 export async function sid(ctx: BrowserContext): Promise<string> {
-  const c = (await ctx.cookies(BASE)).find((x) => x.name === 'sid');
+  const c = (await ctx.cookies(BASE)).find((x) => x.name === SESSION_COOKIE);
   expect(c, '세션 쿠키').toBeTruthy();
   expect(c!.httpOnly && c!.secure && c!.sameSite === 'Lax', 'HttpOnly·Secure·SameSite=Lax').toBe(true);
   return c!.value;
@@ -68,7 +73,7 @@ export interface ApiResult<T = Record<string, unknown>> {
 export async function api<T = Record<string, unknown>>(token: string | null, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<ApiResult<T>> {
   const rc = await pwRequest.newContext({ baseURL: BASE });
   try {
-    const h: Record<string, string> = { origin: BASE, 'content-type': 'application/json', ...(token ? { cookie: `sid=${token}` } : {}), ...headers };
+    const h: Record<string, string> = { origin: BASE, 'content-type': 'application/json', ...(token ? { cookie: `${SESSION_COOKIE}=${token}` } : {}), ...headers };
     for (const k of Object.keys(h)) if (h[k] === '') delete h[k];
     const r = await rc.fetch(path, { method, headers: h, data: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body), failOnStatusCode: false });
     const text = await r.text();
@@ -96,3 +101,70 @@ export function d1<T = Record<string, unknown>>(sql: string): T[] {
 }
 
 export const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
+
+/** 표별 행 수(쓰기가 생겼는지 비교용) */
+export function tableCounts(): Record<string, number> {
+  const tables = ['users', 'credentials', 'sessions', 'used_challenges', 'audit_log', 'usage_daily', 'app_config', 'favorites', 'progress', 'prompts'];
+  const row = d1<Record<string, number>>(`SELECT ${tables.map((t) => `(SELECT COUNT(*) FROM ${t}) AS ${t}`).join(', ')}`)[0];
+  return row;
+}
+
+/** 오늘(UTC) 사용량 행을 정한 값으로(상한 시험용). n = null이면 지움 */
+export function setUsage(kind: 'signup' | 'data_writes' | 'auth_writes', n: number | null): void {
+  const day = new Date().toISOString().slice(0, 10);
+  d1(
+    n === null
+      ? `DELETE FROM usage_daily WHERE day = ${q(day)} AND kind = ${q(kind)}`
+      : `INSERT INTO usage_daily (day, kind, n) VALUES (${q(day)}, ${q(kind)}, ${n}) ON CONFLICT(day, kind) DO UPDATE SET n = ${n}`,
+  );
+}
+
+/** 정기 정리(Cron) 실행 — wrangler dev --test-scheduled (wrangler 4의 경로는 /cdn-cgi/handler/scheduled) */
+export async function runScheduled(): Promise<number> {
+  const r = await fetch(`http://127.0.0.1:${E2E_WORKER.port}/cdn-cgi/handler/scheduled?cron=${encodeURIComponent('17 18 * * *')}`);
+  return r.status;
+}
+
+/**
+ * 본문을 보내는 도중에 서버가 먼저 거절해도 그 응답을 읽는 원시 POST(본문 상한 시험용).
+ * 서버는 상한을 넘으면 다 받기 전에 413을 보내고 연결을 끊는다 — 일반 클라이언트는 이때 '연결 끊김' 오류만 보여 준다.
+ */
+export function rawPost(path: string, headers: Record<string, string>, chunks: Buffer[], method = 'POST'): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    let answered = false;
+    const req = httpRequest(
+      { host: '127.0.0.1', port: E2E_WORKER.port, path, method, headers: { host: `localhost:${E2E_WORKER.port}`, origin: BASE, 'content-type': 'application/json', ...headers } },
+      (res) => {
+        answered = true;
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', (d) => (body += d));
+        res.on('end', () => {
+          resolve({ status: res.statusCode ?? 0, body });
+          req.destroy();
+        });
+      },
+    );
+    req.on('error', (e) => {
+      if (!answered) reject(e);
+    });
+    // 끝을 알리지 않고(end 없이) 조각만 보낸다 → 서버가 상한에서 멈추지 않으면 응답이 오지 않아 시험이 시간 초과로 실패
+    for (const c of chunks) req.write(c);
+  });
+}
+
+/** 페이지 안에서 브라우저 WebAuthn API로 직접 가입(시험 5·남용 시험용). 상태 코드와 응답 */
+export async function registerInPage(page: Page, displayName: string, extra: Record<string, unknown> = {}): Promise<{ status: number; body: Record<string, unknown> }> {
+  return page.evaluate(
+    async ([name, more]) => {
+      const post = (p: string, body: unknown) => fetch(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const o = await post('/api/auth/register/options', { displayName: name, ...more });
+      if (o.status !== 200) return { status: o.status, body: await o.json() };
+      const PKC = PublicKeyCredential as unknown as { parseCreationOptionsFromJSON(o: unknown): PublicKeyCredentialCreationOptions };
+      const cred = (await navigator.credentials.create({ publicKey: PKC.parseCreationOptionsFromJSON(await o.json()) })) as PublicKeyCredential & { toJSON(): Record<string, unknown> };
+      const v = await post('/api/auth/register/verify', { ...cred.toJSON(), ...more });
+      return { status: v.status, body: await v.json() };
+    },
+    [displayName, extra] as const,
+  );
+}

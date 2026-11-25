@@ -1,11 +1,21 @@
 // Worker 빌드 설정(ADR-003). 지금은 로컬 전용: npm run build:worker 후 wrangler dev --local.
-// 배포(wrangler deploy)·D1 생성은 사용자 승인 사항 — 그때 database_id를 실제 값으로 바꾼다(docs/DEPLOY_CLOUDFLARE.md).
+// 배포(wrangler deploy)·D1 생성은 사용자 승인 사항 — 그때 database_id를 실제 값으로 바꾼다(docs/DEPLOY_CLOUDFLARE.md 경로 B).
 // name은 기존 Worker 주소(claude-codex-guide-ko.<계정>.workers.dev)를 이어 쓰기 위해 같은 이름.
 {
   "name": "claude-codex-guide-ko",
-  "main": "@astrojs/cloudflare/entrypoints/server",
+  // 어댑터 처리기 + 정기 정리(Cron)를 내보내는 진입점
+  "main": "./src/server/worker.ts",
   "compatibility_date": "2026-11-20",
   "assets": { "directory": "./dist-worker/client", "binding": "ASSETS" },
+  // workers.dev 주소는 쓰되, 버전·미리보기 주소는 끈다(보안 검토 M-1: 옛 버전 코드가 운영 D1을 쓰지 않게)
+  "workers_dev": true,
+  "preview_urls": false,
+  // 하루 1번 정리(UTC 18:17 = 한국 03:17). 무료 플랜 Cron 5개 중 1개
+  "triggers": { "crons": ["17 18 * * *"] },
+  // 사이트 주소: 패스키 rpID·origin과 같은 출처 검사의 기준(요청 주소에서 정하지 않음). 배포 빌드가 SITE_URL과 같은지 검사한다.
+  // 남용 방지 상한은 src/server/config.ts 기본값(MAX_USERS 1000 · MAX_SIGNUPS_PER_DAY 30 · USER_WRITES_PER_DAY 500 ·
+  // DATA_WRITES_PER_DAY 40000 · AUTH_WRITES_PER_DAY 20000 · AUDIT_RETENTION_DAYS 365). 바꾸려면 여기 vars에 추가.
+  "vars": { "SITE_ORIGIN": "https://claude-codex-guide-ko.owoouant60.workers.dev" },
   "d1_databases": [
     {
       "binding": "DB",

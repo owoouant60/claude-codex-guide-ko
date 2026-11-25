@@ -15,17 +15,28 @@ const why = (e: unknown) => {
   return '패스키를 처리하지 못했습니다. 이 브라우저가 패스키를 지원하는지 확인하세요.';
 };
 
+/** 가입·로그인 상한에 걸렸을 때의 안내(보안 검토 H-1: 봇 가입·쓰기 한도 소진 방지) */
+const limitWhy = (code: string | undefined): string | null => {
+  if (code === 'signup-limit') return '오늘 새 가입이 상한에 도달했습니다(한국 시간 오전 9시에 초기화). 내일 다시 시도하세요. 로그인 없이도 이 브라우저에 기록이 저장됩니다.';
+  if (code === 'signup-closed') return '가입 인원이 다 찼습니다. 로그인 없이도 이 브라우저에 기록이 저장됩니다.';
+  if (code === 'user-write-budget') return '오늘 이 계정의 로그인·저장 횟수가 상한에 도달했습니다(한국 시간 오전 9시에 초기화).';
+  if (code === 'daily-write-budget') return '오늘 사이트 전체의 로그인 처리 한도에 도달했습니다(한국 시간 오전 9시에 초기화).';
+  if (code === 'challenge-used' || code === 'challenge-expired') return '패스키 요청이 만료되었거나 이미 처리되었습니다. 다시 시도하세요.';
+  return null;
+};
+
 export async function signUp(displayName: string): Promise<AuthResult> {
-  const o = await api<Record<string, unknown>>('POST', '/api/auth/register/options', { displayName });
-  if (o.status !== 200 || !o.data) return { ok: false, error: o.status === 400 ? '이름을 입력하세요.' : '서버에 연결하지 못했습니다.' };
+  const o = await api<Record<string, unknown> & { error?: string }>('POST', '/api/auth/register/options', { displayName });
+  if (o.status !== 200 || !o.data)
+    return { ok: false, error: limitWhy(o.data?.error) ?? (o.status === 400 ? '이름을 입력하세요.' : '서버에 연결하지 못했습니다.') };
   let att;
   try {
     att = await startRegistration({ optionsJSON: o.data as never });
   } catch (e) {
     return { ok: false, error: why(e) };
   }
-  const v = await api('POST', '/api/auth/register/verify', att);
-  if (v.status !== 200) return { ok: false, error: '패스키를 확인하지 못했습니다. 다시 시도하세요.' };
+  const v = await api<{ error?: string }>('POST', '/api/auth/register/verify', att);
+  if (v.status !== 200) return { ok: false, error: limitWhy(v.data?.error) ?? '패스키를 확인하지 못했습니다. 다시 시도하세요.' };
   return { ok: true, user: await syncNow() };
 }
 
@@ -45,13 +56,14 @@ export async function signIn(): Promise<AuthResult> {
       error:
         v.data?.error === 'unknown-credential'
           ? '이 사이트에 등록된 패스키가 아닙니다(계정을 삭제했거나 가입 전). 먼저 가입하세요.'
-          : '패스키를 확인하지 못했습니다. 다시 시도하세요. 계속되면 다른 기기의 패스키로 로그인하세요.',
+          : (limitWhy(v.data?.error) ?? '패스키를 확인하지 못했습니다. 다시 시도하세요. 계속되면 다른 기기의 패스키로 로그인하세요.'),
     };
   return { ok: true, user: await syncNow() };
 }
 
-export async function signOut(wipeLocal: boolean): Promise<void> {
-  await logoutHere(wipeLocal);
+/** everywhere: 이 계정의 모든 기기 세션을 끝낸다(기기를 잃어버렸을 때) */
+export async function signOut(wipeLocal: boolean, everywhere = false): Promise<void> {
+  await logoutHere(wipeLocal, everywhere);
 }
 
 /** 서버의 계정·패스키·동기화 기록을 지운다. 이 브라우저의 기록은 남긴다(로컬 모드로 계속 쓰기) */
