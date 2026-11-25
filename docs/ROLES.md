@@ -1,0 +1,61 @@
+# 작업 분담표 (역할 배정)
+
+> 기준일 2026-11-25 · 기준 커밋 `045b665` (`feature/step02-prototype`)
+> 규칙의 원천은 `docs/AGENT_CORE.md`다. 이 문서는 **누가 무엇을 어디서 하는지**만 정한다.
+> Claude Code든 Codex든, 이 표와 `docs/status/<역할>.md`를 읽으면 같은 역할을 이어받을 수 있다.
+
+## 1. 현재 상황
+
+| 구분 | 상태 | 근거 |
+|---|---|---|
+| STEP 01 조사·계획 | 완료, 사용자 승인 (2026-11-23) | `docs/PLAN_STEP01.md`, `docs/STATUS.md` |
+| STEP 02 시제품 | 전 화면 구현, 자동 검사 통과, **커밋 완료** (`045b665`) | `docs/STATUS.md` 2026-11-25 |
+| STEP 03 회원·관리자 | **차단** — Supabase 프로젝트·GitHub 원격 저장소 연결 승인 필요 | `docs/STATUS.md` 차단 목록 |
+| STEP 04 콘텐츠 파이프라인 | 일부(스키마·빌드 후 검사)만 있음. 링크·중복·현황 집계 없음 | `prompts/04_CONTENT_PIPELINE.md` |
+| 콘텐츠 128개 | 0개 작성. 전부 `planned` | `docs/CONTENT_BACKLOG.md` |
+| 원격 저장소·배포 | 없음 (로컬 Git만) | `git remote -v` 빈 값 |
+
+같은 폴더의 다른 결과물: `../ai-campus-guide.html`(대학생 AI 활용 자료 통합본, 2026-11-22 완료), `../ai-workbook.html`, `../me-campus-guide.html`, `../me-quest.html`. 이 사이트 작업과는 별개이며 진행 중인 작업 없음. `../코덱스 제작 지침서/`는 빈 폴더.
+
+## 2. 역할
+
+| 역할 | 브랜치 | 맡은 일 | 고치는 곳 | 고치지 않는 곳 |
+|---|---|---|---|---|
+| **총괄** | `feature/step02-prototype` (통합) | 상황 정리, 역할 배정, 사용자 승인 전달, 브랜치 통합(사용자 확인 후), `docs/STATUS.md` 통합 기록 | `docs/STATUS.md`, `docs/ROLES.md` | 각 역할 브랜치의 작업물 |
+| **개발** | `feature/step04-pipeline` | STEP 04 콘텐츠 파이프라인(외부 계정 없이 가능한 부분), 검토 담당이 찾은 코드 결함 수정 | `scripts/`, `src/lib/`, `src/pages/`, `src/components/`, `src/content.config.ts`, `tests/` | `src/content/guides/` (콘텐츠 담당 영역) |
+| **콘텐츠** | `content/round-01` | 1라운드 대표 가이드 8개(분야별 1개) 작성·출처 확인·실습 기록 | `src/content/guides/`, 가이드 실습 자료 | 코드·스키마·설정 파일 |
+| **검토** | `review/step02` | `prompts/CROSS_REVIEW.md`에 따른 STEP 02 독립 검토, 테스트 재실행 | `docs/reviews/` | 코드·콘텐츠 (발견만 하고 고치지 않음) |
+
+### 1라운드 대표 가이드 (`docs/PLAN_STEP01.md` §6)
+SW-001 포트폴리오 웹사이트 · AU-001 파일 일괄 이름 변경과 드라이런 · DA-001 CSV 데이터 품질 점검 · AI-002 프롬프트 템플릿 라이브러리 · EN-001 단위 변환·공학 계산 도구 · IN-002 Git 기본과 충돌 해결 · AD-003 CLAUDE.md 프로젝트 지침 설계 · CR-003 마크다운에서 PDF 보고서 제작
+
+## 3. 협업 규칙
+
+1. 각 역할은 **자기 브랜치에서만** 커밋한다. 원격 푸시·`main` 병합·배포·외부 계정 연결은 하지 않는다(사용자 승인 사항).
+2. 진행 기록은 `docs/status/<역할>.md`(`dev.md`, `content.md`, `review.md`)에 적는다. `docs/STATUS.md`는 총괄이 통합할 때만 고친다(병합 충돌 방지).
+3. 콘텐츠 스키마(`src/content.config.ts`)는 개발 담당만 바꾼다. **필드 추가만** 하고 삭제·이름 변경은 하지 않는다. 바꾸면 `docs/status/dev.md`에 적는다.
+4. 콘텐츠 담당이 코드 수정이 필요하면 고치지 말고 `docs/status/content.md`의 '개발 요청'에 적는다. 검토 담당도 마찬가지로 `docs/reviews/`에만 적는다.
+5. 가이드는 `draft` 또는 `in_review`까지만. `approved`·`published`는 관리자(사용자) 승인 후에만.
+6. 실습을 실제로 돌리지 못한 절차(예: Codex CLI 없음)는 `not-run`·`blocked`로 적고 꾸며내지 않는다.
+7. 끝낼 때 보고 형식은 `docs/AGENT_CORE.md` '응답 형식'(구현·변경 파일·실행한 테스트·미확인·다음 작업·승인 필요)을 따른다.
+
+## 4. 통합 순서
+
+1. 검토 담당 결과(`docs/reviews/`)에서 치명·높음 항목 → 총괄이 개발 담당에게 전달 → 개발 담당 수정.
+2. 개발·콘텐츠 브랜치가 끝나면 총괄이 사용자에게 확인을 받고 `feature/step02-prototype`(통합 브랜치)에 합친다.
+3. 합친 뒤 `npm run test:all`을 총괄이 다시 돌리고 `docs/STATUS.md`에 기록한다.
+4. 실제 콘텐츠 8개로 검색 품질을 다시 잰다(개발 담당 평가 스크립트 사용).
+
+## 5. 사용자 승인이 필요한 일 (대기 중)
+
+| 항목 | 막는 단계 |
+|---|---|
+| GitHub 원격 저장소(비공개) 생성·푸시 | PR 검토 흐름, STEP 03 릴리스 PR |
+| Supabase 프로젝트 연결(계정·키는 사용자가 직접 설정) | STEP 03 회원·관리자 |
+| Cloudflare 계정 연결·배포 | 공개 |
+| `main` 병합 | 정식 기준선 |
+| 가이드 `approved` 승인 | 공개 |
+
+## 6. 다른 AI에게 역할을 줄 때 쓰는 시작 문구
+
+> 너는 이 저장소의 **[역할] 담당**이다. `docs/AGENT_CORE.md` → `docs/ROLES.md` → `docs/status/[역할].md` 순서로 읽고, ROLES.md §2의 네 역할 중 네 몫만 네 브랜치에서 진행하라. 다른 역할의 파일은 고치지 말고, 결과와 실행한 명령은 `docs/status/[역할].md`에 적어라.

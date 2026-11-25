@@ -36,3 +36,6 @@ Desktop.ini
 !.vscode/extensions.json
 .idea/
 *.log
+
+# 에이전트 작업 트리(역할별 세션)
+.claude/worktrees/

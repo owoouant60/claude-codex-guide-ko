@@ -9,7 +9,7 @@ import globals from 'globals';
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'dist-e2e/**', '.astro/**', 'node_modules/**', 'poc/**', 'test-results/**', 'playwright-report/**'],
+    ignores: ['dist/**', 'dist-e2e/**', '.astro/**', 'node_modules/**', 'poc/**', 'test-results/**', 'playwright-report/**', '.claude/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
