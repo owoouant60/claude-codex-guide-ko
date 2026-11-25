@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "title": "E2E 픽스처(tests/fixtures/guides) 대상 질문 세트 — 평가 스크립트 동작 확인용",
+  "cases": [
+    { "q": "드라이런", "expect": ["AU-001"], "type": "particle" },
+    { "q": "깃 충돌", "expect": ["IN-002"], "type": "alias" },
+    { "q": "Arduino", "expect": ["EN-011"], "type": "english" },
+    { "q": "포트폴리오", "expect": ["SW-001"], "type": "plain" },
+    { "q": "CSV 데이터 품질", "expect": ["DA-001"], "type": "plain" },
+    { "q": "프롬프트 템플릿", "expect": ["AI-002"], "type": "plain", "note": "AI-002는 초안이라 색인되지 않음 → 건너뜀이어야 함" },
+    { "q": "CLAUDE.md", "expect": ["AD-003"], "type": "english", "note": "픽스처에 없음 → 건너뜀" },
+    { "q": "존재하지않는검색어시험", "expect": [], "type": "negative" }
+  ]
+}

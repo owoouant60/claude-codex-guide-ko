@@ -2,8 +2,8 @@
 // 검사 대상: dist 페이지, 사이트맵, Pagefind 인덱스 조각, 텍스트 산출물의 비밀 키 패턴.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { gunzipSync } from 'node:zlib';
 import { parse as parseYaml } from 'yaml';
+import { readFragments } from './lib/pagefind-fragments.mjs';
 
 const root = process.cwd();
 const dist = join(root, process.env.OUT_DIR ?? 'dist');
@@ -35,7 +35,14 @@ const docs = walk(guidesDir)
       return null;
     }
     const fm = parseYaml(m[1]);
-    return { file: relative(root, f), id: fm.id, slug: fm.slug, status: fm.editorial_status, summary: String(fm.summary ?? '') };
+    return {
+      file: relative(root, f),
+      id: fm.id,
+      slug: fm.slug,
+      status: fm.editorial_status,
+      title: String(fm.project_title ?? ''),
+      summary: String(fm.summary ?? ''),
+    };
   })
   .filter(Boolean);
 
@@ -50,24 +57,10 @@ const sitemapText = walk(dist)
 if (!sitemapText) fail('사이트맵 파일이 없습니다.');
 
 // 3) Pagefind 인덱스 조각의 URL 목록
-const fragFiles = walk(join(dist, 'pagefind', 'fragment'));
-const indexedUrls = new Set();
-for (const f of fragFiles) {
-  let text;
-  try {
-    text = gunzipSync(readFileSync(f)).toString('utf8');
-  } catch {
-    text = readFileSync(f).toString('utf8');
-  }
-  const jsonStart = text.indexOf('{');
-  try {
-    const frag = JSON.parse(text.slice(jsonStart));
-    if (frag.url) indexedUrls.add(frag.url);
-  } catch {
-    fail(`Pagefind 조각을 해석하지 못함: ${relative(root, f)}`);
-  }
-}
-const pagefindBuilt = fragFiles.length > 0;
+const { fragments, errors: fragErrors } = readFragments(dist);
+for (const f of fragErrors) fail(`Pagefind 조각을 해석하지 못함: ${relative(root, f)}`);
+const indexedUrls = new Set(fragments.map((f) => f.url).filter(Boolean));
+const pagefindBuilt = fragments.length > 0;
 if (!pagefindBuilt && published.length > 0) fail('Pagefind 인덱스가 없습니다. node scripts/build-search-index.mjs 를 실행하세요.');
 
 // 4) 공개 경계 검사
@@ -83,9 +76,15 @@ for (const d of published) {
   if (!sitemapText.includes(url)) fail(`공개 문서가 사이트맵에 없음: ${d.id}`);
   if (pagefindBuilt && ![...indexedUrls].some((u) => u.includes(url))) fail(`공개 문서가 검색 인덱스에 없음: ${d.id}`);
 }
-// 비공개 문서의 요약 문장이 어떤 산출물(목록 JSON·관리자 화면 등)에도 섞여 들어가지 않았는지
-// (제목은 계획 목록과 같을 수 있어 검사하지 않는다)
+// 비공개 문서의 요약 문장이 어떤 산출물(목록 JSON·관리자 화면 등)에도 섞여 들어가지 않았는지.
+// 제목은 계획 목록(CONTENT_BACKLOG.md)의 제목과 같으면 '준비 중' 표시로 공개되므로, 계획 제목과 다른 제목만 검사한다.
 {
+  const backlogTitles = new Set(
+    readFileSync(join(root, 'docs', 'CONTENT_BACKLOG.md'), 'utf8')
+      .split(/\r?\n/)
+      .filter((l) => /^\|\s*[A-Z]{2}-\d{3}\s*\|/.test(l))
+      .map((l) => l.split('|')[4]?.trim()),
+  );
   const builtText = walk(dist)
     .filter((f) => /\.(html|js|mjs|json)$/.test(f) && !/[\\/]pagefind[\\/]/.test(f))
     .map((f) => [f, readFileSync(f, 'utf8')]);
@@ -93,6 +92,11 @@ for (const d of published) {
     if (d.summary.length < 10) continue;
     const hit = builtText.find(([, t]) => t.includes(d.summary));
     if (hit) fail(`비공개(${d.status}) 문서 요약이 산출물에 있음: ${d.id} → ${relative(root, hit[0])}`);
+  }
+  for (const d of hidden) {
+    if (d.title.length < 4 || backlogTitles.has(d.title)) continue;
+    const hit = builtText.find(([, t]) => t.includes(d.title));
+    if (hit) fail(`비공개(${d.status}) 문서 제목(계획 제목과 다름)이 산출물에 있음: ${d.id} → ${relative(root, hit[0])}`);
   }
 }
 // 개인 영역·관리자 데모는 사이트맵에 넣지 않는다

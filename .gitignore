@@ -39,3 +39,6 @@ Desktop.ini
 
 # 에이전트 작업 트리(역할별 세션)
 .claude/worktrees/
+
+# 파이프라인 보고서(링크 점검·검색 평가·현황). 증거로 남길 것만 docs/evidence/로 복사해 커밋
+/reports/

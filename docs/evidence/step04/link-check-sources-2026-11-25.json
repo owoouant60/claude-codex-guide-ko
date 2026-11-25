@@ -1,0 +1,889 @@
+{
+  "generated_at": "2026-11-25T07:31:52.475Z",
+  "user_agent": "guide-link-check/0.1 (+source verification; no tracking)",
+  "totals": {
+    "all": 33,
+    "ok": 30,
+    "redirect": 3,
+    "broken": 0,
+    "error": 0
+  },
+  "results": [
+    {
+      "url": "https://developers.openai.com/codex",
+      "outcome": "redirect",
+      "status": 200,
+      "finalUrl": "https://learn.chatgpt.com/docs",
+      "redirected": true,
+      "hostChanged": true,
+      "hops": [
+        {
+          "url": "https://developers.openai.com/codex",
+          "method": "HEAD",
+          "status": 308,
+          "location": "https://learn.chatgpt.com/docs"
+        },
+        {
+          "url": "https://learn.chatgpt.com/docs",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:48.740Z",
+      "elapsedMs": 497,
+      "refs": [
+        {
+          "file": "(명령줄)",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://github.com/facebook/docusaurus/releases",
+      "outcome": "redirect",
+      "status": 200,
+      "finalUrl": "https://github.com/meta/docusaurus/releases",
+      "redirected": true,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://github.com/facebook/docusaurus/releases",
+          "method": "HEAD",
+          "status": 301,
+          "location": "https://github.com/meta/docusaurus/releases"
+        },
+        {
+          "url": "https://github.com/meta/docusaurus/releases",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:49.635Z",
+      "elapsedMs": 1967,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://nodejs.org/blog/release/v26.0.0",
+      "outcome": "redirect",
+      "status": 200,
+      "finalUrl": "https://nodejs.org/en/blog/release/v26.0.0",
+      "redirected": true,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://nodejs.org/blog/release/v26.0.0",
+          "method": "HEAD",
+          "status": 307,
+          "location": "/en/blog/release/v26.0.0"
+        },
+        {
+          "url": "https://nodejs.org/en/blog/release/v26.0.0",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:49.948Z",
+      "elapsedMs": 487,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://astro.build/blog/",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://astro.build/blog/",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://astro.build/blog/",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:48.913Z",
+      "elapsedMs": 208,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://code.claude.com/docs/en/changelog",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://code.claude.com/docs/en/changelog",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://code.claude.com/docs/en/changelog",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:51.264Z",
+      "elapsedMs": 47,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://code.claude.com/docs/en/memory",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://code.claude.com/docs/en/memory",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://code.claude.com/docs/en/memory",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:51.217Z",
+      "elapsedMs": 47,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://code.claude.com/docs/en/overview",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://code.claude.com/docs/en/overview",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://code.claude.com/docs/en/overview",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:51.074Z",
+      "elapsedMs": 143,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://code.claude.com/docs/llms.txt",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://code.claude.com/docs/llms.txt",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://code.claude.com/docs/llms.txt",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:51.280Z",
+      "elapsedMs": 46,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/pages/platform/limits/",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://developers.cloudflare.com/pages/platform/limits/",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://developers.cloudflare.com/pages/platform/limits/",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:50.096Z",
+      "elapsedMs": 133,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/platform/limits/",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://developers.cloudflare.com/workers/platform/limits/",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://developers.cloudflare.com/workers/platform/limits/",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:50.229Z",
+      "elapsedMs": 37,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:50.266Z",
+      "elapsedMs": 40,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://developers.openai.com/cookbook/examples/codex/iterating-development-workflows-with-codex",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://developers.openai.com/cookbook/examples/codex/iterating-development-workflows-with-codex",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://developers.openai.com/cookbook/examples/codex/iterating-development-workflows-with-codex",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:51.452Z",
+      "elapsedMs": 45,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.astro.build/en/guides/content-collections/",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://docs.astro.build/en/guides/content-collections/",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://docs.astro.build/en/guides/content-collections/",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:48.918Z",
+      "elapsedMs": 229,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.astro.build/en/guides/integrations-guide/react/",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://docs.astro.build/en/guides/integrations-guide/react/",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://docs.astro.build/en/guides/integrations-guide/react/",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:49.122Z",
+      "elapsedMs": 35,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.astro.build/en/install-and-setup/",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://docs.astro.build/en/install-and-setup/",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://docs.astro.build/en/install-and-setup/",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:48.916Z",
+      "elapsedMs": 208,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.github.com/en/actions/concepts/billing-and-usage",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://docs.github.com/en/actions/concepts/billing-and-usage",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://docs.github.com/en/actions/concepts/billing-and-usage",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:50.526Z",
+      "elapsedMs": 430,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:50.956Z",
+      "elapsedMs": 323,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.github.com/en/billing/concepts/product-billing/github-actions",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://docs.github.com/en/billing/concepts/product-billing/github-actions",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://docs.github.com/en/billing/concepts/product-billing/github-actions",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:50.540Z",
+      "elapsedMs": 534,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://docusaurus.io/docs/search",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://docusaurus.io/docs/search",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://docusaurus.io/docs/search",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:49.858Z",
+      "elapsedMs": 820,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://github.blog/changelog/2026-01-01-reduced-pricing-for-github-hosted-runners-usage/",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://github.blog/changelog/2026-01-01-reduced-pricing-for-github-hosted-runners-usage/",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://github.blog/changelog/2026-01-01-reduced-pricing-for-github-hosted-runners-usage/",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:50.678Z",
+      "elapsedMs": 774,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://github.com/openai/codex/releases",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://github.com/openai/codex/releases",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://github.com/openai/codex/releases",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:51.435Z",
+      "elapsedMs": 1040,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://learn.chatgpt.com/docs",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://learn.chatgpt.com/docs",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://learn.chatgpt.com/docs",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:51.326Z",
+      "elapsedMs": 48,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:51.374Z",
+      "elapsedMs": 35,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://learn.chatgpt.com/docs/changelog",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://learn.chatgpt.com/docs/changelog",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://learn.chatgpt.com/docs/changelog",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:51.409Z",
+      "elapsedMs": 26,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://nextjs.org/blog",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://nextjs.org/blog",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://nextjs.org/blog",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:49.237Z",
+      "elapsedMs": 309,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://nextjs.org/docs/app/guides/static-exports",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://nextjs.org/docs/app/guides/static-exports",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://nextjs.org/docs/app/guides/static-exports",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:49.546Z",
+      "elapsedMs": 89,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://pagefind.app/docs/filtering/",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://pagefind.app/docs/filtering/",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://pagefind.app/docs/filtering/",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:49.158Z",
+      "elapsedMs": 938,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://pagefind.app/docs/multilingual/",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://pagefind.app/docs/multilingual/",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://pagefind.app/docs/multilingual/",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:49.148Z",
+      "elapsedMs": 799,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://starlight.astro.build/guides/site-search/",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://starlight.astro.build/guides/site-search/",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://starlight.astro.build/guides/site-search/",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:49.124Z",
+      "elapsedMs": 734,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://supabase.com/docs/guides/database/postgres/row-level-security",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://supabase.com/docs/guides/database/postgres/row-level-security",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://supabase.com/docs/guides/database/postgres/row-level-security",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:50.445Z",
+      "elapsedMs": 95,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://supabase.com/docs/guides/platform/free-project-pausing",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://supabase.com/docs/guides/platform/free-project-pausing",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://supabase.com/docs/guides/platform/free-project-pausing",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:50.435Z",
+      "elapsedMs": 91,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://supabase.com/pricing",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://supabase.com/pricing",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://supabase.com/pricing",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:50.306Z",
+      "elapsedMs": 139,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    },
+    {
+      "url": "https://support.claude.com/en/articles/14553240-give-claude-context-claude-md-and-better-prompts",
+      "outcome": "ok",
+      "status": 200,
+      "finalUrl": "https://support.claude.com/en/articles/14553240-give-claude-context-claude-md-and-better-prompts",
+      "redirected": false,
+      "hostChanged": false,
+      "hops": [
+        {
+          "url": "https://support.claude.com/en/articles/14553240-give-claude-context-claude-md-and-better-prompts",
+          "method": "HEAD",
+          "status": 200,
+          "location": null
+        }
+      ],
+      "error": null,
+      "checkedAt": "2026-11-25T07:31:51.311Z",
+      "elapsedMs": 634,
+      "refs": [
+        {
+          "file": "docs/SOURCES.md",
+          "id": "",
+          "field": "extra"
+        }
+      ]
+    }
+  ]
+}
