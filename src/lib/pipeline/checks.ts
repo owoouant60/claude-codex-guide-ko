@@ -4,6 +4,7 @@
 import { isReviewOrLater, type GuideDoc } from './guideDoc.ts';
 import type { Issue, IssueLevel } from './issues.ts';
 import { findSimilarPairs, SIMILARITY_DEFAULTS } from './similarity.ts';
+import { projectDate } from '../projectDate.ts';
 
 export interface BacklogRef {
   id: string;
@@ -12,8 +13,10 @@ export interface BacklogRef {
 }
 
 export interface CheckOptions {
-  /** 기준일 YYYY-MM-DD (미래 날짜 판정). 기본값: 오늘(UTC) */
+  /** 기준일 YYYY-MM-DD (미래 날짜 판정). 기본값: now의 프로젝트 시간대(Asia/Seoul) 날짜 */
   today?: string;
+  /** 기준 시각(시험용). 기본값: 지금 */
+  now?: Date;
   /** 출처 확인일이 이 일수보다 오래되면 경고 */
   staleDays?: number;
   similarity?: Partial<typeof SIMILARITY_DEFAULTS>;
@@ -30,7 +33,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const daysBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
 
 export function checkContent(docs: GuideDoc[], backlog: BacklogRef[], opts: CheckOptions = {}): Issue[] {
-  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  // UTC가 아니라 프로젝트 시간대 기준(한국 00~09시에 오늘 날짜가 '미래'로 막히던 문제, 콘텐츠 요청 7)
+  const today = opts.today ?? projectDate(opts.now ?? new Date());
   const staleDays = opts.staleDays ?? 90;
   const issues: Issue[] = [];
   const add = (level: IssueLevel, rule: string, d: GuideDoc | null, message: string, hint?: string) =>

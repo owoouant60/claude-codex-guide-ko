@@ -1,5 +1,6 @@
 // 가이드 목록 필터(순수 함수). 화면(GuideExplorer)과 단위 테스트가 함께 쓴다.
 // 필터 항목은 PRD '동적 필터': 도구, 카테고리, 난이도, OS, 지원 상태, 비용, 실습 여부, 최종 확인 시점.
+import { projectDate } from './projectDate';
 
 export interface GuideSummary {
   id: string;
@@ -51,7 +52,8 @@ const DAY = 24 * 60 * 60 * 1000;
 
 export function daysBetween(fromIso: string, today: Date): number {
   const from = Date.parse(fromIso + 'T00:00:00Z');
-  const t = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  // '오늘'은 프로젝트 시간대(Asia/Seoul) 날짜로 센다 — UTC로 세면 한국 00~09시에 하루가 어긋난다
+  const t = Date.parse(projectDate(today) + 'T00:00:00Z');
   return Math.floor((t - from) / DAY);
 }
 

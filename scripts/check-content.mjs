@@ -8,11 +8,18 @@ import { checkContent } from '../src/lib/pipeline/checks.ts';
 import { checkEvidence } from '../src/lib/pipeline/evidence.ts';
 import { countLevel, formatIssue } from '../src/lib/pipeline/issues.ts';
 import { gitIgnored, loadBacklog, loadGuides, parseArgs } from '../src/lib/pipeline/load.ts';
+import { projectDate, projectTimeZone } from '../src/lib/projectDate.ts';
 
 const args = parseArgs(process.argv.slice(2));
 const root = process.cwd();
 const guidesDir = typeof args.guides === 'string' ? args.guides : (process.env.GUIDES_DIR || 'src/content/guides');
-const today = typeof args.today === 'string' ? args.today : undefined;
+// 기준일: --today(YYYY-MM-DD)가 있으면 그것, 없으면 --now(시험용 ISO 시각) 또는 지금의 프로젝트 시간대(Asia/Seoul, PROJECT_TIME_ZONE) 날짜
+const now = typeof args.now === 'string' ? new Date(args.now) : new Date();
+if (Number.isNaN(now.getTime())) {
+  console.error(`--now 값이 올바른 시각이 아닙니다: ${args.now}`);
+  process.exit(2);
+}
+const today = typeof args.today === 'string' ? args.today : projectDate(now);
 
 const docs = loadGuides(root, guidesDir);
 const backlog = loadBacklog(root);
@@ -28,9 +35,9 @@ const warnings = countLevel(issues, 'warning');
 const failed = errors > 0 || (args.strict === true && warnings > 0);
 
 if (args.json === true) {
-  console.log(JSON.stringify({ guidesDir, docs: docs.length, errors, warnings, failed, issues }, null, 2));
+  console.log(JSON.stringify({ guidesDir, docs: docs.length, today, timeZone: projectTimeZone(), errors, warnings, failed, issues }, null, 2));
 } else {
-  console.log(`콘텐츠 검사: ${guidesDir} — 문서 ${docs.length}개${existsSync(guidesDir) ? '' : ' (폴더 없음)'}`);
+  console.log(`콘텐츠 검사: ${guidesDir} — 문서 ${docs.length}개${existsSync(guidesDir) ? '' : ' (폴더 없음)'}, 기준일 ${today} (${projectTimeZone()})`);
   const sorted = [...issues].sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1));
   for (const i of sorted) console[i.level === 'error' ? 'error' : 'warn'](formatIssue(i));
   if (!gitChecked) console.warn('알림: Git 저장소가 아니라 참조 파일의 .gitignore 여부는 검사하지 못했습니다.');

@@ -3,6 +3,32 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-26 (2) — 날짜 기준을 한국 시간(Asia/Seoul)으로 (콘텐츠 개발 요청 7, 급한 수정)
+
+- **문제:** `check-content`의 '오늘'이 UTC라 한국 00~09시에는 오늘(KST) 날짜를 적은 글이 `date-in-future`로 빌드 차단됨. `content/round-01`(`21dee3c`)이 KST 01시에 8건으로 막힘.
+- **수정:** `src/lib/projectDate.ts` — 프로젝트 시간대 날짜·시각(기본 `Asia/Seoul`, Node에서는 `PROJECT_TIME_ZONE` 환경 변수로 변경 가능, 잘못된 이름은 오류). '오늘+1일 허용' 같은 완화는 쓰지 않음.
+- **같은 방식으로 날짜를 다루던 곳 점검·수정:**
+
+| 위치 | 전 | 후 |
+|---|---|---|
+| `check-content`(문서 날짜 미래 판정) `checks.ts`·`evidence.ts`(캡처일) | UTC 오늘 | 한국 오늘. CLI에 `--now <ISO>`(시험용), 출력에 `기준일 YYYY-MM-DD (Asia/Seoul)` |
+| frontmatter 날짜 정규화(`guideDoc.ts`)·화면 날짜(`content.ts` `isoDate`) | 시각이 있는 값은 UTC 날짜 | 한국 날짜(날짜만 적은 값은 그대로) |
+| 가이드 목록 '최근 N일 안에 확인' 필터(`guideFilter.ts`) | UTC 오늘 기준 일수 | 한국 오늘 기준 |
+| 내 공간: 내보내기 파일 이름·프롬프트 저장일 | UTC 날짜 | 한국 날짜 |
+| 관리자 데모 감사 로그 시각 | UTC 시각을 표시(시간대 표시 없음) | 한국 시각 + `KST` |
+| `capture-evidence.mjs` 증거 목차 날짜 | UTC 날짜 | 한국 날짜 |
+| 보고서의 `generated_at`·`checkedAt` 등 ISO 시각 | `…Z`(UTC 명시) | 그대로(시간대가 문자열에 있으므로 오해 없음) |
+
+| 명령 | 결과 |
+|---|---|
+| `node -e projectDate(...)` 경계 확인 | `2026-11-25T14:59:59Z`→11-25, `15:00:00Z`→11-26, `23:59:59Z`→11-26, `11-26T00:00:00Z`→11-26 |
+| `npx vitest run tests/unit/projectDate.test.ts …`(관련 4파일) | 56/56. 새 시험 `projectDate.test.ts`: UTC 15:00~23:59 경계 5개, 시간대 변경·잘못된 이름, frontmatter 시각 포함 값, 미래 날짜 판정(UTC 15:00·16:00·23:59:59엔 통과, 14:59:59엔 차단, 다음 날은 계속 차단), 캡처일, 목록 필터 일수, CLI `--now` 2건 |
+| 재현: `21dee3c`의 가이드 8개를 임시 폴더로 꺼내 `check-content` (UTC 16:55 = KST 01:55) | 옛 기준(`--today` UTC 날짜): `date-in-future` **8건** → 새 기본값: 기준일 2026-11-26(Asia/Seoul), **오류 0** |
+| `npx eslint src scripts tests` / `npx astro check` | 0 / 0 errors |
+| `npm run test:all` | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest **155/155**(138 + 17), 렌더 검사 8/8, 콘텐츠 검사 "기준일 2026-11-26 (Asia/Seoul)", 운영 빌드 검사 통과, E2E 134/134 |
+
+ADR-003 본구현은 시작하지 않았다(사용자 확인 대기).
+
 ## 2026-11-26 (1) — ADR-003 운영 기반 결정안 + 로컬 POC
 
 시작: `git merge --ff-only feature/step02-prototype` → `ce62ef8` 빨리 감기 성공. **Cloudflare 계정 로그인·리소스 생성·배포·결제·외부 유료 API 호출은 하지 않았다(로컬만).**
