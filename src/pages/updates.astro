@@ -2,6 +2,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
 import { KIND_NAME, UPDATES, type UpdateEntry } from '@/data/updates';
+import { isIndexable } from '@/data/siteContent';
 import { getVisibleGuides, guideHref, isPubliclyVisible, isoDate } from '@/lib/content';
 
 // 공개 문서의 변경 이력도 함께 모은다
@@ -19,7 +20,7 @@ const all = [...UPDATES.map((u) => ({ ...u, href: undefined as string | undefine
 const kinds = ['tool', 'guide', 'site'] as const;
 ---
 
-<BaseLayout title="업데이트" description="도구 변경 확인 기록, 문서 변경 이력, 사이트 변경">
+<BaseLayout title="업데이트" description="도구 변경 확인 기록, 문서 변경 이력, 사이트 변경" noindex={!isIndexable('updates')}>
   <section class="mx-auto max-w-4xl px-4 py-10">
     <PageHeader title="업데이트" lead="두 도구의 공식 변경 이력을 확인한 기록, 가이드 문서의 변경 이력, 사이트 변경을 날짜순으로 모았습니다.">
       <p class="notice mt-4 text-sm">

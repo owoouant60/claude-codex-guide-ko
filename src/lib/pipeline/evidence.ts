@@ -197,8 +197,10 @@ export function checkEvidence(docs: GuideDoc[], env: EvidenceEnv): Issue[] {
         if (checkFile(abs, `실습 증거(${p})`)) verifiable += 1;
       }
     }
-    if ((d.testStatus === 'passed' || d.testStatus === 'failed') && verifiable === 0)
-      add(lv, 'evidence-not-verifiable', `실습 상태가 ${d.testStatus}인데 확인할 수 있는 증거(있는 파일 경로 또는 https URL)가 없습니다.`, undefined, '실행 로그·테스트 결과 파일을 저장소에 두고 hands_on_test_evidence에 경로를 적으세요.');
+    // 공통 실습 또는 도구별 실습(hands_on_by_tool) 중 하나라도 통과·실패면 확인 가능한 증거가 있어야 한다
+    const decided = [d.testStatus, ...Object.values(d.testByTool)].find((s) => s === 'passed' || s === 'failed');
+    if (decided && verifiable === 0)
+      add(lv, 'evidence-not-verifiable', `실습 상태가 ${decided}인데 확인할 수 있는 증거(있는 파일 경로 또는 https URL)가 없습니다.`, undefined, '실행 로그·테스트 결과 파일을 저장소에 두고 hands_on_test_evidence에 경로를 적으세요.');
   }
 
   // 있지만 Git이 무시하는 참조 파일: 이 폴더에서만 통과하고, 커밋되지 않아 다른 checkout에서는 '파일 없음'이 된다

@@ -3,6 +3,7 @@
 import type { Guide } from '@/lib/content';
 import { guideHref, isoDate } from '@/lib/content';
 import { categoryByKey, levelName, supportMeta, testMeta, toolName } from '@/lib/taxonomy';
+import { handsOnView } from '@/lib/handsOn';
 
 interface Props {
   guide: Guide;
@@ -28,7 +29,7 @@ const H = headingLevel;
         );
       })
     }
-    <span><span aria-hidden="true">{testMeta(d.hands_on_test_status)?.icon}</span> {testMeta(d.hands_on_test_status)?.name}</span>
+    <span><span aria-hidden="true">{testMeta(d.hands_on_test_status)?.icon}</span> {handsOnView(d.hands_on_test_status, d.hands_on_by_tool, d.tools).text}</span>
     <span>확인일 {isoDate(d.source_checked_at) ?? '미확인'}</span>
   </p>
 </li>

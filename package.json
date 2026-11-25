@@ -15,6 +15,7 @@
     "index": "node scripts/build-search-index.mjs",
     "verify": "node scripts/verify-build.mjs --allow-local-site",
     "check:content": "node scripts/check-content.mjs",
+    "check:render": "node scripts/check-render.mjs",
     "content:status": "node scripts/content-status.mjs",
     "check:links": "node scripts/check-links.mjs",
     "search:eval": "node scripts/search-eval.mjs",
@@ -23,7 +24,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test",
-    "test:all": "npm run lint && npm run check && npm run test && npm run build && npm run e2e",
+    "test:all": "npm run lint && npm run check && npm run test && npm run check:render && npm run build && npm run e2e",
     "poc:fixtures": "node scripts/poc/gen-fixtures.mjs",
     "poc:search": "node scripts/poc/search-eval.mjs"
   },

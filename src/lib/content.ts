@@ -2,6 +2,7 @@ import { getCollection, type CollectionEntry } from 'astro:content';
 import type { GuideSummary } from './guideFilter';
 import { computeInventory, type Inventory, type InventoryBacklogItem } from './pipeline/inventory';
 import { CATEGORIES } from './taxonomy';
+import { handsOnView } from './handsOn';
 
 export type Guide = CollectionEntry<'guides'>;
 
@@ -12,13 +13,19 @@ export type Guide = CollectionEntry<'guides'>;
  */
 export const isProductionBuild = import.meta.env.PROD;
 
+/**
+ * 렌더 검사 전용(scripts/check-render.mjs, 콘텐츠 담당 요청 §6-3): 초안·검토 중 문서까지 모두 렌더해 MDX 오류를 찾는다.
+ * 그 빌드는 임시 폴더에 만들고 바로 지운다. 이 값으로 만든 dist를 배포하면 verify-build가 비공개 문서 페이지를 잡아 실패한다.
+ */
+const RENDER_ALL = process.env.RENDER_ALL_GUIDES === '1';
+
 export function isPubliclyVisible(g: Guide): boolean {
   return g.data.editorial_status === 'published';
 }
 
 export async function getVisibleGuides(): Promise<Guide[]> {
   const all = await getCollection('guides');
-  const visible = isProductionBuild ? all.filter(isPubliclyVisible) : all;
+  const visible = isProductionBuild && !RENDER_ALL ? all.filter(isPubliclyVisible) : all;
   return visible.sort((a, b) => a.data.id.localeCompare(b.data.id));
 }
 
@@ -57,6 +64,7 @@ export function toSummary(g: Guide): GuideSummary {
     os: [...d.supported_os],
     paid: d.paid_requirements,
     handsOn: d.hands_on_test_status,
+    handsOnText: handsOnView(d.hands_on_test_status, d.hands_on_by_tool, d.tools).text,
     checked: isoDate(d.source_checked_at),
     aliases: [...d.search_aliases],
   };
