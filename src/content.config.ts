@@ -78,7 +78,7 @@ export const guideSchema = z
         }),
       )
       .default([]),
-    // 확장 필드(2026-11-26 추가, 선택): 도구별 실습 상태. hands_on_test_status는 '공통 실습' 결과이고,
+    // 확장 필드(2026-11-25 추가, 선택): 도구별 실습 상태. hands_on_test_status는 '공통 실습' 결과이고,
     // Claude Code·Codex 절차를 각각 실행한 결과는 여기에 적는다. 없으면 화면은 '공통 실습' 기준임을 밝힌다(src/lib/handsOn.ts).
     hands_on_by_tool: z
       .object({

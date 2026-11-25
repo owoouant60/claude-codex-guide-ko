@@ -40,7 +40,7 @@ source_checked_at: null           # 실제 점검하기 전 날짜 조작 금지
 content_updated_at: null
 hands_on_test_status: 'not-run'    # not-run | passed | failed | blocked — '공통 실습'(도구 없이 직접 실행한 스크립트·명령) 결과
 hands_on_test_evidence: []        # 실행 로그/테스트 시나리오/증거 링크
-hands_on_by_tool:                 # (선택, 2026-11-26 추가) 도구별 실습 상태. 값은 위와 같은 4가지
+hands_on_by_tool:                 # (선택, 2026-11-25 추가) 도구별 실습 상태. 값은 위와 같은 4가지
   common: 'not-run'               #   공통 실습. 생략하면 hands_on_test_status를 쓴다
   claude-code: 'not-run'          #   Claude Code 절차를 그 도구로 실제 실행한 결과
   codex: 'not-run'                #   Codex 절차를 그 도구로 실제 실행한 결과

@@ -22,6 +22,20 @@
 | 콘텐츠 검토 완료 | 아니오 (승인 0/128, `in_review` 8) |
 | 공개 가능 | 아니오 |
 
+## 2026-11-25 (3) — 2차 배정 통합, 공개 방식 결정
+
+### 한 일
+- 개발: 콘텐츠 개발 요청 1~3 처리(`22296f5`) — 선택 필드 `hands_on_by_tool`(공통·Claude Code·Codex), 초안 렌더 검사, `__pycache__/` 무시, `/updates/` noindex. 요청 4~6(이미지 자산 위치·구조화 출처·실습 파일 내려받기)은 관리자 결정 대기.
+- 콘텐츠: 8개 가이드에 `hands_on_by_tool` 기록(`c10f60e`) — 8개 모두 `common: passed`, `claude-code: not-run`, `codex: blocked`. 상태는 `in_review` 유지.
+- 총괄: `content/round-01`(개발 커밋 포함)을 통합 브랜치에 병합(`f973fee`, 사용자 '계속 진행' 지시). 주석 날짜 오기(2026-11-26 → 2026-11-25) 정정.
+- **사용자 결정: 공개는 Cloudflare 대시보드(`dash.cloudflare.com`)로 진행.** ADR-002의 Cloudflare Workers/Pages 최종 선택과 배포 준비를 개발 담당에게 배정.
+
+### 실행한 명령과 결과 (총괄)
+| 명령 | 결과 |
+|---|---|
+| `c10f60e`를 임시 worktree(깨끗한 checkout)로 꺼내 `npm run test:all` | 통과: eslint 0, astro check 0 errors, vitest 13파일 130/130, 렌더 검사 8/8, 운영 빌드(비공개 노출 0·비밀 키 0), E2E 130/130 |
+| 병합 후 날짜 주석 정정 → `npx eslint .`, `npx astro check`, `npx vitest run` | 0 / 0 errors / 130/130 (병합 트리는 `c10f60e`와 동일, 주석 2줄만 다름) |
+
 ## 2026-11-25 (2) — 역할 분담 진행 결과 통합
 
 ### 한 일
