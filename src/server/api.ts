@@ -24,12 +24,23 @@ async function health(request: Request, env: ApiEnv): Promise<Response> {
       db = false;
     }
   }
-  const { siteOrigin, turnstile } = config(env);
-  // login: 이 주소에서 로그인할 수 있는가(사이트 주소로 열렸고 DB가 됨). turnstile: 가입에 봇 확인이 필요하면 공개 사이트 키
-  return json({ ok: true, server: true, db, login: db && !!siteOrigin && new URL(request.url).origin === siteOrigin, turnstile: turnstile?.siteKey ?? null });
+  const { siteOrigin, turnstile, signingKey } = config(env);
+  // login: 이 주소에서 로그인할 수 있는가(사이트 주소로 열렸고 DB가 되고 서명 키 설정이 맞음). turnstile: 가입에 봇 확인이 필요하면 공개 사이트 키.
+  // signingKey: 챌린지 서명 키의 출처(secret·d1·invalid) — 값은 내보내지 않는다. 운영자가 Secret이 쓰이는지 확인하는 용도(재확인 2 R-4a)
+  return json({
+    ok: true,
+    server: true,
+    db,
+    login: db && !!siteOrigin && new URL(request.url).origin === siteOrigin && signingKey !== 'invalid',
+    turnstile: turnstile?.siteKey ?? null,
+    signingKey,
+  });
 }
 
 type Handler = (ctx: Ctx) => Promise<Response>;
+
+/** 챌린지 서명 키가 필요한 경로(가입·로그인). 키 설정이 틀리면 조용히 대신하지 않고 503 */
+const NEEDS_SIGNING_KEY = new Set(['POST /api/auth/register/options', 'POST /api/auth/register/verify', 'POST /api/auth/login/options', 'POST /api/auth/login/verify']);
 
 const ROUTES: Record<string, Handler> = {
   'POST /api/auth/register/options': registerOptions,
@@ -64,12 +75,17 @@ export async function handleApi(request: Request, env: ApiEnv): Promise<Response
   const path = url.pathname.replace(/\/+$/, '');
   try {
     if (path === '/api/health' && request.method === 'GET') return await health(request, env);
-    const route = ROUTES[`${request.method} ${path}`];
+    const routeKey = `${request.method} ${path}`;
+    const route = ROUTES[routeKey];
     if (!route) return json({ error: 'not-found' }, 404);
     if (!env.DB) return json({ error: 'database-unavailable' }, 503);
     const cfg = config(env);
     if (!cfg.siteOrigin || !cfg.rpID) return json({ error: 'origin-not-configured' }, 503);
     if (url.origin !== cfg.siteOrigin) return json({ error: 'wrong-host' }, 400);
+    if (cfg.signingKey === 'invalid' && NEEDS_SIGNING_KEY.has(routeKey)) {
+      console.error('challenge-key-invalid: CHALLENGE_KEY(·_PREVIOUS)가 32자 미만이거나 이전 키만 있음 — docs/DEPLOY_CLOUDFLARE.md §B-7');
+      return json({ error: 'challenge-key-invalid' }, 503);
+    }
     assertSameOrigin(request, cfg.siteOrigin);
     return await route({ db: env.DB, request, cfg: { ...cfg, siteOrigin: cfg.siteOrigin, rpID: cfg.rpID } });
   } catch (e) {

@@ -130,7 +130,8 @@ Remove-Item Env:SITE_URL
 ### B-3. 올린 뒤 확인
 | 확인 | 기대 |
 |---|---|
-| `/api/health` | `{"ok":true,"server":true,"db":true,"login":true}`, `cache-control: no-store` |
+| `/api/health` | `{"ok":true,"server":true,"db":true,"login":true,"turnstile":null,"signingKey":"secret"}`, `cache-control: no-store` |
+| 서명 키 출처 | `/api/health`의 `signingKey`가 `secret`(§B-7의 Secret이 쓰임). `d1`이면 Secret이 없는 것, `invalid`면 32자 미만이거나 이전 키만 있는 것 — 이때 가입·로그인은 503으로 멈춘다(조용히 D1 키로 바꾸지 않음). 값은 응답에 나오지 않는다 |
 | 버전 URL | Worker 화면 Deployments의 버전 주소가 열리지 않음(`preview_urls: false`) |
 | 다른 호스트 | 사용자 도메인을 붙였다면 그 주소의 `/api/auth/login/options` → 400 `wrong-host`(사이트 주소를 그 도메인으로 바꾸기 전까지) |
 | IP 헤더 | `CF-Connecting-IP`를 직접 붙여 보낸 가입이 실제 IP와 같은 가명으로 세어지는지(Cloudflare가 덮어쓰는지) — 공식 문서에 명시가 없어 배포 후 확인 |
@@ -176,6 +177,8 @@ npx wrangler secret put CHALLENGE_KEY
 node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 ```
 - **교체**: ① 지금 키를 `CHALLENGE_KEY_PREVIOUS`로 넣기 ② 새 값을 `CHALLENGE_KEY`로 넣기 ③ 5분(챌린지 수명) 이상 지난 뒤 `npx wrangler secret delete CHALLENGE_KEY_PREVIOUS`. 진행 중이던 가입·로그인은 옛 키로도 받으므로 끊기지 않는다. 키가 샌 것 같으면 ③을 기다리지 않고 바로 지운다(진행 중인 가입·로그인만 다시 시작하면 됨 — 세션은 영향 없음).
+- 교체하면 **그날의 IP별 가입 수가 새로 시작된다**(IP 하루 가명을 서명 키로 만들기 때문). 하루 전체 가입 상한(30명)은 그대로라 영향은 작다 — 교체는 한국 시간 오전 9시(UTC 0시) 직후가 가장 깔끔하다.
+- 교체 뒤 `/api/health`의 `signingKey`가 `secret`인지 확인한다(§B-3).
 - 비밀 값을 `vars`에 넣으면 Worker 빌드가 실패한다(검사).
 
 ## 3. 나중에 할 일

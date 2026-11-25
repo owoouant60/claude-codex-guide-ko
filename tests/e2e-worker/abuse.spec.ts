@@ -358,6 +358,31 @@ test.describe('재확인 R-1~R-4', () => {
     await other.ctx.close();
   });
 
+  test('R-2a: IPv6는 /64로 묶어 센다 — 같은 /64 안에서 주소를 바꿔도 상한, 다른 /64는 영향 없음', async ({ browser }) => {
+    const cap = Number(E2E_WORKER.vars.MAX_SIGNUPS_PER_IP_PER_DAY);
+    const devices = [];
+    for (let i = 1; i <= cap; i++) {
+      const d = await newDevice(browser, `2001:db8:aaaa:1::${i.toString(16)}`);
+      devices.push(d);
+      await d.page.goto('/me/');
+      expect((await registerInPage(d.page, `IPv6 ${i}`)).status, `2001:db8:aaaa:1::${i}`).toBe(200);
+    }
+    const same = await newDevice(browser, '2001:db8:aaaa:1:ffff:ffff:ffff:fffe');
+    await same.page.goto('/me/');
+    expect(await registerInPage(same.page, '같은 /64')).toEqual({ status: 429, body: { error: 'signup-ip-limit' } });
+    const other = await newDevice(browser, '2001:db8:aaaa:2::1');
+    await other.page.goto('/me/');
+    expect((await registerInPage(other.page, '다른 /64')).status).toBe(200);
+    expect(JSON.stringify(d1('SELECT * FROM usage_daily'))).not.toContain('2001:db8');
+    for (const d of [...devices, same, other]) await d.ctx.close();
+  });
+
+  test('R-4a: /api/health가 서명 키 출처를 알린다(값은 없음)', async ({ request }) => {
+    const h = await (await request.get('/api/health')).json();
+    expect(h.signingKey).toBe('secret');
+    expect(JSON.stringify(h)).not.toContain(E2E_WORKER.vars.CHALLENGE_KEY);
+  });
+
   test('R-4: Workers Secret(CHALLENGE_KEY)이 있으면 그 키로 서명하고 D1에 키를 만들지 않는다', async () => {
     const r = await fetch(BASE + '/api/auth/login/options', { method: 'POST', headers: { origin: BASE, 'content-type': 'application/json' }, body: '{}' });
     expect(r.status).toBe(200);

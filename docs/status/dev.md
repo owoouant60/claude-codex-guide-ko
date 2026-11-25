@@ -3,6 +3,25 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-26 (8) — 보안 재확인 2의 낮음 3건(R-2a·R-4a·R-4b, 다음 버전용 — 첫 배포를 막지 않음)
+
+시작: `git merge --ff-only feature/step02-prototype` → `ce484a7..2b06f11` 빨리 감기 성공. 배포·Cloudflare 로그인·푸시 없음.
+
+| 항목 | 처리 | 내용 |
+|---|---|---|
+| **R-2a** IPv6 주소 바꾸기 | **고침** | `src/server/ip.ts` `ipBucket`: IPv4는 그대로, IPv6는 앞 64비트(`2001:db8:1:2::/64`), IPv4 대응 IPv6(`::ffff:a.b.c.d`)는 IPv4, 형식 오류는 한 묶음(`invalid`). IP 하루 가명은 이 묶음으로 만든다(`session.ts` `ipKey`) |
+| **R-4a** 짧은 Secret의 조용한 대체 | **고침** | `config.ts` `signingKey`: `secret`·`d1`·`invalid`(Secret이 32자 미만이거나 이전 키만 있음). `invalid`면 가입·로그인 4개 경로가 503 `challenge-key-invalid`(서버 로그에 이유), `/api/health`에 `signingKey`(값은 없음)·`login:false`. `docs/DEPLOY_CLOUDFLARE.md` §B-3 확인 표에 한 줄 |
+| **R-4b** 키 교체와 IP 가명 | **문서** | §B-7에 "교체하면 그날의 IP별 가입 수가 새로 시작됨(전체 상한은 그대로), UTC 0시 직후 교체가 깔끔, 교체 뒤 `signingKey` 확인" 추가. `ipKey` 주석에도 적음 |
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| `npx vitest run tests/unit/ip.test.ts tests/unit/server-api.test.ts tests/unit/server-security.test.ts` | 35/35(새 `ip.test.ts`: 묶음 규칙·가명·키 출처·짧은 Secret 503) |
+| `npm run e2e:worker`(새로 빌드) | **29/29**(새: 같은 /64 안 IPv6 4번째 가입 429·다른 /64 정상·DB에 IPv6 원문 없음, `/api/health` `signingKey: secret`) |
+| `npm run test:all`(최종 코드) | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 18파일 **201/201**, 렌더 검사 8/8, 운영 빌드 검사 통과, 정적 E2E **140/140**, Worker E2E **29/29** |
+
+미확인: 실제 Cloudflare에서 IPv6 접속 시 `CF-Connecting-IP` 형식(배포 후 §B-3). 커밋: 아래 git log.
+
 ## 2026-11-26 (7) — 보안 재확인(`docs/reviews/2026-11-26-auth-security.md` '재확인') R-1~R-4 수정
 
 시작: `git merge --ff-only feature/step02-prototype` → `3d7c54c..cbca24a` 빨리 감기 성공. Cloudflare 로그인·리소스 생성·배포 없음, 푸시 없음.
