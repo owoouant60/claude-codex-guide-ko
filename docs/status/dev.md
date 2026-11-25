@@ -3,6 +3,27 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-25 (3) — 픽스처 증거 로그 미커밋(통합 시험에서 발견)
+
+### 무엇이 문제였나
+총괄이 `feature/step04-pipeline` + `content/round-01`을 합친 깨끗한 폴더에서 `npm run test:all`을 돌리자 Vitest 117/121(4개 실패), E2E 웹 서버 빌드 실패.
+원인: 픽스처 증거 로그 3개(`tests/fixtures/evidence/IN-002-run.log`, `tests/fixtures/pipeline/good/evidence/{AU-001-dry-run,SW-001-run}.log`)가 `.gitignore`의 `*.log`에 걸려 **커밋되지 않았고**, 이 작업 폴더에는 파일이 있어서 여기서만 통과했다. 앞선 "test:all 통과" 기록은 이 폴더 기준이었고 깨끗한 checkout에서는 재현되지 않았다.
+
+### 고친 것 (`6b9ec40`)
+- `.gitignore`: `*.log`는 유지, 예외 `!docs/evidence/**/*.log`(가이드 실습 증거 — 같은 함정이 콘텐츠 작성에도 생길 수 있어 함께 추가), `!tests/fixtures/**/*.log`
+- 빠졌던 픽스처 로그 3개 커밋
+- 재발 방지: `check-content`가 참조 파일(이미지·실습 파일·증거)이 **있어도 `git check-ignore` 대상이면 `ref-git-ignored` 오류**. `-z`로 한글 경로 처리, Git 저장소가 아니면 알림만. 단위 테스트 2개 + CLI 음성 테스트 1개(무시되는 `reports/` 안의 증거 → exit 1)
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| `git status --ignored --short` (수정 전) | `!! tests/fixtures/evidence/`, `!! tests/fixtures/pipeline/good/evidence/` — 총괄 보고와 같음 |
+| `git check-ignore -v tests/fixtures/evidence/IN-002-run.log` (수정 후) | 예외 규칙 `!tests/fixtures/**/*.log`에 걸림(=무시 안 됨). `app.log`는 여전히 무시 |
+| `npx vitest run tests/unit/pipeline-cli.test.ts tests/unit/pipeline-evidence.test.ts` | 34/34 통과 |
+| 깨끗한 checkout: `git worktree add --detach <세션 임시 폴더> 6b9ec40` → `npm ci` → `E2E_PORT=4498 npm run test:all` | `npm ci` 취약점 0건. **test:all 통과(exit 0)**: lint 0 problems, astro check 0 errors, Vitest **124/124**(121 + 새 3), 빌드 검사 통과, E2E 픽스처 콘텐츠 검사 오류 0 → E2E **127/127**. 확인 후 임시 worktree 삭제(`git worktree remove`) |
+
+참고: 이 결과는 개발 브랜치 단독 기준이다. 콘텐츠 브랜치와 합친 상태의 재시험은 총괄 몫(콘텐츠 8개 검사는 총괄 시험에서 오류 0이었음).
+
 ## 2026-11-25 (2) — STEP 02 검토 결함 수정
 
 입력: 검토 보고서 `docs/reviews/2026-11-25-step02.md`(브랜치 `review/step02`, 커밋 `12d775d`, 읽기만 함), 총괄 지시(H-1 → M-1~M-4 → 작은 낮음 항목, L-10은 메모만).
