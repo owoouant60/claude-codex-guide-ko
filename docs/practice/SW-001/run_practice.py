@@ -52,12 +52,23 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+def _safe_stdio() -> None:
+    """콘솔·파이프 인코딩(예: 한국어 Windows의 cp949)에 없는 문자가 있어도 출력 때문에 중단되지 않게 한다.
+    인코딩은 그대로 두고 표시할 수 없는 문자만 ?로 바꾼다(파일로 저장하는 보고서·기록은 UTF-8 그대로)."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main() -> int:
+    _safe_stdio()
     save = "--save" in sys.argv
     evidence = HERE / "evidence"
     shots_dir = evidence if save else Path(tempfile.mkdtemp(prefix="sw001-shots-"))
     shots_dir.mkdir(exist_ok=True)
-    log(f"# SW-001 실습 실행 기록 — {dt.datetime.now().astimezone().isoformat(timespec='seconds')}")
+    log(f"# SW-001 실습 실행 기록 - {dt.datetime.now().astimezone().isoformat(timespec='seconds')}")
     log(f"환경: {platform.platform()} · Python {platform.python_version()}")
     log("")
 
@@ -118,16 +129,22 @@ def main() -> int:
         log("## 4. Edge 헤드리스: 창 너비 확인, 가로 넘침 측정, 스크린샷")
         browser = next((b for b in BROWSERS if b.exists()), None)
         if not browser:
-            log("Edge·Chrome을 찾지 못함 — 건너뜀(not-run)")
+            log("Edge·Chrome을 찾지 못함 - 건너뜀(not-run)")
         else:
             log(f"브라우저: {browser.name}")
 
             def headless(*args: str) -> subprocess.CompletedProcess:
-                with tempfile.TemporaryDirectory(prefix="sw001-profile-") as profile:
-                    # --timeout: 페이지가 계속 로딩 중이어도 이 시간(ms) 뒤에는 캡처한다(Chrome Headless CLI 문서)
-                    cmd = [str(browser), "--headless", "--disable-gpu", "--no-first-run", "--hide-scrollbars",
-                           "--timeout=10000", f"--user-data-dir={profile}", *args]
-                    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
+                # 이 PC에서 헤드리스 Edge가 가끔 끝나지 않았다(원인 미확인). 시도마다 60초 제한, 최대 3번 시도한다.
+                for attempt in range(1, 4):
+                    with tempfile.TemporaryDirectory(prefix="sw001-profile-", ignore_cleanup_errors=True) as profile:
+                        # --timeout: 페이지가 계속 로딩 중이어도 이 시간(ms) 뒤에는 캡처한다(Chrome Headless CLI 문서)
+                        cmd = [str(browser), "--headless", "--disable-gpu", "--no-first-run", "--hide-scrollbars",
+                               "--timeout=10000", f"--user-data-dir={profile}", *args]
+                        try:
+                            return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+                        except subprocess.TimeoutExpired:
+                            log(f"  (헤드리스 {attempt}번째 시도 60초 시간 초과 - 다시 시도)")
+                return subprocess.CompletedProcess(cmd, -1, "", "시간 초과 3회")
 
             import re as _re
             for w in (390, 1280):

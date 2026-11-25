@@ -19,7 +19,11 @@ import argparse
 import difflib
 import math
 import sys
+import traceback
 from dataclasses import dataclass
+
+# 종료 코드: 0 정상, 2 입력 오류(모르는 단위·차원 불일치·숫자 아님·argparse 인수 오류), 3 실행 오류(도구 내부 예외)
+EXIT_OK, EXIT_INPUT_ERROR, EXIT_RUN_ERROR = 0, 2, 3
 
 
 @dataclass(frozen=True)
@@ -128,7 +132,18 @@ def sig(x: float, digits: int = 6) -> str:
     return f"{x:.{digits}g}"
 
 
+def _safe_stdio() -> None:
+    """콘솔·파이프 인코딩(예: 한국어 Windows의 cp949)에 없는 문자가 있어도 출력 때문에 중단되지 않게 한다.
+    인코딩은 그대로 두고 표시할 수 없는 문자만 ?로 바꾼다(파일로 저장하는 보고서·기록은 UTF-8 그대로)."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _safe_stdio()
     ap = argparse.ArgumentParser(description="단위 변환·축 응력 계산")
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("convert", help="값 변환")
@@ -160,11 +175,18 @@ def main(argv: list[str] | None = None) -> int:
             y = convert(float(a.yield_[0]), a.yield_[1], a.to)
             print(f"안전율(항복 강도/응력) = {sig(y / r['stress'], 3)}")
         if r["inexact_factors"]:
-            print(f"참고: 반올림된 NIST 계수 사용({', '.join(r['inexact_factors'])}) — 유효숫자 약 7자리")
+            print(f"참고: 반올림된 NIST 계수 사용({', '.join(r['inexact_factors'])}) - 유효숫자 약 7자리")
         return 0
     except UnitError as e:
         print(f"오류: {e}", file=sys.stderr)
-        return 2
+        return EXIT_INPUT_ERROR
+    except ValueError as e:  # --force abc lbf 처럼 숫자가 아닌 값
+        print(f"오류: 숫자가 아닌 값 - {e}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    except Exception:  # 도구 내부 결함은 입력 오류(2)와 구분한다
+        traceback.print_exc()
+        print("실행 오류: 예상하지 못한 예외(위 추적 참고)", file=sys.stderr)
+        return EXIT_RUN_ERROR
 
 
 if __name__ == "__main__":

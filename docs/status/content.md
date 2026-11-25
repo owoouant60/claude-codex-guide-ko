@@ -28,7 +28,7 @@
 | DA-001 | CSV 데이터 품질 점검 (`csv-data-quality-check`) | in_review | 7 | integration | integration | passed | not-run | blocked | `docs/practice/DA-001/evidence/` (기록 + 보고서 예시) |
 | AI-002 | 프롬프트 템플릿 라이브러리 (`prompt-template-library`) | in_review | 5 | official | official | passed | not-run | blocked | `docs/practice/AI-002/evidence/run-2026-11-25.txt` |
 | EN-001 | 단위 변환·공학 계산 도구 (`unit-conversion-engineering-calc`) | in_review | 6 | integration | integration | passed | not-run | blocked | `docs/practice/EN-001/evidence/run-2026-11-25.txt` |
-| IN-002 | Git 기본과 충돌 해결 (`git-basics-merge-conflicts`) | in_review | 9 | official | official | passed | not-run | blocked | `docs/practice/IN-002/evidence/` (통과 기록 + CRLF 실패 기록) |
+| IN-002 | Git 기본과 충돌 해결 (`git-basics-merge-conflicts`) | in_review | 9 | official | integration (11-25 변경) | passed | not-run | blocked | `docs/practice/IN-002/evidence/` (통과 기록 + CRLF 실패 기록) |
 | AD-003 | CLAUDE.md 프로젝트 지침 설계 (`claude-md-project-instructions`) | in_review | 7 | official | official | passed | not-run | blocked | `docs/practice/AD-003/evidence/run-2026-11-25.txt` |
 | CR-003 | 마크다운에서 PDF 보고서 제작 (`markdown-to-pdf-report`) | in_review | 6 | integration | integration | passed | not-run | blocked | `docs/practice/CR-003/evidence/` (기록 + report.pdf/html) |
 
@@ -49,8 +49,8 @@
 
 ### 3-1. 도구별 지원 분류(`tool_support`)
 
-- `official`: 결과물이 **도구의 공식 문서에 적힌 기본 기능만으로** 완성되는 경우. 예: CLAUDE.md·AGENTS.md(AD-003), 스킬(AI-002), 파일 작성(SW-001), git 작업(IN-002, Claude Code 개요 문서 "works directly with git"·Codex CLI "run the tools already installed"), Windows PowerShell 명령 실행(AU-001, 두 도구의 Windows 문서).
-- `integration`: 핵심 처리를 **별도로 설치하는 런타임·패키지·프로그램**이 하고, 도구는 코드 작성·실행만 맡는 경우. 예: Python 스크립트(DA-001, EN-001), mistune + 브라우저 헤드리스 인쇄(CR-003).
+- `official`: 결과물이 **도구의 공식 문서에 적힌 기본 기능만으로** 완성되는 경우. 예: CLAUDE.md·AGENTS.md(AD-003), 스킬(AI-002), 파일 작성(SW-001), git 작업의 Claude Code(IN-002, 개요 문서 "works directly with git"), Windows PowerShell 명령 실행(AU-001, 두 도구의 Windows 문서).
+- `integration`: 핵심 처리를 **별도로 설치하는 런타임·패키지·프로그램**이 하고, 도구는 코드 작성·실행만 맡는 경우. 예: Python 스크립트(DA-001, EN-001), mistune + 브라우저 헤드리스 인쇄(CR-003), git 작업의 Codex(IN-002 — CLI 문서는 "run the tools already installed"와 Git 체크포인트 권장만 있고 Git 작업을 기능으로 설명하지 않음. 검토 C-4에 따라 2026-11-25 `official`→`integration`으로 맞춤).
 - AD-003의 Codex를 `official`로 둔 근거: Codex의 기본 지침 파일은 AGENTS.md이고, CLAUDE.md는 공식 설정 `project_doc_fallback_filenames`로 읽게 할 수 있음(설정 자체는 문서 확인, CLAUDE.md 적용은 실행 미검증).
 
 ### 3-2. 실습 상태(`hands_on_test_status`·`hands_on_by_tool`) 기록
@@ -128,13 +128,14 @@
 
 ### 전체
 
-- [ ] §3-1 지원 분류 기준(official / integration)에 동의하는가?
+- [ ] §3-1 지원 분류 기준(official / integration)에 동의하는가? — 검토 C-4에 따라 IN-002의 Codex를 `integration`으로 바꿨다. "Git은 개발 기본 도구로 본다"를 기준에 추가하기로 하면 `official`로 되돌린다.
 - [ ] §3-2 실습 상태 기록: `hands_on_test_status`(공통 실습 `passed`)와 `hands_on_by_tool`(`common: passed`, `claude-code: not-run`, `codex: blocked`)이 8개 글의 증거 파일·메모와 맞는가? 화면의 세 배지(공통 실습 / Claude Code 절차 / Codex 절차) 표시가 적절한가?
-- [ ] §3-3 `paid_requirements: true` 해석(도구 이용료 포함)에 동의하는가?
+- [ ] §3-3 `paid_requirements: true` 해석(도구 이용료 포함)에 동의하는가? — **검토 C-2 근거:** 8개 모두 `true`라서 홈 빠른 필터 `/guides/?paid=free`와 목록 필터에서 1라운드 8개가 하나도 나오지 않는다(검토 담당 코드 읽기로 확인, 공개 문서 0개라 화면 재현은 못 함). 본문 "30초 요약"의 "스크립트 실습만은 무료" 문장은 사실과 맞다고 판정됨. 선택지: (가) 해석 유지 + 필터 이름을 "도구 없이 무료 실습 가능" 등으로 바꾸는 개발 요청, (나) 공통 실습 기준으로 `false`로 바꾸고 도구 이용료는 본문에만 적기. (보고서 `docs/reviews/2026-11-25-round01.md` §4 C-2)
 - [ ] 실습 자료 위치(`docs/practice/<ID>/`)와 증거 파일(스크린샷·PDF 포함) 커밋을 허용하는가?
 - [ ] 저장소 라이선스 미정 — 실습 스크립트·예시의 재배포 조건 결정
 - [ ] 본문 끝 "참고 출처" 표에서 글마다 최소 1개 출처를 직접 열어 핵심 사실을 확인했는가? (`CONTENT_STANDARD.md` 공개 최소 기준)
-- [ ] Claude Code·Codex 절차가 미실행(not-run/blocked)인 상태로 공개할지, 도구 환경에서 실행 후 공개할지 결정
+- [ ] Claude Code·Codex 절차가 미실행(not-run/blocked)인 상태로 공개할지, 도구 환경에서 실행 후 공개할지 결정 — **검토 C-3 근거:** 8개 모두 `hands_on_by_tool { common: passed, claude-code: not-run, codex: blocked }`이고 본문·증거 메모·frontmatter가 서로 일치함(검토 담당 대조). 도구 명령·설정은 모두 공식 출처로 확인됨(보고서 §3, 출처 31개). `CONTENT_STANDARD.md`는 "실행 미검증으로 공개할 수는 있으나 근거 없는 기능·명령은 허용하지 않는다"고 정한다. (보고서 §4 C-3)
+- [ ] 검토 보고서 권고: SW-001·AU-001·AI-002·IN-002·AD-003·CR-003 "승인 가능(정정 권장)", DA-001·EN-001 "수정 후 승인" — 정정·수정은 §10에 반영 완료. 승인 여부는 관리자 결정
 
 ### 글별 확인 포인트
 
@@ -154,3 +155,32 @@
 3. ~~개발 요청 1·3 반영 후 렌더 검사를 공식 스크립트로 교체~~ — 완료(`npm run check:render` 사용).
 4. 실제 8개 문서로 검색 품질 재측정(ROLES.md §4-4, 개발 담당 평가 스크립트) — 공개 상태가 아니어서 현재 검색 인덱스에는 0개.
 5. 2라운드(분야별 3개) 주제 선정.
+
+## 10. 검토 반영 (2026-11-25, 보고서 `docs/reviews/2026-11-25-round01.md`, 검토 브랜치 `82293ce`)
+
+브랜치 따라잡기: `git merge --ff-only feature/step02-prototype` 빨리 감기 성공(→ `f3eb393`). 보고서 요약: 치명·높음 0, 중간 2(DA-001·EN-001), 낮음 8.
+
+| 항목 | 처리 | 내용 | 확인 |
+|---|---|---|---|
+| DA-001 M-1 (출력 캡처 시 중단, 종료 코드 1이 데이터 오류와 구분 안 됨) | **고침** | `csv_quality.py`: 출력의 `—` 제거, `_safe_stdio()`(인코딩은 그대로, 표시 못 하는 문자는 `?`), 종료 코드 0 정상·1 데이터 ERROR·2 인수 오류·3 실행 오류(파일 없음·스키마 JSON 오류·내부 예외). 단위 테스트 4개 추가(15개). 본문 성공 기준·환경 안내·자동화 안내·검증 표·흔한 오류 정정 | 실행기 4-2단계: cp949 캡처에서 문제 데이터 종료 코드 1·요약 줄 정상, 없는 파일 종료 코드 3 |
+| EN-001 M-1 (lbf 응력 명령 캡처 시 중단, 안내가 원인을 잘못 짚음) | **고침** | `unitcalc.py`: `—` 제거, `_safe_stdio()`, 숫자 아닌 값도 입력 오류 2, 내부 예외 3. 단위 테스트 2개 추가(19개). 본문 환경 안내(깨짐 → 중단·원인 `—`)·성공 기준·검증 표·흔한 오류 정정 | 실행기 2-2단계: cp949 캡처에서 lbf 응력 종료 코드 0, 숫자 아닌 값 종료 코드 2 |
+| C-1 (Python 실행기 6개가 캡처 시 첫 줄에서 중단) | **고침** | 실행기 6개와 출력하는 도구 8개(`check_instructions`·`validate_skills`·`csv_quality`·`make_samples`·`unitcalc`·`check_site`·`check_pdf`·`build_pdf`)에 `_safe_stdio()` 추가, 출력 문자열의 `—`를 `-`로. 6개 글 증거 메모에 재실행 기록 추가 | `PYTHONUTF8`·`PYTHONIOENCODING` 없이 `cmd /c "python run_practice.py --save > 파일 2>&1"`(로캘 cp949)로 6개 모두 passed, 증거 갱신 |
+| SW-001 L-1 ("문제 6종" → 5종) | **고침** | 증거 메모·검증 표를 "5종(기대값 6개)"으로 | 렌더 검사 |
+| AU-001 L-1 (`acceptEdits`의 `rm`) | **고침** | 권한 모드 문서 재확인(2026-11-25): 작업 폴더 안 `mkdir·touch·rm·rmdir·mv·cp·sed` 자동 승인(Bash 명령 기준) → 본문·차이 표·출처 표 보강 | 출처 재확인 |
+| AI-002 L-1 (Custom Prompts 자리표시자) | **고침** | 차이 표를 "`$1`~`$9`, `$ARGUMENTS`, 이름 자리표시자 `$FILE` 등(`KEY=value`), `$$`"로 | 출처(작성 시 읽은 `.md` 원문)와 대조 |
+| IN-002 L-1 (CRLF 함정 조건) | **고침** | 환경 구성에 "연습 저장소에만 `merge.conflictStyle zdiff3`, `core.autocrlf false`", 흔한 오류 진단에 "`core.autocrlf` false·`.gitattributes` 정규화 없음 조건, 기본값 true에서는 안 나타남(검토 재현)", 증거 메모에 조건 표기 | 렌더 검사 |
+| AD-003 L-1 (Codex 확인 명령 섞임) | **고침** | 문서 명령 그대로 3줄(요약, `--cd subdir` + "Show which…", `--cd services/payments` + "List the instruction sources…")로 정정, 읽기 전용 권장은 "문서 예시에 없는 조합, 실행 미검증"으로 표시 | 출처(작성 시 읽은 원문)와 대조 |
+| AD-003 L-2 (일반화 2곳) | **고침** | "작업 폴더 또는 그 위 폴더에 CLAUDE.md·.claude/CLAUDE.md·CLAUDE.local.md가 있으면", "시작 시 로드되는 CLAUDE.md는 4 MiB 초과 시 건너뜀(하위 폴더·경로별 규칙은 더 작은 파일당 한도)" — 검토가 적은 "넘으면 앞부분만"은 작성자가 원문에서 직접 확인하지 못해 넣지 않음 | 출처 대조 |
+| CR-003 L-1 (xeCJK 조건) | **고침** | Pandoc 매뉴얼 재확인: `CJKmainfont` 지정 시 xelatex→xeCJK, lualatex→luatexja | 출처 재확인 |
+| CR-003 미확인 (mistune 문서 판 번호) | **보류(사실 확인됨)** | 작성 시 연 페이지 제목이 "How to Use Mistune - Mistune 3.4.0 documentation"이었음. `applicability` 문구 유지 | — |
+| C-4 (IN-002 Codex 분류 일관성) | **고침** | Codex `official` → `integration`(§3-1 기준과 일치). 관리자가 "Git=기본 도구" 기준을 정하면 되돌릴 수 있게 §8에 적음 | check:content·렌더 |
+| C-2 (`paid_requirements` 해석) | **보류(관리자 결정)** | §8 체크리스트에 보고서 근거·선택지 기록 | — |
+| C-3 (도구 절차 미실행 공개 여부) | **보류(관리자 결정)** | §8 체크리스트에 보고서 근거 기록 | — |
+| 참고: EN-001 atm 계수 | **보류** | 검토 담당이 NIST B.8에서 1.013 25 E+05(정확)를 확인했으나 작성자는 직접 확인하지 않아 본문의 "확인하지 않음" 문구 유지 | — |
+| 참고: 글 사이 반복 문단(§7) | **보류** | 결함 아님. 공통 안내 페이지로 모으는 것은 다음 라운드 제안 | — |
+
+**작성자가 추가로 찾아 고친 것:** DA-001 "흔한 오류" 표의 `﻿order_id` 예시에 실제 BOM 문자(U+FEFF, 보이지 않음)가 들어가 화면에 "`order_id`처럼 보임"으로만 표시되던 결함 → 글자 그대로 `﻿order_id`가 보이게 수정. SW-001 실행기의 Edge 헤드리스 호출에 시간 초과 재시도(시도당 60초, 3회) 추가 — 재실행 중 스크린샷 단계가 한 번 90초 멈췄음(인코딩과 무관, §7의 간헐 멈춤).
+
+**참고 관찰:** 이 작성 세션의 셸은 기본으로 `PYTHONIOENCODING=utf-8:surrogateescape`를 설정하고 있었다. 작성 당시 실행기가 `PYTHONUTF8=1`과 이 변수 아래에서 돌아 cp949 문제가 드러나지 않았던 이유다. 재검증은 두 변수를 모두 지운 상태에서 했다.
+
+**검사 (2026-11-25, 검토 반영 후):** `npm run check:content` 오류 0·경고 0, `npm run check:render` 8개 렌더, `npm run build` 통과(공개 문서 0개, 비공개 노출 0건), `npx astro check` 106 files · 0 errors · 0 warnings. 반영 중 SW-001 변경 이력 문장의 작은따옴표가 YAML을 깨뜨려 `check:content`가 빌드를 막은 것을 확인하고 고쳤다. `npm run lint`·`npm run test`·`npm run e2e`는 이번 변경(가이드·실습 스크립트만)에서 다시 돌리지 않았다.

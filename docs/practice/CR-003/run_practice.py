@@ -35,14 +35,25 @@ def run(args: list[str]) -> tuple[int, str]:
     return p.returncode, (p.stdout + p.stderr).rstrip()
 
 
+def _safe_stdio() -> None:
+    """콘솔·파이프 인코딩(예: 한국어 Windows의 cp949)에 없는 문자가 있어도 출력 때문에 중단되지 않게 한다.
+    인코딩은 그대로 두고 표시할 수 없는 문자만 ?로 바꾼다(파일로 저장하는 보고서·기록은 UTF-8 그대로)."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main() -> int:
+    _safe_stdio()
     save = "--save" in sys.argv
     target_dir = HERE / "evidence" if save else Path(tempfile.mkdtemp(prefix="cr003-out-"))
     target_dir.mkdir(exist_ok=True)
     pdf = target_dir / "report.pdf"
     html_file = target_dir / "report.html"
     import mistune  # 버전 기록용
-    log(f"# CR-003 실습 실행 기록 — {dt.datetime.now().astimezone().isoformat(timespec='seconds')}")
+    log(f"# CR-003 실습 실행 기록 - {dt.datetime.now().astimezone().isoformat(timespec='seconds')}")
     log(f"환경: {platform.platform()} · Python {platform.python_version()} · mistune {mistune.__version__}")
     log("")
 

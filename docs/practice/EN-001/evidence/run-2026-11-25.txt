@@ -1,10 +1,12 @@
-# EN-001 실습 실행 기록 — 2026-11-25T16:49:27+09:00
+# EN-001 실습 실행 기록 - 2026-11-25T20:58:15+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7
 
 ## 1. 단위 테스트
 test_both_unit_paths_agree (test_unitcalc.AxialStress.test_both_unit_paths_agree) ... ok
 test_cli (test_unitcalc.AxialStress.test_cli) ... ok
 test_cli_error_exit_code (test_unitcalc.AxialStress.test_cli_error_exit_code) ... ok
+test_internal_exception_is_3 (test_unitcalc.AxialStress.test_internal_exception_is_3) ... ok
+test_non_numeric_input_is_2 (test_unitcalc.AxialStress.test_non_numeric_input_is_2) ... ok
 test_si_example (test_unitcalc.AxialStress.test_si_example) ... ok
 test_bar_kpa (test_unitcalc.ExactFactors.test_bar_kpa) ... ok
 test_foot_m (test_unitcalc.ExactFactors.test_foot_m) ... ok
@@ -19,7 +21,7 @@ test_lbf_per_in2_matches_psi (test_unitcalc.RoundedTableFactors.test_lbf_per_in2
 test_psi_kpa (test_unitcalc.RoundedTableFactors.test_psi_kpa) ... ok
 test_negative_kelvin_rejected (test_unitcalc.Temperature.test_negative_kelvin_rejected) ... ok
 test_points (test_unitcalc.Temperature.test_points) ... ok
-Ran 17 tests in 0.006s
+Ran 19 tests in 0.008s
 OK
   - 기대: 단위 테스트 통과 -> OK
 
@@ -52,14 +54,25 @@ $ python unitcalc.py stress --force 1000 lbf --diameter 0.5 in --to psi   (종�
 하중 F = 4448.22 N
 단면적 A = π d²/4 = 126.677 mm²
 축 응력 σ = F/A = 5093 psi
-참고: 반올림된 NIST 계수 사용(lbf, psi) — 유효숫자 약 7자리
+참고: 반올림된 NIST 계수 사용(lbf, psi) - 유효숫자 약 7자리
   - 기대: 종료 코드 0, '5093 psi' 포함 -> OK
 $ python unitcalc.py stress --force 1000 lbf --diameter 0.5 in --to MPa   (종료 코드 0)
 하중 F = 4448.22 N
 단면적 A = π d²/4 = 126.677 mm²
 축 응력 σ = F/A = 35.115 MPa
-참고: 반올림된 NIST 계수 사용(lbf) — 유효숫자 약 7자리
+참고: 반올림된 NIST 계수 사용(lbf) - 유효숫자 약 7자리
   - 기대: 종료 코드 0, '35.115 MPa' 포함 -> OK
+
+## 2-2. 출력 캡처 상태(UTF-8 모드 없이)
+$ python unitcalc.py stress --force 1000 lbf --diameter 0.5 in --to MPa   (출력 캡처, 인코딩 cp949, 종료 코드 0)
+하중 F = 4448.22 N
+단면적 A = π d²/4 = 126.677 mm²
+축 응력 σ = F/A = 35.115 MPa
+참고: 반올림된 NIST 계수 사용(lbf) - 유효숫자 약 7자리
+  - 기대: 종료 코드 0, '35.115 MPa' 포함, 중단 없음 -> OK
+$ python unitcalc.py stress --force abc lbf --diameter 0.5 in   (출력 캡처, 인코딩 cp949, 종료 코드 2)
+오류: 숫자가 아닌 값 - could not convert string to float: 'abc'
+  - 기대: 종료 코드 2, '숫자가 아닌 값' 포함, 중단 없음 -> OK
 
 ## 3. 단위 목록
 m     length      exact   SI

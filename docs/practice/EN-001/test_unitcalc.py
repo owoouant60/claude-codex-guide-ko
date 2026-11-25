@@ -8,6 +8,7 @@ import io
 import math
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 import unitcalc as uc
 
@@ -106,6 +107,16 @@ class AxialStress(unittest.TestCase):
     def test_cli_error_exit_code(self):
         with redirect_stderr(io.StringIO()):
             self.assertEqual(uc.main(["convert", "1", "psi", "kg"]), 2)
+
+    def test_non_numeric_input_is_2(self):
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(uc.main(["stress", "--force", "abc", "lbf", "--diameter", "0.5", "in"]), 2)
+
+    def test_internal_exception_is_3(self):
+        # 도구 내부 결함은 입력 오류(2)와 다른 종료 코드 3 (검토 2026-11-25 EN-001 M-1)
+        with mock.patch.object(uc, "axial_stress", side_effect=RuntimeError("boom")), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(uc.main(["stress", "--force", "1", "kN", "--diameter", "1", "mm"]), 3)
 
 
 if __name__ == "__main__":

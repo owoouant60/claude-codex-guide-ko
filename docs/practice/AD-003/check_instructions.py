@@ -138,10 +138,21 @@ def check_common(file: Path, root: Path, findings: list[Finding]):
     for no, line in iter_text_lines(text):
         for w in VAGUE_WORDS:
             if w in line:
-                findings.append(Finding("INFO", rel(file, root), no, f"(휴리스틱) 검증하기 어려운 표현 '{w}' — 확인 가능한 문장으로 바꾸세요"))
+                findings.append(Finding("INFO", rel(file, root), no, f"(휴리스틱) 검증하기 어려운 표현 '{w}' - 확인 가능한 문장으로 바꾸세요"))
+
+
+def _safe_stdio() -> None:
+    """콘솔·파이프 인코딩(예: 한국어 Windows의 cp949)에 없는 문자가 있어도 출력 때문에 중단되지 않게 한다.
+    인코딩은 그대로 두고 표시할 수 없는 문자만 ?로 바꾼다(파일로 저장하는 보고서·기록은 UTF-8 그대로)."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
 
 
 def main(argv: list[str] | None = None) -> int:
+    _safe_stdio()
     ap = argparse.ArgumentParser(description="CLAUDE.md / AGENTS.md 점검")
     ap.add_argument("--root", default=".", help="프로젝트 루트 폴더")
     args = ap.parse_args(argv)
@@ -186,13 +197,13 @@ def main(argv: list[str] | None = None) -> int:
         text = f.read_text(encoding="utf-8", errors="replace")
         keys, _ = strip_frontmatter(text)
         if keys is None:
-            findings.append(Finding("INFO", rel(f, root), 0, "frontmatter 없음 — 매 세션 시작 시 항상 로드되는 규칙"))
+            findings.append(Finding("INFO", rel(f, root), 0, "frontmatter 없음 - 매 세션 시작 시 항상 로드되는 규칙"))
         else:
             for k in keys:
                 if k != "paths":
                     findings.append(Finding("WARN", rel(f, root), 0, f"'{k}' 필드는 Claude Code가 읽지 않습니다(paths만 읽음)"))
             if "paths" not in keys:
-                findings.append(Finding("INFO", rel(f, root), 0, "paths 없음 — 항상 로드되는 규칙"))
+                findings.append(Finding("INFO", rel(f, root), 0, "paths 없음 - 항상 로드되는 규칙"))
         check_common(f, root, findings)
 
     local = root / "CLAUDE.local.md"

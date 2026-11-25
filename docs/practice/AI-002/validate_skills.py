@@ -92,11 +92,11 @@ def check_skill(skill_md: Path) -> list[Finding]:
         out.append(Finding("ERROR", folder, f"description {len(desc)}자(최대 1024자)."))
     listing = len(desc) + len(fm.get("when_to_use", ""))
     if listing > CLAUDE_LISTING_CAP:
-        out.append(Finding("INFO", folder, f"description+when_to_use {listing}자 — Claude Code 목록에서 {CLAUDE_LISTING_CAP}자로 잘림."))
+        out.append(Finding("INFO", folder, f"description+when_to_use {listing}자 - Claude Code 목록에서 {CLAUDE_LISTING_CAP}자로 잘림."))
 
     for k in fm:
         if k not in SPEC_FIELDS:
-            out.append(Finding("WARN", folder, f"'{k}'는 Agent Skills 명세 필드가 아닙니다(도구별 확장 — 다른 도구에서는 무시될 수 있음)."))
+            out.append(Finding("WARN", folder, f"'{k}'는 Agent Skills 명세 필드가 아닙니다(도구별 확장 - 다른 도구에서는 무시될 수 있음)."))
 
     headings = {m.group(1).strip() for m in re.finditer(r"^##\s+(.+)$", body, flags=re.M)}
     missing = [s for s in REQUIRED_SECTIONS if s not in headings]
@@ -107,7 +107,18 @@ def check_skill(skill_md: Path) -> list[Finding]:
     return out
 
 
+def _safe_stdio() -> None:
+    """콘솔·파이프 인코딩(예: 한국어 Windows의 cp949)에 없는 문자가 있어도 출력 때문에 중단되지 않게 한다.
+    인코딩은 그대로 두고 표시할 수 없는 문자만 ?로 바꾼다(파일로 저장하는 보고서·기록은 UTF-8 그대로)."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _safe_stdio()
     ap = argparse.ArgumentParser(description="스킬 라이브러리 검증")
     ap.add_argument("root", type=Path, help="skills 폴더 (안에 <이름>/SKILL.md)")
     ap.add_argument("--strict", action="store_true")

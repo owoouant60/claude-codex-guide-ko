@@ -29,11 +29,12 @@ source_checked_at: 2026-11-25
 content_updated_at: 2026-11-25
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
-  - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Edge 158 헤드리스 · python docs/practice/SW-001/run_practice.py --save → 점검기 통과, 망가뜨린 사본 문제 6종 검출, 로컬 서버 200 응답, 390px·1280px 가로 넘침 없음, 스크린샷 2장 · 기록: docs/practice/SW-001/evidence/run-2026-11-25.txt'
+  - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Edge 158 헤드리스 · python docs/practice/SW-001/run_practice.py --save → 점검기 통과, 망가뜨린 사본 문제 5종 검출(기대값 6개 일치), 로컬 서버 200 응답, 390px·1280px 가로 넘침 없음, 스크린샷 2장 · 기록: docs/practice/SW-001/evidence/run-2026-11-25.txt'
   - '[스크린샷] docs/practice/SW-001/evidence/screenshot-desktop-1280x900.png, screenshot-mobile-390-in-frame.png (Edge 헤드리스로 생성한 실제 렌더링, 2026-11-25)'
   - '[작성 중 발견] Edge 헤드리스에 --window-size=390을 줘도 innerWidth가 504로 나와 390px 스크린샷이 잘림 → 390px iframe으로 감싸 측정·촬영하도록 변경. 한 번은 --timeout 없이 90초 응답 없음 → --timeout=10000 추가 후 정상'
   - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
   - '[Codex 절차 blocked] Codex CLI 미설치'
+  - '[검토 반영 재실행 passed] 2026-11-25 · PYTHONUTF8·PYTHONIOENCODING 없이 출력을 파일로 받는 상태(cp949)에서 python run_practice.py --save 재실행 → passed · 기록: docs/practice/SW-001/evidence/run-2026-11-25.txt'
 hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
@@ -42,6 +43,8 @@ editorial_status: 'in_review'
 approved_by: null
 approved_at: null
 changelog:
+  - date: 2026-11-25
+    summary: '검토 보고서 2026-11-25-round01 반영 - 검증 표·증거 메모의 "문제 6종"을 실제 5종(기대값 6개)으로 정정, 실행기 출력 인코딩 수정 후 재실행'
   - date: 2026-11-25
     summary: '도구별 실습 상태(hands_on_by_tool) 기록 — 공통 passed, Claude Code not-run, Codex blocked (본문 변경 없음)'
   - date: 2026-11-25
@@ -199,7 +202,7 @@ python run_practice.py --save
 | 검증 항목 | 상태 | 증거 |
 |---|---|---|
 | 점검기 `--strict` 통과 | passed | `docs/practice/SW-001/evidence/run-2026-11-25.txt` 1단계 |
-| 망가뜨린 사본에서 문제 6종 검출, 종료 코드 1 | passed | 같은 파일 2단계 |
+| 망가뜨린 사본에서 문제 5종 검출(기대값 6개), 종료 코드 1 | passed | 같은 파일 2단계 |
 | 로컬 서버 `/`·`/styles.css` 200 | passed | 같은 파일 3단계 |
 | 390px·1280px 가로 넘침 없음 | passed | 같은 파일 4단계 |
 | 스크린샷 2장 | passed | `evidence/screenshot-*.png` |

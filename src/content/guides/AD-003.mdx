@@ -30,6 +30,7 @@ hands_on_test_evidence:
   - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · python docs/practice/AD-003/run_practice.py --save → 기대값 8개 모두 일치 · 기록: docs/practice/AD-003/evidence/run-2026-11-25.txt'
   - '[Claude Code 절차 not-run] /init·/context all·/memory 확인은 독립 Claude Code 세션에서 실행하지 않음 (이 PC의 PATH에 claude 없음)'
   - '[Codex 절차 blocked] Codex CLI 미설치 (PATH에 codex 없음) — AGENTS.md 로드 확인 명령 미실행'
+  - '[검토 반영 재실행 passed] 2026-11-25 · PYTHONUTF8·PYTHONIOENCODING 없이 출력을 파일로 받는 상태(cp949)에서 python run_practice.py --save 재실행 → passed · 기록: docs/practice/AD-003/evidence/run-2026-11-25.txt'
 hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
@@ -38,6 +39,8 @@ editorial_status: 'in_review'
 approved_by: null
 approved_at: null
 changelog:
+  - date: 2026-11-25
+    summary: '검토 보고서 2026-11-25-round01 반영 - Codex 확인 명령을 문서 그대로로 정정, AGENTS.md 읽기 조건·4 MiB 범위 표현 정정, 실행기 출력 인코딩 수정 후 재실행'
   - date: 2026-11-25
     summary: '도구별 실습 상태(hands_on_by_tool) 기록 — 공통 passed, Claude Code not-run, Codex blocked (본문 변경 없음)'
   - date: 2026-11-25
@@ -177,8 +180,11 @@ project_doc_fallback_filenames = ["CLAUDE.md"]
 
 ```powershell
 codex --ask-for-approval never "Summarize the current instructions."
-codex --cd services/payments --ask-for-approval never "Show which instruction files are active."
+codex --cd subdir --ask-for-approval never "Show which instruction files are active."
+codex --cd services/payments --ask-for-approval never "List the instruction sources you loaded."
 ```
+
+   세 줄 모두 문서에 있는 명령 그대로입니다(둘째 줄은 "설정 확인" 절, 셋째 줄은 `services/payments` 재정의 예시). 지침만 확인할 때는 파일을 바꾸지 않도록 `--sandbox read-only`를 함께 주는 편이 안전합니다(문서 예시에는 없는 조합, 실행 미검증).
 
    읽은 파일 목록을 로그로 보려면 `codex -c log_dir=./.codex-log`로 실행한 뒤 `./.codex-log/codex-tui.log`를 확인합니다. 세션 안에서는 `/status`로 현재 설정을 봅니다.
 
@@ -260,7 +266,7 @@ python run_practice.py
 | 증상 | 진단 | 해결 | 이 가이드에서 재현 |
 |---|---|---|---|
 | Claude가 규칙을 안 따름 | `/context all`에서 파일이 로드됐는지 확인. 모호하거나 서로 충돌하는 규칙인지 확인 | 확인 가능한 문장으로 다시 쓰기, 충돌 제거. 반드시 막아야 하면 권한 설정·훅 사용 | 모호 표현 검출만 재현(passed), Claude 동작은 not-run |
-| Claude Code가 AGENTS.md를 안 읽음 | 같은 경로에 CLAUDE.md·CLAUDE.local.md가 있으면 기본값은 CLAUDE.md만 읽음. v2.1.277 미만도 AGENTS.md 직접 읽기 없음 | CLAUDE.md에 `@AGENTS.md` 추가, 또는 `/config`의 Project instructions를 `claude-md-and-agents-md`로 | 점검기 WARN으로 재현(passed) |
+| Claude Code가 AGENTS.md를 안 읽음 | 작업 폴더 또는 그 위 폴더에 CLAUDE.md·.claude/CLAUDE.md·CLAUDE.local.md가 있으면 기본값은 CLAUDE.md 쪽만 읽음. v2.1.277 미만도 AGENTS.md 직접 읽기 없음 | CLAUDE.md에 `@AGENTS.md` 추가, 또는 `/config`의 Project instructions를 `claude-md-and-agents-md`로 | 점검기 WARN으로 재현(passed) |
 | 공백 있는 경로를 가져오지 못함 | 경로가 첫 공백에서 끊김. 따옴표로 감싸면 아예 가져오지 않음 | 공백 앞에 백슬래시: `@Design\ Docs/api.md` | 규칙만 점검기에 구현, 실제 로딩 not-run |
 | Codex가 CLAUDE.md를 무시 | Codex의 기본 지침 파일은 AGENTS.md | AGENTS.md 작성, 또는 `project_doc_fallback_filenames`에 추가 후 Codex 재시작 | blocked |
 | Codex 지침 일부가 빠짐 | 결합 크기가 `project_doc_max_bytes`(기본 32 KiB)에 도달 | 파일 나누기(하위 폴더) 또는 한도 올리기 | 크기 표시만 재현(passed) |
@@ -276,7 +282,7 @@ python run_practice.py
 | 기본 파일 | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md` (없으면 `AGENTS.md`) | `AGENTS.md` (같은 폴더에 `AGENTS.override.md`가 있으면 그것) |
 | 탐색 범위 | 작업 폴더와 그 위 모든 폴더(시작 시), 하위 폴더는 그 안 파일을 다룰 때 | 프로젝트 루트부터 현재 폴더까지의 경로, 폴더당 1개 |
 | 합치는 방식 | 모두 이어 붙임(서로 덮어쓰지 않음), 가까운 파일이 나중 | 빈 줄로 이어 붙임, 가까운 파일이 나중이라 우선 |
-| 크기 | 200줄 미만 권장, 4 MiB 넘는 파일은 통째로 건너뜀 | 결합 32 KiB 기본 한도(`project_doc_max_bytes`) |
+| 크기 | 200줄 미만 권장. 시작 시 로드되는 CLAUDE.md는 4 MiB를 넘으면 통째로 건너뜀(하위 폴더 CLAUDE.md·경로별 규칙은 따로 더 작은 파일당 한도) | 결합 32 KiB 기본 한도(`project_doc_max_bytes`) |
 | 다른 파일 가져오기 | `@path`, 최대 4단계 | 문서에 없음 |
 | 경로별 규칙 | `.claude/rules/*.md`의 `paths` | 하위 폴더의 `AGENTS.md`·`AGENTS.override.md` |
 | 다른 이름 인식 | AGENTS.md 읽기 설정(Project instructions) | `project_doc_fallback_filenames` |

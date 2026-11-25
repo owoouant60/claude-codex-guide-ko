@@ -1,4 +1,4 @@
-# AI-002 실습 실행 기록 — 2026-11-25T19:14:33+09:00
+# AI-002 실습 실행 기록 - 2026-11-25T20:58:12+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7
 
 ## 1. 라이브러리 검증 (--strict)
@@ -20,7 +20,7 @@ test_leading_hyphen (test_validate_skills.NameRules.test_leading_hyphen) ... ok
 test_missing_description (test_validate_skills.NameRules.test_missing_description) ... ok
 test_too_long_name (test_validate_skills.NameRules.test_too_long_name) ... ok
 test_uppercase (test_validate_skills.NameRules.test_uppercase) ... ok
-Ran 10 tests in 0.066s
+Ran 10 tests in 0.051s
 OK
   - 기대: 단위 테스트 10개 통과 -> OK
 

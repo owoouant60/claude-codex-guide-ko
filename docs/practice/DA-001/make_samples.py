@@ -1,12 +1,14 @@
 """DA-001 실습용 표본 CSV를 만든다 (samples/ 폴더).
 
-- orders_sample.csv : 일부러 문제를 넣은 주문 데이터(UTF-8 BOM 포함 — Excel 'CSV UTF-8' 저장 형태를 흉내)
+- orders_sample.csv : 일부러 문제를 넣은 주문 데이터(UTF-8 BOM 포함 - Excel 'CSV UTF-8' 저장 형태를 흉내)
 - orders_clean.csv  : 같은 스키마를 모두 지키는 데이터(BOM 없음)
 - orders_schema.json: 열 규칙
 
 이름·주문은 모두 만들어 낸 가짜 데이터다.
 """
 from __future__ import annotations
+
+import sys
 
 import json
 from pathlib import Path
@@ -58,7 +60,18 @@ SCHEMA = {
 }
 
 
+def _safe_stdio() -> None:
+    """콘솔·파이프 인코딩(예: 한국어 Windows의 cp949)에 없는 문자가 있어도 출력 때문에 중단되지 않게 한다.
+    인코딩은 그대로 두고 표시할 수 없는 문자만 ?로 바꾼다(파일로 저장하는 보고서·기록은 UTF-8 그대로)."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main() -> None:
+    _safe_stdio()
     OUT.mkdir(exist_ok=True)
     (OUT / "orders_sample.csv").write_bytes(b"\xef\xbb\xbf" + FLAWED.encode("utf-8"))
     (OUT / "orders_clean.csv").write_bytes(CLEAN.encode("utf-8"))
