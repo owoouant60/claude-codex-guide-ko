@@ -1,15 +1,18 @@
 // 동기화 데이터 규칙(src/lib/syncData.ts) — 서버가 받은 값을 다시 거르는 기준이므로 경계값을 확인한다.
+// 형식이 틀린 항목은 버리고, 계정 상한을 넘으면 잘라 내지 않고 limitError로 알린다(보안 검토 H-1).
 import { describe, expect, it } from 'vitest';
-import { cleanDisplayName, cleanFavorites, cleanProgress, cleanPrompts, cleanSync, LIMITS, mergeSync } from '@/lib/syncData';
+import { cleanDisplayName, cleanFavorites, cleanProgress, cleanPrompts, cleanSync, LIMIT_TEXT, limitError, LIMITS, mergeSync } from '@/lib/syncData';
 
 const prompt = (id: string, extra: Record<string, unknown> = {}) => ({ id, title: `제목 ${id}`, tool: 'codex', text: `본문 ${id}`, createdAt: '2026-11-20T00:00:00.000Z', ...extra });
 
 describe('cleanFavorites', () => {
-  it('가이드 ID 형식만, 중복 없이, 상한까지', () => {
+  it('가이드 ID 형식만, 중복 없이(상한은 자르지 않고 limitError로)', () => {
     expect(cleanFavorites(['CC-001', 'cc-002', 'CC-001', 'X', 3, null, 'OD-120'])).toEqual(['CC-001', 'OD-120']);
     expect(cleanFavorites('CC-001')).toEqual([]);
     const many = Array.from({ length: LIMITS.favorites + 20 }, (_, i) => `AB-${String(i).padStart(3, '0')}`);
-    expect(cleanFavorites(many)).toHaveLength(LIMITS.favorites);
+    expect(cleanFavorites(many)).toHaveLength(LIMITS.favorites + 20);
+    expect(limitError({ favorites: cleanFavorites(many) })).toBe('too-many-favorites');
+    expect(limitError({ favorites: cleanFavorites(many.slice(0, LIMITS.favorites)) })).toBeNull();
   });
 });
 
@@ -37,11 +40,35 @@ describe('cleanPrompts', () => {
     expect(out[1]).toMatchObject({ tool: 'claude-code', title: '제목 없는 프롬프트' });
     expect(out[2].createdAt).toBe(new Date(0).toISOString());
   });
-  it('제목·본문 길이와 개수 상한', () => {
+  it('제목은 길이를 줄이고, 본문은 자르지 않는다', () => {
     const [p] = cleanPrompts([prompt('p-1', { title: '가'.repeat(200), text: '나'.repeat(LIMITS.promptText + 10) })]);
     expect(p.title).toHaveLength(LIMITS.promptTitle);
-    expect(p.text).toHaveLength(LIMITS.promptText);
-    expect(cleanPrompts(Array.from({ length: 150 }, (_, i) => prompt(`p-${i}`)))).toHaveLength(LIMITS.prompts);
+    expect(p.text).toHaveLength(LIMITS.promptText + 10);
+  });
+});
+
+describe('limitError(계정 저장 상한)', () => {
+  const texts = (n: number, len: number) => Array.from({ length: n }, (_, i) => cleanPrompts([prompt(`p-${i}`, { text: '가'.repeat(len) })])[0]);
+  it('개수·하나의 길이·합계', () => {
+    expect(limitError({ prompts: texts(LIMITS.prompts, 10) })).toBeNull();
+    expect(limitError({ prompts: texts(LIMITS.prompts + 1, 10) })).toBe('too-many-prompts');
+    expect(limitError({ prompts: texts(1, LIMITS.promptText) })).toBeNull();
+    expect(limitError({ prompts: texts(1, LIMITS.promptText + 1) })).toBe('prompt-too-long');
+    // 합계가 정확히 상한이면 통과, 한 글자 넘으면 거절
+    const per = LIMITS.promptText;
+    const n = Math.floor(LIMITS.promptTotal / per);
+    const rest = (len: number) => cleanPrompts([prompt('rest', { text: '다'.repeat(len) })]);
+    expect(limitError({ prompts: [...texts(n, per), ...rest(LIMITS.promptTotal - n * per)] })).toBeNull();
+    expect(limitError({ prompts: [...texts(n, per), ...rest(LIMITS.promptTotal - n * per + 1)] })).toBe('prompts-too-large');
+    expect(limitError({ progress: Object.fromEntries(Array.from({ length: LIMITS.progress + 1 }, (_, i) => [`s-${i}`, true])) })).toBe('too-many-progress');
+  });
+  it('최악값 저장량이 계정당 200 KB 아래(봇 계정 × 가입 상한으로 D1 500 MB를 채우지 못함)', () => {
+    const worstBytes = LIMITS.promptTotal * 3 + LIMITS.prompts * LIMITS.promptTitle * 3 + LIMITS.favorites * 6 + LIMITS.progress * 40;
+    expect(worstBytes).toBeLessThan(200 * 1024);
+    expect((worstBytes * 1000) / 1024 / 1024).toBeLessThan(250); // 가입 상한 1,000명 기준 MB
+  });
+  it('모든 이유 코드에 안내 문구가 있다', () => {
+    for (const code of ['too-many-favorites', 'too-many-progress', 'too-many-prompts', 'prompt-too-long', 'prompts-too-large'] as const) expect(LIMIT_TEXT[code]).toMatch(/까지/);
   });
 });
 
@@ -57,12 +84,12 @@ describe('mergeSync(로그인 시 합치기)', () => {
       ['p-2', '본문 p-2'],
     ]);
   });
-  it('상한을 넘으면 서버 쪽을 먼저 남긴다', () => {
-    const server = cleanSync({ prompts: Array.from({ length: 90 }, (_, i) => prompt(`s-${i}`)) });
-    const local = cleanSync({ prompts: Array.from({ length: 30 }, (_, i) => prompt(`l-${i}`)) });
+  it('합친 결과가 상한을 넘으면 limitError가 알린다(서버는 413, 잘라서 저장하지 않음)', () => {
+    const server = cleanSync({ prompts: Array.from({ length: 40 }, (_, i) => prompt(`s-${i}`)) });
+    const local = cleanSync({ prompts: Array.from({ length: 20 }, (_, i) => prompt(`l-${i}`)) });
     const m = mergeSync(server, local);
-    expect(m.prompts).toHaveLength(LIMITS.prompts);
-    expect(m.prompts.filter((p) => p.id.startsWith('s-'))).toHaveLength(90);
+    expect(m.prompts).toHaveLength(60);
+    expect(limitError(m)).toBe('too-many-prompts');
   });
   it('잘못된 입력은 빈 값', () => {
     expect(cleanSync('x')).toEqual({ favorites: [], progress: {}, prompts: [] });

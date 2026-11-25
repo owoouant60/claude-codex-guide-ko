@@ -5,7 +5,7 @@
 //   --deploy  배포용: SITE_URL 필수(https 실제 주소), 사이트맵 주소 엄격 검사. 배포 자체(wrangler deploy)는 하지 않는다.
 // 정적 배포(대시보드 업로드)는 지금처럼 npm run build / build:deploy → dist 를 쓴다(이 스크립트와 무관).
 import { spawnSync } from 'node:child_process';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from '../src/lib/pipeline/load.ts';
 
@@ -32,6 +32,21 @@ for (const s of steps) {
     process.exit(r.status ?? 1);
   }
 }
+// 생성된 Worker 설정 검사(보안 검토 M-1): 버전·미리보기 주소 끔, 사이트 주소(SITE_ORIGIN) 있음, 배포 빌드는 SITE_URL과 같아야 함
+const generated = JSON.parse(readFileSync(join(out, 'server', 'wrangler.json'), 'utf8'));
+const problems = [];
+if (generated.preview_urls !== false) problems.push('preview_urls가 false가 아님(버전 URL이 운영 D1을 씀)');
+const siteOrigin = generated.vars?.SITE_ORIGIN;
+if (typeof siteOrigin !== 'string' || !/^https:\/\//.test(siteOrigin)) problems.push('vars.SITE_ORIGIN(https 사이트 주소)이 없음');
+if (deploy && typeof siteOrigin === 'string' && new URL(siteOrigin).origin !== new URL(process.env.SITE_URL ?? 'http://invalid').origin)
+  problems.push(`vars.SITE_ORIGIN(${siteOrigin})이 SITE_URL(${process.env.SITE_URL})과 다름 — wrangler.jsonc를 고치거나 SITE_URL을 확인`);
+if (!generated.triggers?.crons?.length) problems.push('정기 정리 Cron(triggers.crons)이 없음');
+if (problems.length) {
+  console.error(['Worker 설정 검사 실패:', ...problems.map((p) => `- ${p}`)].join('\n'));
+  process.exit(1);
+}
+console.log(`Worker 설정 검사 통과: preview_urls=false, SITE_ORIGIN=${siteOrigin}, Cron ${generated.triggers.crons.join(', ')}`);
+
 // wrangler는 마지막 빌드를 가리키는 .wrangler/deploy/config.json을 따른다. 기본 산출물이 아닌 빌드(시험용 픽스처 등)가
 // 남긴 가리킴은 지워서, 나중의 wrangler 명령이 시험 빌드를 실제 배포로 착각하지 않게 한다.
 const redirect = join('.wrangler', 'deploy', 'config.json');

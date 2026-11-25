@@ -5,7 +5,8 @@
 // 패스키 코드(@simplewebauthn/browser)는 버튼을 누를 때만 불러온다. 이 칸의 버튼·입력은 서버 확인(수화 후) 뒤에만 그려지므로 수화 전 조작이 사라지지 않는다.
 import { useEffect, useState } from 'react';
 import { announce } from '@/lib/announce';
-import { ACCOUNT_EVENT, accountSnapshot, type AccountDetail } from '@/lib/account';
+import { ACCOUNT_EVENT, accountSnapshot, syncNow, type AccountDetail } from '@/lib/account';
+import { LIMITS } from '@/lib/syncData';
 
 const auth = () => import('@/lib/accountAuth');
 
@@ -49,10 +50,17 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
       if (r.ok) announce('로그인했습니다. 계정 기록과 이 브라우저의 기록을 합쳤습니다.');
       else setError(r.error ?? '로그인하지 못했습니다.');
     });
-  const signOut = () =>
+  const signOut = (everywhere = false) =>
     run(async () => {
-      await (await auth()).signOut(wipeOnLogout);
-      announce(wipeOnLogout ? '로그아웃하고 이 브라우저의 기록을 지웠습니다.' : '로그아웃했습니다. 이 브라우저의 기록은 남아 있습니다.');
+      await (await auth()).signOut(wipeOnLogout, everywhere);
+      announce(
+        `${everywhere ? '모든 기기에서 로그아웃했습니다.' : '로그아웃했습니다.'} ${wipeOnLogout ? '이 브라우저의 기록도 지웠습니다.' : '이 브라우저의 기록은 남아 있습니다.'}`,
+      );
+    });
+  const resync = () =>
+    run(async () => {
+      await syncNow();
+      announce('다시 동기화를 시도했습니다.');
     });
   const exportAccount = () =>
     run(async () => {
@@ -68,7 +76,7 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
       else setError(r.error ?? '계정을 삭제하지 못했습니다.');
     });
 
-  const status = !detail ? 'checking' : !server?.available ? 'no-server' : !server.db ? 'no-db' : user ? 'signed-in' : 'signed-out';
+  const status = !detail ? 'checking' : !server?.available ? 'no-server' : !server.db ? 'no-db' : !server.login ? 'no-login' : user ? 'signed-in' : 'signed-out';
 
   return (
     <section aria-labelledby="me-account" className="card" data-testid="account-panel" data-state={status}>
@@ -82,12 +90,13 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
         </p>
       )}
 
-      {(status === 'checking' || status === 'no-server' || status === 'no-db') && (
+      {(status === 'checking' || status === 'no-server' || status === 'no-db' || status === 'no-login') && (
         <>
           <p className="mt-2 text-sm text-muted" data-testid="account-why">
             {status === 'checking' && '로그인과 기기 간 동기화는 서버 기능이 있는 배포에서만 쓸 수 있습니다. 확인 중…'}
             {status === 'no-server' && '이 배포에는 서버 기능이 없어(정적 사이트) 로그인과 기기 간 동기화를 쓸 수 없습니다. 기록은 서버로 전송되지 않습니다.'}
             {status === 'no-db' && '서버의 데이터베이스에 연결하지 못해 지금은 로그인할 수 없습니다. 기록은 이 브라우저에 그대로 저장됩니다.'}
+            {status === 'no-login' && '이 주소에서는 로그인할 수 없습니다(사이트의 공식 주소가 아니거나 서버 설정이 끝나지 않음). 기록은 이 브라우저에 그대로 저장됩니다.'}
           </p>
           <button type="button" className="btn mt-3" disabled aria-describedby="login-why">
             로그인 (준비 중)
@@ -131,9 +140,16 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
           <p className="text-sm" data-testid="account-user">
             <strong>{user.displayName}</strong>(으)로 로그인했습니다{user.role === 'admin' ? ' (관리자)' : ''}. 즐겨찾기·학습 기록·내 프롬프트가 계정과 동기화됩니다.
           </p>
+          <p className="text-xs text-muted">
+            계정 저장 한도: 즐겨찾기 {LIMITS.favorites}개 · 학습 기록 {LIMITS.progress}단계 · 내 프롬프트 {LIMITS.prompts}개(하나 {LIMITS.promptText.toLocaleString('ko-KR')}자, 합계{' '}
+            {LIMITS.promptTotal.toLocaleString('ko-KR')}자). 넘는 기록은 이 브라우저에만 저장됩니다.
+          </p>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="btn" onClick={signOut} disabled={busy}>
+            <button type="button" className="btn" onClick={() => signOut()} disabled={busy}>
               로그아웃
+            </button>
+            <button type="button" className="btn" onClick={() => signOut(true)} disabled={busy}>
+              모든 기기에서 로그아웃
             </button>
             <label className="text-sm flex items-center gap-1">
               <input type="checkbox" checked={wipeOnLogout} onChange={(e) => setWipeOnLogout(e.target.checked)} disabled={busy} />이 브라우저의 기록도 지우기(공용 PC)
@@ -163,9 +179,14 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
       )}
 
       {(error || detail?.error) && (
-        <p className="notice notice-warning mt-3 text-sm" role="alert" data-testid="account-error">
-          {error || detail?.error}
-        </p>
+        <div className="notice notice-warning mt-3 text-sm" role="alert" data-testid="account-error">
+          <p>{error || detail?.error}</p>
+          {user && detail?.error && (
+            <button type="button" className="btn btn-sm mt-2" onClick={resync} disabled={busy}>
+              다시 동기화
+            </button>
+          )}
+        </div>
       )}
       {!storageOk && (
         <p className="notice notice-warning mt-3 text-sm" role="alert">

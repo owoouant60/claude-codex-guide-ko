@@ -1,23 +1,21 @@
 // 서버 API(ADR-003). Worker에서만 실행된다. 정적 배포(대시보드 업로드)에는 이 코드가 없고, 화면은 /api/health 실패로 '서버 없음'을 알아챈다.
-// 경로표 — 개인 API는 모두 세션 필요, 상태 변경은 같은 출처 + JSON만(assertSameOrigin):
+// 경로표 — 개인 API는 모두 세션 필요, 상태 변경은 사이트 주소(SITE_ORIGIN)에서 온 JSON만(assertSameOrigin):
 //   GET  /api/health
-//   POST /api/auth/register/options · /api/auth/register/verify · /api/auth/login/options · /api/auth/login/verify · /api/auth/logout
+//   POST /api/auth/register/options · register/verify · login/options · login/verify · logout · logout-all
 //   GET  /api/me · GET /api/me/export · DELETE /api/me
-//   GET  /api/sync · POST /api/sync/merge · PUT /api/sync/{favorites|progress|prompts}
+//   GET  /api/sync[?rev=] · POST /api/sync/merge · PUT /api/sync/{favorites|progress|prompts}
 //   GET  /api/admin/audit (관리자)
-import type { D1Database } from './d1';
-import { deleteMe, exportMe, getSync, mergeLocal, putKind } from './data';
+// 사이트 주소가 아닌 호스트(버전 URL·다른 도메인 등)로 온 요청은 health 말고 모두 거절한다(보안 검토 M-1).
+import { config, type ApiEnv, type Ctx } from './config';
+import { deleteMe, exportMe, getSync, logoutAll, mergeLocal, putKind } from './data';
 import { assertSameOrigin, HttpError, json } from './http';
 import { loginOptions, loginVerify, registerOptions, registerVerify } from './passkey';
-import { CLEAR_SESSION, currentUser, endSession, requireAdmin, requireUser } from './session';
+import { CLEAR_SESSION, currentUser, endSession, publicUser, requireAdmin } from './session';
 
 export { json } from './http';
+export type { ApiEnv } from './config';
 
-export interface ApiEnv {
-  DB?: D1Database;
-}
-
-async function health(env: ApiEnv): Promise<Response> {
+async function health(request: Request, env: ApiEnv): Promise<Response> {
   let db = false;
   if (env.DB) {
     try {
@@ -26,47 +24,54 @@ async function health(env: ApiEnv): Promise<Response> {
       db = false;
     }
   }
-  return json({ ok: true, server: true, db });
+  const { siteOrigin } = config(env);
+  // login: 이 주소에서 로그인할 수 있는가(사이트 주소로 열렸고 DB가 됨)
+  return json({ ok: true, server: true, db, login: db && !!siteOrigin && new URL(request.url).origin === siteOrigin });
 }
 
-type Handler = (db: D1Database, request: Request) => Promise<Response>;
+type Handler = (ctx: Ctx) => Promise<Response>;
 
 const ROUTES: Record<string, Handler> = {
   'POST /api/auth/register/options': registerOptions,
   'POST /api/auth/register/verify': registerVerify,
   'POST /api/auth/login/options': loginOptions,
   'POST /api/auth/login/verify': loginVerify,
-  'POST /api/auth/logout': async (db, req) => {
-    await endSession(db, req);
+  'POST /api/auth/logout': async ({ db, request }) => {
+    await endSession(db, request);
     return json({ ok: true }, 200, { 'set-cookie': CLEAR_SESSION });
   },
-  'GET /api/me': async (db, req) => {
-    const u = await currentUser(db, req);
-    return u ? json({ user: { id: u.id, displayName: u.display_name, role: u.role } }) : json({ error: 'login-required' }, 401);
+  'POST /api/auth/logout-all': logoutAll,
+  'GET /api/me': async ({ db, request }) => {
+    const u = await currentUser(db, request);
+    return u ? json({ user: publicUser(u), rev: u.sync_rev }) : json({ error: 'login-required' }, 401);
   },
-  'GET /api/me/export': async (db, req) => exportMe(db, await requireUser(db, req)),
-  'DELETE /api/me': async (db, req) => deleteMe(db, await requireUser(db, req)),
-  'GET /api/sync': async (db, req) => getSync(db, await requireUser(db, req)),
-  'POST /api/sync/merge': async (db, req) => mergeLocal(db, await requireUser(db, req), req),
-  'PUT /api/sync/favorites': async (db, req) => putKind(db, await requireUser(db, req), req, 'favorites'),
-  'PUT /api/sync/progress': async (db, req) => putKind(db, await requireUser(db, req), req, 'progress'),
-  'PUT /api/sync/prompts': async (db, req) => putKind(db, await requireUser(db, req), req, 'prompts'),
-  'GET /api/admin/audit': async (db, req) => {
-    await requireAdmin(db, req);
+  'GET /api/me/export': exportMe,
+  'DELETE /api/me': deleteMe,
+  'GET /api/sync': getSync,
+  'POST /api/sync/merge': mergeLocal,
+  'PUT /api/sync/favorites': (ctx) => putKind(ctx, 'favorites'),
+  'PUT /api/sync/progress': (ctx) => putKind(ctx, 'progress'),
+  'PUT /api/sync/prompts': (ctx) => putKind(ctx, 'prompts'),
+  'GET /api/admin/audit': async ({ db, request }) => {
+    await requireAdmin(db, request);
     const r = await db.prepare('SELECT id, actor_id, action, target, at FROM audit_log ORDER BY id DESC LIMIT 100').all();
     return json({ audit: r.results });
   },
 };
 
 export async function handleApi(request: Request, env: ApiEnv): Promise<Response> {
-  const path = new URL(request.url).pathname.replace(/\/+$/, '');
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, '');
   try {
-    if (path === '/api/health' && request.method === 'GET') return await health(env);
+    if (path === '/api/health' && request.method === 'GET') return await health(request, env);
     const route = ROUTES[`${request.method} ${path}`];
     if (!route) return json({ error: 'not-found' }, 404);
     if (!env.DB) return json({ error: 'database-unavailable' }, 503);
-    assertSameOrigin(request);
-    return await route(env.DB, request);
+    const cfg = config(env);
+    if (!cfg.siteOrigin || !cfg.rpID) return json({ error: 'origin-not-configured' }, 503);
+    if (url.origin !== cfg.siteOrigin) return json({ error: 'wrong-host' }, 400);
+    assertSameOrigin(request, cfg.siteOrigin);
+    return await route({ db: env.DB, request, cfg: { ...cfg, siteOrigin: cfg.siteOrigin, rpID: cfg.rpID } });
   } catch (e) {
     if (e instanceof HttpError) return json({ error: e.code }, e.status);
     // D1 일 한도 초과 등은 서버 오류로 알리고 화면은 로컬 모드로 물러난다(ADR-003 §5). 내부 내용은 응답에 넣지 않는다
