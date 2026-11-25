@@ -1,7 +1,9 @@
 // 테스트용 최소 정적 서버: dist 폴더를 그대로 제공한다(외부 의존성 없음).
+// dist에 _headers가 있으면 경로 규칙을 적용한다 → E2E가 배포와 같은 보안 헤더(CSP 등) 아래에서 돈다.
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, isAbsolute, join, normalize, relative } from 'node:path';
+import { headersFor, parseHeaders } from './deploy-files.mjs';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -20,8 +22,11 @@ const TYPES = {
 };
 
 export function serveDist(dir, port = 0) {
+  const hf = join(dir, '_headers');
+  const rules = existsSync(hf) ? parseHeaders(readFileSync(hf, 'utf8')) : [];
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
+    for (const [k, v] of headersFor(rules, url.pathname)) res.setHeader(k, v);
     let pathname;
     try {
       pathname = decodeURIComponent(url.pathname);

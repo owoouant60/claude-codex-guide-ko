@@ -3,6 +3,39 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-25 (5) — Cloudflare 대시보드 공개 준비 (배포는 하지 않음)
+
+시작: `git merge --ff-only feature/step02-prototype` → `f3eb393` 빨리 감기 성공. **배포·계정 로그인·계정 생성·원격 푸시·wrangler 배포는 하지 않았다.**
+
+### (1) 결정 (공식 문서 확인 2026-11-25, `docs/ADR-002` §1-0)
+- 지금: **Cloudflare Pages 직접 업로드**(대시보드 끌어다 놓기, 파일 1,000개·파일당 25 MiB). 저장소가 없고 wrangler가 승인 사항이라 대시보드만으로 지금 되는 유일한 방식. 직접 업로드 프로젝트는 나중에 Git 연동으로 못 바꿈 → 저장소 승인 후 새 프로젝트(Workers 정적 자산 + Workers Builds 우선 검토)로 이전.
+- 확인한 문서 15개(Workers 정적 자산·Astro 가이드·Pages Astro 가이드·직접 업로드·Pages→Workers 이전·빌드 이미지 2종·한도 3종·헤더 2종·미리보기 2종·SSG 404). **확인 못 한 것:** Git 연동의 비공개 저장소 지원, Workers 대시보드 끌어다 놓기, 정적 자산 요청이 Workers 일 10만 회 한도에 드는지, Node 26 지원(목록은 22·24), `_headers`가 미리보기 주소에도 적용되는지, 대시보드 되돌리기(rollback) 문서.
+- `docs/COST_FREE_TIER.md` Cloudflare 행 갱신.
+
+### (2) 구현
+| 항목 | 내용 |
+|---|---|
+| 보안 헤더(검토 L-5) | `scripts/write-deploy-files.mjs`가 빌드마다 `dist/_headers` 생성: CSP(`default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`, Pagefind용 `'wasm-unsafe-eval'`, 코드 실습 srcdoc iframe이 부모 CSP를 물려받으므로 `script-src 'unsafe-inline'` 허용), `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy`, `/_astro/*` 장기 캐시. `_headers`는 비밀 키 검사 대상(확장자 없는 파일 포함, H-1) |
+| 색인 정책 | 기본 '공개 전': 모든 페이지 `X-Robots-Tag: noindex`, `robots.txt`에 사이트맵 없음(크롤링은 허용해야 noindex를 읽음). `SITE_URL`이 실제 https 주소 + `SITE_INDEXING=on`일 때만 색인 허용·사이트맵 안내. 사용자 도메인이면 `*.pages.dev`에 noindex |
+| canonical·OG(검토 L-4) | 모든 페이지 `og:title`·`og:description`·`og:type`·`og:locale`·`og:site_name`. `canonical`·`og:url`은 `SITE_URL`이 있을 때(`build:deploy`)만 — localhost 주소를 박지 않음 |
+| 404 | Pages는 `dist/404.html` 사용(Astro 생성, 추가 설정 없음) |
+| `verify-build` | `_headers`·`robots.txt` 존재, 규칙 100개·한 줄 2,000자 한도, 필수 헤더, 색인 정책 일치(공개 전 noindex / 색인 허용 시 사이트맵=SITE_URL, 로컬 빌드는 색인 허용 금지) |
+| 시험 서버 | `scripts/lib/static-server.mjs`가 `dist/_headers`를 적용 → **E2E 전체가 배포와 같은 CSP 아래에서 실행** |
+| 문서 | `docs/DEPLOY_CLOUDFLARE.md`(B안 단계·A안 이전·SITE_URL 순서·색인 전환·되돌리기·도메인·비용·공개 전 점검표) |
+
+### (3) 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| `npx vitest run tests/unit/verify-build.test.ts` | 26/26 (배포 파일 생성 4 + verify-build 배포 파일 검사 음성 4 추가) |
+| `npx playwright test -g "배포 보안\|J8\|J9\|J2\|사이트맵"` | 17/17 — CSP 아래에서 검색(Pagefind wasm)·실습 iframe·질문 도우미 동작, CSP 위반 0 |
+| `npm run test:all` | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest **138/138**, 렌더 검사 8/8, 운영 빌드 검사 통과(색인 정책 공개 전, dist 64개 파일), E2E **132/132**(130 + 배포 헤더 2) |
+| `SITE_URL=https://deploy-test.invalid OUT_DIR=reports/deploy-test npm run build:deploy` (시험 전용 예약 도메인) | **통과(exit 0)**: 사이트맵 15개 모두 `https://deploy-test.invalid/…`, noindex 페이지 12, `_headers`(CSP·nosniff·Referrer·Permissions·X-Frame·COOP·`X-Robots-Tag: noindex`·`/_astro/*` 캐시) 생성, `robots.txt` 사이트맵 없음, `canonical`·`og:url` = 시험 주소, 비밀 키 검사 63개 파일(`_headers` 포함) 0건, 파일 64개. 확인 후 산출물 삭제. 로컬 빌드(`dist`)에는 canonical 없음(0건) |
+
+### (4) 리스크·미확인
+- CSP가 `script-src 'unsafe-inline'`을 허용한다(실습 iframe·Astro 인라인 스크립트). 해시 기반 강화는 후속.
+- 실제 Cloudflare에서 `_headers`·404·noindex가 적용되는지는 배포 후 확인해야 한다(로컬 시험 서버는 우리 해석기로 흉내 냄).
+- 끌어다 놓기 1,000개 한도: 지금 약 65개. 128개 공개 때 늘어나는 양은 측정 전.
+
 ## 2026-11-25 (4) — 콘텐츠 담당 개발 요청(`docs/status/content.md` §6) 처리
 
 시작: `git merge --ff-only feature/step02-prototype` → `f5902e8`로 빨리 감기 성공(실제 가이드 8개, 모두 `in_review`). 가이드 파일(`src/content/guides/`)은 고치지 않았다.
