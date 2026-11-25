@@ -53,6 +53,10 @@
 - **업로드 확인(총괄):** `/`·`/guides/`·`/playground/`·`/ask/`·`/guides/csv-data-quality-check/` 응답이 로컬 `dist`와 바이트 단위로 같음, `Strict-Transport-Security: max-age=31536000`·`x-robots-tag: noindex`, 없는 주소 404.
 - **모바일 화면 밀림 재측정:** Lighthouse 13.6.0 모바일은 이 PC에서 3페이지 모두 `NO_NAVSTART`(성능 추적 기록 실패, 측정 도구 쪽 — 검토 때도 간헐 발생)로 실패. 대신 Playwright로 실제 주소를 360×780 모바일 화면에서 측정(layout-shift 합계, 로드 후 3초): Chromium `/` 0.000, `/guides/` 0.000, `/compare/` 0.000, `/playground/` 0.000, `/guides/csv-data-quality-check/` 0.003 — 검토 때 0.333 → 해소. WebKit은 layout-shift API가 없어 측정 불가(가로 넘침 0px, 페이지 오류 0). Lighthouse 점수 자체는 재측정 못 함(미확인).
 - 개발 담당: ADR-003 §8 단계 1(로컬 본구현) 시작.
+- **ADR-003 단계 1(a)** (개발 `d6d15a5`, 병합 `53bce85`): Cloudflare 어댑터로 Worker 빌드(`npm run build:worker` → `dist-worker/client` 정적 자산 + `dist-worker/server` Worker, `/api/health`, D1 스키마 `migrations/`, `wrangler.jsonc` — 이름 `claude-codex-guide-ko`, `database_id`는 자리표시자). 새 의존성(정확한 판 고정): `@astrojs/cloudflare` 14.4.9, `@simplewebauthn/server` 14.1.0·`browser` 14.0.0, 개발용 `wrangler` 4.168.0. 기존 정적 경로(`npm run build`·`build:deploy`) 유지.
+  - 총괄 확인(깨끗한 checkout): `npm run test:all` 통과(vitest 158/158, 렌더 8/8, E2E 140/140). `SITE_URL=… npm run build:deploy` 결과가 **현재 배포된 dist와 94개 파일 모두 동일(차이 0)** → 재업로드 불필요. `npm run build:worker` 로컬 통과(배포 금지 표시). 빌드 산출물·로그는 Git에서 제외됨(추적 안 되는 파일 0).
+  - 통합 checkout `npm install` 성공. `esbuild`·`workerd` 설치 스크립트는 npm 정책으로 실행 안 됨 — 개발 기록상 실행 없이 동작.
+- 개발 담당: 단계 1(b) 로그인·동기화·권한 시험 진행 중.
 - 개발 담당 배정: 1차 품질 결함(M-1~M-3) 수정 → 2차 ADR-003 §8 단계 1(로컬 본구현).
 
 ## 2026-11-25 (4) — 미리보기 첫 배포 (사용자가 대시보드에서 직접 업로드)
