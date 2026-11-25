@@ -49,7 +49,9 @@
 - **실제 사이트 확인(총괄, 2026-11-26):** 가이드 8개 페이지 모두 200, `/`·`/guides/`·`/guides/portfolio-website/` 응답이 로컬 `dist`와 바이트 단위로 같음, 가이드 페이지 헤더(CSP·X-Frame·`x-robots-tag: noindex`) 유지, `pagefind-entry.json` ko `page_count: 8`, 사이트맵 23개, 없는 주소 404. 내장 브라우저: `/guides/?q=CSV` → '공개 문서 8개 중 3개'(CSV 데이터 품질 점검 등), `/ask/?q=Git 충돌은 어떻게 해결하나요` → IN-002 발췌·링크·확인일(콘솔 오류 0). 가이드 상세에 도구별 실습 배지·무료 안내·CC BY 4.0 표시.
 - 발견(낮음): `/ask/` 답변 카드에는 '실습 통과'로만 표시(공통 실습 범위가 안 드러남) → 개발 담당 1차 수정에 추가.
 - 개발 1차 품질 수정(`2d29f8d`·`f8eeb8f`, 병합 `27115cd`): M-1 빈 색인 안내, M-2 WebKit 실습 오류 원문 표시, M-3 모바일 CLS(첫 페인트 전 메뉴 접기), L-1·L-2·L-3·L-5·L-6(HSTS), 요약 카드 실습 범위 표시. 개발 기록: WebKit E2E 137 통과·1 건너뜀·실패 0. 총괄 확인: 깨끗한 checkout `npm run test:all` 통과(vitest 155/155, 렌더 8/8, E2E Chromium 140/140).
-- 배포용 빌드(`27115cd`): 파일 94개 2.4MB, `_headers`에 HSTS, 비밀 키 0 — 사용자 업로드 대기. 업로드 후 실제 주소 Lighthouse CLS 재측정 필요.
+- 배포용 빌드(`27115cd`): 파일 94개 2.4MB, `_headers`에 HSTS, 비밀 키 0 — 사용자가 같은 Worker에 업로드.
+- **업로드 확인(총괄):** `/`·`/guides/`·`/playground/`·`/ask/`·`/guides/csv-data-quality-check/` 응답이 로컬 `dist`와 바이트 단위로 같음, `Strict-Transport-Security: max-age=31536000`·`x-robots-tag: noindex`, 없는 주소 404.
+- **모바일 화면 밀림 재측정:** Lighthouse 13.6.0 모바일은 이 PC에서 3페이지 모두 `NO_NAVSTART`(성능 추적 기록 실패, 측정 도구 쪽 — 검토 때도 간헐 발생)로 실패. 대신 Playwright로 실제 주소를 360×780 모바일 화면에서 측정(layout-shift 합계, 로드 후 3초): Chromium `/` 0.000, `/guides/` 0.000, `/compare/` 0.000, `/playground/` 0.000, `/guides/csv-data-quality-check/` 0.003 — 검토 때 0.333 → 해소. WebKit은 layout-shift API가 없어 측정 불가(가로 넘침 0px, 페이지 오류 0). Lighthouse 점수 자체는 재측정 못 함(미확인).
 - 개발 담당: ADR-003 §8 단계 1(로컬 본구현) 시작.
 - 개발 담당 배정: 1차 품질 결함(M-1~M-3) 수정 → 2차 ADR-003 §8 단계 1(로컬 본구현).
 
