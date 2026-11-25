@@ -1,0 +1,275 @@
+---
+id: AI-002
+slug: prompt-template-library
+category: ai
+level: beginner
+project_title: '프롬프트 템플릿 라이브러리'
+summary: '자주 쓰는 요청문을 배경·목표·제약·출력 형식·검증 다섯 절로 표준화하고, Agent Skills 공개 표준(SKILL.md)으로 묶어 Claude Code와 Codex 양쪽에서 불러 쓰는 템플릿 라이브러리를 만듭니다. 명세 검증기와 드라이런 설치 스크립트를 함께 만듭니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: official
+  codex: official
+supported_os: ['windows']
+prerequisites: ['마크다운 문법', 'PowerShell에서 Python 실행']
+duration_estimate: '약 45~60분 (작성자 추정, 실측 아님)'
+paid_requirements: true
+external_dependencies: ['Python 3 (검증기, 표준 라이브러리만 사용)']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7 · Windows PowerShell 5.1.26100(실행 확인) · Agent Skills 명세·Claude Code Skills 문서·Codex Build skills 문서 2026-11-25 확인 · 두 CLI는 이 PC에 없어 스킬 호출 동작과 도구 버전은 미확인'
+source_urls:
+  - 'https://agentskills.io/specification'
+  - 'https://code.claude.com/docs/en/skills'
+  - 'https://learn.chatgpt.com/docs/build-skills'
+  - 'https://learn.chatgpt.com/docs/custom-prompts'
+  - 'https://code.claude.com/docs/en/memory'
+source_checked_at: 2026-11-25
+content_updated_at: 2026-11-25
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · PowerShell 5.1 · python docs/practice/AI-002/run_practice.py --save → 검증기(--strict) 통과, 단위 테스트 10개 통과, 임시 프로젝트 설치 드라이런·적용·재적용 기대값 일치 · 기록: docs/practice/AI-002/evidence/run-2026-11-25.txt'
+  - '[작성 중 실패 기록] 첫 실행에서 Install-Skills.ps1의 param 기본값 안 $MyInvocation.MyCommand.Path가 null이라 설치 단계 3건 failed → 기본 경로를 본문에서 $PSScriptRoot로 계산하도록 수정 후 passed'
+  - '[Claude Code 절차 not-run] /review-checklist-ko 호출·자동 선택 동작 미확인 (이 PC의 PATH에 claude 없음)'
+  - '[Codex 절차 blocked] $review-checklist-ko 호출·/skills 목록 미확인 (Codex CLI 미설치)'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-25
+    summary: '1라운드 초안 — Agent Skills 명세·두 도구 스킬 문서 확인, 템플릿 3종·검증기·설치 스크립트 실습 실행(passed)'
+license_notes:
+  - '템플릿(SKILL.md 3종)·스크립트(docs/practice/AI-002/)는 이 저장소 작성물이며 저장소 라이선스 미정 — 관리자 결정 필요'
+related_guides: ['AD-003', 'IN-002']
+search_aliases: ['프롬프트 템플릿', 'prompt template', 'Agent Skills', 'SKILL.md', '스킬', 'slash command', '커스텀 명령', 'custom prompts', '$skill']
+---
+
+## 30초 요약
+
+- **만드는 것:** 요청문 템플릿 3종(변경 검토·재현 테스트 우선 버그 수정·릴리스 노트)을 `skills/<이름>/SKILL.md` 형식으로 만들고, `validate_skills.py`로 명세를 검사한 뒤 `Install-Skills.ps1`로 프로젝트의 `.claude/skills/`(Claude Code)와 `.agents/skills/`(Codex)에 한 번에 설치합니다.
+- **대상:** 같은 요청문을 매번 복사해 붙이고 있거나, 팀원마다 요청 방식이 달라 결과 품질이 들쭉날쭉한 입문자.
+- **도구 지원:** Claude Code — `official`(Skills 문서: SKILL.md를 만들면 `/스킬이름`으로 호출, Agent Skills 공개 표준을 따름). Codex — `official`(Build skills 문서: CLI·IDE 확장·데스크톱 앱에서 스킬 사용, 같은 공개 표준 기반). Codex의 예전 "Custom Prompts"는 **deprecated**이며 문서가 스킬을 쓰라고 안내합니다.
+- **전제:** Python 3, Windows PowerShell 5.1. 템플릿을 도구에서 호출하려면 각 도구의 유료 플랜이 필요합니다(AD-003 가이드의 환경 표 참고). 검증·설치 실습은 무료입니다.
+
+## 완성 결과물
+
+```text
+docs/practice/AI-002/skills/              # 라이브러리 원본(여기서는 어떤 도구도 자동으로 읽지 않음)
+├── review-checklist-ko/SKILL.md          # 커밋 전 변경 검토(읽기 전용)
+├── bug-repro-first/SKILL.md              # 실패하는 테스트로 재현 → 최소 수정
+└── release-notes-ko/SKILL.md             # git 이력 → 한국어 릴리스 노트 초안
+
+설치 후 내 프로젝트:
+my-app/.claude/skills/<이름>/SKILL.md     # Claude Code 프로젝트 스킬 위치
+my-app/.agents/skills/<이름>/SKILL.md     # Codex 저장소 스킬 위치
+```
+
+이 PC의 실제 검증 결과:
+
+```text
+$ python validate_skills.py skills --strict
+[OK] bug-repro-first: name·description(92자)·다섯 절 확인
+[OK] release-notes-ko: name·description(107자)·다섯 절 확인
+[OK] review-checklist-ko: name·description(103자)·다섯 절 확인
+요약: 스킬 3개 · ERROR 0 · WARN 0
+```
+
+템플릿 하나(`review-checklist-ko`)의 앞부분:
+
+```markdown
+---
+name: review-checklist-ko
+description: 커밋 전 변경 사항(git diff)을 한국어 체크리스트로 검토하고 위험을 우선순위로 보고한다. "변경 검토", "리뷰해 줘", "커밋 전에 확인" 요청에 사용. 파일을 고치지 않는다.
+---
+
+# 변경 사항 검토 (커밋 전)
+
+## 배경
+…사용자가 함께 준 요청(검토 범위, 기준 브랜치, 관심 영역)이 있으면 그것을 입력으로 쓴다…
+
+## 목표 / ## 제약 / ## 출력 형식 / ## 검증
+```
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** 좋은 요청문은 길고, 길수록 매번 다시 쓰기 귀찮아서 짧게 줄이게 됩니다. 그러면 "파일을 고치지 마라", "근거를 붙여라" 같은 중요한 제약이 빠집니다. 템플릿을 저장소에 두고 이름으로 불러 쓰면 품질이 일정해지고, 템플릿 자체를 코드처럼 검토·개선할 수 있습니다.
+
+**성공 기준:**
+
+1. 모든 템플릿이 Agent Skills 명세(name·description 규칙)를 통과(`--strict`, 종료 코드 0).
+2. 모든 템플릿이 배경·목표·제약·출력 형식·검증 다섯 절을 가짐.
+3. 설치 스크립트는 기본이 드라이런이고, 이미 있는 스킬은 덮어쓰지 않음.
+4. (도구가 있을 때) Claude Code에서 `/review-checklist-ko`, Codex에서 `$review-checklist-ko`로 호출됨.
+
+**하지 못하는 것:** 템플릿은 결과를 보장하지 않습니다. 모델이 제약을 어길 수 있으므로, 파일 수정 금지 같은 규칙은 권한 설정으로도 막아야 합니다(AD-003 참고). 템플릿의 "품질 평가"(같은 입력에 대한 결과 비교)는 AD-015 예정 주제입니다.
+
+## 작업 흐름과 원리
+
+```text
+요청문 초안 ─▶ 다섯 절로 정리 ─▶ SKILL.md (name·description + 본문)
+                                   │
+                    validate_skills.py (명세 + 라이브러리 규칙)
+                                   │
+                    Install-Skills.ps1 (드라이런 → -Apply)
+                   ┌───────────────┴───────────────┐
+   .claude/skills/<이름>/SKILL.md          .agents/skills/<이름>/SKILL.md
+   Claude Code: /<이름> 으로 호출,          Codex: /skills 또는 $<이름> 으로 호출,
+   description이 맞으면 자동 선택 가능       description이 맞으면 암시적 호출 가능
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+두 도구 모두 **처음에는 이름과 설명만** 보고, 스킬을 쓰기로 정했을 때 본문 전체를 읽습니다. Claude Code 문서는 "a skill's body loads only when it's used"라고, Codex 문서는 먼저 이름·설명을 확인하고 선택하면 SKILL.md 전체를 불러온다고 설명합니다. 그래서 `description`에는 **언제 쓰는지와 호출 단서가 되는 말**을 앞부분에 넣어야 합니다.
+
+## Windows 환경 구성
+
+```powershell
+cd <이 저장소>\docs\practice\AI-002
+python validate_skills.py skills --strict
+python -m unittest -v test_validate_skills
+.\Install-Skills.ps1 -Project D:\code\my-app -Tool both          # 드라이런
+.\Install-Skills.ps1 -Project D:\code\my-app -Tool both -Apply   # 실제 복사
+```
+
+스크립트 실행이 막히면 `powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-Skills.ps1 …`처럼 그 실행에만 정책을 바꿉니다. 라이브러리 원본 폴더 이름을 `.claude/skills`가 아니라 `skills/`로 둔 이유는, 이 사이트 저장소에서 작업하는 에이전트가 예시 템플릿을 진짜 스킬로 불러 쓰는 일을 막기 위해서입니다.
+
+## Claude Code 절차
+
+1. **위치:** 프로젝트 스킬은 `.claude/skills/<이름>/SKILL.md`, 개인 스킬(모든 프로젝트)은 `~/.claude/skills/<이름>/SKILL.md`입니다(Skills 문서 "Choose where skills load").
+2. **호출:** `/review-checklist-ko`처럼 이름으로 직접 부르거나, 요청이 description과 맞으면 Claude가 스스로 사용합니다.
+3. **자동 사용 막기(선택):** frontmatter에 `disable-model-invocation: true`를 넣으면 Claude가 자동으로 불러오지 않고 `/이름`으로만 실행됩니다. 이 필드는 Claude Code 확장이라 이 라이브러리의 검증기는 WARN(다른 도구에서 무시될 수 있음)으로 표시합니다.
+4. **인수:** 본문에 `$ARGUMENTS`를 쓰면 호출할 때 준 인수로 바뀌고, 자리표시자가 없으면 Claude Code가 `ARGUMENTS: <값>` 형태로 뒤에 붙입니다. 이 라이브러리는 Codex 문서에서 같은 치환 규칙을 확인하지 못해 `$ARGUMENTS`를 쓰지 않고 "사용자가 함께 준 요청을 입력으로 쓴다"라고 적었습니다.
+5. **예전 방식:** `.claude/commands/`의 커스텀 명령은 스킬로 합쳐졌지만 기존 파일은 계속 동작한다고 문서에 적혀 있습니다.
+
+**복사해서 쓰는 요청문 (Claude Code) — 새 템플릿 만들기:**
+
+```text
+[배경] docs/practice/AI-002/skills/ 에 Agent Skills 형식의 요청문 템플릿 라이브러리가 있다. 모든 템플릿은 ## 배경 / ## 목표 / ## 제약 / ## 출력 형식 / ## 검증 다섯 절을 가진다.
+[목표] "테스트 커버리지가 낮은 함수를 찾아 테스트를 추가하는" 템플릿 test-gap-ko 를 새로 만든다.
+[제약]
+- name은 폴더 이름과 같게, 소문자·숫자·하이픈만. description은 1024자 이하로 "언제 쓰는지"를 앞에 쓴다.
+- frontmatter에는 name·description만 쓴다(두 도구 공통).
+- 기존 템플릿 파일은 수정하지 않는다.
+- [제약] 절에 "제품 코드는 고치지 않는다", [검증] 절에 "추가한 테스트 실행 결과를 붙인다"를 반드시 넣는다.
+[출력 형식] 1) SKILL.md 전체 2) description이 어떤 요청에 반응하도록 썼는지 예시 요청 3개
+[검증] python docs/practice/AI-002/validate_skills.py docs/practice/AI-002/skills --strict 의 출력을 붙인다.
+```
+
+## Codex 절차
+
+1. **위치:** 저장소 스킬은 현재 폴더부터 저장소 루트까지 각 폴더의 `.agents/skills`, 개인 스킬은 `$HOME/.agents/skills`입니다(Build skills 문서의 스킬 범위 표). 이름이 같은 스킬이 두 곳에 있으면 병합하지 않고 둘 다 목록에 보일 수 있다고 문서에 적혀 있습니다.
+2. **호출:** CLI·IDE 확장에서 `/skills`를 실행하거나 `$`를 입력해 스킬을 고릅니다. 예: `$review-checklist-ko 기준 브랜치는 main`. 요청이 description과 맞으면 암시적으로 호출될 수도 있습니다.
+3. **필수 필드:** Codex 문서는 SKILL.md에 `name`과 `description`이 **있어야 한다**고 적고 있습니다(Claude Code 문서는 모든 필드가 선택, description 권장). 두 도구에서 함께 쓰려면 둘 다 넣으세요.
+4. **암시적 호출 끄기(선택):** 스킬 폴더에 `agents/openai.yaml`을 두고 `policy.allow_implicit_invocation: false`로 설정합니다. 명시적 호출(`$이름`)은 계속 됩니다.
+5. **목록 크기:** 처음 스킬 목록은 기본으로 모델 컨텍스트의 최대 2%(크기를 모르면 8,000자)를 쓰고, 스킬이 많으면 설명을 줄이거나 일부를 빼고 경고할 수 있다고 문서에 적혀 있습니다. 설명을 짧고 구체적으로 유지하세요.
+6. **Custom Prompts(deprecated):** `~/.codex/prompts/*.md`를 `/prompts:이름`으로 부르던 방식은 더 이상 권장되지 않습니다. 저장소로 공유되지도 않습니다.
+
+```powershell
+codex
+# 세션 안에서:
+/skills
+```
+
+**복사해서 쓰는 요청문 (Codex) — 기존 요청문을 스킬로 옮기기:**
+
+```text
+[배경] ~/.codex/prompts/ 에 예전 Custom Prompts 파일이 있다. 문서상 Custom Prompts는 deprecated이고 스킬로 옮기라고 안내한다.
+[목표] 각 프롬프트 파일을 .agents/skills/<이름>/SKILL.md 형식으로 옮기는 계획을 세운다.
+[제약]
+- 지금은 read-only 샌드박스다. 파일을 만들지 말고 계획과 변환 결과(미리보기)만 보여 준다.
+- $1~$9, $FILE 같은 자리표시자는 "사용자가 함께 준 값을 쓴다"는 문장으로 바꾼다(스킬 문서에서 같은 치환 규칙을 확인하지 못했으므로).
+- 본문은 배경·목표·제약·출력 형식·검증 다섯 절로 정리한다.
+[출력 형식] 원래 파일 → 새 스킬 이름 표, 스킬별 SKILL.md 미리보기
+[검증] 각 name이 소문자·숫자·하이픈만 쓰고 폴더 이름과 같은지 표로 확인한다.
+```
+
+## 단계별 실습
+
+### 입문: 검증기로 명세 익히기
+
+```powershell
+cd <이 저장소>\docs\practice\AI-002
+python validate_skills.py skills --strict
+python -m unittest -v test_validate_skills
+```
+
+단위 테스트 10개가 확인하는 명세 위반: 대문자 이름, 연속 하이픈, 하이픈으로 시작, 폴더 이름 불일치, 65자 이름, description 누락, 1025자 description, 첫 줄이 `---`가 아닌 파일. 그리고 라이브러리 규칙 위반(빠진 절, 명세 밖 필드)은 ERROR가 아니라 WARN인지 확인합니다.
+
+체크리스트:
+
+- [ ] `PDF-Tools`, `pdf--tools`, `-pdf`가 왜 잘못된 이름인지 설명할 수 있다.
+- [ ] `disable-model-invocation`이 WARN으로 나오는 이유(Claude Code 확장 필드)를 안다.
+
+### 중급: 내 프로젝트에 설치하기
+
+```powershell
+.\Install-Skills.ps1 -Project D:\code\my-app -Tool both
+.\Install-Skills.ps1 -Project D:\code\my-app -Tool both -Apply
+```
+
+이 PC에서 임시 프로젝트에 설치한 결과: 드라이런은 폴더를 하나도 만들지 않았고, `-Apply`는 `APPLIED: copied 6, skipped 0`(스킬 3개 × 위치 2곳), 다시 실행하면 `APPLIED: copied 0, skipped 6`(모두 `skip-exists`)이었습니다. 복사된 6개 파일은 원본과 SHA-256이 같았습니다. 설치한 스킬은 프로젝트에 커밋해 팀과 공유합니다.
+
+### 고급·전문가 확장
+
+- **템플릿 개선 주기:** 템플릿으로 얻은 결과가 나빴던 사례를 모아, [제약]이나 [검증] 절에 한 줄씩 추가합니다. 변경은 커밋 메시지에 "어떤 실패를 막으려는지"를 적습니다.
+- **스크립트 포함 스킬:** 두 명세 모두 `scripts/`·`references/`·`assets/` 폴더를 허용합니다. 같은 방식으로 실행해야 하는 작업(예: DA-001 점검기)은 스크립트를 스킬 안에 넣을 수 있습니다. Claude Code는 `${CLAUDE_SKILL_DIR}`로 스킬 폴더 경로를 참조할 수 있다고 문서에 적혀 있습니다. 이 가이드에서는 스크립트 포함 스킬을 만들지 않았습니다.
+- **CI 검증:** `validate_skills.py --strict`는 WARN도 실패로 처리하므로, 템플릿 변경 PR에서 자동 검사로 쓸 수 있습니다(이 저장소 CI에는 아직 넣지 않음 — not-run).
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 라이브러리 명세 검증(`--strict`) | passed | `docs/practice/AI-002/evidence/run-2026-11-25.txt` 1단계 |
+| 검증기 단위 테스트 10개 | passed | 같은 파일 2단계 |
+| 설치 드라이런·적용·재적용(덮어쓰기 방지) | 첫 실행 failed(스크립트 결함) → 수정 후 passed | 같은 파일 3~5단계, frontmatter 실패 기록 |
+| Claude Code에서 `/review-checklist-ko` 호출 | not-run | 이 PC에 claude CLI 없음 |
+| Codex에서 `/skills`·`$review-checklist-ko` | blocked | Codex CLI 미설치 |
+| description에 따른 자동(암시적) 선택 | not-run | 두 도구 모두 미실행 |
+
+## 실무 변형과 최적화
+
+1. **개인 템플릿과 팀 템플릿 분리:** 개인 습관용은 `~/.claude/skills/`·`$HOME/.agents/skills/`에, 팀 규칙은 저장소의 `.claude/skills/`·`.agents/skills/`에 둡니다.
+2. **CLAUDE.md와 역할 나누기:** 매 세션 필요한 사실(빌드 명령 등)은 지침 파일에, 여러 단계짜리 절차는 스킬에 둡니다. Claude Code 메모리 문서도 여러 단계 절차는 스킬로 옮기라고 권합니다(AD-003).
+3. **컨텍스트 비용:** 스킬이 많아지면 목록만으로도 컨텍스트를 씁니다(Claude Code는 description+when_to_use를 1,536자에서 자르고, Codex는 목록에 컨텍스트의 약 2%를 씀). 비슷한 템플릿은 합치고, 쓰지 않는 것은 지웁니다.
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| 스킬이 목록에 안 보임 | 폴더 위치가 틀림(`.claude/skills` vs `.agents/skills`), 또는 SKILL.md 이름 오타 | 위치 확인, Codex는 재시작 | 위치별 복사 재현(passed), 도구 목록은 미실행 |
+| frontmatter 값이 무시됨 | 첫 줄이 `---`가 아님(Claude Code는 첫 줄의 ---만 frontmatter로 읽음) | 파일 맨 위에 `---` | 검증기 ERROR 재현(passed) |
+| 이름이 거부됨 | 대문자·연속 하이픈·폴더 이름 불일치 | 명세 규칙대로 수정 | 검증기 ERROR 재현(passed) |
+| 원하지 않을 때 스킬이 자동으로 실행됨 | description이 너무 넓음 | description을 구체적으로, 또는 Claude Code `disable-model-invocation`·Codex `allow_implicit_invocation: false` | not-run |
+| `/prompts:이름`이 안 됨(Codex) | Custom Prompts는 deprecated | 스킬로 옮기기 | not-run |
+| 설치 스크립트가 경로 오류로 실패 | (이 가이드에서 실제로 겪음) param 기본값 안에서 스크립트 경로를 구함 | 본문에서 `$PSScriptRoot` 사용 | 재현 후 수정(passed) |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 프로젝트 스킬 위치 | `.claude/skills/<이름>/SKILL.md` | `.agents/skills/<이름>/SKILL.md` (현재 폴더~저장소 루트) |
+| 개인 스킬 위치 | `~/.claude/skills/` | `$HOME/.agents/skills` |
+| 직접 호출 | `/<이름>` | `/skills` 또는 `$<이름>` |
+| 필수 frontmatter | 없음(description 권장) | `name`, `description` |
+| 자동 호출 끄기 | `disable-model-invocation: true` | `agents/openai.yaml`의 `allow_implicit_invocation: false` |
+| 인수 치환 | `$ARGUMENTS`, `$0` 등 | 스킬 문서에서 확인 못 함(예전 Custom Prompts는 `$1`~`$9`) |
+| 예전 방식 | `.claude/commands/`(계속 동작) | Custom Prompts(deprecated) |
+| 공통 기반 | Agent Skills 공개 표준 | Agent Skills 공개 표준 |
+
+## 안전·개인정보·라이선스
+
+- 템플릿에 비밀정보·사내 URL·고객 이름을 넣지 마세요. 저장소 스킬은 커밋되어 공유됩니다.
+- 남이 만든 스킬을 설치하기 전에 SKILL.md와 포함된 스크립트를 읽어 보세요. 스킬은 에이전트의 행동 지침이 되며, 스크립트가 있으면 실행될 수 있습니다. Codex의 `$skill-installer`처럼 외부 저장소에서 내려받는 기능은 이 가이드에서 실행하지 않았습니다.
+- "파일을 고치지 않는다" 같은 제약은 요청문일 뿐입니다. 반드시 막아야 하면 권한 설정(Claude Code 권한 모드, Codex 샌드박스)을 함께 쓰세요.
+- 템플릿·스크립트는 이 저장소 작성물이며 라이선스는 아직 정해지지 않았습니다.
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-25에 직접 열어 해당 섹션을 확인했습니다.
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| Agent Skills — Specification (`agentskills.io/specification`) | Directory structure, Frontmatter 표, name field, description field, allowed-tools(Experimental) |
+| Claude Code Docs — Extend Claude with skills (`code.claude.com/docs/en/skills`) | 개요(커스텀 명령 통합, 공개 표준), Choose where skills load, Frontmatter reference(description 1,536자, disable-model-invocation 등), Available string substitutions(`$ARGUMENTS`, `${CLAUDE_SKILL_DIR}`) |
+| ChatGPT Learn — Build skills (`learn.chatgpt.com/docs/build-skills`) | 스킬 구조, 호출 방식(`/skills`, `$`), 로컬 스킬 위치 표, 선택적 메타데이터(`allow_implicit_invocation`), 목록 크기(2%·8,000자) — ko-KR AI 번역본으로 표시됨 |
+| ChatGPT Learn — Custom Prompts (`learn.chatgpt.com/docs/custom-prompts`, `.md` 원문) | Deprecated 안내, `~/.codex/prompts`, 자리표시자 |
+| Claude Code Docs — How Claude remembers your project | When to add to CLAUDE.md(여러 단계 절차는 스킬로) |
+
+변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).
