@@ -1,0 +1,46 @@
+# SW-001 실습 실행 기록 — 2026-11-25T19:22:24+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7
+
+## 1. 점검기 (--strict)
+$ python check_site.py site --strict   (종료 코드 0)
+[OK] index.html: 기본 요건 통과
+요약: 페이지 1개 · ERROR 0 · WARN 0
+  - 기대: 예시 사이트는 ERROR·WARN 없음 -> OK
+
+## 2. 일부러 망가뜨린 사본 점검
+$ python check_site.py <망가뜨린 사본>   (종료 코드 1)
+[ERROR] index.html: <html lang> 이 없습니다(문서 언어를 알 수 없음).
+[ERROR] index.html: <meta name=viewport content='width=device-width, ...'> 가 없습니다(모바일에서 축소 표시됨).
+[WARN] index.html: 제목 단계 건너뜀: h2 다음 h4
+[ERROR] index.html: <img src='photo.jpg'> 에 alt가 없습니다.
+[ERROR] index.html: 내부 링크 대상 id 없음: #skill
+요약: 페이지 1개 · ERROR 4 · WARN 1
+  - 기대: 망가뜨린 사본은 종료 코드 1 -> OK
+  - 기대: '<html lang>' 문제를 보고 -> OK
+  - 기대: 'viewport' 문제를 보고 -> OK
+  - 기대: 'h2 다음 h4' 문제를 보고 -> OK
+  - 기대: '#skill' 문제를 보고 -> OK
+  - 기대: 'alt가 없습니다' 문제를 보고 -> OK
+  - 기대: 'photo.jpg' 문제를 보고 -> OK
+
+## 3. 로컬 HTTP 서버로 확인 (127.0.0.1, 임의 포트)
+GET /  -> 200 text/html (3632 bytes)
+  - 기대: / 200 응답 -> OK
+GET /styles.css  -> 200 text/css (2822 bytes)
+  - 기대: /styles.css 200 응답 -> OK
+
+## 4. Edge 헤드리스: 창 너비 확인, 가로 넘침 측정, 스크린샷
+브라우저: msedge.exe
+msedge.exe --headless --window-size=390,844 --dump-dom http://127.0.0.1:<port>/_vw.html  -> innerWidth=504  (요청한 창 너비와 실제 화면 너비 비교, 관찰 기록)
+msedge.exe --headless --window-size=1280,844 --dump-dom http://127.0.0.1:<port>/_vw.html  -> innerWidth=1250  (요청한 창 너비와 실제 화면 너비 비교, 관찰 기록)
+msedge.exe --headless --dump-dom http://127.0.0.1:<port>/_frame.html?w=390  -> width=390 scrollWidth=390 clientWidth=390
+  - 기대: 390px 너비에서 가로 넘침 없음(scrollWidth ≤ clientWidth) -> OK
+msedge.exe --headless --dump-dom http://127.0.0.1:<port>/_frame.html?w=1280  -> width=1280 scrollWidth=1280 clientWidth=1280
+  - 기대: 1280px 너비에서 가로 넘침 없음(scrollWidth ≤ clientWidth) -> OK
+msedge.exe --headless --window-size=1280,900 --screenshot=<screenshot-desktop-1280x900.png> http://127.0.0.1:<port>/  -> 종료 코드 0, 생성 51602 bytes
+  - 기대: desktop-1280x900 스크린샷 생성 -> OK
+msedge.exe --headless --window-size=600,900 --screenshot=<screenshot-mobile-390-in-frame.png> http://127.0.0.1:<port>/_frame.html?w=390  -> 종료 코드 0, 생성 29756 bytes
+  - 기대: mobile-390-in-frame 스크린샷 생성 -> OK
+로컬 서버 종료
+
+결과: 모든 기대값 일치 (passed)

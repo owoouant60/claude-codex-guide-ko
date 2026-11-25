@@ -1,0 +1,252 @@
+---
+id: SW-001
+slug: portfolio-website
+category: software
+level: beginner
+project_title: '개인 포트폴리오 웹사이트 제작'
+summary: '프레임워크 없이 HTML·CSS 두 파일로 반응형·다크 모드·키보드 접근이 되는 한 페이지 포트폴리오를 만들고, 구조·접근성 점검기와 로컬 서버, Edge 헤드리스 스크린샷으로 결과를 확인합니다. AI 에이전트에게 맡길 때의 요청문과 검증 절차를 함께 다룹니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: official
+  codex: official
+supported_os: ['windows']
+prerequisites: ['HTML 태그 기초', 'CSS 선택자 기초']
+duration_estimate: '약 60~90분 (작성자 추정, 실측 아님)'
+paid_requirements: true
+external_dependencies: ['웹 브라우저(확인용)', '선택: Python 3 (점검기·로컬 서버·실행기)', '선택: Microsoft Edge 또는 Chrome (헤드리스 스크린샷)']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7 · Microsoft Edge 158.0.4370.33 헤드리스(실행 확인) · HTML·CSS 표준 기능만 사용 · MDN·Python·Chrome 헤드리스 문서와 Claude Code·Codex 공식 문서 2026-11-25 확인(두 CLI는 이 PC에 없어 버전 미고정)'
+source_urls:
+  - 'https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/lang'
+  - 'https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport'
+  - 'https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img'
+  - 'https://docs.python.org/3.14/library/http.server.html'
+  - 'https://developer.chrome.com/docs/automation-and-testing/headless-cli'
+  - 'https://code.claude.com/docs/en/overview'
+  - 'https://code.claude.com/docs/en/permission-modes'
+  - 'https://learn.chatgpt.com/docs/codex/cli'
+  - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+source_checked_at: 2026-11-25
+content_updated_at: 2026-11-25
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Edge 158 헤드리스 · python docs/practice/SW-001/run_practice.py --save → 점검기 통과, 망가뜨린 사본 문제 6종 검출, 로컬 서버 200 응답, 390px·1280px 가로 넘침 없음, 스크린샷 2장 · 기록: docs/practice/SW-001/evidence/run-2026-11-25.txt'
+  - '[스크린샷] docs/practice/SW-001/evidence/screenshot-desktop-1280x900.png, screenshot-mobile-390-in-frame.png (Edge 헤드리스로 생성한 실제 렌더링, 2026-11-25)'
+  - '[작성 중 발견] Edge 헤드리스에 --window-size=390을 줘도 innerWidth가 504로 나와 390px 스크린샷이 잘림 → 390px iframe으로 감싸 측정·촬영하도록 변경. 한 번은 --timeout 없이 90초 응답 없음 → --timeout=10000 추가 후 정상'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
+  - '[Codex 절차 blocked] Codex CLI 미설치'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-25
+    summary: '1라운드 초안 — MDN·Python·Chrome 헤드리스·두 도구 문서 확인, 예시 사이트·점검기·스크린샷 실습 실행(passed), 헤드리스 최소 창 너비 문제 발견·기록'
+license_notes:
+  - '예시 사이트·스크립트(docs/practice/SW-001/)는 이 저장소 작성물이며 저장소 라이선스 미정 — 관리자 결정 필요'
+  - '예시 인물(홍길동)·주소(hong@example.com)는 만들어 낸 값이며 외부 이미지·폰트·CDN을 쓰지 않음'
+related_guides: ['AU-001', 'CR-003']
+search_aliases: ['포트폴리오', 'portfolio', '정적 웹사이트', 'HTML CSS', '반응형', '다크 모드', '웹 접근성', 'headless screenshot']
+---
+
+## 30초 요약
+
+- **만드는 것:** `site/index.html` + `site/styles.css` 두 파일짜리 한 페이지 포트폴리오. 모바일 우선 반응형, 시스템 다크 모드, 본문 건너뛰기 링크, 키보드 포커스 표시, 모션 줄이기 설정을 갖추고, `check_site.py`로 구조·접근성 기본 요건을 검사합니다.
+- **대상:** 첫 포트폴리오 페이지를 만들고 싶은 입문자, AI 에이전트가 만든 웹 페이지를 "보기만 하고" 넘기지 않고 검증하는 방법을 익히고 싶은 사람.
+- **도구 지원:** Claude Code·Codex 모두 `official` — 결과물이 HTML·CSS 파일 작성으로 완성되고, 두 도구 모두 파일 편집과 명령 실행을 공식 문서에 기본 기능으로 적고 있습니다. 배포(GitHub Pages 등)는 이 가이드 범위 밖입니다.
+- **전제:** 웹 브라우저. 점검·스크린샷 실습은 Python 3과 Edge(또는 Chrome)를 씁니다. AI 도구 절차를 따라 하려면 각 도구의 유료 플랜이 필요합니다(AD-003 가이드의 환경 표 참고).
+
+## 완성 결과물
+
+이 PC에서 Edge 헤드리스로 실제 렌더링한 화면 2장이 저장소에 있습니다(사이트 이미지 공개 규칙이 정해지기 전이라 이 페이지에 직접 넣지 않고 파일로만 둡니다).
+
+- `docs/practice/SW-001/evidence/screenshot-desktop-1280x900.png` — 데스크톱: 머리글 메뉴 4개, 이니셜 그림 + 제목 + 소개 + "프로젝트 보기" 버튼, 프로젝트 카드 3열.
+- `docs/practice/SW-001/evidence/screenshot-mobile-390-in-frame.png` — 390px 너비: 메뉴가 한 줄에 들어가고, 이니셜 그림 아래로 제목이 내려오며, 가로 넘침 없음.
+
+두 장 모두 어두운 배색으로 찍혔습니다. CSS의 `prefers-color-scheme: dark` 규칙이 적용된 것이며, 헤드리스 Edge가 이 PC의 색 설정을 따른 것으로 보이지만 원인은 확인하지 않았습니다. 밝은 배색 스크린샷은 만들지 않았습니다.
+
+점검기 실제 출력:
+
+```text
+$ python check_site.py site --strict
+[OK] index.html: 기본 요건 통과
+요약: 페이지 1개 · ERROR 0 · WARN 0
+```
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** 포트폴리오는 "보기에 괜찮은가"만 보고 끝내기 쉽습니다. 그러나 문서 언어 누락, 모바일 뷰포트 누락, 대체 텍스트 없는 이미지, 깨진 내부 링크는 화면만 봐서는 잘 안 보입니다. AI가 만든 페이지라면 더욱 그렇습니다. 이 가이드는 결과물을 **명령으로 검사할 수 있는 기준**으로 바꿉니다.
+
+**성공 기준:**
+
+1. `check_site.py site --strict` 종료 코드 0 (`lang`, `charset`, `viewport`, `title`, `h1` 1개, 제목 단계, 이미지 대체 텍스트, 내부 링크, 중복 id, 다크 모드·포커스·반응형 CSS 존재).
+2. 로컬 서버에서 `/`와 `/styles.css`가 200 응답.
+3. 390px와 1280px 너비에서 가로 넘침 없음(`scrollWidth ≤ clientWidth`).
+4. 외부 CDN·폰트·이미지 없이 두 파일만으로 동작.
+
+**하지 못하는 것:** 점검기는 색 대비, 스크린 리더 읽기 순서, 실제 키보드 이동을 검사하지 않습니다 — 사람이 Tab 키로 직접 확인해야 합니다. 배포·도메인·HTTPS는 IN-009·IN-010 예정 주제입니다.
+
+## 작업 흐름과 원리
+
+```text
+요청문(구성·제약·검증 기준) ─▶ AI 에이전트가 index.html·styles.css 작성
+                                  │
+                 check_site.py (HTML 파싱: lang·viewport·h1·alt·링크·id + CSS 존재 검사)
+                                  │
+         Python http.server 127.0.0.1 ─▶ GET / , /styles.css → 200
+                                  │
+         Edge --headless: 가로 넘침 측정(390·1280px) → 스크린샷
+                                  │
+                       사람: Tab 키 이동·색 대비 확인 → 커밋
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+근거로 삼은 문서 사실:
+
+- MDN `lang`: 언어 표시가 어디에도 없으면 언어가 "unknown" 상태가 되며, 특히 접근성 때문에 항상 적절한 값을 지정하라고 권합니다.
+- MDN `<meta name="viewport">`: `width=device-width`는 기기 화면 너비(CSS 픽셀)를 뷰포트 너비로 씁니다.
+- MDN `<img>`: `alt`는 이미지를 대신할 텍스트이며, 비시각 브라우저·이미지 차단 등에서 쓰입니다. 장식용 이미지는 `alt=""`로 비워 둘 수 있습니다.
+- Python `http.server`: "not recommended for production" — 로컬 확인용으로만 씁니다. `--bind 127.0.0.1`로 내 PC에서만 접속되게 합니다.
+- Chrome Headless 명령줄 문서: `--screenshot`(기본 파일 `screenshot.png`), `--window-size`, `--dump-dom`, `--timeout`(최대 대기 시간 후 캡처).
+
+## Windows 환경 구성
+
+```powershell
+cd <이 저장소>\docs\practice\SW-001
+python check_site.py site --strict
+python -m http.server 8000 --bind 127.0.0.1 --directory site
+# 브라우저에서 http://127.0.0.1:8000/ 열기, 끝나면 Ctrl+C
+```
+
+이 가이드는 Python 3.14.7, Edge 158.0.4370.33에서 실행했습니다. 사이트 자체는 Python 없이 `site\index.html`을 더블클릭해도 열립니다. 서버를 쓰는 이유는 실제 웹 서버처럼 경로·MIME 형식(`text/css`)이 맞게 동작하는지 확인하기 위해서입니다.
+
+## Claude Code 절차
+
+공식 개요 문서는 Claude Code가 파일을 편집하고 명령을 실행한다고 설명합니다. 웹 페이지 작업에서는 "만들기"보다 "검증 기준을 먼저 주기"가 중요합니다.
+
+1. `claude --permission-mode plan`으로 시작해 파일 구성·섹션·색 변수 계획을 먼저 받습니다(권한 모드 문서: 승인 전 편집 차단).
+2. 계획을 승인한 뒤 작성하게 하고, 마지막에 점검기와 로컬 확인을 실행하게 합니다.
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] 개인 포트폴리오 한 페이지가 필요하다. 프레임워크·빌드 도구·외부 CDN·외부 폰트 없이 site/index.html 과 site/styles.css 두 파일로 만든다.
+[목표] 소개·프로젝트(카드 3개)·기술·연락처 섹션이 있는 반응형 페이지.
+[제약]
+- <html lang="ko">, <meta charset>, <meta name="viewport" content="width=device-width, initial-scale=1">, 의미 있는 <title>.
+- <h1>은 1개, 제목 단계를 건너뛰지 않는다. 모든 이미지는 alt를 가진다(장식이면 alt="").
+- 본문 건너뛰기 링크, :focus-visible 스타일, prefers-color-scheme 다크 모드, prefers-reduced-motion 을 넣는다.
+- 실제 개인정보를 넣지 않는다. 이름·이메일은 내가 준 값만, 없으면 예시 값(example.com)을 쓴다.
+- 파일을 쓰기 전에 섹션 구성과 색 변수 표를 먼저 보여 주고 승인을 받는다.
+[출력 형식] 1) 두 파일 전체 2) 접근성 체크리스트(항목별 적용 위치)
+[검증] python docs/practice/SW-001/check_site.py site --strict 결과를 붙이고, 내가 직접 확인할 항목(Tab 이동 순서, 색 대비)을 목록으로 남긴다.
+```
+
+## Codex 절차
+
+Codex CLI 문서는 Codex가 파일을 고치고 설치된 도구를 실행한다고 설명합니다. 보안 문서에 따르면 CLI 기본값은 네트워크 없음, 작업 폴더 안 쓰기만 허용입니다. 이 프로젝트는 외부 자원을 쓰지 않으므로 네트워크 승인이 필요 없습니다.
+
+```powershell
+codex --sandbox read-only --ask-for-approval on-request
+# 계획을 승인한 뒤 세션 안에서 /permissions 로 작업 폴더 쓰기를 허용
+```
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 쓰고, 첫 줄에 "지금은 read-only 샌드박스다. 섹션 구성과 색 변수 표만 먼저 제시하라"를 넣습니다. 로컬 서버(`python -m http.server`)는 요청이 끝나도 계속 실행되므로, 에이전트에게 띄우게 하지 말고 사람이 직접 실행·종료하는 편이 단순합니다.
+
+## 단계별 실습
+
+### 입문: 예시 사이트 열고 점검하기
+
+```powershell
+cd <이 저장소>\docs\practice\SW-001
+python check_site.py site --strict
+start site\index.html
+```
+
+브라우저에서 확인할 것:
+
+- [ ] 창 너비를 줄이면 프로젝트 카드가 3열 → 1열로 바뀐다(48rem 기준).
+- [ ] Tab 키를 처음 누르면 "본문으로 건너뛰기" 링크가 나타나고, Enter로 본문으로 이동한다.
+- [ ] 링크·버튼에 포커스가 가면 테두리 표시가 보인다.
+- [ ] Windows 설정에서 다크 모드를 켜면 배색이 바뀐다.
+
+### 중급: 내 내용으로 바꾸고 일부러 망가뜨려 보기
+
+`index.html`의 이름·소개·프로젝트를 바꾼 뒤 점검기를 다시 실행합니다. 점검기가 무엇을 잡는지 보려면 실행기의 2단계처럼 일부러 망가뜨린 사본을 점검합니다. 이 PC에서 `lang` 삭제, viewport 삭제, `h3`→`h4`, 깨진 `#skill` 링크, `alt` 없는 `<img src="photo.jpg">`를 넣은 사본은 `ERROR 4 · WARN 1`, 종료 코드 1이었습니다.
+
+체크리스트:
+
+- [ ] 내 사진을 넣었다면 `alt`에 사진 내용을 적었다(예: "회의실에서 발표하는 홍길동").
+- [ ] 외부 링크를 새 창으로 열면 `rel="noopener"`를 넣었다(점검기 WARN 항목).
+
+### 고급·전문가 확장: 자동 검증 실행기
+
+```powershell
+python run_practice.py --save
+```
+
+실행기는 점검기 → 망가뜨린 사본 점검 → `127.0.0.1` 임의 포트에 잠깐 띄운 서버로 200 확인 → Edge 헤드리스로 가로 넘침 측정과 스크린샷을 하고 서버를 끕니다. Edge는 임시 사용자 데이터 폴더(`--user-data-dir`)로 실행해 평소 브라우저 프로필을 건드리지 않습니다.
+
+**이 PC에서 발견한 헤드리스 함정:** `--window-size=390,844`를 줘도 페이지 안의 `innerWidth`는 **504**였습니다(1280을 주면 1250). 즉 헤드리스 창은 504px보다 좁아지지 않았고, 390px 스크린샷은 504px로 그린 화면의 왼쪽만 잘라 낸 이미지가 되었습니다. 그래서 실행기는 390px 너비 `iframe`에 사이트를 넣어 측정·촬영합니다(`width=390 scrollWidth=390 clientWidth=390`). 다른 PC·버전에서도 같은지는 확인하지 않았습니다. 모바일 화면을 사람이 볼 때는 브라우저 개발자 도구의 기기 모드를 쓰세요.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 점검기 `--strict` 통과 | passed | `docs/practice/SW-001/evidence/run-2026-11-25.txt` 1단계 |
+| 망가뜨린 사본에서 문제 6종 검출, 종료 코드 1 | passed | 같은 파일 2단계 |
+| 로컬 서버 `/`·`/styles.css` 200 | passed | 같은 파일 3단계 |
+| 390px·1280px 가로 넘침 없음 | passed | 같은 파일 4단계 |
+| 스크린샷 2장 | passed | `evidence/screenshot-*.png` |
+| Tab 이동·색 대비 사람 확인 | not-run | 이 가이드 작성 중 사람이 확인하지 않음 |
+| Claude Code 요청문으로 작성 | not-run | 이 PC에 claude CLI 없음 |
+| Codex 요청문으로 작성 | blocked | Codex CLI 미설치 |
+
+## 실무 변형과 최적화
+
+1. **여러 페이지:** 프로젝트마다 상세 페이지를 만들면 점검기는 `site/*.html`을 모두 검사합니다. 공통 머리글이 반복되면 이 단계에서 정적 사이트 생성기(SW-004 예정)를 검토합니다.
+2. **이미지 최적화:** 사진을 넣으면 크기가 커집니다. 화면에 보이는 크기에 맞게 줄여 저장하고 `width`·`height` 속성을 넣어 레이아웃이 흔들리지 않게 합니다(이 예시는 SVG 이니셜만 써서 시험하지 않음).
+3. **배포:** 정적 파일 두 개라 정적 호스팅 어디에나 올릴 수 있지만, 이 가이드에서는 배포하지 않았습니다(외부 계정·공개가 필요하므로 별도 가이드에서 다룸).
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| 휴대폰에서 글자가 아주 작게 보임 | viewport 메타 누락 | `width=device-width, initial-scale=1` | 점검기 ERROR 재현(passed) |
+| 메뉴 링크를 눌러도 이동 안 함 | `href="#skill"`처럼 없는 id | id와 링크 일치 | 점검기 ERROR 재현(passed) |
+| CSS가 적용 안 됨(서버에서만) | 경로 대소문자·상대 경로 오류 | `href="styles.css"`와 실제 파일 이름 일치 | 정상 경로 200 확인만 |
+| 모바일 스크린샷이 오른쪽이 잘림 | 헤드리스 창이 504px보다 좁아지지 않음(이 PC 관찰) | iframe으로 좁은 화면 만들기, 또는 개발자 도구 기기 모드 | 재현(관찰 기록) |
+| 헤드리스 캡처가 끝나지 않음 | 페이지 로딩 대기 | `--timeout=10000` 등 최대 대기 시간 지정 | 1회 발생 후 `--timeout`으로 해결 |
+| 다크 모드에서 글자가 안 보임 | 색을 고정값으로 씀 | CSS 변수로 두 배색 정의 | 예방(변수 사용), 대비 수치는 미측정 |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 파일 작성·명령 실행 | 공식 기능(개요 문서) | 공식 기능(CLI 문서) |
+| 작성 전 계획만 받기 | `--permission-mode plan` | `--sandbox read-only` |
+| 외부 자원 내려받기 | 권한 설정·도구에 따름 — 이 가이드에서 확인하지 않음 | 기본 네트워크 꺼짐, 필요 시 승인 |
+| 결과 화면 확인 | 이 가이드에서는 두 도구 모두 헤드리스 브라우저 명령으로 확인하는 방식만 다룸 — 도구별 브라우저 기능은 검증 필요 | 같음 |
+
+## 안전·개인정보·라이선스
+
+- 포트폴리오에 휴대폰 번호·집 주소를 그대로 쓰지 마세요. 이메일도 공개용 주소를 따로 쓰는 편이 안전합니다.
+- AI에게 실제 사진·이력서를 넘기면 서비스 제공자에게 전송됩니다. 공개해도 되는 내용만 주세요.
+- 다른 사람의 디자인·사진·아이콘을 쓸 때는 라이선스를 확인하세요. 이 예시는 외부 자원을 전혀 쓰지 않습니다.
+- `python -m http.server`는 개발 확인용입니다. `--bind 127.0.0.1`로 다른 기기에서 접속되지 않게 하고, 확인이 끝나면 Ctrl+C로 끄세요.
+- 예시 사이트·스크립트는 이 저장소 작성물이며 라이선스는 아직 정해지지 않았습니다.
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-25에 직접 열어 해당 섹션을 확인했습니다.
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| MDN — lang 전역 속성 | 개요(언어 unknown, 접근성 권고), Values |
+| MDN — `<meta name="viewport">` (최종 수정 2026-09-23 표기) | Usage notes(width, device-width, initial-scale) |
+| MDN — `<img>` (최종 수정 2026-11-19 표기) | alt 속성(대체 텍스트, `alt=""` 장식 이미지) |
+| Python 3.14 — http.server (3.14.10 판) | 경고(not recommended for production), 명령줄 옵션(`--bind`, `--directory`) |
+| Chrome for Developers — Chrome Headless command-line reference (최종 수정 2024-10-21 표기) | `--screenshot`, `--window-size`, `--print-to-pdf`, `--timeout` |
+| Claude Code Docs — Overview / Choose a permission mode | Claude Code 정의, `plan` 모드 |
+| ChatGPT Learn — Codex CLI / Agent approvals & security | Why use Codex CLI, Sandbox and approvals |
+
+변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).
