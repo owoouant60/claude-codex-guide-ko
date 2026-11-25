@@ -514,3 +514,31 @@ test.describe('배포 보안 헤더(_headers) 아래에서 동작(검토 L-4·L-
     expect(violations).toEqual([]);
   });
 });
+
+test.describe('수화 전 클릭(즐겨찾기 간헐 실패 원인) — 준비될 때까지 비활성', () => {
+  const delayIsland = (page: import('@playwright/test').Page, name: string) =>
+    page.route(`**/_astro/${name}*.js`, async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    });
+
+  test('즐겨찾기: 수화 전에는 비활성, 수화 후 누르면 눌림 상태가 된다', async ({ page }) => {
+    await delayIsland(page, 'FavoriteButton');
+    await page.goto('/guides/test-rename/', { waitUntil: 'domcontentloaded' });
+    const fav = page.getByRole('button', { name: /즐겨찾기/ });
+    await expect(fav).toBeDisabled();
+    await fav.click(); // Playwright는 활성화될 때까지 기다렸다가 누른다(사용자 클릭도 사라지지 않고 막힘)
+    await expect(fav).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => localStorage.getItem('cxg:favorites'))).toContain('AU-001');
+  });
+
+  test('로드맵 체크: 수화 전에는 비활성, 수화 후 체크가 저장된다', async ({ page }) => {
+    await delayIsland(page, 'RoadmapChecklist');
+    await page.goto('/roadmap/beginner/', { waitUntil: 'domcontentloaded' });
+    const first = page.getByRole('checkbox').first();
+    await expect(first).toBeDisabled();
+    await first.check();
+    await expect(first).toBeChecked();
+    expect(await page.evaluate(() => localStorage.getItem('cxg:roadmap'))).toContain('true');
+  });
+});
