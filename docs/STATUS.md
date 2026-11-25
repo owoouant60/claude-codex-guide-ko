@@ -44,6 +44,9 @@
 - 콘텐츠(`c23853f`, 병합 `dbb3269`): 검토 반영 — 중간 2(DA-001·EN-001)·C-1·낮음 8·C-4 고침, C-2·C-3은 관리자 결정으로 보류. 총괄 확인: 병합 코드로 vitest 138/138, 렌더 8/8, 운영 빌드 통과, Python 실행기 6개를 출력 캡처 상태(`PYTHONUTF8` 없음)로 돌려 모두 exit 0.
 - **간헐 실패 발견:** 같은 `test:all`에서 E2E 131/132 — `tests/e2e/journeys.spec.ts:300` 즐겨찾기(클릭 직후 `aria-pressed` false 유지). 단독 10회 반복 9/10. 콘텐츠 변경과 무관(기존 코드). 개발 담당에게 수정 배정.
 - **사용자 승인: 미리보기 공개(B안).** 프로젝트 이름 `claude-codex-guide-ko`(`claude-codex-guide.pages.dev`는 이미 사용 중이라 제외). `SITE_URL=https://claude-codex-guide-ko.pages.dev npm run build:deploy` 통과 — 파일 64개 1.6MB, canonical 확인, 전 페이지 noindex, 비밀 키 0. Cloudflare 로그인 대기.
+- 개발(`dc3d85d`, 병합 `00c403d`): 수화 전 클릭 유실 수정 — 되돌릴 수 없는 조작 컨트롤은 수화 전까지 비활성(섬 5개, `src/lib/useHydrated.ts`). 총괄 확인: 병합 코드로 `npm run test:all` 통과(vitest 138/138, 렌더 8/8, E2E 134/134), 즐겨찾기 테스트 `--repeat-each=20` 20/20.
+- 배포용 빌드 다시 생성(`00c403d` 기준): `SITE_URL=https://claude-codex-guide-ko.pages.dev npm run build:deploy` 통과 — 파일 65개 1.6MB, 비밀 키 검사 64개 파일 0건, 전 페이지 noindex.
+- 앱 내장 브라우저의 Cloudflare 로그인 화면에 사람 확인(verification) 실패 문구가 두 번 표시됨(새로 고침 후에도). 로그인은 사용자 몫.
 
 ## 2026-11-25 (2) — 역할 분담 진행 결과 통합
 
