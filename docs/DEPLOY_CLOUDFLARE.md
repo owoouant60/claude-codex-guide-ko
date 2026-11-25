@@ -92,7 +92,7 @@ npm run build:deploy
 처음 계획한 방식. 대시보드 **Create application → Get started → Drag and drop your files**(공식 문서 경로), 기본 주소 `https://<프로젝트 이름>.pages.dev`, 끌어다 놓기 1,000개·파일당 25 MiB, Pages 미리보기는 자동 `X-Robots-Tag: noindex`, 404는 `404.html` 사용. 이 방식으로 만든 Pages 프로젝트는 나중에 Git 연동으로 바꿀 수 없다. 지금은 쓰지 않는다(이미 Workers로 공개됨). 근거: https://developers.cloudflare.com/pages/get-started/direct-upload/
 
 ## B. 경로 B — 서버 포함 배포 (ADR-003 단계 1, **사용자 승인 후에만**)
-로컬에서는 끝났다: Worker 빌드, `wrangler dev`(로컬 workerd + 로컬 D1)에서 패스키 로그인·동기화·권한 시험 8종 자동 통과(`docs/SECURITY_DATA_MODEL.md` §4). 아래는 **실제 Cloudflare 자원을 만들고 배포하는 단계라 모두 사용자 승인 사항**이다. 개발 담당은 실행하지 않는다.
+로컬에서는 끝났다: Worker 빌드, `wrangler dev`(로컬 workerd + 로컬 D1)에서 패스키 로그인·동기화·권한 시험 8종·보안 검토 재현 시험 자동 통과(`docs/SECURITY_DATA_MODEL.md` §4). 배포 전 보안 검토(`docs/reviews/2026-11-26-auth-security.md`)의 높음 H-1(남용 방지)·중간 M-1~M-3은 코드·설정으로 반영했다(§2-1 상한, `docs/status/dev.md` (6)). 아래는 **실제 Cloudflare 자원을 만들고 배포하는 단계라 모두 사용자 승인 사항**이다. 개발 담당은 실행하지 않는다.
 
 ### B-1. 준비 (한 번)
 1. 이 PC에서 사용자가 로그인(브라우저가 열림):
@@ -103,7 +103,7 @@ npx wrangler login
 ```powershell
 npx wrangler d1 create claude-codex-guide
 ```
-3. 원격 D1에 표 만들기(`migrations/0001_init.sql`):
+3. 원격 D1에 표 만들기(`migrations/0001_init.sql`, `0002_abuse_limits.sql` 차례로):
 ```powershell
 npx wrangler d1 migrations apply DB --remote
 ```
@@ -122,13 +122,17 @@ npx wrangler deploy
 Remove-Item Env:SITE_URL
 ```
 - `build:worker:deploy`는 경로 A와 같은 검사(주소·비공개 노출·비밀 키 — Worker 번들 포함)를 통과해야 끝난다. 마지막 줄 `Worker 빌드 완료`.
+- `build:worker:deploy`는 Worker 설정도 검사한다: `preview_urls: false`(버전·미리보기 주소 끔 — 옛 버전 코드가 운영 D1을 쓰지 않게, 공식 문서: 버전 URL은 운영 자원으로 실행), `vars.SITE_ORIGIN`이 `SITE_URL`과 같음(패스키 rpID·origin 고정), 정기 정리 Cron 있음. 주소(Worker 이름·계정 하위 도메인)를 바꾸면 `wrangler.jsonc`의 `SITE_ORIGIN`도 같이 바꾼다(개발 담당 커밋).
 - `wrangler deploy`는 빌드가 남긴 `.wrangler/deploy/config.json` → `dist-worker/server/wrangler.json`을 따른다. 같은 이름의 기존 Worker에 새 버전으로 올라가 주소는 그대로다.
+- Cron Trigger 1개(하루 1번 정리)가 함께 등록된다. 무료 플랜은 계정당 5개.
 - 비용: 결제 수단을 등록하지 않으면 한도 초과는 과금 대신 오류다(`docs/COST_FREE_TIER.md`).
 
 ### B-3. 올린 뒤 확인
 | 확인 | 기대 |
 |---|---|
-| `/api/health` | `{"ok":true,"server":true,"db":true}`, `cache-control: no-store` |
+| `/api/health` | `{"ok":true,"server":true,"db":true,"login":true}`, `cache-control: no-store` |
+| 버전 URL | Worker 화면 Deployments의 버전 주소가 열리지 않음(`preview_urls: false`) |
+| 다른 호스트 | 사용자 도메인을 붙였다면 그 주소의 `/api/auth/login/options` → 400 `wrong-host`(사이트 주소를 그 도메인으로 바꾸기 전까지) |
 | 아무 페이지 헤더 | 경로 A와 같음(CSP·nosniff·noindex). `/_headers` 404, 없는 주소 404 + 사이트 404 페이지 |
 | `/me/` | 계정 칸에 '패스키로 로그인'·'패스키로 가입'. 실제 기기(휴대폰·PC)로 가입 → 다른 기기 로그인 → 즐겨찾기 동기화 → 로그아웃 → 계정 삭제 |
 | 다른 출처 요청 | `curl -X POST https://…/api/sync/merge -H "Origin: https://evil.example" -H "content-type: application/json" -d "{}"` → 403 |
@@ -144,7 +148,14 @@ npx wrangler d1 execute DB --remote --command "UPDATE users SET role='admin' WHE
 ### B-5. 되돌리기·장애
 - 코드·자산: §1-8과 같은 Rollback. 경로 A 버전으로 되돌리면 로그인 칸이 '준비 중'으로 돌아간다(데이터는 D1에 남음).
 - 데이터: D1 Time Travel(7일, 무료·자동)로 특정 시각으로 복원 — 실행 전 사용자 승인. 정기 내보내기(`wrangler d1 export DB --remote`)는 운영 시작 때 정한다.
-- 한도 초과(1027·1102·D1 오류): 정적 페이지는 그대로, 로그인·동기화만 그날 멈추고 화면은 '이 브라우저에만 저장'으로 물러난다.
+- 한도 초과(1027·1102·D1 오류)·남용 방지 상한(429): 정적 페이지는 그대로, 로그인·동기화만 그날 멈추고 화면은 '이 브라우저에만 저장'으로 물러난다(초기화: 한국 시간 오전 9시).
+- 가입 인원 상한(기본 1,000명)에 봇 계정이 차면 새 가입이 막힌다 → 관리자가 DB에서 정리(감사 기록의 `register` 시각으로 몰린 가입 찾기). 상한 값은 `wrangler.jsonc` vars로 바꿀 수 있다(§2-1 숫자, `src/server/config.ts`).
+
+### B-6. 선택: 남용 방지 강화 (사용자 대시보드 작업, 주소를 널리 알리기 전 권장)
+코드에는 넣지 않았다. 둘 다 무료지만 계정에서 설정이 필요하다.
+1. **WAF 속도 제한 규칙**(무료 플랜 1개): Security → WAF → Rate limiting rules에서 경로가 `/api/auth/`로 시작하는 요청을 IP별 10초 단위로 제한(예: 10초에 20회). 보안 검토 보고서가 공식 문서로 무료 범위를 확인했다. 만든 뒤 규칙 이름·값을 이 문서에 적는다.
+2. **Turnstile**(봇 확인): 대시보드에서 위젯을 만들어 사이트 키·비밀 키를 받으면, 개발 담당이 가입 화면에 붙이고 서버에서 `register/options` 때 토큰을 검증한다. 로컬 시험은 Cloudflare가 공개한 시험용 키로 한다. 비밀 키는 `npx wrangler secret put TURNSTILE_SECRET`으로만 넣는다(저장소·채팅에 넣지 않음).
+- Workers Rate Limiting 바인딩은 공식 문서(2026-11-12 갱신본)에서 무료 플랜 제공 여부를 확인하지 못해 쓰지 않았다.
 
 ## 3. 나중에 할 일
 - **새 버전 올리는 경로 확정**(§1-4) — 첫 재업로드 때 사용자가 화면에서 확인해 기록.
@@ -173,7 +184,7 @@ npx wrangler d1 execute DB --remote --command "UPDATE users SET role='admin' WHE
 - [ ] 승인된 공개 가이드 128개 — 현재 0개 (8개 `in_review`)
 - [ ] Lighthouse 접근성 ≥ 90·성능 ≥ 85 측정 — 미측정
 - [ ] 화면 낭독기·200% 확대 수동 접근성 검사, Firefox·Safari 검사 — 안 함(Chromium 자동 검사만)
-- [ ] 회원 로그인·동기화 — 로컬 구현·권한 시험 8종 통과(ADR-003 단계 1, `npm run e2e:worker`). 남은 것: 경로 B 배포 승인, 실제 기기 패스키 확인, 요청 제한(Turnstile 등). 관리자 콘텐츠 기능은 아직 없음(화면은 DEMO)
+- [ ] 회원 로그인·동기화 — 로컬 구현·권한 시험 8종·보안 검토 재현 시험 통과(`npm run e2e:worker`), 남용 방지 상한(§B·`docs/SECURITY_DATA_MODEL.md` §2-1). 남은 것: 경로 B 배포 승인, 실제 기기 패스키 확인, 보관 기간 확정(제안: 감사 기록 1년), 선택 장치(WAF 규칙·Turnstile, §B-6). 관리자 콘텐츠 기능은 아직 없음(화면은 DEMO)
 - [ ] 주간 업데이트 감지 — STEP 06
 - [ ] 저장소·실습 파일 라이선스 결정 — 미정
 - [ ] CSP 해시 기반 강화 — 후속(`unsafe-inline` 허용 중)
