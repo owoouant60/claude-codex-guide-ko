@@ -21,7 +21,7 @@
 1. 주소 형식은 `https://<Worker 이름>.<계정 하위 도메인>.workers.dev`다(공식 문서). 계정 하위 도메인은 Workers & Pages 개요 화면의 'Your subdomain'에 보이고, 그 옆 **Change**로 바꿀 수 있다. 지금 값은 `owoouant60`.
 2. Worker 이름 규칙: 63자 이하, 영문·숫자·하이픈, 하이픈으로 시작·끝나지 않음. 지금 이름은 `claude-codex-guide-ko`.
 3. 위 둘을 합친 주소가 `SITE_URL`이다. 사이트맵·canonical·og:url이 이 주소로 만들어진다. **빌드 전에 정하고, 업로드한 Worker의 실제 주소와 같은지 확인한다.**
-   - 2026-11-25 첫 배포는 Pages 주소로 `SITE_URL`을 정해 빌드했다가 canonical·사이트맵이 존재하지 않는 `*.pages.dev`를 가리켰다 → workers.dev 주소로 다시 빌드(`3345171`)했고, 새 버전 업로드가 필요하다.
+   - 2026-11-25 첫 배포는 Pages 주소로 `SITE_URL`을 정해 빌드했다가 canonical·사이트맵이 존재하지 않는 `*.pages.dev`를 가리켰다 → workers.dev 주소로 다시 빌드(`3345171`)했고, 사용자가 같은 Worker에 다시 올려 반영됐다(총괄 확인: canonical·사이트맵이 workers.dev, 실제 `/`가 로컬 `dist/index.html`과 같음).
 4. 이름이나 계정 하위 도메인을 바꾸면 주소가 바뀐다 → 다시 빌드해 올린다. 이름을 바꿀 때 옛 주소가 어떻게 되는지는 문서에 없다(미확인).
 
 ### 1-2. 빌드 (PowerShell, 저장소 폴더에서)
@@ -42,7 +42,8 @@ Remove-Item Env:SITE_URL
 - 사용자가 대시보드에서 `dist`를 올려 Worker `claude-codex-guide-ko`가 만들어졌다. **공식 문서에는 대시보드로 폴더를 올려 Worker를 만드는 절차가 없다**(문서상 대시보드 시작은 템플릿·Git 연결, 직접 업로드는 API·wrangler용). 실제로는 됐으므로, 화면 경로는 사용자가 쓴 경로를 그대로 따른다.
 - `dist` **폴더 전체**를 올린다. `_headers`(보안 헤더·noindex)와 `404.html`이 함께 있어야 한다.
 
-### 1-4. 같은 Worker에 새 버전 올리기 — **공식 문서 미확인**
+### 1-4. 같은 Worker에 새 버전 올리기 — **실제로 됨(2026-11-25), 공식 문서는 미확인**
+- 2026-11-25 사용자가 대시보드에서 같은 Worker(`claude-codex-guide-ko`)에 새 `dist`를 올렸고, 주소는 그대로 새 내용이 반영됐다(STATUS 2026-11-25 (4)). 사용한 메뉴 이름은 아직 기록하지 않았다 — 사용자에게 확인해 여기에 적는다.
 - 확인한 문서(직접 업로드·대시보드 시작·버전과 배포)에는 대시보드에서 **기존 Worker의 정적 자산을 새로 올리는 경로가 없다.** 문서에 있는 방법은 Git 연동(푸시하면 새 버전), wrangler, API뿐이다.
 - 사용자가 할 일: Worker 화면(Workers & Pages → `claude-codex-guide-ko`)에서 새 자산을 올리는 메뉴(예: 업로드·배포 관련 버튼)가 있는지 확인한다. 있으면 새 `dist`를 올리고, 확인한 실제 경로를 이 문서에 적는다.
 - 그런 메뉴가 없으면: ① wrangler로 올리기(사용자 승인 필요) ② Git 연동(비공개 저장소 승인 필요) 중 하나를 정한다. 주소를 유지하려면 기존 Worker(`claude-codex-guide-ko`)에 새 버전을 올려야 한다(주소가 Worker 이름에서 나오므로).
