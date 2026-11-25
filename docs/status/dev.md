@@ -3,6 +3,37 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-25 (6) — E2E 간헐 실패(즐겨찾기) 수정
+
+시작: `git merge --ff-only feature/step02-prototype` → `dbb3269` 빨리 감기 성공.
+
+- **증상(총괄 재현):** `journeys.spec.ts:300` "즐겨찾기 → 내 공간 → JSON 내보내기 → 삭제"가 10회 중 1회 실패 — 클릭 직후 `aria-pressed`가 `false`로 남음.
+- **원인:** `client:load` 섬은 서버에서 그린 버튼이 먼저 보이고, 수화(hydration) 전에는 클릭 처리기가 없다. 테스트(또는 사용자)가 그 사이에 누르면 조작이 사라진다. 검토 M-2와 같은 원인.
+- **수정(`dc3d85d`):** `src/lib/useHydrated.ts` — 되돌려 적용할 수 없는 조작 컨트롤은 수화 후에만 활성. Playwright·사용자 모두 비활성 버튼은 '눌러지지 않음'이 분명하고, Playwright는 활성화될 때까지 기다린다. 테스트를 느슨하게 바꾸지 않았다.
+- **같은 패턴 점검(섬 9개):**
+
+| 섬 | 수화 전 조작 | 처리 |
+|---|---|---|
+| FavoriteButton | 버튼 | **비활성(이번 수정)** |
+| AdminDemo | 초기화·전환 버튼, 사유 입력 | **비활성** |
+| MyArea | 내보내기·삭제 버튼(목록 버튼은 수화 후에만 생김) | **비활성**(`loaded` 기준) |
+| RoadmapChecklist | 체크박스·초기화 | **비활성** |
+| GuideExplorer | 필터 체크박스·라디오·선택·초기화·펼치기 | **비활성**(`ready` 기준). 검색어 입력은 막지 않고 수화 후 옮김(M-2) |
+| PromptBuilder | 만들기 버튼 | 이미 비활성(M-2) |
+| AskAssistant | 질문 제출 | 이미 처리(수화 전 제출 → `?q=`로 다시 열려 답함) |
+| Playground | 샘플 선택·편집기 / 실행 버튼 | 선택·편집은 수화 후 반영(M-2), 실행 버튼은 수화 직후 자동 실행되므로 잃는 조작 없음 |
+| SearchDialog(`client:idle`) | 검색 버튼은 `/guides/` 링크라 수화 전에도 동작 | 해당 없음 |
+| RoadmapOverview(`client:idle`) | 표시만 | 해당 없음 |
+
+| 명령 | 결과 |
+|---|---|
+| `npx playwright test "tests/e2e/journeys.spec.ts:300" --repeat-each=20` | **20/20 통과** |
+| `npx playwright test -g "수화 전 클릭\|J4\|J2\|J10\|관리자"` | 13/13 (새 결정적 시험 2개: 섬 스크립트를 1.5초 늦춰 수화 전에는 비활성, 수화 후 클릭·체크가 저장됨) |
+| `npx eslint src tests` / `npx astro check` | 0 / 0 errors |
+| 깨끗한 checkout: `git worktree add --detach <세션 임시 폴더> dc3d85d` → `npm ci` → `E2E_PORT=4498 npm run test:all` | `npm ci` 취약점 0건. **test:all 통과(exit 0)**: lint 0, astro check 0 errors, Vitest **138/138**, 렌더 검사 8/8, 빌드 검사 통과, E2E **134/134**(132 + 수화 전 클릭 2). 확인 후 임시 worktree 삭제 |
+
+미확인: 새 결정적 시험이 '수정 전 코드에서 실패하는지'는 따로 돌려 보지 않았다(수정 전 실패는 총괄의 10회 반복 결과로 확인). 수화 전에는 버튼이 잠깐(보통 1초 미만) 비활성으로 보인다.
+
 ## 2026-11-25 (5) — Cloudflare 대시보드 공개 준비 (배포는 하지 않음)
 
 시작: `git merge --ff-only feature/step02-prototype` → `f3eb393` 빨리 감기 성공. **배포·계정 로그인·계정 생성·원격 푸시·wrangler 배포는 하지 않았다.**
