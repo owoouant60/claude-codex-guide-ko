@@ -1,0 +1,72 @@
+# AI-002 실습 실행 기록 — 2026-11-25T19:14:33+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7
+
+## 1. 라이브러리 검증 (--strict)
+$ python validate_skills.py skills --strict   (종료 코드 0)
+[OK] bug-repro-first: name·description(92자)·다섯 절 확인
+[OK] release-notes-ko: name·description(107자)·다섯 절 확인
+[OK] review-checklist-ko: name·description(103자)·다섯 절 확인
+요약: 스킬 3개 · ERROR 0 · WARN 0
+  - 기대: 스킬 3개 모두 ERROR·WARN 없음 -> OK
+
+## 2. 단위 테스트
+test_bundled_library_is_clean (test_validate_skills.Library.test_bundled_library_is_clean) ... ok
+test_missing_sections_and_extension_field (test_validate_skills.LibraryRules.test_missing_sections_and_extension_field) ... ok
+test_consecutive_hyphen (test_validate_skills.NameRules.test_consecutive_hyphen) ... ok
+test_description_too_long (test_validate_skills.NameRules.test_description_too_long) ... ok
+test_folder_mismatch (test_validate_skills.NameRules.test_folder_mismatch) ... ok
+test_frontmatter_not_on_first_line (test_validate_skills.NameRules.test_frontmatter_not_on_first_line) ... ok
+test_leading_hyphen (test_validate_skills.NameRules.test_leading_hyphen) ... ok
+test_missing_description (test_validate_skills.NameRules.test_missing_description) ... ok
+test_too_long_name (test_validate_skills.NameRules.test_too_long_name) ... ok
+test_uppercase (test_validate_skills.NameRules.test_uppercase) ... ok
+Ran 10 tests in 0.066s
+OK
+  - 기대: 단위 테스트 10개 통과 -> OK
+
+## 3. 설치 드라이런
+PS> .\Install-Skills.ps1 -Project <임시 프로젝트> -Tool both   (종료 코드 0)
+
+Tool        Skill               Destination                        Status
+----        -----               -----------                        ------
+claude-code bug-repro-first     .claude\skills\bug-repro-first     copy  
+codex       bug-repro-first     .agents\skills\bug-repro-first     copy  
+claude-code release-notes-ko    .claude\skills\release-notes-ko    copy  
+codex       release-notes-ko    .agents\skills\release-notes-ko    copy  
+claude-code review-checklist-ko .claude\skills\review-checklist-ko copy  
+codex       review-checklist-ko .agents\skills\review-checklist-ko copy  
+
+
+
+DRY RUN: nothing was copied. Re-run with -Apply.
+  - 기대: 드라이런은 아무 폴더도 만들지 않음 -> OK
+
+## 4. 설치 적용
+PS> .\Install-Skills.ps1 -Project <임시 프로젝트> -Tool both -Apply   (종료 코드 0)
+APPLIED: copied 6, skipped 0
+  .claude/skills/bug-repro-first/SKILL.md : 일치
+  .agents/skills/bug-repro-first/SKILL.md : 일치
+  .claude/skills/release-notes-ko/SKILL.md : 일치
+  .agents/skills/release-notes-ko/SKILL.md : 일치
+  .claude/skills/review-checklist-ko/SKILL.md : 일치
+  .agents/skills/review-checklist-ko/SKILL.md : 일치
+  - 기대: 두 위치(.claude/skills, .agents/skills)에 6개 파일이 원본과 같은 해시로 복사됨 -> OK
+
+## 5. 다시 적용 (덮어쓰기 방지)
+PS> .\Install-Skills.ps1 -Project <임시 프로젝트> -Tool both -Apply   (종료 코드 0)
+
+Tool        Skill               Destination                        Status     
+----        -----               -----------                        ------     
+claude-code bug-repro-first     .claude\skills\bug-repro-first     skip-exists
+codex       bug-repro-first     .agents\skills\bug-repro-first     skip-exists
+claude-code release-notes-ko    .claude\skills\release-notes-ko    skip-exists
+codex       release-notes-ko    .agents\skills\release-notes-ko    skip-exists
+claude-code review-checklist-ko .claude\skills\review-checklist-ko skip-exists
+codex       review-checklist-ko .agents\skills\review-checklist-ko skip-exists
+
+
+
+APPLIED: copied 0, skipped 6
+  - 기대: 이미 있는 스킬 6개는 skip-exists로 건너뜀 -> OK
+
+결과: 모든 기대값 일치 (passed)

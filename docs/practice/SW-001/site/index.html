@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>홍길동 포트폴리오 (예시)</title>
+  <meta name="description" content="데이터 자동화와 웹 개발 프로젝트를 정리한 개인 포트폴리오 예시 페이지">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <header class="site-header">
+    <p class="logo"><a href="#top" id="top">홍길동</a></p>
+    <nav aria-label="주 메뉴">
+      <ul>
+        <li><a href="#about">소개</a></li>
+        <li><a href="#projects">프로젝트</a></li>
+        <li><a href="#skills">기술</a></li>
+        <li><a href="#contact">연락처</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <svg class="avatar" role="img" aria-labelledby="avatar-title" viewBox="0 0 120 120" width="120" height="120">
+        <title id="avatar-title">홍길동 프로필 그림(이니셜 HG)</title>
+        <circle cx="60" cy="60" r="58" class="avatar-bg"/>
+        <text x="60" y="72" text-anchor="middle" class="avatar-text">HG</text>
+      </svg>
+      <div>
+        <h1 id="hero-title">반복 작업을 줄이는 도구를 만드는 개발자</h1>
+        <p class="lead">CSV 데이터 점검, 파일 자동화, 작은 웹 도구를 만듭니다. 이 페이지는 가이드 SW-001의 <strong>예시</strong>이며 실제 인물이 아닙니다.</p>
+        <p><a class="button" href="#projects">프로젝트 보기</a></p>
+      </div>
+    </section>
+
+    <section id="about" aria-labelledby="about-title">
+      <h2 id="about-title">소개</h2>
+      <p>기계공학을 공부하며 실험 데이터 정리를 자동화하다가 프로그래밍을 시작했습니다. 결과를 테스트로 확인할 수 있는 작은 도구를 좋아합니다.</p>
+    </section>
+
+    <section id="projects" aria-labelledby="projects-title">
+      <h2 id="projects-title">프로젝트</h2>
+      <ul class="cards">
+        <li class="card">
+          <h3>CSV 품질 점검기</h3>
+          <p>인코딩·필드 개수·중복 키·형식을 검사해 행 번호가 붙은 보고서를 만드는 Python 도구.</p>
+          <p class="tags"><span>Python</span><span>csv</span><span>unittest</span></p>
+        </li>
+        <li class="card">
+          <h3>파일 이름 일괄 변경기</h3>
+          <p>드라이런 계획표, 충돌 검사, 되돌리기 기록을 갖춘 PowerShell 스크립트.</p>
+          <p class="tags"><span>PowerShell</span><span>자동화</span></p>
+        </li>
+        <li class="card">
+          <h3>단위 변환 계산기</h3>
+          <p>NIST 계수표를 근거로 단위를 바꾸고 축 응력을 계산하는 명령줄 도구.</p>
+          <p class="tags"><span>Python</span><span>공학 계산</span></p>
+        </li>
+      </ul>
+    </section>
+
+    <section id="skills" aria-labelledby="skills-title">
+      <h2 id="skills-title">기술</h2>
+      <dl class="skills">
+        <dt>언어</dt><dd>Python, PowerShell, HTML·CSS</dd>
+        <dt>도구</dt><dd>Git, 단위 테스트, AI 코딩 에이전트(검토 후 사용)</dd>
+      </dl>
+    </section>
+
+    <section id="contact" aria-labelledby="contact-title">
+      <h2 id="contact-title">연락처</h2>
+      <p>예시 주소입니다: <a href="mailto:hong@example.com">hong@example.com</a></p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>© 2026 홍길동(예시). <a href="#top">맨 위로</a></p>
+  </footer>
+</body>
+</html>

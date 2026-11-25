@@ -1,0 +1,53 @@
+{
+  "key": "order_id",
+  "columns": {
+    "order_id": {
+      "type": "str",
+      "required": true,
+      "pattern": "^A-\\d{4}$"
+    },
+    "order_date": {
+      "type": "date",
+      "required": true,
+      "date_format": "%Y-%m-%d"
+    },
+    "customer": {
+      "type": "str",
+      "required": true
+    },
+    "region": {
+      "type": "str",
+      "required": true,
+      "allowed": [
+        "Seoul",
+        "Busan",
+        "Daegu",
+        "Incheon"
+      ]
+    },
+    "quantity": {
+      "type": "int",
+      "required": true,
+      "min": 1,
+      "max": 1000
+    },
+    "unit_price": {
+      "type": "float",
+      "required": true,
+      "min": 0
+    },
+    "status": {
+      "type": "str",
+      "required": true,
+      "allowed": [
+        "paid",
+        "shipped",
+        "cancelled"
+      ]
+    },
+    "memo": {
+      "type": "str",
+      "required": false
+    }
+  }
+}

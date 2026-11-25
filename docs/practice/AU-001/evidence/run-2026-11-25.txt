@@ -1,0 +1,87 @@
+# AU-001 practice run - 2026-11-25T16:37:57+09:00
+Environment: Microsoft Windows 11 Pro 10.0.26200.0 | PowerShell 5.1.26100.9818
+
+## 1. Sample folder
+Sample ready: %TEMP%\rename-practice-20261125-163757\files (9 files)
+  IMG 0001.JPG
+  IMG 0002.JPG
+  IMG_0002.JPG
+  keep.txt
+  notes  draft.txt
+  notes draft.txt
+  readme.TXT
+  Report [final].DOCX
+  회의록 2026-11-03.txt
+
+## 2. Built-in dry run: Rename-Item -WhatIf (child process output)
+    What if: Performing the operation "Rename File" on target "Item: %TEMP%\rename-practice-20261125-163757\files\IMG 0001.JPG Destination: %TEMP%\rename-practice-20261125-163757\files\IMG_0001.jpg".
+  - expect: -WhatIf did not rename the file -> OK
+
+## 3. Wildcard trap: -Path treats [ ] as wildcard characters, -LiteralPath does not
+    Rename-Item : Cannot rename because item at 'Report [final].DOCX' does not exist.
+    At line:1 char:102
+    + ... 757\files'; Rename-Item -Path 'Report [final].DOCX' -NewName 'x.docx' ...
+    +                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [Rename-Item], PSInvalidOperationException
+    + FullyQualifiedErrorId : InvalidOperation,Microsoft.PowerShell.Commands.RenameItemCommand
+    What if: Performing the operation "Rename File" on target "Item: %TEMP%\rename-practice-20261125-163757\files\Report [final].DOCX Destination: %TEMP%\rename-practice-20261125-163757\files\x.docx".
+
+## 4. Case-only rename with plain Rename-Item (on a scratch copy)
+    readme.txt
+
+## 5. Rename-Batch.ps1 dry run (default)
+PS> .\Rename-Batch.ps1 -Path <lab> -Pattern ' +' -Replacement '_' -LowercaseExtension -LogDir <logs>
+OldName             NewName             Status
+-------             -------             ------
+IMG 0001.JPG        IMG_0001.jpg        ok
+IMG 0002.JPG        IMG_0002.jpg        skip-duplicate-target
+IMG_0002.JPG        IMG_0002.jpg        skip-duplicate-target
+keep.txt            keep.txt            unchanged
+notes  draft.txt    notes_draft.txt     skip-duplicate-target
+notes draft.txt     notes_draft.txt     skip-duplicate-target
+readme.TXT          readme.txt          ok-case-only
+Report [final].DOCX Report_[final].docx ok
+회의록 2026-11-03.txt  회의록_2026-11-03.txt  ok
+Files: 9 | ok=3, ok-case-only=1, skip-duplicate-target=4, unchanged=1
+Plan saved: %TEMP%\rename-practice-20261125-163757\logs\plan-20261125-163801.csv
+DRY RUN: nothing was renamed. Check the plan, then re-run with -Apply.
+  - expect: dry run changed nothing (same names and SHA-256 hashes) -> OK
+  - expect: plan CSV was written -> OK
+  - expect: IMG 0001.JPG -> ok -> OK
+  - expect: IMG 0002.JPG and IMG_0002.JPG -> skip-duplicate-target -> OK
+  - expect: two notes files -> skip-duplicate-target -> OK
+  - expect: readme.TXT -> ok-case-only -> OK
+  - expect: Report [final].DOCX -> ok -> OK
+  - expect: Korean file name -> ok -> OK
+  - expect: keep.txt -> unchanged -> OK
+
+## 6. Apply
+Files: 9 | ok=3, ok-case-only=1, skip-duplicate-target=4, unchanged=1
+APPLIED: renamed 4, failed 0, skipped 5
+Undo log: %TEMP%\rename-practice-20261125-163757\logs\undo-20261125-163802.csv
+Files after apply:
+  IMG 0002.JPG
+  IMG_0001.jpg
+  IMG_0002.JPG
+  keep.txt
+  notes  draft.txt
+  notes draft.txt
+  readme.txt
+  Report_[final].docx
+  회의록_2026-11-03.txt
+  - expect: every file has the expected name (exact case) and its original content hash -> OK
+  - expect: undo CSV has 4 rows -> OK
+
+## 7. Undo: dry run, then apply
+From                To                  Status
+----                --                  ------
+회의록_2026-11-03.txt  회의록 2026-11-03.txt  ok
+Report_[final].docx Report [final].DOCX ok
+readme.txt          readme.TXT          ok
+IMG_0001.jpg        IMG 0001.JPG        ok
+DRY RUN: nothing was renamed. Re-run with -Apply to restore the rows marked ok.
+  - expect: undo dry run changed nothing -> OK
+UNDONE: restored 4 of 4
+  - expect: all original names (exact case) and hashes are back -> OK
+
+Result: all expectations matched (passed)

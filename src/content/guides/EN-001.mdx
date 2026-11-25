@@ -1,0 +1,260 @@
+---
+id: EN-001
+slug: unit-conversion-engineering-calc
+category: engineering
+level: beginner
+project_title: '단위 변환·공학 계산 도구'
+summary: 'NIST 변환 계수표를 근거로 길이·면적·질량·힘·압력·온도를 바꾸고, 원형 봉의 축 응력과 안전율을 계산하는 Python 명령줄 도구를 만듭니다. 정확한 계수와 반올림 계수를 구분하고, 차원이 다른 변환은 오류로 막으며, 단위 테스트로 값을 고정합니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: integration
+  codex: integration
+supported_os: ['windows']
+prerequisites: ['Python 기초 문법', '고등학교 수준 단위·면적 계산']
+duration_estimate: '약 45~60분 (작성자 추정, 실측 아님)'
+paid_requirements: true
+external_dependencies: ['Python 3 (표준 라이브러리만 사용)']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7(실행 확인) · 변환 계수: NIST SP 811 Appendix B.8 웹판(2026-11-25 확인) · Claude Code·Codex 공식 문서 2026-11-25 확인(두 CLI는 이 PC에 없어 버전 미고정)'
+source_urls:
+  - 'https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8'
+  - 'https://www.nist.gov/pml/owm/metric-si-prefixes'
+  - 'https://code.claude.com/docs/en/overview'
+  - 'https://code.claude.com/docs/en/permission-modes'
+  - 'https://learn.chatgpt.com/docs/codex/cli'
+  - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+source_checked_at: 2026-11-25
+content_updated_at: 2026-11-25
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · python docs/practice/EN-001/run_practice.py --save → 단위 테스트 17개 통과, 대표 명령 9개 기대값 일치 · 기록: docs/practice/EN-001/evidence/run-2026-11-25.txt'
+  - '[작성 중 실패 기록] 첫 테스트에서 단위 이름 제안이 대소문자를 구분해 mpa에 MPa를 제안하지 못함(FAIL) → 대소문자 무시 제안으로 수정 후 통과. 실행기의 기대 문자열 오타(5092.9)도 1건 수정'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
+  - '[Codex 절차 blocked] Codex CLI 미설치'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-25
+    summary: '1라운드 초안 — NIST SP 811 B.8·SI 접두어와 두 도구 문서 확인, 변환·응력 도구와 단위 테스트 실행(passed)'
+license_notes:
+  - '실습 스크립트(docs/practice/EN-001/)는 이 저장소 작성물이며 저장소 라이선스 미정 — 관리자 결정 필요'
+  - '변환 계수는 NIST 표의 수치(사실 정보)를 출처와 함께 인용'
+related_guides: ['DA-001', 'AI-002']
+search_aliases: ['단위 환산', 'unit conversion', 'psi', 'MPa', '응력 계산', 'axial stress', '안전율', 'NIST SP 811', '화씨 섭씨']
+---
+
+## 30초 요약
+
+- **만드는 것:** `unitcalc.py` — `convert 100 psi kPa`처럼 단위를 바꾸고, `stress --force 10 kN --diameter 20 mm`처럼 원형 봉의 축 응력 σ = F/A와 안전율을 계산합니다. 모든 계수는 NIST 표의 어느 줄에서 왔는지 코드에 적혀 있고, 반올림 계수를 쓰면 결과에 표시합니다.
+- **대상:** 공학 과제·실험 보고서에서 단위 환산 실수를 줄이고 싶은 입문자, AI 에이전트에게 계산 코드를 맡길 때 "근거 있는 숫자"를 요구하는 방법을 배우고 싶은 사람.
+- **도구 지원:** Claude Code·Codex 모두 `integration` — 두 도구는 코드 작성·실행을 공식 지원하고, 계산은 Python이 합니다.
+- **전제:** Python 3(표준 라이브러리만). AI 도구 절차를 따라 하려면 각 도구의 유료 플랜이 필요합니다(AD-003 가이드의 환경 표 참고).
+
+## 완성 결과물
+
+이 PC에서 실제로 실행한 결과입니다(2026-11-25).
+
+```text
+$ python unitcalc.py convert 100 psi kPa
+100 psi = 689.4757 kPa   (반올림 계수 사용: psi)
+
+$ python unitcalc.py convert 212 degF degC
+212 degF = 100 degC
+
+$ python unitcalc.py convert 1 psi mm
+오류: 차원이 다릅니다: psi(pressure) -> mm(length)
+
+$ python unitcalc.py stress --force 10 kN --diameter 20 mm --to MPa --yield 250 MPa
+하중 F = 10000 N
+단면적 A = π d²/4 = 314.159 mm²
+축 응력 σ = F/A = 31.831 MPa
+안전율(항복 강도/응력) = 7.85
+
+$ python unitcalc.py stress --force 1000 lbf --diameter 0.5 in --to MPa
+하중 F = 4448.22 N
+단면적 A = π d²/4 = 126.677 mm²
+축 응력 σ = F/A = 35.115 MPa
+참고: 반올림된 NIST 계수 사용(lbf) — 유효숫자 약 7자리
+```
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** 단위 실수는 계산식이 맞아도 결과를 수십~수백만 배 틀리게 만듭니다. 특히 대소문자(`mPa`와 `MPa`는 10⁹배 차이), 온도처럼 0점이 다른 단위, 출처를 알 수 없는 계수가 흔한 원인입니다. AI에게 계산 코드를 맡길 때도 "계수를 어디서 가져왔는가"를 확인할 수 없으면 결과를 믿기 어렵습니다.
+
+**성공 기준:**
+
+1. 정확한 계수(inch = 0.0254 m 등)는 상대 오차 10⁻¹² 안에서 일치(단위 테스트).
+2. 반올림된 표 값(psi, lbf, lb)을 쓰면 출력에 그 사실이 표시된다.
+3. 차원이 다른 변환(압력 → 길이)은 종료 코드 2의 오류.
+4. 모르는 단위는 비슷한 단위를 **제안만** 하고 자동으로 고치지 않는다.
+5. 같은 응력을 SI 경로와 psi 경로로 계산한 결과가 10⁻⁶ 안에서 일치.
+
+**하지 못하는 것:** 온도 "차이"(ΔT) 변환은 다루지 않습니다 — NIST 표도 온도(temperature)와 온도 간격(temperature interval)을 다른 줄로 구분합니다(°F 간격 → K는 5.555 556 E-01). 굽힘·좌굴·피로·응력 집중은 범위 밖입니다(EN-002 예정). **안전에 관계된 설계 판단에 이 도구를 단독으로 쓰지 마세요.**
+
+## 작업 흐름과 원리
+
+```text
+입력 "100 psi → kPa"
+  └─▶ 단위 표 조회: psi = pressure, ×6894.757 (NIST, 반올림 값)  /  kPa = pressure, ×1000
+  └─▶ 차원(quantity) 비교 — 다르면 오류
+  └─▶ 값 × (원래 단위 → SI) ÷ (목표 단위 → SI)
+       온도는 곱셈이 아니라 켈빈을 거치는 1차식: T/K = t/°C + 273.15, T/K = (t/°F + 459.67)/1.8
+  └─▶ 결과 + "반올림 계수 사용" 표시
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+이 도구가 쓰는 계수와 근거(모두 NIST SP 811 Appendix B.8 웹판, "Factors in boldface are exact" — 굵은 글씨 여부를 페이지에서 확인):
+
+| 단위 | SI 값 | 정확/반올림 |
+|---|---|---|
+| inch | 2.54 E-02 m | 정확 |
+| foot | 3.048 E-01 m | 정확 |
+| square foot | 9.290 304 E-02 m² | 정확한 foot에서 유도 |
+| kilogram-force | 9.806 65 E+00 N | 정확 |
+| bar | 1.0 E+05 Pa | 정확 |
+| pound-force | 4.448 222 E+00 N | 반올림 |
+| psi | 6.894 757 E+03 Pa | 반올림 |
+| pound (avoirdupois) | 4.535 924 E-01 kg | 반올림 |
+| °C → K | T/K = t/°C + 273.15 | 정의식 |
+| °F → K | T/K = (t/°F + 459.67)/1.8 | 정의식 |
+
+SI 접두어(kilo 10³, mega 10⁶, centi 10⁻², milli 10⁻³)는 NIST Metric (SI) Prefixes 페이지를 따랐습니다.
+
+## Windows 환경 구성
+
+```powershell
+python --version
+cd <이 저장소>\docs\practice\EN-001
+python -m unittest -v test_unitcalc
+python unitcalc.py units
+```
+
+이 가이드는 Python 3.14.7에서 실행했습니다. `π`·`²` 같은 문자가 깨지면 `python -X utf8 unitcalc.py …`로 실행하세요. 별도 패키지 설치가 없으므로 회사·학교 PC에서도 Python만 있으면 됩니다.
+
+## Claude Code 절차
+
+공식 개요 문서는 Claude Code가 파일을 고치고 명령을 실행한다고 설명합니다. 계산 코드를 맡길 때 핵심은 **숫자의 출처를 요구하고 테스트로 고정**하는 것입니다.
+
+1. 새 단위를 추가할 때는 계수의 출처 줄(문서 이름·표 이름·값)을 함께 적게 하고, 출처를 찾지 못하면 추가하지 말라고 지시합니다.
+2. 테스트를 먼저 쓰게 합니다(기대값은 사람이 표에서 확인).
+3. 변경 전에 보고 싶으면 `claude --permission-mode plan`으로 시작합니다(권한 모드 문서).
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] docs/practice/EN-001/unitcalc.py 는 NIST SP 811 Appendix B.8 계수로 단위를 변환한다.
+[목표] 압력 단위 atm(표준 대기압)과 길이 단위 mil(1/1000 in)을 추가한다.
+[제약]
+- 계수는 NIST SP 811 Appendix B.8 표에서 찾은 값만 쓴다. 표의 줄 이름과 값을 코드 주석과 답변에 그대로 적는다. 찾지 못하면 추가하지 말고 보고한다.
+- 정확한 값(표에서 굵은 글씨)인지 반올림 값인지 exact 필드에 정확히 적는다. 판단할 수 없으면 False로 두고 이유를 적는다.
+- 기존 단위의 계수는 바꾸지 않는다.
+- 테스트를 먼저 test_unitcalc.py 에 추가하고, 그다음 구현한다.
+[출력 형식] 1) 추가한 단위 표(기호·계수·출처 줄·정확 여부) 2) 바꾼 코드 diff 3) 테스트 결과
+[검증] python -m unittest -v test_unitcalc 전체 통과와 python unitcalc.py convert 1 atm kPa 출력을 붙인다.
+```
+
+## Codex 절차
+
+Codex CLI 문서는 Codex가 파일을 고치고 설치된 도구를 실행한다고 설명합니다. 보안 문서의 `Auto` 프리셋(`--sandbox workspace-write --ask-for-approval on-request`)이면 작업 폴더 안에서 편집·테스트 실행을 자동으로 하고, 네트워크가 필요한 명령은 승인을 요청합니다. NIST 표를 Codex가 직접 웹에서 찾게 하려면 네트워크 승인이 필요하므로, **사람이 표의 해당 줄을 요청문에 붙여 주는 방식**이 단순하고 검증하기 쉽습니다.
+
+```powershell
+codex --sandbox workspace-write --ask-for-approval on-request
+```
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [목표]·[제약]·[출력 형식]·[검증]을 쓰되, [배경]에 NIST 표에서 직접 복사한 줄을 붙입니다. 예: "standard atmosphere (atm) → pascal (Pa) …" (값은 사람이 표에서 확인해 넣으세요 — 이 가이드에서는 atm 줄을 확인하지 않았습니다).
+
+## 단계별 실습
+
+### 입문: 변환과 응력 계산
+
+```powershell
+cd <이 저장소>\docs\practice\EN-001
+python unitcalc.py convert 1 in mm
+python unitcalc.py convert -40 degC degF
+python unitcalc.py stress --force 10 kN --diameter 20 mm --to MPa --yield 250 MPa
+```
+
+손으로 검산해 보기: 지름 20 mm → 면적 π × 20² / 4 = 314.159 mm². 10 kN / 314.159 mm² = 31.831 N/mm² = 31.831 MPa(1 N/mm² = 1 MPa). 항복 강도 250 MPa이면 안전율 250 / 31.831 ≈ 7.85.
+
+체크리스트:
+
+- [ ] `-40 degC`가 `-40 degF`로 나온다(두 눈금이 만나는 점).
+- [ ] `convert 1 psi mm`가 차원 오류를 낸다.
+- [ ] `convert 1 mpa Pa`가 `혹시: MPa`를 제안하지만 계산은 하지 않는다.
+
+### 중급: 테스트로 값 고정하기
+
+```powershell
+python -m unittest -v test_unitcalc
+```
+
+테스트 17개가 확인하는 것: 정확한 계수 5개(10⁻¹²), 반올림 표 값 3개(psi = lbf/in²가 서로 맞는지 포함), 온도 기준점, 음의 켈빈 거부, 모든 단위 쌍 왕복 변환, 차원 오류, 단위 제안, 응력 두 경로 일치, CLI 출력과 종료 코드.
+
+새 단위를 넣을 때는 **기대값을 출처 표에서 사람이 직접 계산해 테스트에 먼저 적고**, 그다음 계수를 추가합니다. AI가 계수와 기대값을 동시에 만들면 둘 다 틀려도 테스트가 통과하기 때문입니다.
+
+### 고급·전문가 확장
+
+- **유효숫자:** 반올림 계수(7자리)를 쓰는 결과는 출력도 5~6자리로 제한합니다. 1000 lbf 예시는 SI 경로와 psi 경로가 10⁻⁶ 안에서 일치함을 테스트로 확인했습니다.
+- **외부 단위 라이브러리:** 단위가 많아지면 차원 해석을 지원하는 외부 라이브러리를 검토할 수 있습니다. 이 가이드에서는 설치·시험하지 않았으므로(not-run) 특정 라이브러리의 기능을 주장하지 않습니다.
+- **자동 실행:** `python run_practice.py --save`는 테스트와 대표 명령 9개를 실행해 기대값을 확인하고 기록을 남깁니다.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 단위 테스트 17개 | passed | `docs/practice/EN-001/evidence/run-2026-11-25.txt` 1단계 |
+| 대표 명령 9개(변환·오류·제안·응력) | passed | 같은 파일 2단계 |
+| 작성 중 발견한 결함(대소문자 제안) | 첫 실행 FAIL → 수정 후 passed | 실습 증거 메모(frontmatter) |
+| Claude Code 요청문으로 단위 추가 | not-run | 이 PC에 claude CLI 없음 |
+| Codex 요청문으로 단위 추가 | blocked | Codex CLI 미설치 |
+
+테스트 환경: Windows 11 Pro 10.0.26200, Python 3.14.7, 2026-11-25.
+
+## 실무 변형과 최적화
+
+1. **보고서용 표 만들기:** `convert`를 반복 호출해 단위 환산표(예: psi 50 간격 → kPa)를 CSV로 만들고, DA-001 점검기로 열 형식을 검사합니다.
+2. **실험 데이터 일괄 변환:** 센서 로그의 단위를 한꺼번에 바꿀 때는 원본 열을 보존하고 새 열(`pressure_kPa`)을 추가합니다. 단위를 열 이름에 넣으면 이후 실수가 줄어듭니다.
+3. **팀 표준 계수표:** 팀이 쓰는 계수를 `UNITS` 표 하나로 모으고 출처·정확 여부를 함께 관리하면, 보고서마다 다른 계수를 쓰는 문제를 막을 수 있습니다.
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| 결과가 10⁹배 틀림 | `mPa`(밀리)와 `MPa`(메가) 혼동 | 대소문자를 정확히, 도구는 제안만 하고 자동 수정하지 않음 | 제안 동작 재현(passed) |
+| 온도 변환이 이상함 | 온도를 곱셈 계수로 변환 | 켈빈을 거치는 1차식 사용 | 기준점 테스트(passed) |
+| ΔT 변환이 틀림 | 온도와 온도 간격은 다른 변환 | 간격은 곱셈(°F 간격 = 5/9 K), 이 도구는 미지원 | 미구현(범위 밖) |
+| 같은 값인데 경로마다 결과가 미세하게 다름 | 반올림 계수(7자리) 사용 | 유효숫자를 줄여 표시, 정확한 계수가 있으면 그것을 사용 | 두 경로 일치 테스트(passed) |
+| `오류: 차원이 다릅니다` | 압력 → 길이처럼 의미 없는 변환 | 입력 단위 확인 | 재현(passed) |
+
+## Claude Code와 Codex 차이
+
+이 프로젝트에서 두 도구의 역할(코드 작성·테스트 실행)은 같습니다. 문서로 확인한 차이는 실행 권한 방식뿐입니다.
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 변경 전 검토 | `--permission-mode plan` | `--sandbox read-only` |
+| 작업 폴더 안 자동 실행 | `acceptEdits`(편집·흔한 파일 명령) 또는 `auto`(분류기 검토) | `workspace-write` + `on-request` |
+| 웹에서 계수 찾기 | 웹 접근 도구·권한 설정에 따름 — 이 가이드에서 확인하지 않음 | 기본 네트워크 꺼짐, 필요 시 승인 |
+| 계산 정확도 | 도구와 무관 — Python 코드와 계수표가 결정 | 같음 |
+
+## 안전·개인정보·라이선스
+
+- 이 도구는 학습·검산용입니다. 구조물·압력 용기·기계 부품의 안전 판단은 해당 설계 규격, 검증된 해석 소프트웨어, 자격 있는 사람의 검토를 따르세요. 안전율 7.85라는 숫자만으로 "안전하다"고 판단할 수 없습니다(하중 조건·재료 편차·피로 등 미반영).
+- AI가 만든 계수는 반드시 출처 표와 대조하세요. 이 가이드의 계수는 모두 2026-11-25에 NIST 웹 페이지에서 직접 확인했습니다.
+- 실습 스크립트는 이 저장소 작성물이며 라이선스는 아직 정해지지 않았습니다.
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-25에 직접 열어 해당 섹션을 확인했습니다.
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| NIST Guide to the SI, Appendix B.8: Factors for Units Listed Alphabetically | "Factors in boldface are exact" 안내, inch·foot·square foot·kilogram-force·bar·pound-force·psi·pound(avoirdupois)·degree Celsius·degree Fahrenheit(온도·온도 간격) 줄 |
+| NIST — Metric (SI) Prefixes (`nist.gov/pml/owm/metric-si-prefixes`) | 접두어 표(mega 10⁶, kilo 10³, centi 10⁻², milli 10⁻³) |
+| Claude Code Docs — Overview | Claude Code 정의(편집·명령 실행) |
+| Claude Code Docs — Choose a permission mode | Available modes(`plan`, `acceptEdits`, `auto`) |
+| ChatGPT Learn — Codex CLI | Why use Codex CLI |
+| ChatGPT Learn — Agent approvals & security | Sandbox and approvals(`Auto` 프리셋, 네트워크 기본 꺼짐) |
+
+변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).

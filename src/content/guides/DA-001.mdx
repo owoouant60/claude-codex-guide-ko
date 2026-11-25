@@ -1,0 +1,289 @@
+---
+id: DA-001
+slug: csv-data-quality-check
+category: data
+level: beginner
+project_title: 'CSV 데이터 품질 점검'
+summary: '분석 전에 CSV 파일의 인코딩(BOM)·구분자·열 이름·필드 개수·결측·중복 키·형식·범위를 한 번에 검사해 행 번호가 붙은 보고서를 만드는 Python 점검기를 만들고, 스키마(JSON)로 규칙을 관리합니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: integration
+  codex: integration
+supported_os: ['windows']
+prerequisites: ['Python 기초 문법', 'CSV 파일 구조(헤더·행·구분자)']
+duration_estimate: '약 60~90분 (작성자 추정, 실측 아님)'
+paid_requirements: true
+external_dependencies: ['Python 3 (표준 라이브러리만 사용)', '선택: pandas (교차 확인용, 이 가이드는 3.0.6으로 실행)']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7(실행 확인, csv·codecs 문서는 3.14.10 판 확인) · pandas 3.0.6(실행 확인, read_csv 문서는 3.1.1 판 확인) · Claude Code·Codex 공식 문서 2026-11-25 확인(두 CLI는 이 PC에 없어 버전 미고정)'
+source_urls:
+  - 'https://docs.python.org/3.14/library/csv.html'
+  - 'https://docs.python.org/3.14/library/codecs.html'
+  - 'https://pandas.pydata.org/docs/reference/api/pandas.read_csv.html'
+  - 'https://code.claude.com/docs/en/overview'
+  - 'https://code.claude.com/docs/en/permission-modes'
+  - 'https://learn.chatgpt.com/docs/codex/cli'
+  - 'https://learn.chatgpt.com/docs/non-interactive-mode'
+source_checked_at: 2026-11-25
+content_updated_at: 2026-11-25
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · pandas 3.0.6 · python docs/practice/DA-001/run_practice.py --save → 단위 테스트 11개 통과, 점검기 종료 코드(문제 데이터 1·정상 데이터 0), pandas 교차 확인 기대값 모두 일치 · 기록: docs/practice/DA-001/evidence/run-2026-11-25.txt'
+  - '[보고서 예시] docs/practice/DA-001/evidence/report-orders_sample.md (ERROR 10 · WARN 4 · INFO 2)'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
+  - '[Codex 절차 blocked] Codex CLI 미설치'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-25
+    summary: '1라운드 초안 — Python csv·codecs, pandas read_csv, 두 도구 문서 확인, 점검기·단위 테스트·pandas 교차 확인 실행(passed)'
+license_notes:
+  - '실습 스크립트·표본 데이터(docs/practice/DA-001/)는 이 저장소 작성물이며 저장소 라이선스 미정 — 관리자 결정 필요. 표본의 이름·주문은 만들어 낸 가짜 데이터'
+  - 'pandas는 선택 사항이며 이 가이드에 포함하지 않음(설치된 3.0.6의 패키지 메타데이터 표기: BSD 3-Clause License)'
+related_guides: ['AU-001', 'EN-001']
+search_aliases: ['데이터 검증', 'data validation', 'CSV 오류', '결측치', '중복 데이터', 'BOM', 'utf-8-sig', 'pandas read_csv', '데이터 클리닝']
+---
+
+## 30초 요약
+
+- **만드는 것:** `csv_quality.py` — CSV 하나를 읽어 구조(인코딩·구분자·열 이름·필드 개수·빈 행), 값(결측·중복 키·완전 중복 행·앞뒤 공백), 스키마 규칙(형식·날짜·범위·허용값·정규식)을 검사하고 **행 번호가 붙은 Markdown 보고서**를 만듭니다. ERROR가 있으면 종료 코드 1을 내 CI·예약 작업에 넣을 수 있습니다.
+- **대상:** Excel에서 받은 CSV로 분석을 시작하기 전에 "이 데이터 믿어도 되나?"를 빠르게 확인하고 싶은 입문자.
+- **도구 지원:** Claude Code·Codex 모두 `integration` — 두 도구가 공식적으로 지원하는 것은 코드 작성·명령 실행이고, 실제 점검은 별도 런타임인 Python이 합니다.
+- **전제:** Python 3(표준 라이브러리만). pandas는 결과를 교차 확인하는 선택 사항입니다. AI 도구 절차를 따라 하려면 각 도구의 유료 플랜이 필요합니다(AD-003 가이드의 환경 표 참고).
+
+## 완성 결과물
+
+일부러 문제 13종을 넣은 주문 데이터(16행)를 점검한 실제 보고서 일부입니다(이 PC 실행, 2026-11-25). 전체는 `docs/practice/DA-001/evidence/report-orders_sample.md`에 있습니다.
+
+```text
+# CSV 품질 보고서: orders_sample.csv
+- 인코딩: utf-8-sig · 구분자: ',' · 열 8개 · 데이터 행 16개
+- 결과: ERROR 10 · WARN 4 · INFO 2
+
+| 수준  | 규칙            | 내용                                                    | 행     |
+| ERROR | field-count     | 필드 개수가 헤더와 다른 행 2개 (헤더 8개, 이 행 9개 등) | 15, 16 |
+| ERROR | duplicate-key   | 키 order_id='A-1003'가 2번 나옵니다.                    | 4, 5   |
+| ERROR | schema-required | customer: 값 없음: '' — 1건                             | 8      |
+| ERROR | schema-value    | order_date: 날짜 형식(%Y-%m-%d) 아님 또는 없는 날짜 — 2건 | 9, 10 |
+| ERROR | schema-value    | unit_price: 숫자가 아님: '12,000' (천 단위 쉼표?) — 1건 | 12     |
+| WARN  | header-whitespace | 열 이름 앞뒤 공백: ' customer' -> 'customer'          |        |
+| INFO  | multiline       | 따옴표 안 줄바꿈이 있는 행 1개                          | 3      |
+```
+
+(표의 열 너비만 보기 좋게 정리했고 내용은 실제 출력 그대로입니다.) 같은 규칙을 모두 지키는 정상 데이터는 `ERROR 0 · WARN 0 · INFO 0`, 종료 코드 0이었습니다.
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** CSV는 형식이 느슨해서, 열 하나가 밀린 행·천 단위 쉼표·없는 날짜·앞뒤 공백 같은 문제가 있어도 대부분의 도구가 조용히 읽어 버립니다. 실제로 이 가이드의 교차 확인에서 pandas 3.0.6은 **필드가 부족한 행을 경고 없이 빈 값으로 채워 읽었습니다.** 분석 결과가 이상하다고 느낀 뒤에 원인을 찾는 것보다, 분석 전에 문제 목록을 받는 편이 훨씬 쌉니다.
+
+**성공 기준:**
+
+1. 표본의 문제 13종이 모두 정확한 행 번호로 보고된다(단위 테스트 11개로 고정).
+2. 정상 데이터는 ERROR·WARN 0건, 종료 코드 0.
+3. 문제 데이터는 종료 코드 1 → 자동화에서 "실패"로 잡힌다.
+4. UTF-8 BOM 파일과 cp949(옛 Windows 한글) 파일을 모두 읽고, cp949는 WARN으로 알린다.
+
+**하지 못하는 것:** 값이 "그럴듯하지만 틀린" 경우(예: 단가가 실제보다 10배)는 규칙으로 정하지 않으면 잡지 못합니다. 수 GB 파일은 시험하지 않았습니다(전체를 메모리에 읽음). 통계적 이상치 탐지는 DA-002 이후 주제입니다.
+
+## 작업 흐름과 원리
+
+```text
+파일 바이트 ─▶ BOM 확인(utf-8-sig) / UTF-8 / cp949 순으로 해석
+          ─▶ csv.Sniffer로 구분자 추정(, ; 탭 |)
+          ─▶ csv.reader(newline='')로 레코드 단위 읽기  ← 따옴표 안 줄바꿈을 한 레코드로
+          ─▶ 헤더 점검 → 행마다: 필드 개수 → 결측 → 스키마 규칙 → 키 수집
+          ─▶ 보고서(Markdown·JSON) + 종료 코드
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+공식 문서에서 확인해 설계에 반영한 사실:
+
+- csv 모듈 문서: 파일 객체는 `newline=''`로 열어야 하며, 지정하지 않으면 "newlines embedded inside quoted fields will not be interpreted correctly".
+- `DictReader`는 헤더보다 필드가 많으면 나머지를 `restkey`(기본 None) 키에, 적으면 `restval`로 채웁니다. 즉 **조용히 넘어가므로**, 점검기는 `csv.reader`로 필드 개수를 직접 세어 ERROR로 보고합니다.
+- `line_num`은 읽은 물리적 줄 수로, 레코드가 여러 줄에 걸치면 레코드 번호와 다릅니다. 점검기는 레코드 번호(헤더 = 1)를 씁니다.
+- codecs 문서: Python은 Microsoft가 메모장용으로 만든 BOM 붙은 UTF-8 변형을 `utf-8-sig`라고 부릅니다(BOM 바이트 `EF BB BF`).
+
+## Windows 환경 구성
+
+```powershell
+python --version
+cd <이 저장소>\docs\practice\DA-001
+python make_samples.py
+python -m unittest -v test_csv_quality
+```
+
+이 가이드는 Python 3.14.7에서 실행했습니다. 한글 출력이 깨지면 `python -X utf8 …`처럼 UTF-8 모드로 실행하세요(이 가이드의 실행기는 이 옵션을 씀). pandas 교차 확인은 pandas가 설치되어 있을 때만 실행되고, 없으면 건너뜁니다.
+
+## Claude Code 절차
+
+공식 개요 문서는 Claude Code가 코드베이스를 읽고 파일을 고치고 명령을 실행한다고 설명합니다. 이 프로젝트에서는 점검기 코드 작성·실행·보고서 해설을 맡깁니다.
+
+1. 데이터 파일이 아니라 **스키마와 보고서**를 중심으로 대화합니다. 실제 개인정보가 든 CSV는 열지 말라고 요청문에 적으세요(아래 안전 절 참고).
+2. 반복 점검을 CI에 넣을 때는 권한 모드 문서의 예처럼 허용 도구를 좁힌 비대화형 실행을 씁니다.
+
+```powershell
+claude -p "python csv_quality.py data/orders.csv --schema schema.json 를 실행하고 ERROR를 요약해" --permission-mode dontAsk --allowedTools "Bash(python csv_quality.py *)" "Read"
+```
+
+   위 명령은 문서의 `--permission-mode dontAsk --allowedTools` 형식을 이 실습에 적용한 **예시이며 실행하지 않았습니다**(이 PC에 claude CLI 없음). 허용 규칙의 패턴 문법은 실제 환경에서 확인하세요.
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] data/orders.csv(약 2만 행)를 분석하기 전에 품질을 점검하려 한다. docs/practice/DA-001/csv_quality.py 점검기가 있다.
+[목표] 이 데이터에 맞는 스키마(schema.json)를 만들고 점검기를 실행해 문제 목록을 받는다.
+[제약]
+- CSV 원본 행을 대화에 그대로 붙이지 않는다. 헤더와 열별 값 종류(고유값 상위 10개, 최소·최대)만 요약해서 본다.
+- 스키마 초안을 보여 주고 내 승인을 받은 뒤 저장한다.
+- 원본 CSV는 수정하지 않는다. 정리된 파일이 필요하면 새 파일(orders_clean.csv)로 쓴다.
+[출력 형식] 1) schema.json 2) ERROR·WARN 규칙별 건수 표 3) 고치는 방법 제안(행 번호 포함)
+[검증] python csv_quality.py data/orders.csv --schema schema.json 의 종료 코드와 요약 줄을 그대로 붙인다.
+```
+
+## Codex 절차
+
+Codex CLI 문서는 Codex가 파일을 살펴보고 고치며 설치된 도구를 실행한다고 설명합니다. 정기 점검에는 `codex exec`가 맞습니다. 비대화형 모드 문서에 따르면 `codex exec`는 기본이 **읽기 전용 샌드박스**이고, 진행 상황은 stderr, 최종 메시지만 stdout으로 내보내 파이프로 넘기기 쉽습니다.
+
+```powershell
+codex exec "python csv_quality.py data/orders.csv --schema schema.json 를 실행하고, ERROR 규칙별 건수를 Markdown 표로 정리해" | Out-File -Encoding utf8 quality-summary.md
+```
+
+이 예시는 문서의 사용법을 이 실습에 적용한 것으로 **실행하지 않았습니다**(Codex CLI 미설치). 읽기 전용 샌드박스에서는 점검기가 `--out`으로 파일을 쓰는 동작이 막힐 수 있으니, 보고서 파일이 필요하면 문서대로 `--sandbox workspace-write`를 주세요.
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 쓰고, 첫 줄에 "지금은 read-only 샌드박스다. 스키마 초안과 실행할 명령만 제시하라"를 넣습니다.
+
+## 단계별 실습
+
+### 입문: 표본으로 점검기 돌려 보기
+
+```powershell
+cd <이 저장소>\docs\practice\DA-001
+python make_samples.py
+python csv_quality.py samples\orders_sample.csv --schema samples\orders_schema.json --out report.md
+$LASTEXITCODE    # 1 이어야 함
+python csv_quality.py samples\orders_clean.csv --schema samples\orders_schema.json
+$LASTEXITCODE    # 0 이어야 함
+```
+
+저장소에 들어 있는 `samples\*.csv`는 저장소 규칙(`.gitattributes`의 `eol=lf`) 때문에 줄바꿈이 LF로 저장됩니다. `python make_samples.py`를 실행하면 Excel 저장 파일과 같은 CRLF 줄바꿈 + BOM 형태로 다시 만들어지며, 단위 테스트도 매번 이렇게 새로 만든 파일을 씁니다.
+
+표본에 넣은 문제와 기대 결과(단위 테스트로 고정):
+
+| 레코드 | 넣은 문제 | 보고 규칙 |
+|---|---|---|
+| 헤더 | ` customer`(앞 공백) | WARN header-whitespace |
+| 3 | 따옴표 안 줄바꿈(메모) | INFO multiline — 한 레코드로 정상 해석 |
+| 4·5, 6·7 | `order_id` 중복 | ERROR duplicate-key |
+| 7 | 6과 완전히 같은 행 | WARN duplicate-row |
+| 8 | 고객명 빈 값 | ERROR schema-required |
+| 9, 10 | `2026-13-01`, `2026/11/05` | ERROR schema-value(order_date) |
+| 11 | `Seoul `(뒤 공백), 수량 `-2` | WARN value-whitespace, ERROR schema-value(quantity) |
+| 12 | `"12,000"` | ERROR schema-value(unit_price) |
+| 13 | 허용되지 않은 지역 `Gwangju` | ERROR schema-value(region) |
+| 14 | 상태 `NA` | ERROR schema-required |
+| 15, 16 | 필드 9개, 5개 | ERROR field-count |
+| 17 | `,,,,,,,` | WARN blank-row |
+| 18 | 키 `1016`(형식 불일치) | ERROR schema-value(order_id) |
+
+### 중급: 내 데이터용 스키마 쓰기
+
+`samples\orders_schema.json`을 복사해 열마다 규칙을 적습니다.
+
+```json
+{
+  "key": "order_id",
+  "columns": {
+    "order_date": { "type": "date", "required": true, "date_format": "%Y-%m-%d" },
+    "quantity":   { "type": "int",  "required": true, "min": 1, "max": 1000 },
+    "region":     { "type": "str",  "required": true, "allowed": ["Seoul", "Busan"] }
+  }
+}
+```
+
+- `type`: `str` · `int` · `float` · `date`
+- `required`: 빈 값·`NA`·`N/A`·`null`·`none`·`-`를 결측으로 봅니다(대소문자 무시).
+- `min`·`max`(숫자), `allowed`(허용 목록), `pattern`(정규식, 전체 일치), `date_format`(strptime 형식)
+- 스키마 없이 실행하면 구조·중복·결측 건수만 보고하고 결측은 INFO로 둡니다.
+
+체크리스트:
+
+- [ ] 표본 보고서의 ERROR 10건이 위 표의 어느 행인지 짝지을 수 있다.
+- [ ] 내 데이터에서 `key` 열을 정했고 중복 키가 0건이다.
+- [ ] 정상으로 고친 파일로 다시 돌리면 종료 코드가 0이다.
+
+### 고급·전문가 확장: pandas와 교차 확인, 자동화
+
+```powershell
+python run_practice.py --save
+```
+
+실행기는 표본 생성 → 단위 테스트 → 두 데이터 점검 → pandas 교차 확인을 하고 기록을 남깁니다. pandas 3.0.6에서 관찰한 차이:
+
+- 기본 설정(`on_bad_lines='error'`)은 필드가 많은 행에서 `ParserError: … Expected 8 fields in line 15, saw 9`로 **전체 읽기를 멈춥니다.** pandas 문서상 `'warn'`은 경고 후 그 행을 건너뛰고, `'skip'`은 경고 없이 건너뜁니다.
+- `on_bad_lines='warn'`으로 읽으면 경고 `Skipping line 15: expected 8 fields, saw 9`가 1건 나오고, **필드가 부족한 행(A-1015)은 경고 없이** 남은 열이 빈 값으로 채워졌습니다. 점검기는 두 행 모두 ERROR로 보고합니다.
+- pandas는 열 이름 앞 공백을 그대로 둡니다(`' customer'`). 이후 `df['customer']`가 KeyError를 내는 흔한 원인입니다.
+- 줄 번호 기준이 다릅니다: pandas는 그 행을 "line 15"로, 점검기는 레코드 15로 표시했지만, 앞의 여러 줄 레코드 때문에 파일의 물리적 줄은 16번째입니다. 보고서를 볼 때 어느 기준인지 확인하세요.
+
+자동화: 점검기는 ERROR가 있으면 종료 코드 1을 내므로, CI나 Windows 작업 스케줄러에서 실패를 감지할 수 있습니다(이 가이드에서는 CI·스케줄러에 등록하지 않음 — not-run). 정기 점검은 AU-006 주제로 따로 다룰 예정입니다.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 단위 테스트 11개 | passed | `docs/practice/DA-001/evidence/run-2026-11-25.txt` 2단계 |
+| 문제 데이터 종료 코드 1, 보고서 생성 | passed | 같은 파일 3단계, `report-orders_sample.md` |
+| 정상 데이터 종료 코드 0 | passed | 같은 파일 4단계 |
+| pandas 교차 확인(중복 키 일치, 동작 차이 4가지) | passed | 같은 파일 5단계 |
+| Claude Code 비대화형 실행 예시 | not-run | 이 PC에 claude CLI 없음 |
+| `codex exec` 예시 | blocked | Codex CLI 미설치 |
+
+테스트 환경: Windows 11 Pro 10.0.26200, Python 3.14.7, pandas 3.0.6, 2026-11-25.
+
+## 실무 변형과 최적화
+
+1. **큰 파일:** 점검기는 파일 전체를 메모리에 읽습니다. 수백 MB 이상이면 `analyze()`를 스트리밍(파일을 `open(..., newline='')`로 열어 한 줄씩)으로 바꾸고, 중복 키 검사는 키만 집합에 담도록 고칩니다. 이 변경은 시험하지 않았습니다.
+2. **팀 공유:** 스키마 JSON을 데이터 정의서처럼 저장소에 커밋하고, 데이터가 들어올 때마다 같은 스키마로 검사합니다. 스키마가 바뀌면 변경 이력에 이유를 적습니다.
+3. **정리 단계 분리:** 점검기는 고치지 않고 보고만 합니다. 수정(공백 제거·날짜 형식 통일)은 별도 스크립트로 새 파일을 만들고, 그 파일을 다시 점검해 종료 코드 0을 확인하는 2단계가 안전합니다.
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| 첫 열 이름이 `﻿order_id`처럼 보임 | UTF-8 BOM을 `utf-8`로 읽음 | `encoding='utf-8-sig'` | BOM 처리 재현(passed) |
+| 한글이 깨짐 / `UnicodeDecodeError` | 옛 Windows 한글(cp949) 파일 | cp949로 읽고 UTF-8로 다시 저장 | cp949 WARN 재현(passed) |
+| 따옴표 안 줄바꿈 때문에 행이 쪼개짐 | 파일을 `newline=''` 없이 열었음 | csv 문서대로 `newline=''` | 올바른 처리만 재현, 잘못된 경우는 미재현 |
+| `ParserError: Expected 8 fields … saw 9` (pandas) | 필드가 많은 행 | 점검기로 행 번호 확인 후 원본 수정, 또는 `on_bad_lines` 지정 | 재현(passed) |
+| 합계가 이상하게 작음 | `"12,000"`이 숫자로 안 읽혀 빠짐 | 천 단위 쉼표 제거. pandas에는 `thousands` 매개변수가 있음(문서 시그니처에서 확인, 동작은 미실행) | 점검기 검출 재현(passed) |
+| `KeyError: 'customer'` (pandas) | 열 이름 앞뒤 공백 | 열 이름 `strip()` | 공백 보존 관찰(passed) |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 이 프로젝트에서의 역할 | 점검기·스키마 작성, 실행, 보고서 해설 | 같음 |
+| 비대화형 실행 | `claude -p` + `--permission-mode dontAsk --allowedTools` (문서 예시) | `codex exec`, 기본 read-only 샌드박스, `--sandbox workspace-write`로 쓰기 허용 |
+| 출력 넘기기 | 문서에 파이프 예시(`… \| claude -p "…"`) | 최종 메시지만 stdout, `--json`으로 JSON Lines |
+| 차이 근거가 없는 항목 | 대용량 CSV 처리 성능, 한글 데이터 해석 품질 — 검증 필요 | 같음 |
+
+## 안전·개인정보·라이선스
+
+- **실제 개인정보가 든 CSV를 AI 도구에 통째로 보여 주지 마세요.** 도구가 읽은 내용은 서비스 제공자에게 전송됩니다. 헤더·스키마·보고서(행 번호와 규칙 이름)만으로도 대부분의 작업이 됩니다. 꼭 값이 필요하면 가명 처리한 표본을 만드세요.
+- 점검기 보고서에는 문제 값의 예시(`'12,000'` 등)가 들어갑니다. 민감한 열이 있으면 보고서를 공유하기 전에 확인하세요.
+- 표본 데이터의 이름·주문은 모두 만들어 낸 것입니다. 실습 스크립트는 이 저장소 작성물이며 라이선스는 아직 정해지지 않았습니다.
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-25에 직접 열어 해당 섹션을 확인했습니다.
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| Python 3.14 — csv (`docs.python.org/3.14/library/csv.html`, 3.14.10 판) | reader(`newline=''` 각주), Sniffer, DictReader(restkey·restval), Reader objects(`line_num`) |
+| Python 3.14 — codecs (`docs.python.org/3.14/library/codecs.html`) | Encodings and Unicode(`utf-8-sig`, BOM 바이트) |
+| pandas — pandas.read_csv (3.1.1 문서, 실행은 3.0.6) | `on_bad_lines`, 시그니처의 `keep_default_na`·`thousands` |
+| Claude Code Docs — Overview | Claude Code 정의(읽기·편집·명령 실행), Pipe, script, and automate with the CLI |
+| Claude Code Docs — Choose a permission mode | Common setups(`claude -p … --permission-mode dontAsk --allowedTools …`) |
+| ChatGPT Learn — Codex CLI | Why use Codex CLI |
+| ChatGPT Learn — Non-interactive mode | Basic usage(stdout·stderr), Permissions and safety(read-only 기본, `--sandbox workspace-write`), Make output machine-readable(`--json`) |
+
+변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).

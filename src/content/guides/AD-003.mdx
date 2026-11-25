@@ -1,0 +1,302 @@
+---
+id: AD-003
+slug: claude-md-project-instructions
+category: advanced
+level: beginner
+project_title: 'CLAUDE.md 프로젝트 지침 설계'
+summary: '한 저장소에서 Claude Code와 Codex가 같은 작업 규칙을 따르도록 AGENTS.md(공통)·CLAUDE.md(Claude 전용)·경로별 규칙을 설계하고, 직접 만든 점검기로 줄 수·가져오기 경로·비밀정보를 검사합니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: official
+  codex: official
+supported_os: ['windows']
+prerequisites: ['Git 기본', '마크다운 문법', 'PowerShell에서 Python 실행']
+duration_estimate: '약 40~60분 (작성자 추정, 실측 아님)'
+paid_requirements: true
+external_dependencies: ['Python 3 (점검기 실행용, 표준 라이브러리만 사용)']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7(점검기 실행 확인) · Claude Code 공식 문서 2026-11-25 확인(변경 이력 최상단 2.1.332, AGENTS.md 직접 읽기는 v2.1.277 이상) · Codex 공식 문서 2026-11-25 확인(GitHub 최신 릴리스 0.172.0) · 이 PC에는 claude·codex CLI가 없어 도구 버전을 고정하지 못함'
+source_urls:
+  - 'https://code.claude.com/docs/en/memory'
+  - 'https://code.claude.com/docs/en/setup'
+  - 'https://code.claude.com/docs/en/changelog'
+  - 'https://learn.chatgpt.com/docs/agent-configuration/agents-md'
+  - 'https://learn.chatgpt.com/docs/codex/cli'
+  - 'https://learn.chatgpt.com/docs/pricing'
+  - 'https://github.com/openai/codex/releases'
+source_checked_at: 2026-11-25
+content_updated_at: 2026-11-25
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · python docs/practice/AD-003/run_practice.py --save → 기대값 8개 모두 일치 · 기록: docs/practice/AD-003/evidence/run-2026-11-25.txt'
+  - '[Claude Code 절차 not-run] /init·/context all·/memory 확인은 독립 Claude Code 세션에서 실행하지 않음 (이 PC의 PATH에 claude 없음)'
+  - '[Codex 절차 blocked] Codex CLI 미설치 (PATH에 codex 없음) — AGENTS.md 로드 확인 명령 미실행'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-25
+    summary: '1라운드 초안 — Claude Code·Codex 공식 문서 확인, 지침 점검기 실습 실행(passed), 도구 절차는 not-run/blocked로 기록'
+license_notes:
+  - '실습 스크립트·예시 지침 파일(docs/practice/AD-003/)은 이 저장소 작성물이며 저장소 라이선스는 아직 정해지지 않음 — 관리자 결정 필요'
+related_guides: ['IN-002', 'AI-002']
+search_aliases: ['CLAUDE.md', 'AGENTS.md', '프로젝트 메모리', 'project instructions', '/init', '.claude/rules', '지침 파일', '에이전트 규칙']
+---
+
+## 30초 요약
+
+- **만드는 것:** 한 저장소에 `AGENTS.md`(모든 에이전트 공통 규칙) + `CLAUDE.md`(첫 줄 `@AGENTS.md` 가져오기 + Claude Code 전용 규칙) + `.claude/rules/api.md`(특정 경로에만 적용되는 규칙)를 두고, 지침 파일 점검기(`check_instructions.py`)로 검사합니다.
+- **대상:** Claude Code나 Codex를 팀 저장소에서 쓰기 시작했는데, 매 세션마다 같은 설명을 반복하고 있는 입문자.
+- **도구 지원:** Claude Code — 공식 지원(`official`, CLAUDE.md는 내장 기능). Codex — 공식 지원(`official`, Codex의 지침 파일은 `AGENTS.md`이고, `CLAUDE.md`는 공식 설정 `project_doc_fallback_filenames`에 이름을 넣어야 읽음).
+- **전제:** Git 저장소 하나, Python 3. 도구 절차를 따라 하려면 Claude Code는 유료 플랜(Pro 이상 또는 Console 계정)이 필요하고, Codex CLI는 요금 안내에서 Plus 이상 플랜 항목에 포함되어 있습니다. 점검기 실습만은 계정 없이 무료로 됩니다.
+
+| 구분 | Claude Code | Codex |
+|---|---|---|
+| 기본 지침 파일 | `CLAUDE.md` (없으면 `AGENTS.md`) | `AGENTS.md` |
+| 이 가이드의 지원 분류 | official | official (CLAUDE.md는 설정 필요) |
+| 이 가이드에서 실제 실행 | not-run (CLI 없음) | blocked (CLI 미설치) |
+
+## 완성 결과물
+
+실습을 끝내면 저장소가 다음 구조가 됩니다. 실제로 이 구조를 임시 폴더에 만들어 점검기를 돌린 결과가 아래 출력입니다(2026-11-25, 이 PC에서 실행).
+
+```text
+my-project/
+├── AGENTS.md                 # 공통 규칙 (Codex가 읽고, Claude Code는 CLAUDE.md를 통해 읽음)
+├── CLAUDE.md                 # 첫 줄 @AGENTS.md + Claude Code 전용 규칙
+├── .claude/
+│   └── rules/
+│       └── api.md            # paths: src/api/**/*.ts 일 때만 로드
+├── docs/
+│   └── api-conventions.md    # 길고 자세한 규칙은 별도 문서로
+└── .gitignore                # CLAUDE.local.md 제외
+```
+
+```text
+$ python check_instructions.py --root <임시>/good   (종료 코드 0)
+[INFO] CLAUDE.md 6줄 (권장: 200줄 미만)
+[INFO] AGENTS.md 922 bytes (Codex 기본 한도 32,768 bytes)
+요약: ERROR 0 · WARN 0 · INFO 2
+```
+
+예시 파일은 저장소의 `docs/practice/AD-003/templates/`에 있습니다. 파일 이름에 `.sample`을 붙여 둔 이유는, 이 사이트 저장소 안에서 진짜 `CLAUDE.md`·`AGENTS.md`로 인식되어 다른 작업에 섞이는 일을 막기 위해서입니다. 실습 실행기가 임시 폴더로 복사하면서 원래 이름으로 바꿉니다.
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** 두 도구는 세션마다 새 컨텍스트로 시작합니다. 빌드 명령, 금지 사항, 폴더 구조 규칙을 매번 다시 설명하면 시간이 들고, 사람마다 설명이 달라 결과도 달라집니다. 지침 파일은 이것을 저장소에 고정해 둡니다.
+
+**성공 기준 (모두 확인 가능해야 함):**
+
+1. 점검기 결과 `ERROR 0`, `WARN 0`.
+2. `CLAUDE.md` 200줄 미만, `AGENTS.md`는 Codex 기본 한도 32 KiB 이하.
+3. `CLAUDE.md`의 `@` 가져오기 경로가 모두 실제로 존재.
+4. 모든 규칙이 "확인할 수 있는 문장"(예: "커밋 전에 `npm test` 실행")으로 쓰여 있음.
+5. (도구가 있을 때) Claude Code에서 `/context all`의 Memory files 목록에 `CLAUDE.md`가 보이고, Codex에 "Summarize the current instructions."를 물었을 때 `AGENTS.md` 내용을 인용.
+
+**하지 못하는 것:** 지침 파일은 **강제 설정이 아닙니다.** Claude Code 문서는 CLAUDE.md를 "context, not enforced configuration"이라고 설명하고, 어떤 동작을 반드시 막으려면 권한 설정(`permissions.deny`)이나 PreToolUse 훅(hook)을 쓰라고 안내합니다. Codex도 명령 실행 범위는 지침이 아니라 샌드박스(sandbox)·승인 정책(approval policy)으로 제한합니다.
+
+## 작업 흐름과 원리
+
+```text
+[사람] 규칙 후보 수집 ─▶ AGENTS.md(공통) / CLAUDE.md(@AGENTS.md + Claude 전용) / .claude/rules/(경로별)
+                              │
+          ┌───────────────────┴───────────────────┐
+          ▼                                       ▼
+ Claude Code 세션 시작                       Codex 실행
+ · 작업 폴더와 그 위 모든 폴더의              · 프로젝트 루트(보통 Git 루트)부터
+   CLAUDE.md·CLAUDE.local.md를 시작 시 로드     현재 폴더까지 내려가며 폴더마다
+ · 하위 폴더 CLAUDE.md는 그 폴더 파일을         AGENTS.override.md → AGENTS.md →
+   읽거나 고칠 때 로드                          대체 파일 이름 순으로 1개 선택
+ · @path 가져오기를 펼침(최대 4단계)           · 빈 줄로 이어 붙이고, 32 KiB에서 중단
+ · paths가 맞는 .claude/rules/만 로드          · 가까운 폴더의 지침이 뒤에 와서 우선
+          │                                       │
+          └──────────────▶ 점검기(check_instructions.py)로 사람이 사전 검사 ◀──┘
+```
+
+(위 그림은 공식 문서 설명을 요약한 모식도이며 실제 화면이 아닙니다.)
+
+## Windows 환경 구성
+
+| 항목 | 확인한 내용 | 근거 |
+|---|---|---|
+| Claude Code 설치 | PowerShell에서 `irm https://claude.ai/install.ps1 \| iex`, 관리자 권한 불필요. Windows 10 1809 이상 | Claude Code 문서 Advanced setup |
+| Claude Code 셸 | Git for Windows가 있으면 Bash 도구 사용, 없으면 PowerShell 도구 사용 | 같은 문서 |
+| Claude Code 계정 | Pro·Max·Ultra·Team·Enterprise 또는 Console 계정 필요. 무료 claude.ai 플랜은 포함 안 됨 | 같은 문서 Authenticate |
+| Codex CLI 설치 | 새 PowerShell 창에서 `powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 \| iex"` 또는 `npm install -g @openai/codex` | Codex CLI 문서 |
+| Codex 요금 | 요금 안내에서 CLI 사용은 Plus($20/월) 항목에 표시. Free·Go는 데스크톱 앱 사용이 "subject to rollout"으로 표시 | Codex Pricing 문서 |
+| 점검기 | Python 3 표준 라이브러리만 사용. 이 가이드는 Python 3.14.7에서 실행 | 실습 기록 |
+
+이 가이드의 작성 환경에는 `claude`와 `codex` 명령이 모두 PATH에 없었습니다. 그래서 두 도구 절차는 공식 문서 기준으로만 썼고 실행하지 않았습니다(아래 "실행 결과 검증" 참고). macOS·Linux에서는 설치 명령과 관리형(managed) 지침 파일 위치가 다르며, 차이는 각 공식 문서의 설치 페이지를 확인하세요.
+
+## Claude Code 절차
+
+1. **시작 파일 만들기:** 프로젝트 폴더에서 `claude`를 실행하고 `/init`을 입력합니다. 문서에 따르면 코드베이스를 분석해 빌드 명령·테스트 방법·관례를 담은 `CLAUDE.md`를 만들고, 이미 있으면 덮어쓰지 않고 개선안을 제안합니다.
+2. **공통 규칙 분리:** `CLAUDE.md`의 공통 내용을 `AGENTS.md`로 옮기고 `CLAUDE.md` 첫 줄에 `@AGENTS.md`를 둡니다. 문서는 Windows에서는 심볼릭 링크 대신 이 가져오기 방식을 권합니다(심볼릭 링크는 관리자 권한·개발자 모드가 필요하고, `core.symlinks`가 꺼진 복제본에서는 한 줄짜리 텍스트 파일이 됨).
+3. **경로별 규칙:** 특정 폴더에만 해당하는 규칙은 `.claude/rules/<주제>.md`로 옮기고 frontmatter에 `paths`를 씁니다. 이 필드 외의 frontmatter는 무시됩니다.
+4. **로드 확인:** 세션에서 `/context all`을 실행해 Memory files 목록에 파일이 있는지 봅니다. `/memory`로 파일을 열어 고칠 수 있습니다.
+5. **점검:** `/doctor prompt-audit`(v2.1.283 이상)는 오래된 지침·없는 파일 참조·서로 충돌하는 지침을 찾아 수정안을 보고하며, 요청하기 전에는 파일을 바꾸지 않는다고 문서에 적혀 있습니다.
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] 이 저장소는 <한 줄 설명>이다. 팀은 Claude Code와 Codex를 함께 쓴다.
+[목표] 루트에 AGENTS.md(모든 에이전트 공통 규칙)와 CLAUDE.md(첫 줄 @AGENTS.md + Claude Code 전용 규칙)를 만든다.
+[제약]
+- 각 파일 200줄 미만. 코드를 읽으면 알 수 있는 내용(전체 폴더 목록, 의존성 목록)은 쓰지 않는다.
+- 모든 규칙은 확인 가능한 문장으로 쓴다. 예: "커밋 전에 npm test를 실행한다".
+- package.json·Makefile 등에 실제로 있는 명령만 쓴다.
+- 비밀정보·개인 경로·사내 URL을 넣지 않는다.
+- 기존 CLAUDE.md가 있으면 덮어쓰지 말고 바꿀 부분을 diff로 먼저 보여 주고 내 승인을 기다린다.
+[출력 형식] 1) 파일별 전체 내용 2) 규칙마다 근거(어느 파일·명령에서 확인했는지) 표 3) 넣지 않은 후보와 이유
+[검증] 작성 후 python docs/practice/AD-003/check_instructions.py --root . 를 실행하고 ERROR/WARN을 모두 없앤 뒤 결과를 붙인다.
+```
+
+마지막 줄의 점검기 경로는 이 가이드의 실습 파일을 복사해 둔 경우의 예시입니다. 복사하지 않았다면 그 줄을 지우세요.
+
+## Codex 절차
+
+1. **시작 파일 만들기:** 프로젝트 폴더에서 `codex`를 실행하고 `/init`을 입력합니다. Codex CLI 첫 화면 안내에 "create an AGENTS.md file with instructions for Codex"로 설명되어 있습니다.
+2. **전역 규칙(선택):** 모든 저장소에 적용할 개인 규칙은 `~/.codex/AGENTS.md`에 둡니다(`CODEX_HOME`으로 위치 변경 가능). 임시로 바꾸려면 `~/.codex/AGENTS.override.md`를 만들고, 지우면 원래 규칙이 다시 적용됩니다.
+3. **하위 폴더 규칙:** 특정 폴더에만 다른 규칙이 필요하면 그 폴더에 `AGENTS.override.md`(같은 폴더의 `AGENTS.md`를 대체) 또는 `AGENTS.md`를 둡니다.
+4. **CLAUDE.md만 있는 저장소:** `~/.codex/config.toml`에 대체 파일 이름을 넣으면 Codex가 그 이름도 지침 파일로 찾습니다. 문서 예시는 `TEAM_GUIDE.md`이며, 아래는 같은 공식 설정 항목에 `CLAUDE.md`를 넣은 **적용 예(실행 미검증)** 입니다.
+
+```toml
+# ~/.codex/config.toml
+project_doc_fallback_filenames = ["CLAUDE.md"]
+# project_doc_max_bytes = 65536   # 지침이 32 KiB를 넘을 때만
+```
+
+   주의: 이 경우 Codex는 `CLAUDE.md` 안의 `@AGENTS.md` 같은 가져오기 문법을 해석한다는 설명이 문서에 없으므로, 일반 텍스트로 보일 수 있습니다(검증 필요). 공통 규칙은 `AGENTS.md` 본문에 두는 구성이 두 도구에 안전합니다.
+
+5. **로드 확인:** 문서의 확인 명령은 다음과 같습니다.
+
+```powershell
+codex --ask-for-approval never "Summarize the current instructions."
+codex --cd services/payments --ask-for-approval never "Show which instruction files are active."
+```
+
+   읽은 파일 목록을 로그로 보려면 `codex -c log_dir=./.codex-log`로 실행한 뒤 `./.codex-log/codex-tui.log`를 확인합니다. 세션 안에서는 `/status`로 현재 설정을 봅니다.
+
+**복사해서 쓰는 요청문 (Codex):**
+
+```text
+[배경] 이 저장소는 <한 줄 설명>이다. 팀은 Codex와 Claude Code를 함께 쓴다.
+[목표] 루트 AGENTS.md에 모든 에이전트 공통 규칙을 정리한다. Claude Code용 CLAUDE.md는 첫 줄 @AGENTS.md와 Claude 전용 규칙만 남긴다.
+[제약]
+- AGENTS.md는 32 KiB보다 훨씬 작게(권장 200줄 미만) 유지한다.
+- 실제로 있는 명령만 쓰고, 확인 가능한 문장으로 쓴다.
+- 비밀정보·개인 경로를 넣지 않는다. 기존 파일을 바꾸기 전에 diff를 보여 주고 승인을 받는다.
+[출력 형식] 1) 파일별 전체 내용 2) 규칙별 근거 표 3) 하위 폴더에 따로 둘 규칙 후보
+[검증] 작성 후 codex --ask-for-approval never "Summarize the current instructions." 를 실행했을 때 무엇이 나와야 하는지 기대 결과를 적는다.
+```
+
+## 단계별 실습
+
+### 입문: 점검기로 좋은 구조와 나쁜 구조 비교하기
+
+사전 백업: 이 실습은 임시 폴더만 만들고 지우므로 저장소 파일을 바꾸지 않습니다.
+
+```powershell
+cd <이 저장소>\docs\practice\AD-003
+python run_practice.py
+```
+
+예상 결과(이 PC 실행 기록 요약):
+
+- 사례 A(권장 구조): 종료 코드 0, `ERROR 0 · WARN 0`.
+- 사례 B(일부러 망가뜨린 구조): 종료 코드 1. 233줄 → WARN, 없는 파일 가져오기 `@docs/missing.md` → ERROR, 실행 중에 만든 가짜 키 → ERROR, `.claude/rules/api.md`의 `description` 필드 → WARN("paths만 읽음"), `@AGENTS.md` 미가져오기 → WARN.
+- 마지막 줄 `결과: 모든 기대값 일치 (passed)`.
+
+체크리스트:
+
+- [ ] 사례 A가 ERROR·WARN 없이 끝난다.
+- [ ] 사례 B의 ERROR 2건, WARN 3건이 무엇 때문인지 설명할 수 있다.
+- [ ] `--save`를 붙이면 `evidence/run-<날짜>.txt`가 생기고, 개인 폴더 경로는 `~`로 바뀌어 기록된다.
+
+### 중급: 내 저장소에 적용하기
+
+1. 기존 지침 파일을 Git에 커밋해 두거나(`git add CLAUDE.md AGENTS.md; git commit`) 복사본을 만듭니다.
+2. `templates/`의 예시를 참고해 공통 규칙은 `AGENTS.md`로, Claude 전용 규칙만 `CLAUDE.md`로 나눕니다.
+3. 점검기를 저장소 루트에 실행합니다: `python <경로>\check_instructions.py --root .`
+4. ERROR를 모두 고칩니다. WARN 중 "AGENTS.md를 읽지 않습니다"는 두 파일을 일부러 따로 쓰는 경우라면 그대로 둬도 됩니다.
+
+실제 예: 이 사이트 저장소 자체를 점검하면 `CLAUDE.md` 15줄, `AGENTS.md` 1,327 bytes, WARN 1건("CLAUDE.md가 있으면 … AGENTS.md를 읽지 않습니다")이 나옵니다. 이 저장소는 두 파일에 도구별 안내를 따로 쓰고 있으므로 의도된 구성인지 관리자가 판단할 항목입니다.
+
+### 고급·전문가 확장
+
+- **경로별 규칙으로 줄이기:** 200줄에 가까워지면 특정 폴더 규칙을 `.claude/rules/`(Claude Code)와 하위 폴더 `AGENTS.md`(Codex)로 내립니다. 공식 문서는 가져오기(`@`)가 파일을 정리해 줄 뿐 컨텍스트 비용은 줄이지 않는다고 설명합니다.
+- **절차는 스킬로:** 여러 단계짜리 절차(배포 체크리스트 등)는 지침 파일 대신 스킬(skill)로 옮깁니다. 스킬 본문은 쓸 때만 로드됩니다(AI-002 가이드 참고).
+- **CI 점검:** 점검기는 ERROR가 있으면 종료 코드 1을 내므로 CI 단계에 넣을 수 있습니다(이 저장소 CI에서는 아직 실행하지 않음 — not-run).
+- **조직 규칙:** 회사 전체 규칙은 관리형(managed) 위치(Windows: `C:\Program Files\ClaudeCode\CLAUDE.md`) 또는 관리형 설정의 `claudeMd` 키로 배포할 수 있다고 문서에 있습니다. 이 가이드에서는 실행하지 않았습니다.
+
+## 실행 결과 검증
+
+| 검증 항목 | 방법 | 상태 | 증거 |
+|---|---|---|---|
+| 점검기 동작(좋은 구조 통과) | `run_practice.py` 사례 A | passed | `docs/practice/AD-003/evidence/run-2026-11-25.txt` |
+| 점검기 동작(오류 5종 검출) | 사례 B 기대값 6개 | passed | 같은 파일 |
+| 실제 저장소 점검 | 사례 C (읽기만) | passed (실행됨, WARN 1건 기록) | 같은 파일 |
+| Claude Code `/init`·`/context all` | 독립 세션에서 확인 | not-run | 이 PC에 claude CLI 없음 |
+| Codex `/init`·지침 요약 확인 | `codex --ask-for-approval never …` | blocked | Codex CLI 미설치 |
+| `project_doc_fallback_filenames`에 CLAUDE.md | Codex 설정 후 확인 | blocked | Codex CLI 미설치 |
+
+테스트 환경: Windows 11 Pro 10.0.26200, Python 3.14.7, 2026-11-25. 점검기의 "모호한 표현" 검사는 공식 규칙이 아니라 이 실습의 휴리스틱이며, 결과는 INFO로만 표시합니다.
+
+참고 관찰(증거 아님): 이 가이드를 쓴 작성 세션은 Claude Code 데스크톱 앱에서 실행되었고, 하위 폴더의 파일을 처음 쓰는 순간 그 폴더의 `CLAUDE.md` 내용이 세션 컨텍스트에 추가되는 것을 확인했습니다. 공식 문서의 "하위 폴더 CLAUDE.md는 그 폴더의 파일을 읽거나 쓸 때 로드" 설명과 일치하지만, 재현 가능한 로그로 남기지 않았으므로 위 표에서는 not-run으로 둡니다.
+
+## 실무 변형과 최적화
+
+1. **개인 규칙 분리:** 나만 쓰는 테스트 데이터·샌드박스 URL은 `CLAUDE.local.md`에 두고 `.gitignore`에 추가합니다. 여러 worktree에서 같이 쓰려면 홈 폴더 파일을 `@~/.claude/my-project-instructions.md`처럼 가져옵니다(처음 한 번 외부 가져오기 승인 창이 뜸).
+2. **모노레포:** 다른 팀의 `CLAUDE.md`가 섞이면 `claudeMdExcludes` 설정으로 제외합니다(관리형 CLAUDE.md는 제외 불가). Codex는 하위 폴더 `AGENTS.override.md`로 팀별 규칙을 둡니다.
+3. **비용·성능:** 지침 파일은 매 세션 컨텍스트를 차지합니다. 코드에서 알 수 있는 내용은 빼고, 사람이 반복해서 설명하던 사실만 남기는 것이 가장 큰 최적화입니다. 유지보수용 메모는 HTML 블록 주석으로 쓰면 Claude Code가 컨텍스트에 넣기 전에 지웁니다(코드 블록 안의 주석은 유지).
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| Claude가 규칙을 안 따름 | `/context all`에서 파일이 로드됐는지 확인. 모호하거나 서로 충돌하는 규칙인지 확인 | 확인 가능한 문장으로 다시 쓰기, 충돌 제거. 반드시 막아야 하면 권한 설정·훅 사용 | 모호 표현 검출만 재현(passed), Claude 동작은 not-run |
+| Claude Code가 AGENTS.md를 안 읽음 | 같은 경로에 CLAUDE.md·CLAUDE.local.md가 있으면 기본값은 CLAUDE.md만 읽음. v2.1.277 미만도 AGENTS.md 직접 읽기 없음 | CLAUDE.md에 `@AGENTS.md` 추가, 또는 `/config`의 Project instructions를 `claude-md-and-agents-md`로 | 점검기 WARN으로 재현(passed) |
+| 공백 있는 경로를 가져오지 못함 | 경로가 첫 공백에서 끊김. 따옴표로 감싸면 아예 가져오지 않음 | 공백 앞에 백슬래시: `@Design\ Docs/api.md` | 규칙만 점검기에 구현, 실제 로딩 not-run |
+| Codex가 CLAUDE.md를 무시 | Codex의 기본 지침 파일은 AGENTS.md | AGENTS.md 작성, 또는 `project_doc_fallback_filenames`에 추가 후 Codex 재시작 | blocked |
+| Codex 지침 일부가 빠짐 | 결합 크기가 `project_doc_max_bytes`(기본 32 KiB)에 도달 | 파일 나누기(하위 폴더) 또는 한도 올리기 | 크기 표시만 재현(passed) |
+| 예전 지침이 계속 적용됨(Codex) | 상위 폴더나 Codex 홈에 `AGENTS.override.md`가 남아 있음 | 재정의 파일 이름 변경·삭제 후 재실행 | blocked |
+| CLAUDE.local.md가 커밋됨 | `.gitignore`에 없음 | `.gitignore`에 추가, 이미 커밋했다면 `git rm --cached CLAUDE.local.md` | 점검기 WARN 규칙 구현(사례로는 미실행) |
+
+## Claude Code와 Codex 차이
+
+아래는 두 공식 문서에서 확인한 차이만 적었습니다. 문서에 없는 항목은 "문서에 없음"으로 표시합니다.
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 기본 파일 | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md` (없으면 `AGENTS.md`) | `AGENTS.md` (같은 폴더에 `AGENTS.override.md`가 있으면 그것) |
+| 탐색 범위 | 작업 폴더와 그 위 모든 폴더(시작 시), 하위 폴더는 그 안 파일을 다룰 때 | 프로젝트 루트부터 현재 폴더까지의 경로, 폴더당 1개 |
+| 합치는 방식 | 모두 이어 붙임(서로 덮어쓰지 않음), 가까운 파일이 나중 | 빈 줄로 이어 붙임, 가까운 파일이 나중이라 우선 |
+| 크기 | 200줄 미만 권장, 4 MiB 넘는 파일은 통째로 건너뜀 | 결합 32 KiB 기본 한도(`project_doc_max_bytes`) |
+| 다른 파일 가져오기 | `@path`, 최대 4단계 | 문서에 없음 |
+| 경로별 규칙 | `.claude/rules/*.md`의 `paths` | 하위 폴더의 `AGENTS.md`·`AGENTS.override.md` |
+| 다른 이름 인식 | AGENTS.md 읽기 설정(Project instructions) | `project_doc_fallback_filenames` |
+| 생성 명령 | `/init` | `/init` |
+| 로드 확인 | `/context all`, `/memory` | 지침 요약 질문, `log_dir` TUI 로그, `/status` |
+| 강제력 | 컨텍스트일 뿐, 강제는 권한 설정·훅 | 명령 실행 제한은 샌드박스·승인 정책 |
+
+## 안전·개인정보·라이선스
+
+- 지침 파일은 Git으로 공유되므로 비밀번호·API 키·개인 경로를 쓰지 않습니다. 점검기는 흔한 키 형태를 ERROR로 표시하지만 모든 비밀정보를 찾지는 못합니다.
+- 남이 만든 저장소를 복제했다면 지침 파일을 먼저 읽어 보세요. 지침은 에이전트 행동에 직접 영향을 줍니다. Claude Code는 작업 폴더 밖 파일을 가져오는 `@` 지시가 처음 나오면 승인 창을 띄운다고 문서에 적혀 있습니다.
+- 반드시 지켜야 하는 보안 규칙(예: `.env` 읽기 금지)은 지침 문장과 함께 권한 설정으로도 막으세요. 지침만으로는 보장되지 않습니다.
+- 실습 파일은 이 저장소 작성물입니다. 저장소 라이선스가 정해지기 전까지 재배포 조건은 미정입니다.
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-25에 직접 열어 해당 섹션을 확인했습니다.
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| Claude Code Docs — How Claude remembers your project (`code.claude.com/docs/en/memory`) | CLAUDE.md vs auto memory, Choose where to put CLAUDE.md files, Set up a project CLAUDE.md(`/init`, `/context all`), Write effective instructions(200줄), Audit your instruction files, Import additional files, How CLAUDE.md files load, Organize rules with .claude/rules/, AGENTS.md, Share one file with other coding tools, Troubleshoot |
+| Claude Code Docs — Advanced setup (`code.claude.com/docs/en/setup`) | System requirements, Set up on Windows, Authenticate |
+| Claude Code Docs — Changelog (`code.claude.com/docs/en/changelog`) | 최상단 버전 2.1.332 |
+| ChatGPT Learn — Custom instructions with AGENTS.md (`learn.chatgpt.com/docs/agent-configuration/agents-md`) | 지침 탐색 방식, 전역 지침, 프로젝트별 지침, 대체 파일 이름 설정, 설정 확인, 문제 해결 (브라우저 언어 설정으로 ko-KR AI 번역본이 표시됨) |
+| ChatGPT Learn — Codex CLI (`learn.chatgpt.com/docs/codex/cli`, `.md` 원문) | 설치(Windows), 첫 화면의 `/init`·`/status` 안내 |
+| ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`, `.md` 원문) | Pricing options(Free·Go·Plus·Pro·API Key) |
+| GitHub openai/codex Releases | Latest 0.172.0 |
+
+변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).
