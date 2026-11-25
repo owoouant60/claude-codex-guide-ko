@@ -41,6 +41,9 @@
 - 검토(`82293ce`): `docs/reviews/2026-11-25-round01.md` — 치명 0·높음 0·중간 2·낮음 8. 권고: 6개 '승인 가능', DA-001·EN-001 '수정 후 승인'. 공통 C-1: Python 실행기 6개가 출력 캡처 환경(cp949)에서 중단. 콘텐츠 담당에게 반영 배정.
 - 총괄: 두 브랜치를 임시 worktree에서 합쳐 `npm run test:all` 통과(vitest 138/138, 렌더 8/8, E2E 132/132 — 시험 서버가 배포용 `_headers` 적용), `SITE_URL=https://deploy-test.invalid npm run build:deploy` 통과(파일 64개, 비밀 키 검사 `_headers` 포함 0건). 통합 브랜치 병합 트리가 시험한 트리와 같음을 확인.
 - 미확인: 실제 Cloudflare에서 `_headers`·404·noindex 적용, Cloudflare 빌드 서버 Node 버전(목록 22·24, 로컬 26 — B안은 로컬 빌드라 영향 없음).
+- 콘텐츠(`c23853f`, 병합 `dbb3269`): 검토 반영 — 중간 2(DA-001·EN-001)·C-1·낮음 8·C-4 고침, C-2·C-3은 관리자 결정으로 보류. 총괄 확인: 병합 코드로 vitest 138/138, 렌더 8/8, 운영 빌드 통과, Python 실행기 6개를 출력 캡처 상태(`PYTHONUTF8` 없음)로 돌려 모두 exit 0.
+- **간헐 실패 발견:** 같은 `test:all`에서 E2E 131/132 — `tests/e2e/journeys.spec.ts:300` 즐겨찾기(클릭 직후 `aria-pressed` false 유지). 단독 10회 반복 9/10. 콘텐츠 변경과 무관(기존 코드). 개발 담당에게 수정 배정.
+- **사용자 승인: 미리보기 공개(B안).** 프로젝트 이름 `claude-codex-guide-ko`(`claude-codex-guide.pages.dev`는 이미 사용 중이라 제외). `SITE_URL=https://claude-codex-guide-ko.pages.dev npm run build:deploy` 통과 — 파일 64개 1.6MB, canonical 확인, 전 페이지 noindex, 비밀 키 0. Cloudflare 로그인 대기.
 
 ## 2026-11-25 (2) — 역할 분담 진행 결과 통합
 
