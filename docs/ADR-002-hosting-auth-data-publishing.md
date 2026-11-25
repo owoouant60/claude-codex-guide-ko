@@ -1,5 +1,7 @@
 # ADR-002 호스팅·인증/DB·저장소·공개 파이프라인
 
+> **일부 대체됨 (2026-11-26):** §2 인증·데이터베이스(Supabase)와 §4의 Supabase 저장 부분은 **`docs/ADR-003-cloudflare-full-stack.md`(Cloudflare Workers + D1 + 패스키)로 대체**되었다. 단계 1 로컬 구현·권한 시험 8종 통과(`docs/SECURITY_DATA_MODEL.md` §4). §1 정적 호스팅(Workers 정적 자산, 대시보드 업로드)은 그대로 유효하며, 서버 기능이 있는 두 번째 배포 경로는 `docs/DEPLOY_CLOUDFLARE.md` §B. 아래 Supabase 관련 내용은 결정 기록으로만 남긴다.
+
 - 상태: **승인 (2026-11-23).** 호스팅 세부는 2026-11-25 확정·정정: 실제 공개는 **Cloudflare Workers 정적 자산**(사용자가 대시보드에서 `dist` 업로드), 저장소 승인 후 Git 연동으로 이전(§1-0). Pages 직접 업로드는 대안.
 - 작성일: 2026-11-23
 - 근거: `docs/SOURCES.md` (확인일 2026-11-23), 비용 분석은 `docs/COST_FREE_TIER.md`
@@ -52,8 +54,8 @@
 - 기본 도메인(`*.workers.dev` 또는 `*.pages.dev`)을 쓴다. 커스텀 도메인 등록은 비용이 들므로 별도 승인 대상이다.
 - 미리보기 배포도 공개 URL이다. 미리보기 빌드도 `published` 문서만 포함하며, 초안 미리보기는 관리자 화면 안에서만 한다(§4).
 
-## 2. 인증·데이터베이스
-**결정(제안): Supabase Free (Auth + Postgres + RLS).**
+## 2. 인증·데이터베이스 — **ADR-003으로 대체됨(2026-11-26)**
+**결정(제안, 대체됨): Supabase Free (Auth + Postgres + RLS).** 현재 결정: Cloudflare D1 + 패스키(ADR-003). 아래 'D1 미검증' 판단은 ADR-003 §2·§7(공식 한도 확인·로컬 POC 17/17)에서 다시 따졌다.
 
 - 확인 사실: 활성 프로젝트 2개, DB 500 MB, MAU 50,000, 이그레스 5 GB, Edge Function 500,000회. 자동 백업이 없다. 7일간 활동이 적으면 일시 중지되며, 수동으로 재개하고 1년 안에 복원할 수 있다.
 - 설계 원칙 — **정적 우선(static-first):** 읽기·검색·실습·프롬프트 생성은 Supabase 없이 동작한다. Supabase가 중지되거나 한도를 넘어도 로그인·동기화·관리자만 '일시 사용 불가' 상태로 바뀌고, 공개 콘텐츠는 영향을 받지 않는다.
@@ -71,7 +73,7 @@
 - 원격 저장소 생성과 push는 **별도 승인** 후에 한다. 그 전에는 로컬 브랜치와 PR 설명을 준비한다.
 
 ## 4. 콘텐츠 상태와 공개 파이프라인
-**원본(single source of truth): Git의 MDX 파일.** 검토·승인 기록과 감사 로그는 Supabase에 둔다.
+**원본(single source of truth): Git의 MDX 파일.** 검토·승인 기록과 감사 로그는 Supabase에 둔다. *(대체됨: 저장 위치는 D1(ADR-003). 관리자 검토·승인 표는 아직 만들지 않았다 — `docs/SECURITY_DATA_MODEL.md` §3.)*
 
 | 상태 | 저장 위치 | 빌드 포함 | 전환 주체 |
 |---|---|---|---|

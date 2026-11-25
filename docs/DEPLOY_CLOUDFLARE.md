@@ -1,21 +1,27 @@
-# Cloudflare 대시보드 공개 안내
+# Cloudflare 배포 안내 — 두 경로 (A 정적 / B 서버 포함)
 
-> 작성 2026-11-25 · 결정 근거 `docs/ADR-002-hosting-auth-data-publishing.md` §1-0 (공식 문서 확인일 2026-11-25)
-> **실제 공개 방식(2026-11-25 첫 배포): Cloudflare Workers 정적 자산, 사용자가 대시보드에서 `dist`를 직접 업로드.** 주소 `https://claude-codex-guide-ko.owoouant60.workers.dev/` (`docs/STATUS.md` 2026-11-25 (4)).
-> 배포·계정 로그인은 사용자가 **자기 브라우저**로 직접 한다(앱 내장 브라우저는 Cloudflare 사람 확인 실패). 개발 담당은 배포하지 않는다.
-> 비밀 키(API 토큰·Supabase 키 등)는 이 과정 어디에도 넣지 않는다. 정적 사이트라 Cloudflare에 넣을 환경 변수도 없다.
+> 작성 2026-11-25, 갱신 2026-11-26(경로 B 추가) · 결정 근거 `docs/ADR-002-hosting-auth-data-publishing.md` §1-00(정적 호스팅), `docs/ADR-003-cloudflare-full-stack.md`(서버·D1·패스키)
+> **지금 공개된 방식 = 경로 A**: Cloudflare Workers 정적 자산, 사용자가 대시보드에서 `dist`를 직접 업로드. 주소 `https://claude-codex-guide-ko.owoouant60.workers.dev/` (`docs/STATUS.md` 2026-11-25 (4)).
+> 배포·계정 로그인은 사용자가 **자기 브라우저·PC**로 직접 한다(앱 내장 브라우저는 Cloudflare 사람 확인 실패). 개발 담당은 배포하지 않는다.
+> 비밀 키(API 토큰 등)는 두 경로 어디에도 넣지 않는다. 경로 A는 환경 변수가 없고, 경로 B도 D1 연결(바인딩)만 쓴다(패스키·세션은 DB의 공개키·해시라 비밀 값이 없다).
 
-## 0. 방식 한눈에
-| | **현재: Workers 정적 자산 + 대시보드 업로드** | 대안 1: Pages 직접 업로드 | 대안 2: Git 연동 (나중) |
-|---|---|---|---|
-| 필요한 것 | Cloudflare 계정, 이 PC에서 빌드한 `dist` | 같음 | GitHub **비공개 저장소**(없음, 승인 필요) |
-| 기본 주소 | `https://<Worker 이름>.<계정 하위 도메인>.workers.dev` | `https://<프로젝트 이름>.pages.dev` | 선택한 쪽 |
-| 업로드 한도 | 버전당 파일 20,000개·파일당 25 MiB(무료). **대시보드 업로드 자체의 한도는 문서에서 확인 못 함** — 첫 배포 65개 성공 | 끌어다 놓기 1,000개·파일당 25 MiB | 파일 20,000개, 빌드 월 500회(Pages) / 월 3,000분(Workers Builds) |
-| 요청 한도 | 정적 자산 요청은 **무료·무제한**(Worker 코드가 없으므로 일 10만 회 한도와 무관) | 정적 요청 무료 | 같음 |
-| 되돌리기 | 대시보드 Deployments에서 이전 버전으로 Rollback(문서 확인) | 다시 업로드 | Git 되돌리기 |
-| 주의 | 같은 Worker에 **새 버전을 대시보드로 올리는 경로는 공식 문서에서 확인 못 함**(§1-4) | 나중에 Git 연동으로 바꿀 수 없음 | Node 26은 빌드 이미지 목록에 없음(22·24) |
+## 0. 두 경로 한눈에
+| | **A. 정적만 (현재)** | **B. 서버 포함 (ADR-003, 승인 후)** |
+|---|---|---|
+| 빌드 | `npm run build:deploy` → `dist`(평평한 폴더) | `npm run build:worker:deploy` → `dist-worker/client`(정적) + `dist-worker/server`(Worker) |
+| 올리기 | 대시보드에서 `dist` 업로드 | 이 PC에서 `npx wrangler deploy`(사용자가 `wrangler login`) |
+| 로그인·동기화 | 없음. 내 공간은 '로그인 (준비 중)' 비활성 + "이 배포에는 서버 기능이 없어…" 안내, 기록은 이 브라우저에만 | 패스키 로그인·로그아웃, 즐겨찾기·학습 진도·내 프롬프트 동기화(로그인 시 로컬과 합치기), 계정 데이터 내보내기·계정 삭제 |
+| 필요한 Cloudflare 자원 | Worker 1개(정적 자산) | 같은 Worker + **D1 데이터베이스 1개**(`claude-codex-guide`) |
+| 요청 한도 | 정적 자산 요청 무료·무제한 | 정적 자산은 그대로 무료·무제한. `/api/*`만 Worker 실행: 일 100,000회·요청당 CPU 10 ms, D1 일 읽기 500만·쓰기 10만 행 — **넘으면 그날 오류(과금 아님)**, 화면은 로컬 모드로 물러남 |
+| 보안 헤더 | `_headers`(정적 자산) | 정적 자산은 `_headers`, API 응답은 코드에서 직접(`src/server/http.ts`) — Worker 응답에는 `_headers`가 적용되지 않음 |
+| 되돌리기 | Deployments → Rollback | 같음(코드·자산). D1 데이터는 Time Travel(7일) |
+| 검증 | `npm run test:all`(정적 E2E) | `npm run e2e:worker`(로컬 `wrangler dev`, 권한 시험 8종 포함) — `test:all`에 포함 |
 
-## 1. 현재 방식: Workers 정적 자산
+화면은 `/api/health`로 서버 유무를 스스로 알아챈다. 같은 소스에서 두 빌드가 나오며, A 빌드에는 서버 코드가 들어가지 않는다.
+
+**A ↔ B 전환 주의:** 둘 다 같은 Worker 이름(`claude-codex-guide-ko`)을 쓰므로 주소가 같다. B로 올린 뒤 대시보드에서 A의 `dist`를 다시 올리면 서버 코드가 빠진 버전이 된다(로그인 칸이 '준비 중'으로 돌아감, D1 데이터는 남음). 섞어 쓰지 말고 한쪽으로 정한다.
+
+## 1. 경로 A — 현재 방식: Workers 정적 자산
 
 ### 1-1. 주소와 `SITE_URL` 정하는 순서
 1. 주소 형식은 `https://<Worker 이름>.<계정 하위 도메인>.workers.dev`다(공식 문서). 계정 하위 도메인은 Workers & Pages 개요 화면의 'Your subdomain'에 보이고, 그 옆 **Change**로 바꿀 수 있다. 지금 값은 `owoouant60`.
@@ -82,8 +88,63 @@ npm run build:deploy
 - 출처: https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks/ (2026-11-19)
 - 예비 수단: 올린 `dist`를 zip으로 보관해 둔다.
 
-## 2. 대안 1: Pages 직접 업로드
+## 2. 경로 A의 대안: Pages 직접 업로드
 처음 계획한 방식. 대시보드 **Create application → Get started → Drag and drop your files**(공식 문서 경로), 기본 주소 `https://<프로젝트 이름>.pages.dev`, 끌어다 놓기 1,000개·파일당 25 MiB, Pages 미리보기는 자동 `X-Robots-Tag: noindex`, 404는 `404.html` 사용. 이 방식으로 만든 Pages 프로젝트는 나중에 Git 연동으로 바꿀 수 없다. 지금은 쓰지 않는다(이미 Workers로 공개됨). 근거: https://developers.cloudflare.com/pages/get-started/direct-upload/
+
+## B. 경로 B — 서버 포함 배포 (ADR-003 단계 1, **사용자 승인 후에만**)
+로컬에서는 끝났다: Worker 빌드, `wrangler dev`(로컬 workerd + 로컬 D1)에서 패스키 로그인·동기화·권한 시험 8종 자동 통과(`docs/SECURITY_DATA_MODEL.md` §4). 아래는 **실제 Cloudflare 자원을 만들고 배포하는 단계라 모두 사용자 승인 사항**이다. 개발 담당은 실행하지 않는다.
+
+### B-1. 준비 (한 번)
+1. 이 PC에서 사용자가 로그인(브라우저가 열림):
+```powershell
+npx wrangler login
+```
+2. D1 데이터베이스 만들기 — 출력의 `database_id`를 `wrangler.jsonc`의 자리 표시값(`00000000-0000-4000-8000-000000000000`)과 바꾼다(그 수정은 개발 담당이 커밋):
+```powershell
+npx wrangler d1 create claude-codex-guide
+```
+3. 원격 D1에 표 만들기(`migrations/0001_init.sql`):
+```powershell
+npx wrangler d1 migrations apply DB --remote
+```
+
+### B-2. 빌드·배포 (새 버전마다)
+```powershell
+$env:SITE_URL = 'https://claude-codex-guide-ko.owoouant60.workers.dev'
+```
+```powershell
+npm run build:worker:deploy
+```
+```powershell
+npx wrangler deploy
+```
+```powershell
+Remove-Item Env:SITE_URL
+```
+- `build:worker:deploy`는 경로 A와 같은 검사(주소·비공개 노출·비밀 키 — Worker 번들 포함)를 통과해야 끝난다. 마지막 줄 `Worker 빌드 완료`.
+- `wrangler deploy`는 빌드가 남긴 `.wrangler/deploy/config.json` → `dist-worker/server/wrangler.json`을 따른다. 같은 이름의 기존 Worker에 새 버전으로 올라가 주소는 그대로다.
+- 비용: 결제 수단을 등록하지 않으면 한도 초과는 과금 대신 오류다(`docs/COST_FREE_TIER.md`).
+
+### B-3. 올린 뒤 확인
+| 확인 | 기대 |
+|---|---|
+| `/api/health` | `{"ok":true,"server":true,"db":true}`, `cache-control: no-store` |
+| 아무 페이지 헤더 | 경로 A와 같음(CSP·nosniff·noindex). `/_headers` 404, 없는 주소 404 + 사이트 404 페이지 |
+| `/me/` | 계정 칸에 '패스키로 로그인'·'패스키로 가입'. 실제 기기(휴대폰·PC)로 가입 → 다른 기기 로그인 → 즐겨찾기 동기화 → 로그아웃 → 계정 삭제 |
+| 다른 출처 요청 | `curl -X POST https://…/api/sync/merge -H "Origin: https://evil.example" -H "content-type: application/json" -d "{}"` → 403 |
+
+### B-4. 관리자 지정 (DB에서만)
+1. 관리자가 될 계정으로 로그인 → 내 공간 '계정 데이터 내보내기' → 파일의 `account.id` 확인.
+2. 사용자 PC에서:
+```powershell
+npx wrangler d1 execute DB --remote --command "UPDATE users SET role='admin' WHERE id='여기에-ID'"
+```
+3. API로 관리자를 지정하는 경로는 없다(의도). 지금 관리자 API는 감사 로그 조회(`/api/admin/audit`)뿐이고, `/admin/` 화면은 아직 DEMO다.
+
+### B-5. 되돌리기·장애
+- 코드·자산: §1-8과 같은 Rollback. 경로 A 버전으로 되돌리면 로그인 칸이 '준비 중'으로 돌아간다(데이터는 D1에 남음).
+- 데이터: D1 Time Travel(7일, 무료·자동)로 특정 시각으로 복원 — 실행 전 사용자 승인. 정기 내보내기(`wrangler d1 export DB --remote`)는 운영 시작 때 정한다.
+- 한도 초과(1027·1102·D1 오류): 정적 페이지는 그대로, 로그인·동기화만 그날 멈추고 화면은 '이 브라우저에만 저장'으로 물러난다.
 
 ## 3. 나중에 할 일
 - **새 버전 올리는 경로 확정**(§1-4) — 첫 재업로드 때 사용자가 화면에서 확인해 기록.
@@ -92,7 +153,8 @@ npm run build:deploy
 - **CSP 강화:** 지금 CSP는 코드 실습 iframe과 Astro 인라인 스크립트 때문에 `script-src 'unsafe-inline'`을 허용한다. 해시 기반으로 좁히는 일은 후속 과제.
 
 ## 4. 비용
-- 무료 플랜: 정적 자산 요청은 **무료·무제한**(Worker 코드 없음). 버전당 파일 20,000개·파일당 25 MiB. 로컬에서 빌드하므로 Cloudflare 빌드 한도를 쓰지 않는다. 결제 수단은 등록하지 않는다.
+- 경로 B의 Worker·D1 한도는 §0 표와 `docs/COST_FREE_TIER.md`.
+- 무료 플랜(경로 A): 정적 자산 요청은 **무료·무제한**(Worker 코드 없음). 버전당 파일 20,000개·파일당 25 MiB. 로컬에서 빌드하므로 Cloudflare 빌드 한도를 쓰지 않는다. 결제 수단은 등록하지 않는다.
 - 비용이 생기는 경우: 사용자 도메인 구입, 유료 플랜 전환 — 둘 다 사전 승인. 자세한 내용 `docs/COST_FREE_TIER.md`.
 
 ## 5. 공개 전 점검표 — 지금 공개된 것과 남은 것
@@ -104,14 +166,14 @@ npm run build:deploy
 | 도구 비교·프롬프트·로드맵·업데이트 | 초안·'검증 필요' 라벨, 페이지에 `noindex`, 사이트맵 제외 |
 | 코드 실습 | 동작. 격리 한계(페이지 이동·WebRTC)를 화면에 명시 |
 | 질문 도우미 | 공개 문서가 없어 대부분 '모르겠습니다'('LLM 아님' 표시) |
-| 내 공간 | 로컬 모드(이 브라우저에만 저장), 로그인 비활성 |
+| 내 공간 | 로컬 모드(이 브라우저에만 저장), 로그인 비활성 + "이 배포에는 서버 기능이 없어…" 안내(경로 A) |
 | 관리자 | **DEMO**(권한 검사 없음, 가짜 문서), `noindex` |
 
 ### 5-2. `docs/QUALITY_RELEASE.md` 기준 아직 못 맞춘 것 (정식 공개 전)
 - [ ] 승인된 공개 가이드 128개 — 현재 0개 (8개 `in_review`)
 - [ ] Lighthouse 접근성 ≥ 90·성능 ≥ 85 측정 — 미측정
 - [ ] 화면 낭독기·200% 확대 수동 접근성 검사, Firefox·Safari 검사 — 안 함(Chromium 자동 검사만)
-- [ ] 회원 로그인·동기화·관리자 서버 권한(RLS 등) — STEP 03 차단, 화면은 데모
+- [ ] 회원 로그인·동기화 — 로컬 구현·권한 시험 8종 통과(ADR-003 단계 1, `npm run e2e:worker`). 남은 것: 경로 B 배포 승인, 실제 기기 패스키 확인, 요청 제한(Turnstile 등). 관리자 콘텐츠 기능은 아직 없음(화면은 DEMO)
 - [ ] 주간 업데이트 감지 — STEP 06
 - [ ] 저장소·실습 파일 라이선스 결정 — 미정
 - [ ] CSP 해시 기반 강화 — 후속(`unsafe-inline` 허용 중)
