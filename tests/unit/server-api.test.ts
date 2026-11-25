@@ -37,7 +37,7 @@ describe('/api/health', () => {
   it('서버가 있으면 server:true, DB·로그인 가능 여부를 알려 준다', async () => {
     const r = await get('/api/health', ENV());
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ ok: true, server: true, db: true, login: true, turnstile: null });
+    expect(await r.json()).toEqual({ ok: true, server: true, db: true, login: true, turnstile: null, signingKey: 'd1' });
     expect(r.headers.get('x-content-type-options')).toBe('nosniff');
     expect(r.headers.get('cache-control')).toBe('no-store');
     expect(r.headers.get('content-security-policy')).toContain("default-src 'none'");

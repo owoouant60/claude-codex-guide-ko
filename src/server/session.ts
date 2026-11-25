@@ -6,6 +6,7 @@
 import type { D1Database, D1PreparedStatement } from './d1';
 import type { Config } from './config';
 import { cookie, hmac, HttpError, randomId, sha256, signValue, verifyValue } from './http';
+import { ipBucket } from './ip';
 import { utcDay } from './limits';
 
 export interface User {
@@ -83,6 +84,8 @@ let dbSecretCache: string | null = null;
  * 교체: 새 키를 CHALLENGE_KEY, 옛 키를 CHALLENGE_KEY_PREVIOUS로 두면 5분(챌린지 수명) 동안 옛 키 서명도 받는다.
  */
 async function signingKeys(db: D1Database, cfg: Config): Promise<{ current: string; accept: string[] }> {
+  // 짧은 Secret을 조용히 D1 키로 대신하지 않는다(재확인 2 R-4a). api.ts가 먼저 막지만 한 번 더
+  if (cfg.signingKey === 'invalid') throw new HttpError(503, 'challenge-key-invalid');
   if (cfg.challengeKey) return { current: cfg.challengeKey, accept: [cfg.challengeKey, ...(cfg.challengeKeyPrevious ? [cfg.challengeKeyPrevious] : [])] };
   if (!dbSecretCache) {
     const read = () => db.prepare("SELECT value FROM app_config WHERE key = 'challenge_key'").first<{ value: string }>();
@@ -115,12 +118,13 @@ export async function readChallenge(db: D1Database, cfg: Config, request: Reques
 }
 
 /**
- * IP의 하루 가명(재확인 R-2): HMAC(서명 키, 날짜|IP) 앞 22자. 원문 IP는 어디에도 저장하지 않고, 날짜가 바뀌면 같은 IP도 다른 값이 된다.
- * IP는 Cloudflare가 붙이는 CF-Connecting-IP(없으면 'unknown' 한 묶음 — 더 엄격해짐).
+ * IP의 하루 가명(재확인 R-2): HMAC(서명 키, 날짜|IP 묶음) 앞 22자. 원문 IP는 어디에도 저장하지 않고, 날짜가 바뀌면 같은 IP도 다른 값이 된다.
+ * IP는 Cloudflare가 붙이는 CF-Connecting-IP. IPv6는 앞 64비트(/64)로 묶는다(재확인 2 R-2a, ip.ts). 없으면 'unknown' 한 묶음(더 엄격해짐).
+ * 서명 키로 만들므로 하루 중간에 키를 바꾸면 그날의 IP별 가입 수가 새로 시작된다(재확인 2 R-4b, docs/DEPLOY_CLOUDFLARE.md §B-7).
  */
 export async function ipKey(db: D1Database, cfg: Config, request: Request): Promise<string> {
-  const ip = (request.headers.get('cf-connecting-ip') ?? 'unknown').slice(0, 64);
-  return `signup-ip:${(await hmac((await signingKeys(db, cfg)).current, `ip|${utcDay()}|${ip}`)).slice(0, 22)}`;
+  const bucket = ipBucket(request.headers.get('cf-connecting-ip')?.slice(0, 64));
+  return `signup-ip:${(await hmac((await signingKeys(db, cfg)).current, `ip|${utcDay()}|${bucket}`)).slice(0, 22)}`;
 }
 
 /** 확인 성공 묶음의 첫 문장: 같은 챌린지를 두 번 쓰면 기본 키 충돌 → 묶음 전체 취소 */

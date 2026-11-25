@@ -7,7 +7,7 @@ type Sync = { favorites: string[]; progress: Record<string, boolean>; prompts: {
 
 test('서버가 있는 배포: 로그인 칸이 열리고 정적 자산·API 보안 헤더가 붙는다', async ({ page, request }) => {
   const health = await request.get('/api/health');
-  expect(await health.json()).toEqual({ ok: true, server: true, db: true, login: true, turnstile: null });
+  expect(await health.json()).toEqual({ ok: true, server: true, db: true, login: true, turnstile: null, signingKey: 'secret' });
   expect(health.headers()['cache-control']).toBe('no-store');
   expect(health.headers()['content-security-policy']).toContain("default-src 'none'");
   const home = await request.get('/');

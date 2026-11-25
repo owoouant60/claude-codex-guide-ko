@@ -38,9 +38,14 @@ export interface Config {
   dataWritesPerDay: number;
   /** 하루 가입·로그인 쓰기 행 수 상한(전체). 동기화가 막혀도 로그인은 되도록 따로 둠 */
   authWritesPerDay: number;
-  /** Workers Secret 챌린지 키(현재·이전). 32자 미만이면 쓰지 않음 */
+  /** Workers Secret 챌린지 키(현재·이전) */
   challengeKey: string | null;
   challengeKeyPrevious: string | null;
+  /**
+   * 서명 키 출처(재확인 2 R-4a): secret = Workers Secret, d1 = Secret이 없어 D1 app_config 키,
+   * invalid = Secret이 있지만 32자 미만(또는 이전 키만 있음) — 조용히 D1로 바꾸지 않고 가입·로그인을 503으로 멈춘다
+   */
+  signingKey: 'secret' | 'd1' | 'invalid';
   /** Turnstile: 사이트 키와 비밀 키가 모두 있을 때만 켜짐 */
   turnstile: { siteKey: string; secret: string } | null;
 }
@@ -51,6 +56,12 @@ const num = (v: string | undefined, d: number) => {
 };
 
 const key = (v: string | undefined) => (typeof v === 'string' && v.length >= 32 ? v : null);
+const given = (v: string | undefined) => typeof v === 'string' && v.length > 0;
+function keySource(env: ApiEnv): Config['signingKey'] {
+  if (given(env.CHALLENGE_KEY) && !key(env.CHALLENGE_KEY)) return 'invalid';
+  if (given(env.CHALLENGE_KEY_PREVIOUS) && (!key(env.CHALLENGE_KEY_PREVIOUS) || !given(env.CHALLENGE_KEY))) return 'invalid';
+  return key(env.CHALLENGE_KEY) ? 'secret' : 'd1';
+}
 
 export function config(env: ApiEnv): Config {
   let siteOrigin: string | null;
@@ -70,6 +81,7 @@ export function config(env: ApiEnv): Config {
     authWritesPerDay: num(env.AUTH_WRITES_PER_DAY, 20_000),
     challengeKey: key(env.CHALLENGE_KEY),
     challengeKeyPrevious: key(env.CHALLENGE_KEY_PREVIOUS),
+    signingKey: keySource(env),
     turnstile: env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET ? { siteKey: env.TURNSTILE_SITE_KEY, secret: env.TURNSTILE_SECRET } : null,
   };
 }
