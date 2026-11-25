@@ -11,6 +11,8 @@
     "dev": "astro dev",
     "build": "node scripts/check-content.mjs && astro build && node scripts/build-search-index.mjs && node scripts/write-deploy-files.mjs && node scripts/verify-build.mjs --allow-local-site",
     "build:deploy": "node scripts/check-site-url.mjs && node scripts/check-content.mjs && astro build && node scripts/build-search-index.mjs && node scripts/write-deploy-files.mjs && node scripts/verify-build.mjs",
+    "build:worker": "node scripts/build-worker.mjs",
+    "build:worker:deploy": "node scripts/build-worker.mjs --deploy",
     "build:site": "astro build",
     "index": "node scripts/build-search-index.mjs",
     "verify": "node scripts/verify-build.mjs --allow-local-site",
@@ -30,9 +32,12 @@
     "poc:search": "node scripts/poc/search-eval.mjs"
   },
   "dependencies": {
+    "@astrojs/cloudflare": "14.4.9",
     "@astrojs/mdx": "8.1.6",
     "@astrojs/react": "7.1.9",
     "@astrojs/sitemap": "3.7.6",
+    "@simplewebauthn/browser": "14.0.0",
+    "@simplewebauthn/server": "14.1.0",
     "astro": "7.4.13",
     "react": "19.3.1",
     "react-dom": "19.3.1"
@@ -55,6 +60,7 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
     "vitest": "5.1.1",
+    "wrangler": "4.168.0",
     "yaml": "2.9.1"
   },
   "overrides": {

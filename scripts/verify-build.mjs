@@ -14,6 +14,8 @@ const root = process.cwd();
 const dist = resolve(root, process.env.OUT_DIR || 'dist');
 const guidesDir = resolve(root, process.env.GUIDES_DIR || 'src/content/guides');
 const allowLocalSite = process.argv.includes('--allow-local-site');
+// Worker 빌드(scripts/build-worker.mjs)는 서버 번들도 검사한다: 비밀 키, 비공개 문서 내용이 서버 코드에 섞였는지
+const serverDir = process.env.SERVER_DIR ? resolve(root, process.env.SERVER_DIR) : null;
 const errors = [];
 const notices = [];
 const fail = (m) => errors.push(m);
@@ -135,6 +137,7 @@ for (const d of published) {
       .filter((f) => /\.(html|js|mjs|json)$/.test(f) && !/[\\/]pagefind[\\/]/.test(f))
       .map((f) => [show(f), readFileSync(f, 'utf8')]),
     ...fragments.map((f) => [`${show(f.file)} (검색 조각)`, f.content]),
+    ...(serverDir ? walk(serverDir).filter((f) => /\.(m?js|json)$/.test(f)).map((f) => [`${show(f)} (서버 번들)`, readFileSync(f, 'utf8')]) : []),
   ];
   const findIn = (s) => builtText.find(([, t]) => t.includes(s))?.[0];
   const publishedBodies = published.map((d) => d.body).join('\n');
@@ -179,6 +182,12 @@ if (builtGuidePages !== published.length) fail(`가이드 페이지 수(${builtG
 
 // 5) 비밀 키(검토 H-1): 바이너리를 뺀 모든 파일(확장자 없는 파일·압축 조각 포함), 인코딩된 service_role JWT 판정
 const secrets = scanDir(dist);
+if (serverDir && existsSync(serverDir)) {
+  const s2 = scanDir(serverDir);
+  secrets.scanned += s2.scanned;
+  secrets.skipped += s2.skipped;
+  secrets.findings.push(...s2.findings);
+}
 for (const s of secrets.findings) fail(`${s.names.join(', ')} 의심: ${show(s.file)}`);
 
 // 6) 배포 파일(_headers·robots.txt, scripts/write-deploy-files.mjs): Cloudflare 한도(규칙 100개·한 줄 2,000자),
