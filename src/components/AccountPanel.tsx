@@ -1,0 +1,177 @@
+// 내 공간의 '계정' 칸(ADR-003 §4). 배포에 서버가 있는지 먼저 확인한다.
+// - 서버 없음(정적 배포·개발 서버): '로그인 (준비 중)' 비활성 + 로컬 모드 안내(정직하게: 이 배포에는 서버 기능이 없음)
+// - 서버 있음, 로그아웃 상태: 패스키로 가입·로그인(이메일·비밀번호 없음)
+// - 로그인 상태: 동기화 안내, 로그아웃, 계정 데이터 내보내기, 계정 삭제(확인 후)
+// 패스키 코드(@simplewebauthn/browser)는 버튼을 누를 때만 불러온다. 이 칸의 버튼·입력은 서버 확인(수화 후) 뒤에만 그려지므로 수화 전 조작이 사라지지 않는다.
+import { useEffect, useState } from 'react';
+import { announce } from '@/lib/announce';
+import { ACCOUNT_EVENT, accountSnapshot, type AccountDetail } from '@/lib/account';
+
+const auth = () => import('@/lib/accountAuth');
+
+export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
+  const [detail, setDetail] = useState<AccountDetail | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [name, setName] = useState('');
+  const [wipeOnLogout, setWipeOnLogout] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    const on = (e: Event) => setDetail((e as CustomEvent<AccountDetail>).detail);
+    window.addEventListener(ACCOUNT_EVENT, on);
+    const snap = accountSnapshot();
+    if (snap) setDetail(snap);
+    return () => window.removeEventListener(ACCOUNT_EVENT, on);
+  }, []);
+
+  const user = detail?.user ?? null;
+  const server = detail?.server;
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError('');
+    try {
+      await fn();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const signUp = () =>
+    run(async () => {
+      const r = await (await auth()).signUp(name);
+      if (r.ok) announce('패스키로 가입하고 로그인했습니다. 이 브라우저의 기록을 계정에 합쳤습니다.');
+      else setError(r.error ?? '가입하지 못했습니다.');
+    });
+  const signIn = () =>
+    run(async () => {
+      const r = await (await auth()).signIn();
+      if (r.ok) announce('로그인했습니다. 계정 기록과 이 브라우저의 기록을 합쳤습니다.');
+      else setError(r.error ?? '로그인하지 못했습니다.');
+    });
+  const signOut = () =>
+    run(async () => {
+      await (await auth()).signOut(wipeOnLogout);
+      announce(wipeOnLogout ? '로그아웃하고 이 브라우저의 기록을 지웠습니다.' : '로그아웃했습니다. 이 브라우저의 기록은 남아 있습니다.');
+    });
+  const exportAccount = () =>
+    run(async () => {
+      const ok = await (await auth()).downloadAccountExport();
+      if (ok) announce('계정 데이터를 JSON 파일로 내보냈습니다.');
+      else setError('계정 데이터를 내보내지 못했습니다.');
+    });
+  const remove = () =>
+    run(async () => {
+      const r = await (await auth()).deleteAccount();
+      setConfirmDelete(false);
+      if (r.ok) announce('계정을 삭제했습니다. 서버에 저장된 기록과 패스키를 모두 지웠습니다.');
+      else setError(r.error ?? '계정을 삭제하지 못했습니다.');
+    });
+
+  const status = !detail ? 'checking' : !server?.available ? 'no-server' : !server.db ? 'no-db' : user ? 'signed-in' : 'signed-out';
+
+  return (
+    <section aria-labelledby="me-account" className="card" data-testid="account-panel" data-state={status}>
+      <h2 id="me-account" className="font-semibold text-lg flex flex-wrap items-center gap-2">
+        계정 <span className="demo-badge">{user ? '로그인됨 · 동기화' : '로컬 모드'}</span>
+      </h2>
+
+      {!user && (
+        <p className="mt-2 text-sm">
+          로그인하지 않아도 모든 공개 문서를 읽고 검색할 수 있습니다. 아래 기록은 <strong>이 브라우저에만</strong> 저장됩니다.
+        </p>
+      )}
+
+      {(status === 'checking' || status === 'no-server' || status === 'no-db') && (
+        <>
+          <p className="mt-2 text-sm text-muted" data-testid="account-why">
+            {status === 'checking' && '로그인과 기기 간 동기화는 서버 기능이 있는 배포에서만 쓸 수 있습니다. 확인 중…'}
+            {status === 'no-server' && '이 배포에는 서버 기능이 없어(정적 사이트) 로그인과 기기 간 동기화를 쓸 수 없습니다. 기록은 서버로 전송되지 않습니다.'}
+            {status === 'no-db' && '서버의 데이터베이스에 연결하지 못해 지금은 로그인할 수 없습니다. 기록은 이 브라우저에 그대로 저장됩니다.'}
+          </p>
+          <button type="button" className="btn mt-3" disabled aria-describedby="login-why">
+            로그인 (준비 중)
+          </button>
+          <p id="login-why" className="sr-only">
+            이 배포에서는 로그인 기능을 쓸 수 없습니다.
+          </p>
+        </>
+      )}
+
+      {status === 'signed-out' && (
+        <div className="mt-3 space-y-3">
+          <p className="text-sm">
+            패스키로 로그인하면 즐겨찾기·학습 기록·내 프롬프트가 계정에 저장되어 다른 기기에서도 이어집니다. 처음 로그인할 때 이 브라우저의 기록과
+            합칩니다. 이메일·비밀번호는 받지 않습니다.
+          </p>
+          <button type="button" className="btn btn-primary" onClick={signIn} disabled={busy}>
+            패스키로 로그인
+          </button>
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void signUp();
+            }}
+          >
+            <label className="text-sm">
+              <span className="block">처음이면: 표시 이름(다른 사람에게 보이지 않음, 40자까지)</span>
+              <input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="nickname" required />
+            </label>
+            <button type="submit" className="btn" disabled={busy || !name.trim()}>
+              패스키로 가입
+            </button>
+          </form>
+          <p className="text-xs text-muted">패스키를 잃으면 계정에 다시 들어갈 수 없습니다. 기기 두 대 이상에 패스키를 두거나, 가끔 계정 데이터를 내보내 두세요.</p>
+        </div>
+      )}
+
+      {status === 'signed-in' && user && (
+        <div className="mt-3 space-y-3">
+          <p className="text-sm" data-testid="account-user">
+            <strong>{user.displayName}</strong>(으)로 로그인했습니다{user.role === 'admin' ? ' (관리자)' : ''}. 즐겨찾기·학습 기록·내 프롬프트가 계정과 동기화됩니다.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn" onClick={signOut} disabled={busy}>
+              로그아웃
+            </button>
+            <label className="text-sm flex items-center gap-1">
+              <input type="checkbox" checked={wipeOnLogout} onChange={(e) => setWipeOnLogout(e.target.checked)} disabled={busy} />이 브라우저의 기록도 지우기(공용 PC)
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn" onClick={exportAccount} disabled={busy}>
+              계정 데이터 내보내기
+            </button>
+            {!confirmDelete ? (
+              <button type="button" className="btn btn-danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
+                계정 삭제…
+              </button>
+            ) : (
+              <div role="group" aria-label="계정 삭제 확인" className="flex flex-wrap items-center gap-2">
+                <span className="text-sm">서버의 계정·패스키·동기화 기록을 모두 지웁니다. 되돌릴 수 없습니다. 이 브라우저의 기록은 남습니다.</span>
+                <button type="button" className="btn btn-danger" onClick={remove} disabled={busy}>
+                  계정 영구 삭제
+                </button>
+                <button type="button" className="btn" onClick={() => setConfirmDelete(false)} disabled={busy}>
+                  취소
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {(error || detail?.error) && (
+        <p className="notice notice-warning mt-3 text-sm" role="alert" data-testid="account-error">
+          {error || detail?.error}
+        </p>
+      )}
+      {!storageOk && (
+        <p className="notice notice-warning mt-3 text-sm" role="alert">
+          이 브라우저에서는 저장소를 쓸 수 없습니다(사생활 보호 모드 등). 기록이 저장되지 않습니다.
+        </p>
+      )}
+    </section>
+  );
+}
