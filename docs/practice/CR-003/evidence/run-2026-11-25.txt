@@ -1,0 +1,30 @@
+# CR-003 실습 실행 기록 — 2026-11-25T19:31:30+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · mistune 3.4.0
+
+## 1. 변환
+$ python build_pdf.py report.md --out <evidence>/report.pdf   (종료 코드 0)
+HTML: report.html (4,179 bytes)
+인쇄: msedge.exe 시도 1: ok
+PDF : report.pdf (85,988 bytes)
+  - 기대: PDF 생성 -> OK
+
+## 2. 중간 HTML 검사
+마크다운 제목 6개 · HTML 제목 6개 · 표 1개 · 취소선 1개 · 구분선 1개
+  - 기대: 제목 수가 같음 -> OK
+  - 기대: 표·취소선 플러그인 동작 -> OK
+  - 기대: 원시 <script>가 글자로 이스케이프됨(실행 코드 없음) -> OK
+  - 기대: 문서 언어 ko -> OK
+
+## 3. PDF 검사
+$ python check_pdf.py <evidence>/report.pdf   (종료 코드 0)
+헤더: '%PDF-1.4' · 끝 표시(%%EOF): True · 크기: 85,988 bytes
+페이지(/Type /Page 개수): 2
+글꼴(/BaseFont): AAAAAA+MalgunGothicBold, BAAAAA+MalgunGothic, CAAAAA+Consolas
+자바스크립트 동작 포함: False
+  - 기대: PDF 헤더(%PDF-)와 끝 표시(%%EOF) -> OK
+  - 기대: 구분선(---)에서 페이지가 나뉘어 2페이지 -> OK
+  - 기대: 본문 글꼴(맑은 고딕)이 PDF에 포함됨 -> OK
+  - 기대: 코드 블록 글꼴(Consolas)이 PDF에 포함됨 -> OK
+  - 기대: PDF에 자바스크립트 동작 없음 -> OK
+
+결과: 모든 기대값 일치 (passed)

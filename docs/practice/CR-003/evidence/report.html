@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>주간 실험 보고서 (예시)</title>
+<style>
+/* A4 인쇄용 스타일 (CR-003 실습). Chromium 계열 브라우저의 PDF 인쇄 기준으로 작성. */
+@page {
+  size: A4;
+  margin: 18mm 16mm 20mm;
+}
+
+html {
+  font-family: "Malgun Gothic", "Noto Sans KR", sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.6;
+  color: #111;
+}
+
+h1 {
+  font-size: 20pt;
+  border-bottom: 2px solid #333;
+  padding-bottom: 4pt;
+}
+
+h2 {
+  font-size: 14pt;
+  margin-top: 18pt;
+  break-after: avoid;          /* 제목만 페이지 끝에 남지 않게 */
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th, td {
+  border: 1px solid #999;
+  padding: 3pt 6pt;
+}
+
+th { background: #eee; }
+tr { break-inside: avoid; }    /* 행이 페이지 사이에서 쪼개지지 않게 */
+
+pre {
+  background: #f4f4f4;
+  padding: 6pt;
+  white-space: pre-wrap;
+  break-inside: avoid;
+  font-size: 9pt;
+}
+
+/* pre 에만 글꼴을 주면 안쪽 <code> 가 브라우저 기본 monospace 를 따로 받아
+   첫 실습에서 Consolas 대신 GulimChe 로 인쇄되었다. code 에도 직접 지정한다. */
+pre, code {
+  font-family: Consolas, "D2Coding", monospace;
+}
+
+blockquote {
+  border-left: 3pt solid #999;
+  margin-left: 0;
+  padding-left: 8pt;
+  color: #444;
+}
+
+/* 마크다운의 --- (구분선)을 '다음 페이지로' 표시로 쓴다 */
+hr {
+  break-after: page;
+  border: 0;
+  height: 0;
+  margin: 0;
+}
+
+</style>
+</head>
+<body>
+<main>
+<h1>주간 실험 보고서 (예시)</h1>
+<p>작성: 실험 2팀(예시) · 기간: 2026-11-16 ~ 2026-11-22</p>
+<h2>1. 요약</h2>
+<ul>
+<li>시편 6개 중 5개가 기준 응력 이하에서 시험을 마쳤다.</li>
+<li>3번 시편은 측정 장비 점검으로 <strong>재시험 예정</strong>이다.</li>
+<li><del>11월 20일 장비 교체</del> → 12월 첫 주로 연기되었다.</li>
+</ul>
+<blockquote>
+<p>이 문서는 가이드 CR-003의 변환 실습용 예시이며, 수치는 만들어 낸 값이다.</p>
+</blockquote>
+<h2>2. 측정 결과</h2>
+<table>
+<thead>
+<tr>
+  <th>시편</th>
+  <th style="text-align:right">지름(mm)</th>
+  <th style="text-align:right">하중(kN)</th>
+  <th style="text-align:right">응력(MPa)</th>
+  <th>판정</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>S-01</td>
+  <td style="text-align:right">20.0</td>
+  <td style="text-align:right">10.0</td>
+  <td style="text-align:right">31.8</td>
+  <td>통과</td>
+</tr>
+<tr>
+  <td>S-02</td>
+  <td style="text-align:right">20.0</td>
+  <td style="text-align:right">12.0</td>
+  <td style="text-align:right">38.2</td>
+  <td>통과</td>
+</tr>
+<tr>
+  <td>S-03</td>
+  <td style="text-align:right">20.0</td>
+  <td style="text-align:right">-</td>
+  <td style="text-align:right">-</td>
+  <td>재시험</td>
+</tr>
+<tr>
+  <td>S-04</td>
+  <td style="text-align:right">16.0</td>
+  <td style="text-align:right">8.0</td>
+  <td style="text-align:right">39.8</td>
+  <td>통과</td>
+</tr>
+<tr>
+  <td>S-05</td>
+  <td style="text-align:right">16.0</td>
+  <td style="text-align:right">9.5</td>
+  <td style="text-align:right">47.2</td>
+  <td>통과</td>
+</tr>
+<tr>
+  <td>S-06</td>
+  <td style="text-align:right">12.0</td>
+  <td style="text-align:right">6.0</td>
+  <td style="text-align:right">53.1</td>
+  <td>검토</td>
+</tr>
+</tbody>
+</table>
+<p>응력은 σ = F / A, A = π d² / 4 로 계산했다(EN-001 도구 사용).</p>
+<h2>3. 다음 주 계획</h2>
+<ol>
+<li>S-03 재시험</li>
+<li>S-06 결과를 기준 응력과 비교 검토</li>
+<li>측정 로그 CSV를 DA-001 점검기로 확인</li>
+</ol>
+<hr />
+<h2>부록 A. 계산에 쓴 명령</h2>
+<pre><code class="language-powershell">python unitcalc.py stress --force 10 kN --diameter 20 mm --to MPa
+</code></pre>
+<h2>부록 B. 변환 안전성 확인용 줄</h2>
+<p>아래 줄은 마크다운 안에 들어간 원시 HTML이 실행되지 않고 글자로 보이는지 확인하기 위한 것이다.</p>
+<p>&lt;script&gt;alert('이 줄이 실행되면 안 된다')&lt;/script&gt;</p>
+
+</main>
+</body>
+</html>

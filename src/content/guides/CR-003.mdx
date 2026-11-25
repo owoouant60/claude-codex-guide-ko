@@ -1,0 +1,253 @@
+---
+id: CR-003
+slug: markdown-to-pdf-report
+category: creative
+level: beginner
+project_title: '마크다운에서 PDF 보고서 제작'
+summary: '마크다운으로 쓴 한국어 보고서를 Python(mistune)으로 HTML로 바꾸고, Edge·Chrome 헤드리스 인쇄로 A4 PDF를 만듭니다. 인쇄용 CSS로 페이지 나눔·표·코드 글꼴을 다듬고, 원시 HTML 이스케이프와 PDF 구조(페이지 수·포함 글꼴)를 자동으로 검사합니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: integration
+  codex: integration
+supported_os: ['windows']
+prerequisites: ['마크다운 문법', 'PowerShell에서 Python 실행', 'CSS 기초(선택)']
+duration_estimate: '약 45~60분 (작성자 추정, 실측 아님)'
+paid_requirements: true
+external_dependencies: ['Python 3', 'mistune 3 (Python 패키지, 이 가이드는 3.4.0으로 실행)', 'Microsoft Edge 또는 Google Chrome (헤드리스 인쇄)', '대안(미실행): Pandoc + PDF 엔진']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7 · mistune 3.4.0(문서도 3.4.0 판) · Microsoft Edge 158.0.4370.33 헤드리스(실행 확인, Chrome 157은 설치만 확인) · 맑은 고딕·Consolas 글꼴(Windows 기본) · Pandoc은 이 PC에 없어 미실행 · Claude Code·Codex 공식 문서 2026-11-25 확인(두 CLI는 이 PC에 없어 버전 미고정)'
+source_urls:
+  - 'https://mistune.lepture.com/en/latest/guide.html'
+  - 'https://developer.chrome.com/docs/automation-and-testing/headless-cli'
+  - 'https://pandoc.org/MANUAL.html'
+  - 'https://code.claude.com/docs/en/overview'
+  - 'https://learn.chatgpt.com/docs/codex/cli'
+  - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+source_checked_at: 2026-11-25
+content_updated_at: 2026-11-25
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · mistune 3.4.0 · Edge 158 헤드리스 · python docs/practice/CR-003/run_practice.py --save → HTML 기대값 4개·PDF 기대값 5개 모두 일치(2페이지, MalgunGothic·Consolas 포함, 자바스크립트 없음) · 기록: docs/practice/CR-003/evidence/run-2026-11-25.txt'
+  - '[결과물] docs/practice/CR-003/evidence/report.pdf (85,988 bytes), report.html — 작성 과정에서 PDF를 열어 2페이지의 한글·표·취소선·페이지 나눔·이스케이프된 script 줄이 보이는 것을 확인(사람 검토 아님)'
+  - '[작성 중 발견] 첫 PDF에서 코드 블록이 Consolas 대신 GulimChe로 포함됨 → pre와 code 모두에 글꼴 지정 후 Consolas 포함 확인. Edge 헤드리스가 한 번 120초 동안 끝나지 않음 → 시도당 60초 제한·재시도·Chrome 대체 로직 추가'
+  - '[Pandoc 대안 not-run] Pandoc 미설치'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
+  - '[Codex 절차 blocked] Codex CLI 미설치'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-25
+    summary: '1라운드 초안 — mistune·Chrome 헤드리스·Pandoc·두 도구 문서 확인, Markdown→PDF 변환·검사 실습 실행(passed), 코드 글꼴·헤드리스 멈춤 문제 발견·수정'
+license_notes:
+  - '실습 스크립트·예시 보고서(docs/practice/CR-003/)는 이 저장소 작성물이며 저장소 라이선스 미정 — 관리자 결정 필요. 보고서 수치는 만들어 낸 값'
+  - 'mistune: 설치된 3.4.0 패키지 메타데이터 표기 BSD-3-Clause (이 저장소에 포함하지 않음)'
+  - 'PDF에 포함되는 글꼴(맑은 고딕·Consolas)의 배포 조건은 확인하지 않음 — 외부 배포 전 확인 필요'
+related_guides: ['SW-001', 'EN-001']
+search_aliases: ['markdown pdf', '마크다운 변환', 'PDF 보고서', 'print to pdf', 'headless', 'mistune', 'pandoc', '인쇄 CSS', '@page']
+---
+
+## 30초 요약
+
+- **만드는 것:** `build_pdf.py report.md` 한 줄로 `report.html`과 A4 `report.pdf`를 만드는 변환기. 인쇄용 `print.css`(여백·표·코드 글꼴·페이지 나눔)와, 결과를 검사하는 `check_pdf.py`(PDF 구조·페이지 수·포함 글꼴)를 함께 만듭니다.
+- **대상:** 회의록·실험 보고서를 마크다운으로 쓰고 PDF로 제출해야 하는 입문자. 워드 프로세서 없이 텍스트 파일로 문서를 관리하고 싶은 사람.
+- **도구 지원:** Claude Code·Codex 모두 `integration` — 두 도구는 스크립트 작성·실행을 공식 지원하고, 변환은 외부 프로그램(Python 패키지 mistune, 브라우저 헤드리스 인쇄)이 합니다.
+- **전제:** Python 3 + `mistune`, Edge 또는 Chrome. Windows 11에는 Edge가 기본으로 있습니다. AI 도구 절차를 따라 하려면 각 도구의 유료 플랜이 필요합니다(AD-003 가이드의 환경 표 참고).
+
+## 완성 결과물
+
+이 PC에서 만든 실제 결과(`docs/practice/CR-003/evidence/report.pdf`, 85,988 bytes):
+
+- 1쪽: 제목과 밑줄, 작성 정보, 요약 목록(굵게·취소선 포함), 인용 상자, 6행 측정 결과 표(숫자 열 오른쪽 정렬), 계획 번호 목록.
+- 2쪽: 마크다운의 `---`(구분선) 위치에서 새 페이지가 시작되고, 부록 A의 코드 블록(회색 배경, Consolas), 부록 B의 `<script>…</script>` 줄이 **실행되지 않고 글자 그대로** 보임.
+
+검사기 실제 출력:
+
+```text
+$ python check_pdf.py evidence\report.pdf
+헤더: '%PDF-1.4' · 끝 표시(%%EOF): True · 크기: 85,988 bytes
+페이지(/Type /Page 개수): 2
+글꼴(/BaseFont): AAAAAA+MalgunGothicBold, BAAAAA+MalgunGothic, CAAAAA+Consolas
+자바스크립트 동작 포함: False
+```
+
+`AAAAAA+` 같은 접두어는 문서에 쓰인 글자만 담은 부분 글꼴(subset)이 포함되었다는 뜻입니다. 받는 사람 PC에 글꼴이 없어도 같은 모양으로 보이게 하는 데 필요합니다.
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** 마크다운은 쓰기 쉽고 Git으로 관리하기 좋지만, 제출용으로는 PDF가 필요할 때가 많습니다. 손으로 복사해 워드에 붙이면 표·코드가 깨지고 매번 같은 작업을 반복합니다. 한 번 만든 변환기로 같은 모양의 PDF를 반복해서 만드는 것이 목표입니다.
+
+**성공 기준:**
+
+1. PDF 헤더 `%PDF-`와 끝 표시 `%%EOF`가 있다.
+2. 마크다운의 제목 수와 HTML 제목 수가 같다(내용 누락 없음).
+3. 표·취소선이 HTML 요소로 바뀐다.
+4. 마크다운 속 원시 HTML(`<script>`)이 이스케이프되어 실행 코드가 없다.
+5. 구분선(`---`)에서 페이지가 나뉘고(2쪽), 한글 본문 글꼴과 코드 글꼴이 PDF에 포함된다.
+
+**하지 못하는 것:** 목차 자동 생성, 쪽 번호, 각주, 수식 조판은 다루지 않습니다. 표가 한 쪽보다 길 때 머리글 행 반복은 시험하지 않았습니다. 정확한 조판이 필요한 논문은 LaTeX 기반 도구가 맞습니다.
+
+## 작업 흐름과 원리
+
+```text
+report.md ──(mistune.create_markdown, 표·취소선 플러그인)──▶ HTML 본문
+           └ 원시 HTML은 이스케이프(기본 설정)
+HTML 본문 + print.css(인라인) ──▶ report.html  (<html lang="ko">)
+report.html ──(msedge --headless --print-to-pdf=… --no-pdf-header-footer)──▶ report.pdf
+report.pdf ──(check_pdf.py: 헤더·페이지·글꼴·자바스크립트)──▶ 검사 결과
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+근거로 삼은 문서 사실:
+
+- mistune 3.4.0 문서: `create_markdown()`은 "escapes raw HTML and rejects unsafe URL schemes by default". 반면 `mistune.html()`은 HTML을 이스케이프하지 않으므로 믿을 수 있는 마크다운이나 별도 정리(sanitize) 단계가 있을 때만 쓰라고 안내합니다. 이 변환기는 `create_markdown(plugins=["table", "strikethrough"])`를 씁니다.
+- Chrome Headless 명령줄 문서: `--print-to-pdf`는 페이지를 PDF로 저장하며(기본 이름 `output.pdf`), `--no-pdf-header-footer`는 날짜·시간 머리글과 URL·쪽 번호 바닥글을 뺍니다(예전 이름 `--print-to-pdf-no-header`). `--timeout`은 캡처 전 최대 대기 시간입니다.
+- 문서는 Chrome 기준입니다. 이 가이드는 Windows 기본 브라우저인 Edge(Chromium 기반)에 같은 플래그를 주어 실행했고, `--print-to-pdf=<경로>`처럼 파일 경로를 지정하는 형태도 이 PC에서 동작을 확인했습니다. Microsoft의 Edge 헤드리스 공식 문서는 확인하지 않았습니다.
+
+## Windows 환경 구성
+
+```powershell
+python --version
+python -c "import mistune; print(mistune.__version__)"
+Test-Path "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+```
+
+이 가이드는 Python 3.14.7, mistune 3.4.0, Edge 158.0.4370.33에서 실행했습니다. mistune이 없다면 `python -m pip install mistune`으로 설치합니다(PyPI에서 내려받음 — 이 가이드의 PC에는 이미 설치되어 있어 설치 과정은 실행하지 않았습니다). Edge가 다른 경로에 있으면 `build_pdf.py`의 `BROWSERS` 목록을 고칩니다.
+
+## Claude Code 절차
+
+공식 개요 문서는 Claude Code가 파일을 고치고 명령을 실행한다고 설명합니다. 이 프로젝트에서는 변환 스크립트·인쇄 CSS 작성과 결과 검사를 맡기되, **보고서 원문은 사람이 쓰고 AI가 내용을 바꾸지 않게** 하는 것이 핵심입니다.
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] reports/2026-11-week4.md 를 제출용 A4 PDF로 만들어야 한다. docs/practice/CR-003/build_pdf.py 와 print.css 가 있다.
+[목표] 이 보고서를 PDF로 변환하고, 표가 페이지 사이에서 행 중간에 잘리지 않게 print.css를 조정한다.
+[제약]
+- 마크다운 원문(reports/*.md)의 내용은 한 글자도 바꾸지 않는다. 바꿔야 할 것이 보이면 제안만 한다.
+- mistune.html() 이 아니라 create_markdown() 을 쓴다(원시 HTML 이스케이프 유지).
+- 외부 CDN·웹 폰트를 쓰지 않는다. Windows 기본 글꼴만 쓴다.
+- CSS를 바꾸기 전에 어떤 규칙을 왜 바꾸는지 먼저 보여 주고 승인을 받는다.
+[출력 형식] 1) 바꾼 CSS diff 2) 실행한 명령 3) check_pdf.py 출력
+[검증] python docs/practice/CR-003/check_pdf.py <PDF경로> 결과에서 헤더·%%EOF·페이지 수·글꼴 목록을 확인해 붙이고, 내가 PDF를 열어 볼 때 확인할 항목(표 잘림, 한글 깨짐)을 목록으로 남긴다.
+```
+
+## Codex 절차
+
+Codex CLI 문서는 Codex가 파일을 고치고 설치된 도구를 실행한다고 설명합니다. 보안 문서에 따르면 CLI 기본 샌드박스는 작업 폴더 안 쓰기만 허용하고 네트워크는 꺼져 있습니다. 브라우저 헤드리스 실행이 샌드박스 안에서 되는지는 확인하지 못했으므로(**검증 필요**), 막히면 승인 요청을 보고 판단하거나 사람이 직접 `build_pdf.py`를 실행하세요. `pip install`처럼 네트워크가 필요한 명령은 승인을 요청하게 됩니다.
+
+```powershell
+codex --sandbox workspace-write --ask-for-approval on-request
+```
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 쓰고, [제약]에 "패키지 설치나 네트워크가 필요한 명령은 실행 전에 이유를 설명하고 승인을 기다린다"를 추가합니다.
+
+## 단계별 실습
+
+### 입문: 예시 보고서를 PDF로
+
+```powershell
+cd <이 저장소>\docs\practice\CR-003
+python build_pdf.py report.md
+python check_pdf.py report.pdf
+start report.pdf
+```
+
+예상 결과: `인쇄: msedge.exe 시도 1: ok`, PDF 2쪽. 열어서 확인할 것:
+
+- [ ] 1쪽 표의 숫자 열이 오른쪽 정렬이다(마크다운 표의 `---:` 정렬 표시).
+- [ ] 2쪽이 "부록 A"로 시작한다(구분선 `---`에서 페이지 나눔).
+- [ ] 부록 B의 `<script>` 줄이 글자로 보인다.
+- [ ] 머리글·바닥글에 날짜나 파일 경로가 찍히지 않는다.
+
+### 중급: 인쇄용 CSS 다듬기
+
+`print.css`의 주요 규칙:
+
+```css
+@page { size: A4; margin: 18mm 16mm 20mm; }
+h2 { break-after: avoid; }      /* 제목만 쪽 끝에 남지 않게 */
+tr { break-inside: avoid; }     /* 표 행이 쪽 사이에서 쪼개지지 않게 */
+pre, code { font-family: Consolas, "D2Coding", monospace; }
+hr { break-after: page; border: 0; height: 0; margin: 0; }   /* --- 를 쪽 나눔으로 */
+```
+
+**이 PC에서 겪은 함정:** 처음에는 `pre`에만 Consolas를 지정했더니 PDF에 Consolas 대신 **GulimChe**가 들어갔습니다(`check_pdf.py`의 글꼴 목록으로 발견). mistune은 코드 블록을 `<pre><code>…</code></pre>`로 만드는데, 안쪽 `code` 요소가 브라우저 기본 `monospace` 글꼴을 따로 받은 것으로 보입니다. `pre, code`에 함께 지정하자 Consolas가 포함되었습니다.
+
+체크리스트:
+
+- [ ] 여백을 바꾸고 다시 변환하면 쪽 수가 달라지는지 확인했다.
+- [ ] `check_pdf.py` 글꼴 목록에 의도한 글꼴만 있다.
+
+### 고급·전문가 확장
+
+```powershell
+python run_practice.py --save
+```
+
+실행기는 변환 → HTML 검사(제목 수, 표·취소선, 이스케이프, 문서 언어) → PDF 검사(헤더·끝 표시, 2쪽, 맑은 고딕·Consolas 포함, 자바스크립트 없음)를 하고 기록을 남깁니다.
+
+- **헤드리스 멈춤 대비:** 이 PC에서 Edge 헤드리스가 한 번 120초 동안 끝나지 않았습니다(남은 프로세스는 없었고 원인은 확인하지 못함). 변환기는 시도마다 60초 제한을 두고, 실패하면 한 번 더 시도한 뒤 Chrome으로 넘어갑니다.
+- **Pandoc 대안(미실행):** Pandoc 매뉴얼에 따르면 `pandoc test.txt -o test.pdf`처럼 `.pdf`로 출력하면 기본으로 LaTeX를 써서 PDF를 만들며 LaTeX 엔진이 설치되어 있어야 합니다. `--pdf-engine`으로 HTML 등 다른 중간 형식을 쓸 수도 있고, 한글(CJK) 글꼴을 지정하면 추가 패키지(xeCJK)가 필요하다고 적혀 있습니다. 이 PC에는 Pandoc이 없어 시험하지 않았습니다.
+- **일괄 변환:** `Get-ChildItem reports\*.md | ForEach-Object { python build_pdf.py $_.FullName }`처럼 여러 파일을 한 번에 바꿀 수 있습니다(이 반복 명령은 실행하지 않음).
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 변환(HTML·PDF 생성) | passed | `docs/practice/CR-003/evidence/run-2026-11-25.txt` 1단계 |
+| HTML 기대값 4개(제목 수, 표·취소선, 이스케이프, lang) | passed | 같은 파일 2단계 |
+| PDF 기대값 5개(헤더·끝 표시, 2쪽, 글꼴 2종, 자바스크립트 없음) | passed | 같은 파일 3단계, `evidence/report.pdf` |
+| 코드 블록 글꼴 문제 | 첫 시도에서 발견 → CSS 수정 후 passed | frontmatter 실습 증거 메모 |
+| PDF 시각 확인 | 작성 과정에서 확인(사람 검토 아님) | `evidence/report.pdf` |
+| Pandoc 대안 | not-run | Pandoc 미설치 |
+| Claude Code 요청문 | not-run | 이 PC에 claude CLI 없음 |
+| Codex 요청문(샌드박스 안 헤드리스 실행 포함) | blocked | Codex CLI 미설치 |
+
+## 실무 변형과 최적화
+
+1. **팀 문서 양식:** `print.css`에 회사·학교 양식(여백, 제목 크기)을 정해 두고 저장소에 커밋하면 누가 변환해도 같은 모양이 됩니다.
+2. **머리글·바닥글이 필요할 때:** 이 변환기는 브라우저 기본 머리글·바닥글을 끕니다. 문서 제목·쪽 번호가 필요하면 Pandoc·LaTeX 같은 조판 도구나 브라우저 자동화 도구의 인쇄 옵션을 검토하세요(이 가이드에서는 시험하지 않음).
+3. **자동 생성 보고서와 연결:** EN-001·DA-001의 결과를 마크다운 표로 출력하게 한 뒤 이 변환기로 PDF를 만들면, 계산 → 점검 → 보고서까지 한 번에 이어집니다.
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| 코드 블록 글꼴이 의도와 다름 | `pre`에만 글꼴 지정, 안쪽 `code`는 기본 monospace | `pre, code`에 함께 지정 | 재현 후 수정(passed) |
+| PDF에 날짜·파일 경로가 찍힘 | 브라우저 기본 머리글·바닥글 | `--no-pdf-header-footer` (오래된 버전은 `--print-to-pdf-no-header`) | 플래그 적용 상태만 확인 |
+| 헤드리스 인쇄가 끝나지 않음 | 원인 미확인(이 PC에서 1회) | 시도별 시간 제한·재시도, `--timeout` | 1회 발생, 재시도 로직으로 대응 |
+| 마크다운 속 HTML이 그대로 동작 | `mistune.html()` 또는 이스케이프 끔 | `create_markdown()` 기본 설정 | 이스케이프 동작 재현(passed) |
+| `ModuleNotFoundError: mistune` | 패키지 없음 | `python -m pip install mistune` | 미재현(이미 설치됨) |
+| 표 행이 쪽 사이에서 잘림 | 인쇄 시 행 중간에서 나뉨 | `tr { break-inside: avoid; }` | 2쪽짜리 예시라 미재현 |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 스크립트 작성·실행 | 공식 기능(개요 문서) | 공식 기능(CLI 문서) |
+| 패키지 설치(`pip install`) | 권한 설정에 따라 승인 | 네트워크 기본 꺼짐 → 승인 필요 |
+| 샌드박스 안 브라우저 헤드리스 실행 | 네이티브 Windows는 Claude Code 샌드박스 미지원(AU-001 참고) | 검증 필요 |
+| PDF 결과 확인 | 이 가이드는 두 도구 모두 `check_pdf.py`와 사람의 열람으로 확인하는 방식만 다룸 | 같음 |
+
+## 안전·개인정보·라이선스
+
+- 보고서에 개인정보·내부 수치가 있으면 AI 도구에 원문을 보여 주는 것 자체가 외부 전송입니다. 변환 스크립트 작업만 맡기고 원문은 예시 파일로 시험하세요.
+- 남이 보낸 마크다운을 변환할 때는 이스케이프 설정을 유지하세요. 이 변환기는 원시 HTML을 글자로 바꿉니다.
+- PDF에는 사용한 글꼴의 일부가 포함됩니다. 외부에 배포할 문서라면 글꼴의 배포 조건을 확인하세요(이 가이드에서는 확인하지 않음).
+- PDF 메타데이터: 이 PC에서 만든 PDF의 제목(`/Title`)은 HTML `<title>`에서 오고, 파일 경로·사용자 이름은 들어가지 않은 것을 확인했습니다(`grep` 검사).
+- 실습 스크립트·예시 보고서는 이 저장소 작성물이며 라이선스는 아직 정해지지 않았습니다.
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-25에 직접 열어 해당 섹션을 확인했습니다.
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| Mistune 3.4.0 — How to Use Mistune (`mistune.lepture.com/en/latest/guide.html`) | `create_markdown()` 기본 이스케이프, Legacy convenience parser(`mistune.html()` 주의), 플러그인 추가 |
+| Chrome for Developers — Chrome Headless command-line reference (최종 수정 2024-10-21 표기) | `--print-to-pdf`, `--no-pdf-header-footer`(예전 이름 포함), `--timeout`, `--screenshot` |
+| Pandoc User's Guide (`pandoc.org/MANUAL.html`) | Creating a PDF(LaTeX 기본, `--pdf-engine`, CJK 글꼴 시 xeCJK) |
+| Claude Code Docs — Overview | Claude Code 정의(편집·명령 실행) |
+| ChatGPT Learn — Codex CLI / Agent approvals & security | Why use Codex CLI, Sandbox and approvals(작업 폴더 쓰기, 네트워크 기본 꺼짐) |
+
+변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).
