@@ -2,6 +2,7 @@
 // Astro 빌드(Zod 스키마)와 별개로 Node 스크립트에서 바로 쓰기 위해 순수 함수로 둔다.
 // 주의: Node가 이 파일을 타입 제거 방식으로 직접 실행한다 — 지울 수 있는 TS 문법만 쓰고, 상대 import에는 .ts를 붙인다.
 import { parse as parseYaml } from 'yaml';
+import { projectDate } from '../projectDate.ts';
 
 export interface MediaEntry {
   src: string;
@@ -50,7 +51,8 @@ const strList = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter(
 /** YAML 날짜(문자열 또는 Date)를 YYYY-MM-DD로. 비어 있으면 null, 해석할 수 없으면 원래 문자열. */
 export function normalizeDate(v: unknown): string | null {
   if (v === null || v === undefined || v === '') return null;
-  if (v instanceof Date) return Number.isNaN(v.getTime()) ? 'invalid' : v.toISOString().slice(0, 10);
+  // 날짜만 적은 값은 UTC 자정이라 어느 시간대로 봐도 같은 날, 시각이 있는 값은 프로젝트 시간대 날짜로
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? 'invalid' : projectDate(v);
   const s = String(v).trim();
   const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
   return m ? m[1] : s;

@@ -6,14 +6,17 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { isReviewOrLater, lineOf, type GuideDoc } from './guideDoc.ts';
 import { IMAGE_KINDS, imageKindOf } from './imageKind.ts';
 import type { Issue, IssueLevel } from './issues.ts';
+import { projectDate } from '../projectDate.ts';
 
 export interface EvidenceEnv {
   repoRoot: string;
   /** 기본: <repoRoot>/public */
   publicDir?: string;
   exists: (absPath: string) => boolean;
-  /** 기준일 YYYY-MM-DD (캡처일 미래 판정). 기본값: 오늘(UTC) */
+  /** 기준일 YYYY-MM-DD (캡처일 미래 판정). 기본값: now의 프로젝트 시간대(Asia/Seoul) 날짜 */
   today?: string;
+  /** 기준 시각(시험용). 기본값: 지금 */
+  now?: Date;
   /**
    * 주어진 절대 경로 중 Git이 무시(.gitignore)하는 것. 있으면 '내 폴더에만 있고 커밋되지 않는' 참조 파일을 잡는다.
    * (2026-11-25 통합 시험: 픽스처 .log가 *.log 규칙에 걸려 작성자 폴더에서만 검사가 통과했음)
@@ -93,7 +96,7 @@ export function evidenceTokens(entry: string): { urls: string[]; paths: string[]
 export function checkEvidence(docs: GuideDoc[], env: EvidenceEnv): Issue[] {
   const repoRoot = resolve(env.repoRoot);
   const publicDir = resolve(env.publicDir ?? join(repoRoot, 'public'));
-  const today = env.today ?? new Date().toISOString().slice(0, 10);
+  const today = env.today ?? projectDate(env.now ?? new Date());
   const issues: Issue[] = [];
   const bySlug = new Map(docs.filter((d) => d.slug).map((d) => [d.slug, d]));
   const inside = (p: string) => {

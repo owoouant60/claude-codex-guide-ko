@@ -1,0 +1,19 @@
+{
+  "name": "cloudflare-poc",
+  "private": true,
+  "type": "module",
+  "description": "ADR-003 로컬 POC — 운영 빌드와 분리. Cloudflare 계정 없이 로컬(workerd·miniflare)에서만 실행",
+  "scripts": {
+    "build": "astro build",
+    "poc": "node poc-test.mjs"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "14.4.9",
+    "@simplewebauthn/browser": "14.0.0",
+    "@simplewebauthn/server": "14.1.0",
+    "astro": "7.4.13"
+  },
+  "devDependencies": {
+    "wrangler": "4.168.0"
+  }
+}

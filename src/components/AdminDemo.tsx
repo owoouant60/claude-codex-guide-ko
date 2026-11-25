@@ -6,6 +6,7 @@ import { KEYS, readJSON, writeJSON } from '@/lib/storage';
 import { useHydrated } from '@/lib/useHydrated';
 import { blockers, TRANSITIONS, type ReviewItem, type Status } from '@/lib/workflow';
 import { EDITORIAL_NAME } from '@/lib/taxonomy';
+import { projectDateTime } from '@/lib/projectDate';
 
 interface AuditEntry {
   at: string;
@@ -156,7 +157,7 @@ export default function AdminDemo() {
               <tbody>
                 {st.log.map((e, i) => (
                   <tr key={`${e.at}-${i}`}>
-                    <td className="whitespace-nowrap">{e.at.replace('T', ' ').slice(0, 19)}</td>
+                    <td className="whitespace-nowrap">{Number.isNaN(Date.parse(e.at)) ? e.at : `${projectDateTime(e.at)} KST`}</td>
                     <td>{e.item}</td>
                     <td>
                       {EDITORIAL_NAME[e.from]} → {EDITORIAL_NAME[e.to]}

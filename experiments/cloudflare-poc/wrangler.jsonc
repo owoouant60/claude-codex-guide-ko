@@ -1,0 +1,10 @@
+// 로컬 전용(wrangler dev --local). 계정·원격 리소스 없음. database_id는 로컬 식별용 자리값.
+{
+  "name": "guide-poc-local",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "compatibility_date": "2026-11-20",
+  "assets": { "directory": "./dist", "binding": "ASSETS" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "guide-poc", "database_id": "00000000-0000-4000-8000-000000000000", "migrations_dir": "migrations" }
+  ]
+}

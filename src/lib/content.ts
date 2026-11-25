@@ -3,6 +3,7 @@ import type { GuideSummary } from './guideFilter';
 import { computeInventory, type Inventory, type InventoryBacklogItem } from './pipeline/inventory';
 import { CATEGORIES } from './taxonomy';
 import { handsOnView } from './handsOn';
+import { projectDate } from './projectDate';
 
 export type Guide = CollectionEntry<'guides'>;
 
@@ -46,7 +47,8 @@ export function guideHref(g: Guide): string {
   return `/guides/${g.data.slug}/`;
 }
 
-export const isoDate = (v: Date | null | undefined) => (v ? v.toISOString().slice(0, 10) : null);
+// 화면 날짜는 프로젝트 시간대(Asia/Seoul) 기준. 날짜만 적은 값(UTC 자정)은 그대로, 시각이 있는 값은 한국 날짜로
+export const isoDate = (v: Date | null | undefined) => (v ? projectDate(v) : null);
 
 /** 브라우저 섬(island)에 넘기는 공개 메타데이터. 본문은 넣지 않는다. */
 export function toSummary(g: Guide): GuideSummary {

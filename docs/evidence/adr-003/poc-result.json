@@ -1,0 +1,91 @@
+{
+  "at": "2026-11-25T16:17:55.072Z",
+  "readyMs": 5777,
+  "results": [
+    {
+      "name": "D1 마이그레이션 적용(로컬)",
+      "ok": true,
+      "detail": "9833ms"
+    },
+    {
+      "name": "wrangler dev(로컬) 기동",
+      "ok": true,
+      "detail": "5777ms"
+    },
+    {
+      "name": "정적 페이지 200(사전 렌더)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "다른 출처 POST 거부",
+      "ok": true,
+      "detail": "status 403"
+    },
+    {
+      "name": "로그인 전 /api/me 401",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "패스키 가입(가상 인증기) → 세션",
+      "ok": true,
+      "detail": "392ms (옵션+검증 왕복)"
+    },
+    {
+      "name": "가입 후 /api/me = 일반 사용자",
+      "ok": true,
+      "detail": "40ms"
+    },
+    {
+      "name": "D1 쓰기·읽기(즐겨찾기)",
+      "ok": true,
+      "detail": "쓰기 78ms, 읽기 61ms"
+    },
+    {
+      "name": "일반 사용자 → 관리자 API 거부",
+      "ok": true,
+      "detail": "status 403"
+    },
+    {
+      "name": "브라우저 역할 조작 후에도 거부",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "로그아웃 → 401",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "패스키 재로그인(이름 입력 없이)",
+      "ok": true,
+      "detail": "169ms"
+    },
+    {
+      "name": "내 데이터 내보내기",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "관리자 역할은 DB에서만 부여(wrangler d1 execute)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "관리자 승인 허용 + 감사 로그 기록",
+      "ok": true,
+      "detail": "승인 31ms"
+    },
+    {
+      "name": "계정 삭제 → 401, 즐겨찾기 삭제",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "로컬 지연 측정(/api/me 20회)",
+      "ok": true,
+      "detail": "중앙값 26ms, 최대 36ms"
+    }
+  ]
+}

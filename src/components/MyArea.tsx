@@ -15,6 +15,7 @@ import {
   type SavedPrompt,
 } from '@/lib/storage';
 import { toolName } from '@/lib/taxonomy';
+import { projectDate } from '@/lib/projectDate';
 
 interface Props {
   guides: { id: string; title: string; href: string }[];
@@ -67,7 +68,7 @@ export default function MyArea({ guides, levels }: Props) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `cxg-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `cxg-my-data-${projectDate()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -181,7 +182,7 @@ export default function MyArea({ guides, levels }: Props) {
                   </div>
                 </div>
                 <p className="text-xs text-muted mt-1">
-                  {toolName(p.tool)} 판 · 저장 {p.createdAt.slice(0, 10) || '날짜 모름'}
+                  {toolName(p.tool)} 판 · 저장 {p.createdAt && !Number.isNaN(Date.parse(p.createdAt)) ? projectDate(p.createdAt) : '날짜 모름'}
                 </p>
                 <details className="mt-2 text-sm">
                   <summary className="cursor-pointer">내용 보기</summary>

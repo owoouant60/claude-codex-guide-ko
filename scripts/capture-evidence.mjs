@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { serveDist } from './lib/static-server.mjs';
+import { projectDate } from '../src/lib/projectDate.ts';
 
 const [dirArg = 'dist-e2e', name = 'step02', prefix = 'fixture'] = process.argv.slice(2);
 const out = join(process.cwd(), 'docs', 'evidence', name);
@@ -58,5 +59,5 @@ for (const [label, path, w, scheme] of SHOTS) {
 await browser.close();
 server.close();
 const md = ['| 파일 | 경로 | 폭 | 테마 | 가로 넘침 |', '|---|---|---|---|---|', ...log].join('\n');
-writeFileSync(join(out, `${prefix}-index.md`), `# 화면 증거 (${prefix}, ${new Date().toISOString().slice(0, 10)})\n\n${md}\n`, 'utf8');
+writeFileSync(join(out, `${prefix}-index.md`), `# 화면 증거 (${prefix}, ${projectDate()})\n\n${md}\n`, 'utf8');
 console.log(md);
