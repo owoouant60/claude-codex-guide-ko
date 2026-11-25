@@ -1,0 +1,17 @@
+// Worker 빌드 설정(ADR-003). 지금은 로컬 전용: npm run build:worker 후 wrangler dev --local.
+// 배포(wrangler deploy)·D1 생성은 사용자 승인 사항 — 그때 database_id를 실제 값으로 바꾼다(docs/DEPLOY_CLOUDFLARE.md).
+// name은 기존 Worker 주소(claude-codex-guide-ko.<계정>.workers.dev)를 이어 쓰기 위해 같은 이름.
+{
+  "name": "claude-codex-guide-ko",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "compatibility_date": "2026-11-20",
+  "assets": { "directory": "./dist-worker/client", "binding": "ASSETS" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "claude-codex-guide",
+      "database_id": "00000000-0000-4000-8000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

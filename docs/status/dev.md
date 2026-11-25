@@ -3,6 +3,32 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-26 (4) — ADR-003 단계 1: (a) Cloudflare 어댑터 적용, 정적 배포 경로 유지
+
+시작: `git merge --ff-only feature/step02-prototype` → `27115cd`. Cloudflare 로그인·리소스 생성·배포 없음(로컬만).
+
+### 한 일
+- **빌드 대상 두 가지**(`astro.config.mjs`):
+  - **정적(기본, 지금 업로드 경로):** `npm run build` / `npm run build:deploy` → `dist` — 어댑터 없이 지금과 똑같다(파일 구조 `dist/index.html`… 그대로, `_worker.js`·`client/` 없음).
+  - **Worker:** `npm run build:worker`(`scripts/build-worker.mjs`, `BUILD_TARGET=worker`) → `dist-worker/client`(사전 렌더 정적 자산) + `dist-worker/server`(Worker). 정적 빌드와 같은 검사 순서(콘텐츠 검사 → 빌드 → 검색 색인 → `_headers`·`robots.txt` → 빌드 후 검사, 서버 번들도 비밀 키·비공개 내용 검사). `--deploy`면 `SITE_URL` 필수.
+  - 어댑터 설정: `prerenderEnvironment: 'node'`(페이지가 빌드 때 `node:fs`로 백로그를 읽음), `imageService: 'compile'`(IMAGES 바인딩 불필요), Astro `session: false`(어댑터가 SESSION KV 바인딩을 자동 추가하지 않게 → 배포 때 KV 자동 생성 없음). 생성된 `dist-worker/server/wrangler.json`의 바인딩은 D1 `DB`뿐(KV·IMAGES 없음) 확인.
+  - `/api/*`는 Worker 빌드에서만 주입(`src/server/route.ts` → `src/server/api.ts`). 정적 빌드에는 서버 경로가 없다(어댑터 없이 서버 경로가 있으면 빌드 실패하므로 `src/pages` 밖에 둠). 지금 API는 `/api/health`만(다음 단계에서 로그인·동기화).
+- `wrangler.jsonc`(이름 `claude-codex-guide-ko`, D1 `DB`, `database_id`는 자리값 — D1 생성 승인 후 실제 값), `migrations/0001_init.sql`(사용자·패스키·세션 해시·챌린지·즐겨찾기·진도·내 프롬프트·감사 로그).
+- 시험용 빌드가 `wrangler`의 '마지막 빌드' 가리킴(`.wrangler/deploy/config.json`)을 남기면 지움(시험 빌드를 배포로 착각하지 않게).
+- 루트 의존성 추가(정확한 판 고정): `@astrojs/cloudflare` 14.4.9, `@simplewebauthn/server` 14.1.0, `@simplewebauthn/browser` 14.0.0, 개발용 `wrangler` 4.168.0. `npm audit --omit=dev` 0건. `workerd`·`esbuild` 설치 스크립트는 npm 정책으로 실행 안 됨(실행 없이 동작).
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| `npm run build:worker` | 통과 30초. 콘텐츠 8개, 가이드 페이지 8, Pagefind 8, 사이트맵 23, 비밀 키 검사 97개 파일(서버 번들 포함) 0건, 비공개 노출 0 |
+| `wrangler d1 migrations apply DB --local` → `wrangler dev`(로컬) | 기동 5.0초. `/`·`/guides/` 200(정적 자산, CSP 헤더 적용), `/api/health` 200 `{"ok":true,"server":true,"db":true}`, 없는 API 404 JSON, 없는 페이지 404 |
+| `npx eslint .` / `npx astro check` / 새 단위 시험 `server-api.test.ts` | 0 / 0 errors / 3/3 |
+| `npm run test:all` | **통과(exit 0)**: Vitest 158/158, 렌더 검사 8/8, 운영 빌드 검사 통과, E2E 140/140 |
+| `SITE_URL=https://claude-codex-guide-ko.owoouant60.workers.dev OUT_DIR=reports/static-check npm run build:deploy` | 통과. 파일 94개, 평평한 `dist` 구조(대시보드 업로드 그대로 가능), 확인 후 삭제 |
+
+### 다음 (b)
+패스키 로그인·로그아웃·계정 삭제·내보내기, 즐겨찾기·진도·내 프롬프트 동기화(로컬과 합치기), 서버 없음 감지(정적 배포에서 정직한 로컬 모드), 권한 시험 8종을 D1·API 기준으로 자동화, `wrangler dev` E2E, 문서 갱신.
+
 ## 2026-11-26 (3) — 품질 검토(`docs/reviews/2026-11-26-quality.md`) 결함 수정
 
 시작: `git merge --ff-only feature/step02-prototype` → `b830f5f` 빨리 감기 성공(ADR-003 승인, 콘텐츠 8개 공개 병합).

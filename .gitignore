@@ -4,6 +4,8 @@ node_modules/
 # 빌드 산출물
 dist/
 dist-e2e/
+# Worker 빌드 산출물(ADR-003)
+/dist-worker*/
 build/
 .astro/
 .next/
