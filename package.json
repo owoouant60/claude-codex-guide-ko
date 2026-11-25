@@ -27,9 +27,10 @@
     "test": "vitest run",
     "e2e": "playwright test --project=chromium",
     "e2e:webkit": "playwright test --project=webkit",
-    "test:all": "npm run lint && npm run check && npm run test && npm run check:render && npm run build && npm run e2e",
+    "test:all": "npm run lint && npm run check && npm run test && npm run check:render && npm run build && npm run e2e && npm run e2e:worker",
     "poc:fixtures": "node scripts/poc/gen-fixtures.mjs",
-    "poc:search": "node scripts/poc/search-eval.mjs"
+    "poc:search": "node scripts/poc/search-eval.mjs",
+    "e2e:worker": "playwright test -c playwright.worker.config.ts"
   },
   "dependencies": {
     "@astrojs/cloudflare": "14.4.9",

@@ -150,5 +150,6 @@ initNav();
 initPopover();
 initCodeBlocks();
 initCopy();
-// 서버가 있는 배포(Worker)에서 로그인했으면 즐겨찾기·진도·내 프롬프트를 동기화. 정적 배포에서는 서버 확인 한 번(탭당) 뒤 아무것도 하지 않는다
-void initAccountSync();
+// 서버가 있는 배포(Worker)에서 로그인했으면 즐겨찾기·진도·내 프롬프트를 동기화. 정적 배포에서는 서버 확인 한 번(탭당) 뒤 아무것도 하지 않는다.
+// 내 공간(/me/)에서만 로그인 여부를 항상 확인하고, 다른 페이지는 이 브라우저가 로그인한 적이 있을 때만 확인한다
+void initAccountSync(location.pathname.startsWith('/me'));

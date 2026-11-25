@@ -155,8 +155,12 @@ async function push(kind: keyof SyncData) {
   } else emit({ user, server, error: '변경을 서버에 저장하지 못했습니다. 이 브라우저에는 저장되어 있습니다.' });
 }
 
-/** 모든 페이지에서 한 번: 서버가 있으면 동기화하고, 로그인한 동안 이 브라우저에서 바뀐 기록을 서버로 보낸다 */
-export async function initAccountSync(): Promise<void> {
+/** 모든 페이지에서 한 번: 서버가 있으면 동기화하고, 로그인한 동안 이 브라우저에서 바뀐 기록을 서버로 보낸다. */
+/**
+ * probe=false(일반 페이지): 이 브라우저가 로그인해 합친 적이 있을 때만 서버에 묻는다 → 비로그인 방문은 탭당 /api/health 1회만(Workers 일 요청 한도 절약).
+ * probe=true(내 공간): 항상 로그인 상태를 확인한다.
+ */
+export async function initAccountSync(probe = false): Promise<void> {
   const server = await serverState();
   if (!server.available) {
     emit({ user: null, server });
@@ -185,6 +189,10 @@ export async function initAccountSync(): Promise<void> {
         }, 400),
       );
     });
+  }
+  if (!probe && !readJSON<{ userId?: string } | null>(ACCOUNT_KEY, null)?.userId) {
+    emit({ user: null, server });
+    return;
   }
   await syncNow();
 }

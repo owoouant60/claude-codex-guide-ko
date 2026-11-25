@@ -38,8 +38,15 @@ export async function signIn(): Promise<AuthResult> {
   } catch (e) {
     return { ok: false, error: why(e) };
   }
-  const v = await api('POST', '/api/auth/login/verify', a);
-  if (v.status !== 200) return { ok: false, error: '이 사이트에 등록된 패스키가 아닙니다. 먼저 가입하세요.' };
+  const v = await api<{ error?: string }>('POST', '/api/auth/login/verify', a);
+  if (v.status !== 200)
+    return {
+      ok: false,
+      error:
+        v.data?.error === 'unknown-credential'
+          ? '이 사이트에 등록된 패스키가 아닙니다(계정을 삭제했거나 가입 전). 먼저 가입하세요.'
+          : '패스키를 확인하지 못했습니다. 다시 시도하세요. 계속되면 다른 기기의 패스키로 로그인하세요.',
+    };
   return { ok: true, user: await syncNow() };
 }
 
@@ -59,10 +66,14 @@ export async function deleteAccount(): Promise<AuthResult> {
 export async function downloadAccountExport(): Promise<boolean> {
   const r = await api<unknown>('GET', '/api/me/export');
   if (r.status !== 200 || !r.data) return false;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' }));
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' }));
+  a.href = url;
   a.download = 'cxg-account-export.json';
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(a.href);
+  a.remove();
+  // 바로 해제하면 내려받기가 취소되는 브라우저가 있다(MyArea의 로컬 내보내기와 같은 처리)
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   return true;
 }
