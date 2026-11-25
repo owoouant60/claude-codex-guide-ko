@@ -41,7 +41,8 @@
 | **문제** canonical·`og:url`·사이트맵 | `https://claude-codex-guide-ko.pages.dev/`(존재하지 않는 주소)를 가리킴 — 빌드 때 Pages 주소로 `SITE_URL`을 정했기 때문 |
 
 ### 조치
-- `SITE_URL=https://claude-codex-guide-ko.owoouant60.workers.dev npm run build:deploy`(`3345171`) 통과 — 파일 65개, canonical·사이트맵이 workers.dev 주소, `pages.dev` 문자열 0건, 비밀 키 0. **사용자가 같은 Worker에 새 버전으로 다시 업로드해야 반영됨.**
+- `SITE_URL=https://claude-codex-guide-ko.owoouant60.workers.dev npm run build:deploy`(`3345171`) 통과 — 파일 65개, canonical·사이트맵이 workers.dev 주소, `pages.dev` 문자열 0건, 비밀 키 0. 사용자가 같은 Worker에 새 버전으로 다시 업로드.
+- **재업로드 확인(총괄):** `/`의 canonical·`og:url` = `https://claude-codex-guide-ko.owoouant60.workers.dev/`, `sitemap-index.xml`·`sitemap-0.xml` 주소 모두 workers.dev, 주요 페이지 5개에서 `pages.dev` 0건, 헤더(CSP·X-Frame·`x-robots-tag: noindex`) 유지, 없는 주소 404. 실제 `/` 응답이 로컬 `dist/index.html`과 **바이트 단위로 같음** → 배포 = `3345171` 기준 빌드.
 - `docs/ADR-002-…`·`docs/DEPLOY_CLOUDFLARE.md`는 Pages 기준이라 실제(Workers 정적 자산) 기준으로 고쳐야 함 → 개발 담당.
 
 ### 미확인
