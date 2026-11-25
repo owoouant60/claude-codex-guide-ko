@@ -1,5 +1,7 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import type { GuideSummary } from './guideFilter';
+import { computeInventory, type Inventory, type InventoryBacklogItem } from './pipeline/inventory';
+import { CATEGORIES } from './taxonomy';
 
 export type Guide = CollectionEntry<'guides'>;
 
@@ -21,21 +23,16 @@ export async function getVisibleGuides(): Promise<Guide[]> {
 }
 
 /**
- * 분야별·상태별 문서 수(숫자만). 관리자 현황판에서 쓴다. 제목 등 비공개 문서 내용은 내보내지 않는다.
- * 문서 파일이 없는 계획 주제는 planned로 센다.
+ * 분야별·상태별 문서 수(숫자만). 관리자 현황판과 `npm run content:status`가 같은 집계 함수를 쓴다
+ * (src/lib/pipeline/inventory.ts). 제목 등 비공개 문서 내용은 내보내지 않는다. 공개 수는 published만 센다.
  */
-export async function countByCategoryStatus(backlog: { id: string; category: string }[]): Promise<Record<string, Record<string, number>>> {
+export async function getInventory(backlog: InventoryBacklogItem[]): Promise<Inventory> {
   const all = await getCollection('guides');
-  const statusById = new Map(all.map((g) => [g.data.id, g.data.editorial_status as string]));
-  const out: Record<string, Record<string, number>> = {};
-  const ids = new Set([...backlog.map((b) => b.id), ...statusById.keys()]);
-  for (const id of ids) {
-    const cat = backlog.find((b) => b.id === id)?.category ?? all.find((g) => g.data.id === id)?.data.category ?? 'unknown';
-    const st = statusById.get(id) ?? 'planned';
-    out[cat] ??= {};
-    out[cat][st] = (out[cat][st] ?? 0) + 1;
-  }
-  return out;
+  return computeInventory(
+    backlog,
+    all.map((g) => ({ id: g.data.id, status: g.data.editorial_status })),
+    CATEGORIES.map((c) => c.key),
+  );
 }
 
 export function guideHref(g: Guide): string {
