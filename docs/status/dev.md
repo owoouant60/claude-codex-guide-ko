@@ -18,6 +18,7 @@
 | L-3 WebKit 첫 Tab(엔진 기본 동작) | **고침(시험)** | WebKit에서는 건너뜀 + 이유 기록(Safari 기본 Tab은 링크를 건너뜀). 사이트 수정 없음 |
 | L-5 `:has()` 미지원 시 두 판이 함께 보임 | **고침** | 프롬프트 라이브러리에 `@supports not selector(:has(a))`일 때만 보이는 안내 |
 | L-6 HSTS 없음 | **고침** | `_headers`에 `Strict-Transport-Security: max-age=31536000`(하위 도메인 포함은 사용자 도메인 때 검토). `unsafe-inline`을 해시로 바꾸는 일은 보류(실습 iframe이 부모 CSP를 물려받아 인라인 허용이 필요 — ADR-003 본구현 때 재검토) |
+| (총괄 추가) 요약 카드의 실습 배지 범위 | **고침** | 질문 도우미 답변 카드(`/ask/`)와 분야별 활용 사례 카드(`/explore/[분야]/`)가 '실습 통과'만 표시하던 것을 가이드 목록·카드와 같은 `handsOnView` 문구로("실습: 공통 통과 · Claude Code 미실행 · Codex 차단", 도구별 기록이 없으면 "공통 실습 …"). 점검한 곳: 가이드 상세 배지·가이드 목록·GuideCard(관련 문서·홈 최근 가이드)·분야 카드·질문 도우미·검색 대화상자(실습 표시 없음). `/about/labels/`에 범위 설명 추가. E2E 2개. 실제 콘텐츠 빌드(`dist`)의 `/explore/infra/`·`/ask/`·`/guides/`에서 범위 문구 확인 |
 | L-7 `/404`가 200 | 보류 | 정적 자산 설정만으로 상태 코드를 바꿀 수 없음. ADR-003 본구현(Worker)에서 처리하거나 정식 공개 전 점검표에 유지 |
 | L-4 Firefox 환경 차단 | 보류 | 이 PC 시스템 구성 문제(검토 보고서 §L-4) |
 | (설정) WebKit 프로젝트 | 추가 | `playwright.config.ts`에 `webkit` 프로젝트, `npm run e2e`는 `--project=chromium`(test:all 시간 유지), `npm run e2e:webkit` 추가 |
@@ -30,6 +31,7 @@
 | `npx playwright test --project=chromium -g "품질 검토\|J9\|J8\|J6\|J2\|공통 접근성\|배포 보안"` | 23/23 (새 회귀 시험 4개 포함) |
 | `npx playwright test --project=webkit` (전체) | **137 통과, 1 건너뜀(L-3 Tab), 실패 0** — 검토 때 129/134(실패 5) |
 | `npm run test:all` | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 155/155, 렌더 검사 8/8, 운영 빌드 검사 통과, E2E(Chromium) **138/138**(134 + 새 4) |
+| (범위 표시 추가 후) `npm run test:all` | **통과(exit 0)**: Vitest 155/155, 렌더 검사 8/8, 운영 빌드 검사 통과, E2E(Chromium) **140/140**(+ 범위 표시 2) |
 
 ### (3) 미확인
 - 실제 Safari(macOS·iOS)는 확인 못 함(Playwright WebKit Windows 빌드만). 실제 미리보기 주소의 Lighthouse CLS는 새 버전 업로드 후 다시 재야 한다.

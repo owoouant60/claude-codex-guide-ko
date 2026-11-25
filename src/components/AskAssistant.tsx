@@ -167,7 +167,7 @@ export default function AskAssistant({ guides }: { guides: GuideSummary[] }) {
                   </blockquote>
                   {h.meta && (
                     <p className="text-xs text-muted mt-1">
-                      {levelName(h.meta.level)} · 출처 확인일 {h.meta.checked ?? '미확인'} · {testMeta(h.meta.handsOn)?.name}
+                      {levelName(h.meta.level)} · 출처 확인일 {h.meta.checked ?? '미확인'} · {h.meta.handsOnText ?? testMeta(h.meta.handsOn)?.name}
                     </p>
                   )}
                 </li>

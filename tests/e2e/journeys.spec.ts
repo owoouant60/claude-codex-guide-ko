@@ -606,3 +606,28 @@ test.describe('품질 검토 2026-11-26 회귀(M-1·M-2·M-3·L-6)', () => {
     expect((await request.get('/')).headers()['strict-transport-security']).toBe('max-age=31536000');
   });
 });
+
+test.describe('실습 상태 범위 표시가 모든 요약 카드에서 같다', () => {
+  // 픽스처 IN-002(test-git): common passed · claude-code not-run · codex blocked
+  const SCOPED = '실습: 공통 통과 · Claude Code 미실행 · Codex 차단';
+  test('질문 도우미 답변 카드', async ({ page }) => {
+    await page.goto('/ask/?q=' + encodeURIComponent('깃 충돌'));
+    const ans = page.getByTestId('ask-answer');
+    await expect(ans.getByRole('link', { name: 'Git 기본과 충돌 해결' })).toBeVisible();
+    await expect(ans).toContainText(SCOPED);
+    await expect(ans).not.toContainText(/· 실습 통과/);
+  });
+  test('분야별 활용 사례 카드·가이드 목록·관련 문서 카드', async ({ page }) => {
+    await page.goto('/explore/infra/');
+    await expect(page.locator('main')).toContainText(SCOPED);
+    await page.goto('/guides/');
+    await expect(page.getByTestId('result-list')).toContainText(SCOPED);
+    // 도구별 기록이 없는 글은 '공통 실습' 범위로
+    await expect(page.getByTestId('result-list')).toContainText('공통 실습 미실행');
+    // 관련 문서 카드: IN-002(test-git)의 관련 문서 SW-001은 도구별 기록이 없어 '공통 실습' 범위로
+    await page.goto('/guides/test-git/');
+    const related = page.locator('section[aria-labelledby="related"]');
+    await expect(related).toContainText('개인 포트폴리오 웹사이트 제작');
+    await expect(related).toContainText('공통 실습 미실행');
+  });
+});

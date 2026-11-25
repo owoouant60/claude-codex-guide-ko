@@ -5,6 +5,7 @@ import StatusBadge from '@/components/StatusBadge.astro';
 import { getVisibleGuides, guideHref, isPubliclyVisible, isoDate } from '@/lib/content';
 import { getBacklog } from '@/lib/backlog.server';
 import { CATEGORIES, LEVELS, supportMeta, testMeta, toolName } from '@/lib/taxonomy';
+import { handsOnView } from '@/lib/handsOn';
 
 export function getStaticPaths() {
   return CATEGORIES.map((c) => ({ params: { category: c.key }, props: { cat: c } }));
@@ -71,7 +72,7 @@ const pub = guides.filter(isPubliclyVisible).length;
                           );
                         })}
                         <span>
-                          <span aria-hidden="true">{testMeta(d.hands_on_test_status)?.icon}</span> {testMeta(d.hands_on_test_status)?.name}
+                          <span aria-hidden="true">{testMeta(d.hands_on_test_status)?.icon}</span> {handsOnView(d.hands_on_test_status, d.hands_on_by_tool, d.tools).text}
                         </span>
                         <span>확인일 {isoDate(d.source_checked_at) ?? '미확인'}</span>
                       </p>
