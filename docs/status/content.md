@@ -13,10 +13,11 @@
 | 공통 실습(스크립트·명령) | 8/8 `passed` — 이 PC에서 실제 실행, 증거는 `docs/practice/<ID>/evidence/` |
 | Claude Code 절차 | 8/8 `not-run` — 이 PC의 PATH에 `claude` 없음 |
 | Codex 절차 | 8/8 `blocked` — Codex CLI 미설치 |
+| 도구별 실습 필드 | 8/8 `hands_on_by_tool: { common: passed, claude-code: not-run, codex: blocked }` 기록 (2026-11-25, 각 글 증거 메모와 대조) |
 | 출처 확인 | 2026-11-25에 모든 URL을 직접 열어 해당 섹션 확인(글마다 본문 끝 "참고 출처" 표에 문서명·섹션 기록) |
-| 빌드·검사 | `npm run build` 통과, `npx astro check` 0 errors·0 warnings, `npm run lint` 통과, `npm run test` 38/38 통과 (아래 §5) |
+| 빌드·검사 | `npm run check:content` 오류·경고 0, `npm run check:render` 8개 렌더, `npm run build` 통과, `npx astro check` 0 errors·0 warnings (아래 §5) |
 
-커밋: `a842254`(AD-003) · `7d03c94`(IN-002) · `fb67e04`(AU-001) · `bd95300`·`92b539f`(DA-001) · `c637bea`(EN-001) · `148e264`(AI-002) · `0bbb0a9`(SW-001) · `b4fe88e`(CR-003)
+커밋: `a842254`(AD-003) · `7d03c94`(IN-002) · `fb67e04`(AU-001) · `bd95300`·`92b539f`(DA-001) · `c637bea`(EN-001) · `148e264`(AI-002) · `0bbb0a9`(SW-001) · `b4fe88e`(CR-003) · `9bf5fcb`(현황 문서). 이후 `feature/step04-pipeline`을 빨리 감기로 받음(`05eba7d`, 개발 `22296f5` 포함) → 그 위에 `hands_on_by_tool` 기록 커밋.
 
 ## 2. 가이드별 상태
 
@@ -52,11 +53,12 @@
 - `integration`: 핵심 처리를 **별도로 설치하는 런타임·패키지·프로그램**이 하고, 도구는 코드 작성·실행만 맡는 경우. 예: Python 스크립트(DA-001, EN-001), mistune + 브라우저 헤드리스 인쇄(CR-003).
 - AD-003의 Codex를 `official`로 둔 근거: Codex의 기본 지침 파일은 AGENTS.md이고, CLAUDE.md는 공식 설정 `project_doc_fallback_filenames`로 읽게 할 수 있음(설정 자체는 문서 확인, CLAUDE.md 적용은 실행 미검증).
 
-### 3-2. 실습 상태(`hands_on_test_status`) 해석
+### 3-2. 실습 상태(`hands_on_test_status`·`hands_on_by_tool`) 기록
 
-- 스키마에 필드가 하나뿐이어서 **"공통 실습(스크립트·명령)"의 결과**를 넣었다. 8개 모두 `passed`.
-- 도구별 절차 상태는 `hands_on_test_evidence`에 `[공통 실습 passed]`, `[Claude Code 절차 not-run]`, `[Codex 절차 blocked]`처럼 접두어를 붙여 따로 적었고, 본문 "실행 결과 검증" 표에도 같은 내용을 넣었다.
-- 화면 배지 "실습 통과"가 도구 절차까지 통과한 것으로 오해될 수 있다 → §6 개발 요청 1 (도구별 필드 추가) 참고. 관리자가 이 해석을 받아들이지 않으면 8개 모두 `not-run`으로 바꾸는 것이 가장 보수적인 대안이다.
+- `hands_on_test_status`는 `docs/CONTENT_STANDARD.md` 정의대로 **공통 실습(도구 없이 직접 실행한 스크립트·명령)** 결과다. 8개 모두 `passed`.
+- 도구별 결과는 선택 필드 `hands_on_by_tool`(개발 `22296f5`)에 따로 적었다: 8개 모두 `common: passed`, `claude-code: not-run`, `codex: blocked`. 값은 각 글의 증거 메모 접두어(`[공통 실습 passed]`, `[Claude Code 절차 not-run]`, `[Codex 절차 blocked]`)에서 읽어 대조했고 서로 다른 글은 없었다.
+- 화면은 이제 배지를 "공통 실습: 실습 통과 / Claude Code 절차: 실습 미실행 / Codex 절차: 실습 차단"으로 나눠 보여 준다(`check:render --keep`로 8개 페이지 모두 확인 후 임시 산출물 삭제). 예전 단일 배지 때의 과장 우려는 해소되었다.
+- 도구 절차를 실제로 실행하면 해당 키를 `passed`/`failed`로 바꾸고, 스키마 규칙대로 `hands_on_test_evidence`에 확인 가능한 증거(파일 경로·https URL)를 추가한다.
 
 ### 3-3. `paid_requirements: true`
 
@@ -91,14 +93,23 @@
 
 글마다 커밋 직전에 렌더 시험 → `npm run build` → `npx astro check`를 돌렸다.
 
+**`hands_on_by_tool` 기록 후 재검사 (2026-11-25, `feature/step04-pipeline` 빨리 감기 `05eba7d` 위)**
+
+| 명령 | 결과 |
+|---|---|
+| `git merge --ff-only feature/step04-pipeline` | 빨리 감기 성공(`9bf5fcb` → `05eba7d`) |
+| `npm install` | 성공(exit 0) |
+| `npm run check:content` (필드 추가 전 / 후) | 둘 다 문서 8개, 오류 0건·경고 0건 |
+| `npm run check:render` | `8개 {"in_review":8}` 모두 렌더. `--keep`으로 한 번 더 돌려 8개 페이지의 배지 문구 확인 후 임시 폴더 삭제 |
+| `npm run build` | 통과. 빌드된 가이드 페이지 0개(공개 문서 없음), "비공개 문서 노출 0건, 비밀 키 0건" |
+| `npx astro check` | 106 files · 0 errors · 0 warnings · 2 hints |
+| `npm run lint`·`npm run test`·`npm run e2e` | 이번 변경(frontmatter 6줄 × 8개)에서는 다시 돌리지 않음 |
+
 ## 6. 개발 요청 (콘텐츠 담당은 코드·스키마·설정을 고치지 않음)
 
-1. **도구별 실습 상태 필드 추가(스키마, 필드 추가만):** 예 `hands_on_by_tool: { common: passed, claude-code: not-run, codex: blocked }`. 지금은 단일 `hands_on_test_status`에 공통 실습 결과만 넣고 있어 배지가 과장될 수 있다(§3-2).
-2. **`.gitignore`에 `__pycache__/` 추가:** 실습 Python 테스트가 만들며, 지금은 커밋 전에 손으로 지우고 있다.
-3. **초안 MDX 렌더 검사 도구:** 프로덕션 빌드는 `published`만 렌더하므로 `draft`·`in_review` 글의 MDX 문법 오류가 빌드에서 잡히지 않는다. 콘텐츠 담당은 임시로 다음 방식으로 확인했다: 가이드 사본을 작업 폴더 밖 임시 폴더에 복사해 상태를 `published`로 바꾸고 `GUIDES_DIR=<상대 경로> OUT_DIR=<임시>` 로 `astro build`.
-   - 주의 1: `GUIDES_DIR`에 Windows 절대 경로를 주면 glob 로더가 `The URL must be of scheme file` 오류로 실패해 상대 경로를 써야 했다.
-   - 주의 2: 콘텐츠 캐시(`node_modules/.astro/data-store.json`)가 이전 항목을 유지해 "같은 slug 중복" 경고가 났다. 시험 전후로 이 파일을 지워 해결했고, 이후 정상 빌드에서 누출 0건을 확인했다.
-   - 제안: `scripts/`에 "모든 상태를 렌더만 해 보고 산출물은 버리는" 검사 스크립트를 두고 CI에 넣기.
+1. ~~도구별 실습 상태 필드 추가~~ — **처리됨(개발 `22296f5`)**: 선택 필드 `hands_on_by_tool { common, claude-code, codex }`. 8개 글에 값 기록 완료(§3-2).
+2. ~~`.gitignore`에 `__pycache__/` 추가~~ — **처리됨(개발 `22296f5`)**: `__pycache__/`, `*.py[cod]`.
+3. ~~초안 MDX 렌더 검사 도구~~ — **처리됨(개발 `22296f5`)**: `npm run check:render`(`scripts/check-render.mjs`, `test:all` 포함). Windows 절대 경로와 콘텐츠 캐시 중복 문제도 함께 해결되었다고 `docs/status/dev.md`에 기록됨. 콘텐츠 담당의 임시 렌더 시험 방식은 더 쓰지 않는다.
 4. **가이드 이미지 자산 규칙:** SW-001 스크린샷처럼 실제 캡처를 본문에 넣으려면, 승인 전에는 배포물에 포함되지 않는 위치(예: `src/assets/guides/<ID>/`를 `published`일 때만 참조)와 캡처 기록(경로·시점·도구) 필드가 필요하다. 지금은 파일 경로만 본문에 적었다.
 5. **구조화된 출처 필드(선택):** 스키마는 `source_urls`(URL 목록)만 있어 문서명·확인 섹션·확인일은 본문 표에 적었다. `sources: [{url, title, section, checked_at}]` 같은 필드가 있으면 출처 변경 감지(STEP 06)와 연결하기 쉽다.
 6. **실습 파일 다운로드:** `docs/practice/<ID>/`의 파일을 가이드 페이지에서 내려받게 할지, 위치를 옮길지 결정 필요(현재 페이지에는 링크 버튼 없음, 경로만 텍스트로 안내).
@@ -106,6 +117,7 @@
 ## 7. 다른 역할에 유용한 발견 (이 PC에서 실제로 겪은 것)
 
 - **Edge 헤드리스 최소 창 너비:** `msedge --headless --window-size=390,844`에서 페이지 `innerWidth`가 504였다(1280을 주면 1250). 390px 스크린샷은 잘린 이미지가 된다. 좁은 화면 확인은 iframe으로 감싸거나 Playwright 같은 기기 에뮬레이션을 써야 한다(E2E·스크린샷 증거를 만드는 개발·검토 담당 참고).
+- **`check:render --keep` 표시(사소함, 개발 담당 참고):** `--keep`을 주면 임시 산출물이 실제로 남아 있는데도 마지막 줄이 "렌더 검사 통과: 8개 모두 렌더됨(임시 산출물 삭제)"로 나온다. 바로 앞 줄 "임시 산출물(배포 금지): <경로>"가 맞는 정보다. 콘텐츠 담당은 남은 폴더를 직접 지웠다.
 - **Edge 헤드리스 간헐 멈춤:** `--dump-dom`·`--print-to-pdf`가 두 번 각각 90초·120초 동안 끝나지 않았다(남은 프로세스 없음, 원인 미확인). `--timeout=10000`과 재시도로 대응.
 - **CRLF와 `git diff --check`:** Windows PowerShell 5.1 `Set-Content`(CRLF)로 쓴 파일은 저장소 설정에 따라 모든 변경 줄이 trailing whitespace로 보고된다.
 - **PowerShell 5.1 스크립트 인코딩:** BOM 없는 UTF-8 스크립트는 ANSI 코드 페이지로 읽힌다(Microsoft about_Character_Encoding). 실습 `.ps1`은 모두 ASCII로 작성.
@@ -117,7 +129,7 @@
 ### 전체
 
 - [ ] §3-1 지원 분류 기준(official / integration)에 동의하는가?
-- [ ] §3-2 `hands_on_test_status`에 "공통 실습" 결과를 넣는 해석에 동의하는가? (아니면 8개 모두 `not-run`으로 변경)
+- [ ] §3-2 실습 상태 기록: `hands_on_test_status`(공통 실습 `passed`)와 `hands_on_by_tool`(`common: passed`, `claude-code: not-run`, `codex: blocked`)이 8개 글의 증거 파일·메모와 맞는가? 화면의 세 배지(공통 실습 / Claude Code 절차 / Codex 절차) 표시가 적절한가?
 - [ ] §3-3 `paid_requirements: true` 해석(도구 이용료 포함)에 동의하는가?
 - [ ] 실습 자료 위치(`docs/practice/<ID>/`)와 증거 파일(스크린샷·PDF 포함) 커밋을 허용하는가?
 - [ ] 저장소 라이선스 미정 — 실습 스크립트·예시의 재배포 조건 결정
@@ -138,7 +150,7 @@
 ## 9. 다음 작업 (제안)
 
 1. 관리자 체크리스트 결과에 따라 문구·상태 수정.
-2. Claude Code CLI·Codex CLI가 있는 환경에서 글마다 "도구 절차" 실행 → 증거 추가(그 전까지 not-run/blocked 유지).
-3. 개발 요청 1·3 반영 후 렌더 검사를 공식 스크립트로 교체.
+2. Claude Code CLI·Codex CLI가 있는 환경에서 글마다 "도구 절차" 실행 → 증거 추가와 `hands_on_by_tool` 갱신(그 전까지 not-run/blocked 유지).
+3. ~~개발 요청 1·3 반영 후 렌더 검사를 공식 스크립트로 교체~~ — 완료(`npm run check:render` 사용).
 4. 실제 8개 문서로 검색 품질 재측정(ROLES.md §4-4, 개발 담당 평가 스크립트) — 공개 상태가 아니어서 현재 검색 인덱스에는 0개.
 5. 2라운드(분야별 3개) 주제 선정.

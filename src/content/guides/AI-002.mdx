@@ -29,10 +29,16 @@ hands_on_test_evidence:
   - '[작성 중 실패 기록] 첫 실행에서 Install-Skills.ps1의 param 기본값 안 $MyInvocation.MyCommand.Path가 null이라 설치 단계 3건 failed → 기본 경로를 본문에서 $PSScriptRoot로 계산하도록 수정 후 passed'
   - '[Claude Code 절차 not-run] /review-checklist-ko 호출·자동 선택 동작 미확인 (이 PC의 PATH에 claude 없음)'
   - '[Codex 절차 blocked] $review-checklist-ko 호출·/skills 목록 미확인 (Codex CLI 미설치)'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
 editorial_status: 'in_review'
 approved_by: null
 approved_at: null
 changelog:
+  - date: 2026-11-25
+    summary: '도구별 실습 상태(hands_on_by_tool) 기록 — 공통 passed, Claude Code not-run, Codex blocked (본문 변경 없음)'
   - date: 2026-11-25
     summary: '1라운드 초안 — Agent Skills 명세·두 도구 스킬 문서 확인, 템플릿 3종·검증기·설치 스크립트 실습 실행(passed)'
 license_notes:

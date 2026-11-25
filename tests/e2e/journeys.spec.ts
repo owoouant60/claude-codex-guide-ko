@@ -37,9 +37,9 @@ test.describe('J1 탐색: 홈 → 분야 → 가이드', () => {
     for (const p of ['/me/', '/admin/', 'test-draft-prompts']) expect(xml).not.toContain(p);
   });
 
-  test('승인 전 사이트 콘텐츠(프롬프트·로드맵·비교표)는 noindex이고 사이트맵에 없다(검토 M-3)', async ({ page, request }) => {
+  test('승인 전 사이트 콘텐츠(프롬프트·로드맵·비교표·업데이트)는 noindex이고 사이트맵에 없다(검토 M-3)', async ({ page, request }) => {
     const xml = await (await request.get('/sitemap-0.xml')).text();
-    for (const p of ['/prompts/', '/prompts/builder/', '/roadmap/', '/roadmap/beginner/', '/compare/']) {
+    for (const p of ['/prompts/', '/prompts/builder/', '/roadmap/', '/roadmap/beginner/', '/compare/', '/updates/']) {
       expect(xml, p).not.toContain(`${p}</loc>`);
       await page.goto(p);
       await expect(page.locator('meta[name="robots"]'), p).toHaveAttribute('content', 'noindex');
@@ -454,5 +454,32 @@ test.describe('수화 전 조작(검토 M-2와 같은 원인의 간헐 실패 �
     await expect(btn).toBeEnabled({ timeout: 10_000 });
     await btn.click();
     await expect(page.locator('#pb-out')).toHaveValue(/수화 전에 쓴 목표/);
+  });
+});
+
+test.describe('실습 상태: 공통 실습과 도구별 결과(콘텐츠 요청 §6-1)', () => {
+  test('도구별 결과가 있으면 배지를 나눠 보인다', async ({ page }) => {
+    await page.goto('/guides/test-git/');
+    await expect(page.getByTestId('hands-on-common')).toContainText('공통 실습');
+    await expect(page.getByTestId('hands-on-common')).toContainText('실습 통과');
+    await expect(page.getByTestId('hands-on-claude-code')).toContainText('Claude Code 절차');
+    await expect(page.getByTestId('hands-on-claude-code')).toContainText('실습 미실행');
+    await expect(page.getByTestId('hands-on-codex')).toContainText('Codex 절차');
+    await expect(page.getByTestId('hands-on-codex')).toContainText('실습 차단');
+    await expect(page.getByTestId('hands-on-note')).toHaveCount(0);
+  });
+
+  test('도구별 결과가 없으면 공통 실습 기준임을 밝힌다', async ({ page }) => {
+    await page.goto('/guides/test-portfolio/');
+    await expect(page.getByTestId('hands-on-common')).toContainText('공통 실습');
+    await expect(page.getByTestId('hands-on-claude-code')).toHaveCount(0);
+    await expect(page.getByTestId('hands-on-note')).toContainText('각각 실행한 결과는 아직 따로 기록되지 않았습니다');
+  });
+
+  test('목록 카드도 같은 기준으로 표시한다', async ({ page }) => {
+    await page.goto('/guides/');
+    const list = page.getByTestId('result-list');
+    await expect(list).toContainText('실습: 공통 통과 · Claude Code 미실행 · Codex 차단');
+    await expect(list).toContainText('공통 실습 미실행');
   });
 });

@@ -17,6 +17,10 @@ test-results/
 # POC 픽스처·측정 결과(가짜 문서, 커밋 금지)
 /poc/
 
+# Python 실습이 만드는 캐시(콘텐츠 담당 요청 §6-2)
+__pycache__/
+*.py[cod]
+
 # 비밀정보 — .env.example 만 커밋한다
 .env
 .env.*

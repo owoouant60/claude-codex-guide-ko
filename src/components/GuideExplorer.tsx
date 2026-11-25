@@ -220,7 +220,7 @@ export default function GuideExplorer({ guides, plannedTotal }: { guides: GuideS
             </div>
           </div>
         ) : (
-          <ul className="card-grid cols-2 mt-4" aria-busy={loading}>
+          <ul className="card-grid cols-2 mt-4" aria-busy={loading} data-testid="result-list">
             {results.map((g) => (
               <li key={g.id} className="card">
                 <p className="text-xs text-muted">
@@ -242,7 +242,7 @@ export default function GuideExplorer({ guides, plannedTotal }: { guides: GuideS
                     );
                   })}
                   <span>
-                    <span aria-hidden="true">{testMeta(g.handsOn)?.icon}</span> {testMeta(g.handsOn)?.name}
+                    <span aria-hidden="true">{testMeta(g.handsOn)?.icon}</span> {g.handsOnText ?? testMeta(g.handsOn)?.name}
                   </span>
                   <span>확인일 {g.checked ?? '미확인'}</span>
                 </p>

@@ -30,10 +30,16 @@ hands_on_test_evidence:
   - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · PowerShell 5.1.26100 · docs/practice/AU-001/run_practice.ps1 -Save → 기대값 19개 모두 일치(드라이런 무변경, 충돌 4건 건너뜀, 4건 변경, 되돌리기 후 이름·SHA-256 원상 복구) · 기록: docs/practice/AU-001/evidence/run-2026-11-25.txt'
   - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
   - '[Codex 절차 blocked] Codex CLI 미설치'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
 editorial_status: 'in_review'
 approved_by: null
 approved_at: null
 changelog:
+  - date: 2026-11-25
+    summary: '도구별 실습 상태(hands_on_by_tool) 기록 — 공통 passed, Claude Code not-run, Codex blocked (본문 변경 없음)'
   - date: 2026-11-25
     summary: '1라운드 초안 — Rename-Item·문자 인코딩 문서와 두 도구 문서 확인, 드라이런·충돌·되돌리기 실습 실행(passed)'
 license_notes:

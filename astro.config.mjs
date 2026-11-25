@@ -30,6 +30,9 @@ function isNoindex(page) {
 export default defineConfig({
   site,
   outDir,
+  // 콘텐츠 데이터 저장소(data-store.json) 위치. 기본 node_modules/.astro를 모든 빌드가 함께 쓰면, 다른 GUIDES_DIR로 만든
+  // 이전 항목이 남아 '같은 slug 중복' 경고가 날 수 있다(콘텐츠 담당 요청 §6-3). 렌더 검사·E2E 빌드는 별도 폴더를 준다.
+  cacheDir: process.env.ASTRO_CACHE_DIR || undefined,
   trailingSlash: 'ignore',
   integrations: [
     mdx(),

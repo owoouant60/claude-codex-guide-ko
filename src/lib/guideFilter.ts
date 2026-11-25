@@ -14,6 +14,8 @@ export interface GuideSummary {
   os: string[];
   paid: boolean;
   handsOn: string;
+  /** 실습 상태 한 줄(공통 실습 기준인지, 도구별 결과인지 밝힌 문구). src/lib/handsOn.ts */
+  handsOnText?: string;
   /** 출처 확인일 YYYY-MM-DD, 없으면 null */
   checked: string | null;
   aliases: string[];

@@ -6,6 +6,7 @@ import GuideCard from '@/components/GuideCard.astro';
 import FavoriteButton from '@/components/FavoriteButton';
 import { getVisibleGuides, isPubliclyVisible, isoDate, type Guide } from '@/lib/content';
 import { categoryByKey, levelName, OS_NAME, toolName } from '@/lib/taxonomy';
+import { handsOnView } from '@/lib/handsOn';
 
 export async function getStaticPaths() {
   const guides = await getVisibleGuides();
@@ -24,6 +25,8 @@ const fmt = (v: Date | null) => isoDate(v) ?? '미확인';
 const visible = isPubliclyVisible(guide);
 const osName = (o: string) => OS_NAME[o as keyof typeof OS_NAME] ?? o;
 const toc = headings.filter((h) => h.depth === 2);
+// 실습 배지: 도구별 결과(hands_on_by_tool)가 있으면 나눠 보이고, 없으면 '공통 실습' 기준임을 밝힌다
+const handsOn = handsOnView(d.hands_on_test_status, d.hands_on_by_tool, d.tools);
 
 // 관련 문서: 지정한 문서 우선, 부족하면 같은 분야에서 채운다(최대 3개, 보이는 문서만)
 const byId = new Map(all.map((g) => [g.data.id, g]));
@@ -81,15 +84,26 @@ const related = [
             </li>
           ))
         }
-        <li>
-          <StatusBadge
-            kind="test"
-            value={d.hands_on_test_status}
-            label="실습"
-            filters={[`hands_on:${d.hands_on_test_status}`, `paid:${d.paid_requirements ? 'yes' : 'no'}`]}
-          />
-        </li>
+        {
+          handsOn.badges.map((b, i) => (
+            <li data-testid={`hands-on-${b.scope}`}>
+              <StatusBadge
+                kind="test"
+                value={b.value}
+                label={b.label}
+                filters={i === 0 ? [`hands_on:${d.hands_on_test_status}`, `paid:${d.paid_requirements ? 'yes' : 'no'}`] : []}
+              />
+            </li>
+          ))
+        }
       </ul>
+      {
+        !handsOn.perTool && (
+          <p class="mt-2 text-sm text-muted" data-testid="hands-on-note" data-pagefind-ignore>
+            실습 상태는 <strong class="text-fg">공통 실습</strong>(도구 없이 직접 실행한 스크립트·명령) 기준입니다. Claude Code·Codex 절차를 각각 실행한 결과는 아직 따로 기록되지 않았습니다.
+          </p>
+        )
+      }
 
       <div class="mt-4 flex flex-wrap items-center gap-3" data-pagefind-ignore>
         <FavoriteButton client:load id={d.id} title={d.project_title} />

@@ -2,6 +2,10 @@
 // '확인한 날 공식 페이지에서 본 사실'이며, 그 뒤의 변경은 반영되지 않았을 수 있다.
 // 근거: docs/SOURCES.md (확인일 2026-11-23)
 
+// 업데이트 기록(도구 변경 확인 기록 포함)의 편집 상태. 관리자 검토 전이므로 draft →
+// M-3 정책에 따라 페이지는 보이되 noindex + 사이트맵 제외(src/data/siteContent.ts). 공개 문서 변경 이력 부분은 이미 승인된 내용이다.
+export const UPDATES_STATUS = { editorial: 'draft' } as const;
+
 export interface UpdateEntry {
   date: string; // 기록한 날(확인일)
   kind: 'tool' | 'site' | 'guide';

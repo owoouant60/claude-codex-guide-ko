@@ -38,8 +38,12 @@ source_urls:
   - 'https://official.example.invalid' # 실제 작성 시 검증된 URL만 삽입
 source_checked_at: null           # 실제 점검하기 전 날짜 조작 금지
 content_updated_at: null
-hands_on_test_status: 'not-run'    # not-run | passed | failed | blocked
+hands_on_test_status: 'not-run'    # not-run | passed | failed | blocked — '공통 실습'(도구 없이 직접 실행한 스크립트·명령) 결과
 hands_on_test_evidence: []        # 실행 로그/테스트 시나리오/증거 링크
+hands_on_by_tool:                 # (선택, 2026-11-26 추가) 도구별 실습 상태. 값은 위와 같은 4가지
+  common: 'not-run'               #   공통 실습. 생략하면 hands_on_test_status를 쓴다
+  claude-code: 'not-run'          #   Claude Code 절차를 그 도구로 실제 실행한 결과
+  codex: 'not-run'                #   Codex 절차를 그 도구로 실제 실행한 결과
 editorial_status: 'planned'       # planned | draft | in_review | approved | published | archived
 approved_by: null
 approved_at: null
@@ -48,6 +52,12 @@ license_notes: []
 related_guides: []
 ```
 주의: 예제 URL·날짜를 그대로 공개 금지. 프로덕션 스키마에서 상태 제약과 필수 조건을 타입/Zod 등으로 자동 검증한다.
+
+**실습 상태 기록 규칙 (`hands_on_by_tool`, 선택 필드):**
+- `hands_on_test_status`는 공통 실습 결과다. Claude Code·Codex 절차를 그 도구로 실행하지 않았다면 그 도구는 `not-run`(또는 계정·환경이 없어 못 하면 `blocked`)이다.
+- `hands_on_by_tool`이 있으면 가이드 화면이 '공통 실습 / Claude Code 절차 / Codex 절차' 배지를 따로 보여 준다. 적지 않은 도구는 `not-run`으로 표시된다.
+- 없으면 화면은 실습 배지를 '공통 실습'으로 표시하고 "도구별 결과는 따로 기록되지 않음"을 밝힌다.
+- `tools`에 없는 도구는 적을 수 없다. 어느 값이든 `passed`·`failed`이면 `hands_on_test_evidence`에 확인 가능한 증거(있는 파일 경로 또는 https URL)가 필요하다.
 
 ## 개별 본문 목차 (프로젝트 중심)
 1. 30초 요약: 완성할 결과물, 대상 독자, 도구 지원 상태, 전제 조건.

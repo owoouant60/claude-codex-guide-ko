@@ -4,13 +4,15 @@
 import { COMPARE_STATUS } from './compare';
 import { PROMPT_STATUS } from './prompts';
 import { ROADMAP_STATUS } from './roadmap';
+import { UPDATES_STATUS } from './updates';
 
-export type SiteContentKey = 'prompts' | 'roadmap' | 'compare';
+export type SiteContentKey = 'prompts' | 'roadmap' | 'compare' | 'updates';
 
 export const SITE_CONTENT_STATUS: Record<SiteContentKey, string> = {
   prompts: PROMPT_STATUS.editorial,
   roadmap: ROADMAP_STATUS.status,
   compare: COMPARE_STATUS.editorial,
+  updates: UPDATES_STATUS.editorial,
 };
 
 /** 관리자 승인 후 공개(published)된 콘텐츠만 검색 엔진에 노출한다. */

@@ -33,6 +33,8 @@ export interface GuideDoc {
   sourceCheckedAt: string | null;
   contentUpdatedAt: string | null;
   testStatus: string;
+  /** hands_on_by_tool (선택 필드). 없으면 빈 객체 */
+  testByTool: Record<string, string>;
   evidence: string[];
   related: string[];
   media: MediaEntry[];
@@ -86,6 +88,7 @@ export function parseGuideSource(file: string, absPath: string, source: string):
     sourceCheckedAt: null,
     contentUpdatedAt: null,
     testStatus: '',
+    testByTool: {},
     evidence: [],
     related: [],
     media: [],
@@ -117,6 +120,10 @@ export function parseGuideSource(file: string, absPath: string, source: string):
     sourceCheckedAt: normalizeDate(d.source_checked_at),
     contentUpdatedAt: normalizeDate(d.content_updated_at),
     testStatus: str(d.hands_on_test_status),
+    testByTool:
+      d.hands_on_by_tool && typeof d.hands_on_by_tool === 'object' && !Array.isArray(d.hands_on_by_tool)
+        ? Object.fromEntries(Object.entries(d.hands_on_by_tool as Record<string, unknown>).map(([k, v]) => [k, str(v)]))
+        : {},
     evidence: strList(d.hands_on_test_evidence),
     related: strList(d.related_guides),
     media: toMedia(d.media),

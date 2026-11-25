@@ -1,5 +1,7 @@
 // 가이드 콘텐츠 스키마. 필드 정의의 기준은 docs/CONTENT_STANDARD.md 이다.
 // 상태별 필수 조건을 여기서 강제해, 조건을 어긴 문서는 빌드 자체가 실패하게 한다.
+import { isAbsolute, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
@@ -16,7 +18,10 @@ import {
 import { IMAGE_KIND_KEYS } from './lib/pipeline/imageKind';
 
 // POC·테스트용 픽스처를 별도 폴더에서 읽을 수 있게 한다(실제 콘텐츠와 섞지 않음).
-const GUIDES_DIR = process.env.GUIDES_DIR ?? './src/content/guides';
+// Windows 절대 경로(C:\…)를 그대로 넘기면 glob 로더가 URL로 해석하다 실패하므로('The URL must be of scheme file',
+// 콘텐츠 담당 요청 §6-3) 절대 경로는 file:// URL로 바꿔 넘긴다.
+const GUIDES_DIR_RAW = process.env.GUIDES_DIR || './src/content/guides';
+const GUIDES_DIR = isAbsolute(GUIDES_DIR_RAW) ? pathToFileURL(GUIDES_DIR_RAW.endsWith(sep) ? GUIDES_DIR_RAW : GUIDES_DIR_RAW + sep).href : GUIDES_DIR_RAW;
 
 const nullableDate = z.preprocess(
   (v) => (v === null || v === undefined || v === '' ? null : v instanceof Date ? v : new Date(String(v))),
@@ -73,6 +78,16 @@ export const guideSchema = z
         }),
       )
       .default([]),
+    // 확장 필드(2026-11-26 추가, 선택): 도구별 실습 상태. hands_on_test_status는 '공통 실습' 결과이고,
+    // Claude Code·Codex 절차를 각각 실행한 결과는 여기에 적는다. 없으면 화면은 '공통 실습' 기준임을 밝힌다(src/lib/handsOn.ts).
+    hands_on_by_tool: z
+      .object({
+        common: z.enum(TEST_STATUS_KEYS).optional(),
+        'claude-code': z.enum(TEST_STATUS_KEYS).optional(),
+        codex: z.enum(TEST_STATUS_KEYS).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .superRefine((d, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
@@ -92,6 +107,13 @@ export const guideSchema = z
 
     if ((d.hands_on_test_status === 'passed' || d.hands_on_test_status === 'failed') && d.hands_on_test_evidence.length === 0) {
       issue('hands_on_test_evidence', `실습 상태가 ${d.hands_on_test_status}이면 증거가 1개 이상 필요합니다.`);
+    }
+    if (d.hands_on_by_tool) {
+      for (const [k, v] of Object.entries(d.hands_on_by_tool)) {
+        if (k !== 'common' && !d.tools.includes(k as (typeof d.tools)[number])) issue('hands_on_by_tool', `tools에 없는 도구의 실습 상태입니다: ${k}`);
+        if ((v === 'passed' || v === 'failed') && d.hands_on_test_evidence.length === 0)
+          issue('hands_on_test_evidence', `hands_on_by_tool.${k}가 ${v}이면 증거가 1개 이상 필요합니다.`);
+      }
     }
 
     if (d.editorial_status === 'approved' || d.editorial_status === 'published') {
