@@ -5,6 +5,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { parse as parseYaml } from 'yaml';
+import { headersFor, parseHeaders } from './lib/deploy-files.mjs';
 import { readFragments } from './lib/pagefind-fragments.mjs';
 import { scanDir } from './lib/secret-scan.mjs';
 import { isLocalHost } from './lib/site-url.mjs';
@@ -180,13 +181,43 @@ if (builtGuidePages !== published.length) fail(`가이드 페이지 수(${builtG
 const secrets = scanDir(dist);
 for (const s of secrets.findings) fail(`${s.names.join(', ')} 의심: ${show(s.file)}`);
 
+// 6) 배포 파일(_headers·robots.txt, scripts/write-deploy-files.mjs): Cloudflare 한도(규칙 100개·한 줄 2,000자),
+//    필수 보안 헤더, 색인 정책 일치(공개 전이면 모든 페이지 noindex, 색인 허용이면 사이트맵이 SITE_URL)
+let indexPolicy = '확인 못 함';
+{
+  const hp = join(dist, '_headers');
+  const rp = join(dist, 'robots.txt');
+  if (!existsSync(hp) || !existsSync(rp)) fail('_headers 또는 robots.txt가 없습니다 → node scripts/write-deploy-files.mjs');
+  else {
+    const text = readFileSync(hp, 'utf8');
+    const rules = parseHeaders(text);
+    if (rules.length > 100) fail(`_headers 규칙이 ${rules.length}개 — Cloudflare 한도 100개 초과`);
+    text.split(/\r?\n/).forEach((l, i) => l.length > 2000 && fail(`_headers ${i + 1}번째 줄이 2,000자 초과`));
+    const top = headersFor(rules, '/');
+    for (const h of ['content-security-policy', 'x-content-type-options', 'referrer-policy', 'permissions-policy'])
+      if (!top.has(h)) fail(`_headers에 ${h}가 없습니다(검토 L-5)`);
+    if (!String(top.get('content-security-policy') ?? '').includes("frame-ancestors 'none'")) fail("CSP에 frame-ancestors 'none'이 없습니다");
+    const noindexAll = String(top.get('x-robots-tag') ?? '').includes('noindex');
+    const sitemapLine = readFileSync(rp, 'utf8').match(/^Sitemap:\s*(\S+)/m)?.[1];
+    if (sitemapLine && noindexAll) fail('robots.txt는 색인 허용(Sitemap)인데 _headers는 모든 페이지 noindex — 정책 불일치');
+    if (!sitemapLine && !noindexAll) fail('공개 전 빌드인데 _headers에 X-Robots-Tag: noindex가 없습니다');
+    if (sitemapLine) {
+      if (allowLocalSite) fail('로컬 확인용 빌드는 색인 허용(SITE_INDEXING=on)으로 만들 수 없습니다');
+      const want = process.env.SITE_URL ? new URL(process.env.SITE_URL).origin : '';
+      if (!want || !sitemapLine.startsWith(want + '/')) fail(`robots.txt 사이트맵 주소가 SITE_URL과 다름: ${sitemapLine}`);
+    }
+    indexPolicy = sitemapLine ? `색인 허용(${sitemapLine})` : '공개 전(모든 페이지 noindex)';
+  }
+}
+
 // 결과
 const byStatus = docs.reduce((a, d) => ((a[d.status] = (a[d.status] ?? 0) + 1), a), {});
 console.log(`콘텐츠: ${docs.length}개 ${JSON.stringify(byStatus)}`);
 console.log(
   `빌드된 가이드 페이지: ${builtGuidePages}개, 검색 인덱스 페이지: ${indexedUrls.size}개, 사이트맵 주소: ${sitemapPaths.size}개, noindex 페이지: ${noindexPages}개`,
 );
-console.log(`비밀 키 검사: ${secrets.scanned}개 파일(바이너리 ${secrets.skipped}개 제외)`);
+console.log(`비밀 키 검사: ${secrets.scanned}개 파일(바이너리 ${secrets.skipped}개 제외, _headers 포함)`);
+console.log(`색인 정책: ${indexPolicy}`);
 console.log(`dist 전체 파일 수: ${walk(dist).length}개 (Cloudflare 제한 20,000)`);
 for (const n of notices) console.warn(`알림: ${n}`);
 if (errors.length) {

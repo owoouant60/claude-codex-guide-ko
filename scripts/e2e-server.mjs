@@ -14,7 +14,7 @@ if (!process.env.E2E_SKIP_BUILD) {
   const env = { ...process.env, OUT_DIR, GUIDES_DIR: './tests/fixtures/guides', ASTRO_CACHE_DIR: './node_modules/.astro-e2e' };
   // 실제 빌드(npm run build)와 같은 순서: 콘텐츠 검사 → 사이트 빌드 → 검색 인덱스 → 빌드 후 검사.
   // E2E는 로컬 주소로만 띄우므로 사이트맵 localhost 주소를 허용한다(배포 빌드는 npm run build:deploy).
-  for (const args of [['scripts/check-content.mjs'], [ASTRO, 'build'], ['scripts/build-search-index.mjs'], ['scripts/verify-build.mjs', '--allow-local-site']]) {
+  for (const args of [['scripts/check-content.mjs'], [ASTRO, 'build'], ['scripts/build-search-index.mjs'], ['scripts/write-deploy-files.mjs'], ['scripts/verify-build.mjs', '--allow-local-site']]) {
     const r = spawnSync(process.execPath, args, { env, stdio: 'inherit' });
     if (r.status !== 0) {
       console.error(`E2E 빌드 실패: node ${args.join(' ')}`);

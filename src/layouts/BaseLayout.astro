@@ -23,6 +23,9 @@ const nav = [
 ];
 const path = Astro.url.pathname;
 const isCurrent = (href: string) => path === href || path.startsWith(href);
+// canonical·og:url은 실제 배포 주소(SITE_URL, npm run build:deploy)가 있을 때만 넣는다 — localhost 주소를 박지 않는다(검토 L-4)
+const deploySite = process.env.SITE_URL ? new URL(process.env.SITE_URL) : null;
+const canonical = deploySite && deploySite.protocol === 'https:' ? new URL(path, deploySite).href : null;
 ---
 
 <!doctype html>
@@ -33,6 +36,13 @@ const isCurrent = (href: string) => path === href || path.startsWith(href);
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Claude Code × Codex 활용 가이드" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    {canonical && <meta property="og:url" content={canonical} />}
     <link rel="sitemap" href="/sitemap-index.xml" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <!-- 첫 페인트 전에 테마·밀도 적용(깜박임 방지). 저장값이 없으면 시스템 설정을 따른다. -->

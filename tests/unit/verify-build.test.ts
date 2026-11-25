@@ -9,6 +9,7 @@ import { gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 import { decodeJwtPayload, findSecrets } from '../../scripts/lib/secret-scan.mjs';
 import { checkSiteUrl, isLocalHost } from '../../scripts/lib/site-url.mjs';
+import { buildHeaders, buildRobots, headersFor, parseHeaders, SITE_CSP } from '../../scripts/lib/deploy-files.mjs';
 
 const b64u = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (role: string) => `${b64u({ alg: 'HS256', typ: 'JWT' })}.${b64u({ iss: 'supabase', ref: 'fakeprojectref', role, iat: 1700000000, exp: 2000000000 })}.${'s1gNaTuRe'.repeat(3)}`;
@@ -71,6 +72,8 @@ describe('verify-build.mjs 음성 테스트(임시 dist)', () => {
       'index.html': '<!doctype html><html><head><title>홈</title></head><body>홈</body></html>',
       'sitemap-index.xml': `<?xml version="1.0"?><sitemapindex><sitemap><loc>${origin}/sitemap-0.xml</loc></sitemap></sitemapindex>`,
       'sitemap-0.xml': `<?xml version="1.0"?><urlset><url><loc>${origin}/</loc></url></urlset>`,
+      _headers: buildHeaders({ indexing: false }),
+      'robots.txt': buildRobots({ indexing: false }),
       ...files,
     };
     for (const [p, c] of Object.entries(base)) {
@@ -138,5 +141,79 @@ describe('verify-build.mjs 음성 테스트(임시 dist)', () => {
     const r = verify(dist);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('noindex 페이지가 사이트맵에 있음: /prompts/');
+  });
+});
+
+describe('배포 파일(_headers·robots.txt, 검토 L-4·L-5)', () => {
+  it('공개 전: 모든 페이지 noindex + 보안 헤더, robots에 사이트맵 없음', () => {
+    const rules = parseHeaders(buildHeaders({ indexing: false }));
+    const top = headersFor(rules, '/guides/x/');
+    expect(top.get('x-robots-tag')).toBe('noindex');
+    expect(top.get('content-security-policy')).toBe(SITE_CSP);
+    expect(top.get('x-content-type-options')).toBe('nosniff');
+    expect(headersFor(rules, '/_astro/a.js').get('cache-control')).toContain('immutable');
+    expect(buildRobots({ indexing: false })).not.toContain('Sitemap:');
+  });
+  it('CSP: 실습 iframe(인라인)·Pagefind(wasm)는 허용, 다른 사이트의 프레임 삽입은 차단', () => {
+    expect(SITE_CSP).toContain("'unsafe-inline'");
+    expect(SITE_CSP).toContain("'wasm-unsafe-eval'");
+    expect(SITE_CSP).toContain("frame-ancestors 'none'");
+    expect(SITE_CSP).not.toContain('upgrade-insecure-requests');
+  });
+  it('색인 허용: noindex 없음, 사이트맵 주소, 사용자 도메인이면 *.pages.dev는 noindex', () => {
+    const custom = buildHeaders({ indexing: true, siteHost: 'guide.site.test' });
+    expect(headersFor(parseHeaders(custom), '/').has('x-robots-tag')).toBe(false);
+    expect(custom).toContain('https://:project.pages.dev/*');
+    expect(buildHeaders({ indexing: true, siteHost: 'my.pages.dev' })).not.toContain(':project.pages.dev');
+    expect(buildRobots({ indexing: true, siteUrl: 'https://guide.site.test' })).toContain('Sitemap: https://guide.site.test/sitemap-index.xml');
+  });
+  it('! 로 헤더 떼기와 같은 헤더 합치기', () => {
+    const rules = parseHeaders('/*\n  A: 1\n  B: x\n/p/*\n  ! B\n  A: 2\n');
+    expect(Object.fromEntries(headersFor(rules, '/p/q'))).toEqual({ a: '1, 2' });
+  });
+});
+
+describe('verify-build: 배포 파일 검사', () => {
+  let tmp = '';
+  afterEach(() => tmp && rmSync(tmp, { recursive: true, force: true }));
+  function dist(files: Record<string, string>) {
+    tmp = mkdtempSync(join(tmpdir(), 'verify-deploy-'));
+    const d = join(tmp, 'dist');
+    const base: Record<string, string> = {
+      'index.html': '<html><body>홈</body></html>',
+      'sitemap-index.xml': '<sitemapindex><sitemap><loc>https://site.test/sitemap-0.xml</loc></sitemap></sitemapindex>',
+      'sitemap-0.xml': '<urlset><url><loc>https://site.test/</loc></url></urlset>',
+      ...files,
+    };
+    for (const [p, c] of Object.entries(base)) {
+      mkdirSync(dirname(join(d, p)), { recursive: true });
+      writeFileSync(join(d, p), c);
+    }
+    mkdirSync(join(tmp, 'guides'));
+    return d;
+  }
+  const verify = (d: string, env: Record<string, string> = {}) =>
+    spawnSync(process.execPath, ['scripts/verify-build.mjs'], { encoding: 'utf8', env: { ...process.env, OUT_DIR: d, GUIDES_DIR: join(d, '..', 'guides'), SITE_URL: '', ...env } });
+
+  it('음성: _headers·robots.txt가 없으면 실패', () => {
+    const r = verify(dist({}));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('_headers 또는 robots.txt가 없습니다');
+  });
+  it('음성: 보안 헤더가 빠지면 실패', () => {
+    const r = verify(dist({ _headers: '/*\n  X-Robots-Tag: noindex\n', 'robots.txt': buildRobots({ indexing: false }) }));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('content-security-policy');
+  });
+  it('음성: 공개 전인데 noindex가 없으면 실패', () => {
+    const r = verify(dist({ _headers: buildHeaders({ indexing: true, siteHost: 'site.test' }), 'robots.txt': buildRobots({ indexing: false }) }));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('X-Robots-Tag: noindex가 없습니다');
+  });
+  it('색인 허용 빌드: SITE_URL과 사이트맵이 맞으면 통과, 다르면 실패', () => {
+    const files = { _headers: buildHeaders({ indexing: true, siteHost: 'site.test' }), 'robots.txt': buildRobots({ indexing: true, siteUrl: 'https://site.test' }) };
+    expect(verify(dist(files), { SITE_URL: 'https://site.test' }).status).toBe(0);
+    rmSync(tmp, { recursive: true, force: true });
+    expect(verify(dist(files), { SITE_URL: 'https://other.test' }).status).toBe(1);
   });
 });

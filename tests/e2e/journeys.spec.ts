@@ -483,3 +483,34 @@ test.describe('실습 상태: 공통 실습과 도구별 결과(콘텐츠 요청
     await expect(list).toContainText('공통 실습 미실행');
   });
 });
+
+test.describe('배포 보안 헤더(_headers) 아래에서 동작(검토 L-4·L-5)', () => {
+  test('응답 헤더와 robots.txt — 공개 전 빌드는 noindex, 사이트맵 안내 없음', async ({ request }) => {
+    const h = (await request.get('/')).headers();
+    expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(h['x-content-type-options']).toBe('nosniff');
+    expect(h['referrer-policy']).toBe('strict-origin-when-cross-origin');
+    expect(h['x-robots-tag']).toBe('noindex');
+    const robots = await (await request.get('/robots.txt')).text();
+    expect(robots).toContain('User-agent: *');
+    expect(robots).not.toContain('Sitemap:');
+  });
+
+  test('검색·실습·질문 도우미가 CSP 아래에서 위반 없이 동작한다', async ({ page }) => {
+    const violations: string[] = [];
+    page.on('console', (m) => {
+      if (/Content Security Policy|CSPV/i.test(m.text())) violations.push(m.text());
+    });
+    await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error(`CSPV ${e.violatedDirective} ${e.blockedURI}`)));
+    await page.goto('/guides/?q=' + encodeURIComponent('드라이런'));
+    await expect(page.getByTestId('result-list')).toContainText('폴더 파일 일괄 이름 변경과 드라이런');
+    await page.goto('/playground/');
+    await expect(page.getByTestId('pg-status')).toHaveAttribute('data-state', 'done');
+    await expect(page.getByTestId('pg-console')).toContainText('준비 완료');
+    await page.goto('/ask/?q=' + encodeURIComponent('드라이런'));
+    await expect(page.getByTestId('ask-answer').getByRole('link', { name: '폴더 파일 일괄 이름 변경과 드라이런' })).toBeVisible();
+    await page.goto('/guides/test-portfolio/');
+    await expect(page.getByRole('img', { name: /^스크린샷:/ })).toBeVisible();
+    expect(violations).toEqual([]);
+  });
+});

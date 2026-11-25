@@ -1,11 +1,32 @@
 # ADR-002 호스팅·인증/DB·저장소·공개 파이프라인
 
-- 상태: **승인 (2026-11-23).** 단, 호스팅 세부(Workers 정적 자산 vs Pages)는 Cloudflare 계정 연결 승인 후 POC로 확정한다.
+- 상태: **승인 (2026-11-23).** 호스팅 세부는 2026-11-25 확정: 지금은 Cloudflare Pages 직접 업로드(대시보드), 저장소 승인 후 Git 연동으로 이전(§1-0).
 - 작성일: 2026-11-23
 - 근거: `docs/SOURCES.md` (확인일 2026-11-23), 비용 분석은 `docs/COST_FREE_TIER.md`
 - 관련: `docs/ADR-001-frontend-content-search.md`, `docs/SECURITY_DATA_MODEL.md`
 
 ## 1. 정적 호스팅
+
+### 1-0. 확정 (2026-11-25): 대시보드 공개 = Cloudflare Pages **직접 업로드**
+사용자 결정: "공개는 Cloudflare 대시보드(https://dash.cloudflare.com/)로 진행". 현재 조건(GitHub 원격 저장소 없음, wrangler 배포는 승인 사항)에서 대시보드만으로 지금 가능한 방식은 **Pages 직접 업로드(빌드 결과 끌어다 놓기)** 하나다. 그래서 다음과 같이 정한다. 근거는 2026-11-25 공식 문서 확인(아래 표, 각 페이지의 수정일 표기 포함).
+
+| 항목 | 결정 | 근거(확인일 2026-11-25) |
+|---|---|---|
+| 지금 공개 방식 | **B안: Pages 직접 업로드** — 로컬에서 `npm run build:deploy`로 만든 `dist`를 대시보드에 끌어다 놓음 | Pages Direct Upload: 대시보드 'Create application → Get started → Drag and drop your files', 폴더 또는 zip 업로드. https://developers.cloudflare.com/pages/get-started/direct-upload/ |
+| 직접 업로드 한도 | 끌어다 놓기는 **파일 1,000개**, 파일당 25 MiB(wrangler는 20,000개) | 같은 페이지 |
+| 주의 | 직접 업로드로 만든 Pages 프로젝트는 **나중에 Git 연동으로 바꿀 수 없다** → 저장소가 생기면 새 프로젝트를 만들고 도메인을 옮긴다 | 같은 페이지 |
+| 나중(저장소 승인 후) | **A안: Git 연동**. 새 프로젝트는 Workers 정적 자산 + Workers Builds를 우선 검토(현재 Astro 문서가 Workers 배포를 안내), Pages Git 연동도 가능 | https://developers.cloudflare.com/workers/framework-guides/web-apps/astro/ (2026-11-05), https://developers.cloudflare.com/pages/framework-guides/deploy-an-astro-site/ (2026-04-21). Pages '사용 중단' 표기는 확인되지 않음 |
+| 비공개 저장소 연동 | **미확인** — 읽은 문서에 비공개 저장소 지원 여부가 없었다. 저장소 연결 때 확인 | - |
+| Workers 대시보드 끌어다 놓기 | **미확인** — 읽은 문서에 없음 | - |
+| 빌드 환경 Node | 직접 업로드는 로컬(Node 26.13.1)에서 빌드하므로 영향 없음. Git 연동 시: Pages v3 이미지 기본 Node 22.23.4, Workers Builds 기본 24.22.1(22·24 사전 설치). `NODE_VERSION` 변수 또는 `.node-version`/`.nvmrc`로 고정. **Node 26은 목록에 없음** → 그때 Node 24로 로컬 시험 후 `NODE_VERSION=24.22.1` 지정(미검증) | https://developers.cloudflare.com/pages/configuration/build-image/ (2026-10-26), https://developers.cloudflare.com/workers/ci-cd/builds/build-image/ (2026-10-29) |
+| 무료 한도 | Pages: 파일 20,000개, 파일당 25 MiB, 빌드 월 500회·동시 1개·20분. Workers Builds: 월 3,000분·동시 1개. 정적 자산 요청은 무료 | https://developers.cloudflare.com/pages/platform/limits/ (2026-11-19), https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/ (2026-10-28), 이전 가이드 "requests for static assets on Workers are free" |
+| 404 | Pages는 `dist/404.html`을 사용(Astro가 만듦). Workers로 옮기면 `assets.not_found_handling = "404-page"` | 이전 가이드, https://developers.cloudflare.com/workers/static-assets/routing/static-site-generation/ (2026-08-25) |
+| 보안 헤더 | `dist/_headers`(빌드가 생성). 규칙 100개·한 줄 2,000자 한도, Pages·Workers 정적 자산 모두 지원 | https://developers.cloudflare.com/pages/configuration/headers/ , https://developers.cloudflare.com/workers/static-assets/headers/ (2026-11-12) |
+| 미리보기 색인 | Pages 미리보기 배포는 기본으로 `X-Robots-Tag: noindex`. 우리 빌드는 정식 공개 전 **본 배포에도** 모든 페이지 `noindex`를 붙인다(`SITE_INDEXING=on`일 때만 해제) | https://developers.cloudflare.com/pages/configuration/preview-deployments/ (2026-11-19) |
+
+공개 범위(무엇이 공개되는지)와 단계별 안내는 `docs/DEPLOY_CLOUDFLARE.md`. 이 결정은 실제 배포가 아니다 — 배포·계정 로그인은 사용자가 직접 한다.
+
+### 1-1. 최초 제안 (2026-11-23)
 **결정(제안): Cloudflare 무료 플랜. 1안 Workers 정적 자산(Static Assets), 2안 Cloudflare Pages.**
 
 - 확인 사실: 두 방식 모두 파일 20,000개·파일당 25 MiB 제한이 같다. 정적 자산 요청은 무료다. Workers 무료 플랜의 동적 요청은 일 100,000회이고, 초과하면 과금이 아니라 Error 1027로 실패한다. Pages 무료 빌드는 월 500회다.
