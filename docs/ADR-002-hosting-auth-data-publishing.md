@@ -1,13 +1,30 @@
 # ADR-002 호스팅·인증/DB·저장소·공개 파이프라인
 
-- 상태: **승인 (2026-11-23).** 호스팅 세부는 2026-11-25 확정: 지금은 Cloudflare Pages 직접 업로드(대시보드), 저장소 승인 후 Git 연동으로 이전(§1-0).
+- 상태: **승인 (2026-11-23).** 호스팅 세부는 2026-11-25 확정·정정: 실제 공개는 **Cloudflare Workers 정적 자산**(사용자가 대시보드에서 `dist` 업로드), 저장소 승인 후 Git 연동으로 이전(§1-0). Pages 직접 업로드는 대안.
 - 작성일: 2026-11-23
 - 근거: `docs/SOURCES.md` (확인일 2026-11-23), 비용 분석은 `docs/COST_FREE_TIER.md`
 - 관련: `docs/ADR-001-frontend-content-search.md`, `docs/SECURITY_DATA_MODEL.md`
 
 ## 1. 정적 호스팅
 
-### 1-0. 확정 (2026-11-25): 대시보드 공개 = Cloudflare Pages **직접 업로드**
+### 1-00. 정정 (2026-11-25, 첫 배포 후): 실제 방식 = **Workers 정적 자산** + 대시보드 업로드
+사용자가 대시보드에서 `dist`를 올린 결과 Pages가 아니라 **Workers 정적 자산** Worker(`claude-codex-guide-ko`)가 만들어졌다. 주소 `https://claude-codex-guide-ko.owoouant60.workers.dev/`. 총괄이 실제 응답으로 확인한 사실과 공식 문서(확인일 2026-11-25)를 대조해 아래로 정한다. 아래 §1-0(Pages 직접 업로드)은 **대안**으로 남긴다. 단계별 안내는 `docs/DEPLOY_CLOUDFLARE.md`.
+
+| 항목 | 사실·결정 | 근거 |
+|---|---|---|
+| 방식 | Workers 정적 자산, Worker 코드 없음(정적 파일만), 로컬 빌드 → 대시보드 업로드 | 실제 배포(`docs/STATUS.md` 2026-11-25 (4)) |
+| 대시보드로 폴더를 올려 Worker 만들기 | **문서에 없음**(문서상 대시보드 시작은 템플릿·Git 연결, 직접 업로드는 API·wrangler용). 실제로는 성공 | https://developers.cloudflare.com/workers/get-started/dashboard/ (2026-11-13), https://developers.cloudflare.com/workers/static-assets/direct-upload/ (2026-11-12) |
+| **같은 Worker에 새 버전 올리기(대시보드)** | **미확인** — 문서에는 Git 연동·wrangler·API만 있다. 첫 재업로드 때 사용자가 화면에서 확인해 기록. 없으면 wrangler(승인) 또는 Git 연동(승인) | 같은 두 문서 |
+| 주소 형식 | `<Worker 이름>.<계정 하위 도메인>.workers.dev`. 하위 도메인은 Workers & Pages의 'Your subdomain' 옆 Change로 변경. 이름 63자 이하·영숫자·하이픈. 운영에는 route·사용자 도메인 권장. 이름 변경 시 옛 주소 처리 미확인 | https://developers.cloudflare.com/workers/configuration/routing/workers-dev/ (2026-11-06) |
+| `SITE_URL` 순서 | Worker 이름 + 계정 하위 도메인으로 주소를 먼저 정하고 빌드 → 업로드 → 실제 주소와 대조. 첫 배포는 Pages 주소로 빌드해 canonical·사이트맵이 틀렸음 → workers.dev 주소로 재빌드(`3345171`) | 실제 배포 |
+| 되돌리기 | Workers & Pages → Worker → Deployments → 버전의 ⋯ → Rollback. 최근 100개 버전, 선택 버전 100% 새 배포 | https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks/ (2026-11-19) |
+| 한도(무료) | 정적 자산 요청 **무료·무제한**(Worker 일 10만 회 한도는 Worker 코드 실행에만 해당). 버전당 파일 20,000개, 파일당 25 MiB. 대시보드 업로드 자체의 한도는 문서에 없음(첫 배포 65개 성공) | https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/ (2026-11-12), https://developers.cloudflare.com/workers/platform/limits/ (2026-11-19) |
+| 404 | 설정 파일 없이 404 + 사이트 `404.html` 동작(실제 확인). 문서의 `not_found_handling: "404-page"` 동작과 같지만 **설정이 없을 때 기본값은 문서에 없다** → 업로드 방식이 바뀌면 재확인, wrangler 설정을 쓰면 `"404-page"` 명시 | https://developers.cloudflare.com/workers/static-assets/routing/static-site-generation/ (2026-08-25), https://developers.cloudflare.com/workers/static-assets/routing/ (2026-04-23) |
+| `_headers` | 적용됨(실제 확인). 파일 자체는 공개 자산으로 제공되지 않음(문서, 실제 `/_headers` 404). Worker 코드 응답에는 적용 안 됨(우리는 코드 없음) | https://developers.cloudflare.com/workers/static-assets/headers/ (2026-11-12) |
+| 미리보기·버전 주소 색인 | Workers는 자동 noindex 문서 없음. 우리 `_headers`가 모든 경로에 noindex(공개 전) | 같은 문서 |
+| 남은 개발 과제 | 사용자 도메인 + 색인 허용 시 workers.dev 중복 방지(지금 호스트 규칙은 `*.pages.dev`만) | - |
+
+### 1-0. 대안(최초 확정안, 2026-11-25): Cloudflare Pages **직접 업로드**
 사용자 결정: "공개는 Cloudflare 대시보드(https://dash.cloudflare.com/)로 진행". 현재 조건(GitHub 원격 저장소 없음, wrangler 배포는 승인 사항)에서 대시보드만으로 지금 가능한 방식은 **Pages 직접 업로드(빌드 결과 끌어다 놓기)** 하나다. 그래서 다음과 같이 정한다. 근거는 2026-11-25 공식 문서 확인(아래 표, 각 페이지의 수정일 표기 포함).
 
 | 항목 | 결정 | 근거(확인일 2026-11-25) |

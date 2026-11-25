@@ -3,6 +3,21 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-25 (7) — 배포 문서를 실제 방식(Workers 정적 자산)으로 정정
+
+시작: `git merge --ff-only feature/step02-prototype` → `7019350` 빨리 감기 성공. 코드는 바꾸지 않았다(문서만).
+
+- 사실(총괄 확인, `docs/STATUS.md` 2026-11-25 (4)): 사용자가 대시보드에서 올린 결과 **Workers 정적 자산**, 주소 `https://claude-codex-guide-ko.owoouant60.workers.dev/`. `_headers` 전부 적용, 없는 주소 404 + 사이트 404 페이지, `/_headers` 404, `/_astro/*` 장기 캐시, 코드 실습 동작.
+- 공식 문서 재확인(2026-11-25, 11개 페이지: 직접 업로드·정적 자산 요금·한도·롤백·버전과 배포·workers.dev·라우팅·SSG·대시보드 시작·헤더·요금):
+  - 확인됨: 주소 형식 `<Worker 이름>.<계정 하위 도메인>.workers.dev`(하위 도메인 변경 경로 포함), 대시보드 되돌리기 경로(Deployments → ⋯ → Rollback, 최근 100개 버전), 정적 자산 요청 무료·무제한, 버전당 20,000개·파일당 25 MiB, `_headers` 파일은 공개 자산이 아님.
+  - **미확인:** 대시보드로 폴더를 올려 Worker를 만드는 절차(문서에 없음, 실제로는 성공), **같은 Worker에 새 버전을 대시보드로 올리는 경로**(문서에는 Git·wrangler·API만), 대시보드 업로드 한도, 설정 없을 때의 404 기본값(실제 동작은 문서의 `"404-page"`와 같음), 이름 변경 시 옛 주소 처리.
+- 고친 문서: `docs/ADR-002-…` §1-00 추가(실제 방식·대조표, Pages는 §1-0 '대안'으로), `docs/DEPLOY_CLOUDFLARE.md` 전면 정정(주소·`SITE_URL` 순서, PowerShell 예시를 실제 workers.dev 주소로, 새 버전 업로드 미확인과 대안, 확인 결과표, 되돌리기, 사용자 도메인·색인 허용 시 workers.dev 중복 주의), `docs/COST_FREE_TIER.md` Cloudflare 행.
+- 남은 개발 과제(기록만): 사용자 도메인 + 색인 허용 때 workers.dev 주소 중복 방지 — 지금 `_headers` 호스트 규칙은 `*.pages.dev`만 다룬다.
+
+| 명령 | 결과 |
+|---|---|
+| `npm run lint` | 0 problems (문서만 바뀌어 다른 검사는 돌리지 않음) |
+
 ## 2026-11-25 (6) — E2E 간헐 실패(즐겨찾기) 수정
 
 시작: `git merge --ff-only feature/step02-prototype` → `dbb3269` 빨리 감기 성공.
