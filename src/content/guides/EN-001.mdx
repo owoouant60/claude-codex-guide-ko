@@ -30,10 +30,16 @@ hands_on_test_evidence:
   - '[작성 중 실패 기록] 첫 테스트에서 단위 이름 제안이 대소문자를 구분해 mpa에 MPa를 제안하지 못함(FAIL) → 대소문자 무시 제안으로 수정 후 통과. 실행기의 기대 문자열 오타(5092.9)도 1건 수정'
   - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
   - '[Codex 절차 blocked] Codex CLI 미설치'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
 editorial_status: 'in_review'
 approved_by: null
 approved_at: null
 changelog:
+  - date: 2026-11-25
+    summary: '도구별 실습 상태(hands_on_by_tool) 기록 — 공통 passed, Claude Code not-run, Codex blocked (본문 변경 없음)'
   - date: 2026-11-25
     summary: '1라운드 초안 — NIST SP 811 B.8·SI 접두어와 두 도구 문서 확인, 변환·응력 도구와 단위 테스트 실행(passed)'
 license_notes:
