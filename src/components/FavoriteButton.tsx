@@ -2,9 +2,12 @@
 import { useEffect, useState } from 'react';
 import { announce } from '@/lib/announce';
 import { KEYS, readList, STORAGE_EVENT, writeJSON } from '@/lib/storage';
+import { useHydrated } from '@/lib/useHydrated';
 
 export default function FavoriteButton({ id, title }: { id: string; title: string }) {
   const [on, setOn] = useState(false);
+  // 수화 전 클릭은 처리기가 없어 사라진다(E2E 10회 중 1회 실패의 원인) → 준비될 때까지 비활성
+  const hydrated = useHydrated();
   useEffect(() => {
     const load = () => setOn(readList(KEYS.favorites).includes(id));
     load();
@@ -19,7 +22,7 @@ export default function FavoriteButton({ id, title }: { id: string; title: strin
     announce(ok ? `${title}을(를) 즐겨찾기${on ? '에서 뺐습니다' : '에 추가했습니다'}.` : '저장소를 쓸 수 없어 즐겨찾기를 저장하지 못했습니다.');
   };
   return (
-    <button type="button" className="btn" aria-pressed={on} onClick={toggle}>
+    <button type="button" className="btn" aria-pressed={on} onClick={toggle} disabled={!hydrated}>
       <span aria-hidden="true">{on ? '★' : '☆'}</span> 즐겨찾기
     </button>
   );

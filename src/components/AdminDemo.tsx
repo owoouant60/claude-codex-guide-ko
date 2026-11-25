@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { announce } from '@/lib/announce';
 import { KEYS, readJSON, writeJSON } from '@/lib/storage';
+import { useHydrated } from '@/lib/useHydrated';
 import { blockers, TRANSITIONS, type ReviewItem, type Status } from '@/lib/workflow';
 import { EDITORIAL_NAME } from '@/lib/taxonomy';
 
@@ -43,6 +44,8 @@ export default function AdminDemo() {
   const [st, setSt] = useState<DemoState>(fresh);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<Record<string, string>>({});
+  // 수화 전 클릭·입력이 사라지지 않게 준비될 때까지 조작 컨트롤 비활성(src/lib/useHydrated.ts)
+  const hydrated = useHydrated();
 
   useEffect(() => setSt(load()), []);
 
@@ -80,7 +83,7 @@ export default function AdminDemo() {
           <h2 id="queue" className="text-xl font-bold">
             검토 큐 <span className="text-sm text-muted font-normal">(검토 중 {st.items.filter((i) => i.status === 'in_review').length}건)</span>
           </h2>
-          <button type="button" className="btn btn-sm" onClick={reset}>
+          <button type="button" className="btn btn-sm" onClick={reset} disabled={!hydrated}>
             데모 초기화
           </button>
         </div>
@@ -110,11 +113,12 @@ export default function AdminDemo() {
                       value={notes[item.id] ?? ''}
                       onChange={(e) => setNotes((n) => ({ ...n, [item.id]: e.target.value }))}
                       maxLength={200}
+                      disabled={!hydrated}
                     />
                   </div>
                 )}
                 {TRANSITIONS[item.status].map((t) => (
-                  <button key={t.to} type="button" className={`btn ${t.to === 'draft' || t.to === 'archived' ? 'btn-danger' : ''}`} onClick={() => apply(item, t.to)}>
+                  <button key={t.to} type="button" className={`btn ${t.to === 'draft' || t.to === 'archived' ? 'btn-danger' : ''}`} onClick={() => apply(item, t.to)} disabled={!hydrated}>
                     {t.action}
                   </button>
                 ))}

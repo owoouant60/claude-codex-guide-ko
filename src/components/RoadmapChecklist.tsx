@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { announce } from '@/lib/announce';
 import { KEYS, readRecord, STORAGE_EVENT, storageAvailable, writeJSON } from '@/lib/storage';
+import { useHydrated } from '@/lib/useHydrated';
 
 export interface ChecklistStep {
   id: string;
@@ -14,6 +15,8 @@ export interface ChecklistStep {
 export default function RoadmapChecklist({ steps, levelName }: { steps: ChecklistStep[]; levelName: string }) {
   const [state, setState] = useState<Record<string, boolean>>({});
   const [canSave, setCanSave] = useState(true);
+  // 수화 전 체크는 상태에 반영되지 않으므로 준비될 때까지 비활성(src/lib/useHydrated.ts)
+  const hydrated = useHydrated();
 
   useEffect(() => {
     const load = () => setState(readRecord(KEYS.roadmap));
@@ -58,7 +61,7 @@ export default function RoadmapChecklist({ steps, levelName }: { steps: Checklis
             {canSave ? '진행 상황은 이 브라우저에만 저장됩니다(로그인 동기화는 준비 중).' : '이 브라우저에서는 저장소를 쓸 수 없어 새로고침하면 진행 상황이 사라집니다.'}
           </p>
         </div>
-        <button type="button" className="btn" onClick={reset} disabled={doneCount === 0}>
+        <button type="button" className="btn" onClick={reset} disabled={!hydrated || doneCount === 0}>
           진행 초기화
         </button>
       </div>
@@ -69,7 +72,7 @@ export default function RoadmapChecklist({ steps, levelName }: { steps: Checklis
           return (
             <li key={s.id} className="card" data-done={state[s.id] ? 'true' : 'false'}>
               <div className="flex items-start gap-3">
-                <input id={id} type="checkbox" className="size-5 mt-1 shrink-0" checked={!!state[s.id]} onChange={() => toggle(s.id, s.title)} aria-describedby={`${id}-done`} />
+                <input id={id} type="checkbox" className="size-5 mt-1 shrink-0" checked={!!state[s.id]} onChange={() => toggle(s.id, s.title)} aria-describedby={`${id}-done`} disabled={!hydrated} />
                 <div className="min-w-0">
                   <label htmlFor={id} className="font-semibold text-lg">
                     {i + 1}. {s.title}

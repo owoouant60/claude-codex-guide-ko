@@ -199,11 +199,12 @@ export default function MyArea({ guides, levels }: Props) {
         </h2>
         <p className="text-sm mt-1">이 사이트가 이 브라우저에 저장한 값: 즐겨찾기, 학습 기록, 내 프롬프트, 표시 설정(테마·밀도).</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className="btn" onClick={download}>
+          {/* 수화(저장값 읽기) 전 클릭은 사라지므로 준비될 때까지 비활성 */}
+          <button type="button" className="btn" onClick={download} disabled={!loaded}>
             JSON으로 내보내기
           </button>
           {!confirming ? (
-            <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)}>
+            <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)} disabled={!loaded}>
               이 브라우저의 내 데이터 삭제…
             </button>
           ) : (

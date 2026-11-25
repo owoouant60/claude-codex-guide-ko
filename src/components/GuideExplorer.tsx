@@ -98,7 +98,8 @@ export default function GuideExplorer({ guides, plannedTotal }: { guides: GuideS
   return (
     <div className="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-8">
       <div className="mb-4 lg:hidden">
-        <button type="button" className="btn" aria-expanded={showFilters} aria-controls="guide-filters" onClick={() => setShowFilters((s) => !s)}>
+        {/* 필터 컨트롤은 수화(주소의 필터 읽기) 전에는 비활성 — 그 전의 클릭·체크는 상태에 반영되지 않는다 */}
+        <button type="button" className="btn" aria-expanded={showFilters} aria-controls="guide-filters" onClick={() => setShowFilters((s) => !s)} disabled={!ready}>
           필터 {nActive > 0 ? `(${nActive})` : ''} {showFilters ? '접기' : '펼치기'}
         </button>
       </div>
@@ -116,7 +117,7 @@ export default function GuideExplorer({ guides, plannedTotal }: { guides: GuideS
                 const id = `f-${g.key}-${o.value}`;
                 return (
                   <li key={o.value} className="flex items-center gap-2">
-                    <input id={id} type="checkbox" className="size-4" checked={filters[g.key].includes(o.value)} onChange={() => toggle(g.key, o.value)} />
+                    <input id={id} type="checkbox" className="size-4" checked={filters[g.key].includes(o.value)} onChange={() => toggle(g.key, o.value)} disabled={!ready} />
                     <label htmlFor={id} className="text-sm py-0.5">
                       {o.label}
                     </label>
@@ -136,7 +137,7 @@ export default function GuideExplorer({ guides, plannedTotal }: { guides: GuideS
             ] as const
           ).map(([v, label]) => (
             <div key={v} className="flex items-center gap-2">
-              <input id={`f-paid-${v}`} type="radio" name="paid" className="size-4" checked={filters.paid === v} onChange={() => setFilters((f) => ({ ...f, paid: v }))} />
+              <input id={`f-paid-${v}`} type="radio" name="paid" className="size-4" checked={filters.paid === v} onChange={() => setFilters((f) => ({ ...f, paid: v }))} disabled={!ready} />
               <label htmlFor={`f-paid-${v}`} className="text-sm py-0.5">
                 {label}
               </label>
@@ -152,6 +153,7 @@ export default function GuideExplorer({ guides, plannedTotal }: { guides: GuideS
             className="field w-full"
             value={filters.checkedWithin}
             onChange={(e) => setFilters((f) => ({ ...f, checkedWithin: e.target.value as Filters['checkedWithin'] }))}
+            disabled={!ready}
           >
             <option value="any">전체</option>
             <option value="30">최근 30일 안에 확인</option>
@@ -159,7 +161,7 @@ export default function GuideExplorer({ guides, plannedTotal }: { guides: GuideS
             <option value="180">최근 180일 안에 확인</option>
           </select>
         </div>
-        <button type="button" className="btn w-full" disabled={nActive === 0} onClick={() => setFilters(EMPTY_FILTERS)}>
+        <button type="button" className="btn w-full" disabled={!ready || nActive === 0} onClick={() => setFilters(EMPTY_FILTERS)}>
           필터 초기화
         </button>
       </form>
