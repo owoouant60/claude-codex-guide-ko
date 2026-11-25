@@ -9,7 +9,7 @@
 | 항목 | 결과 |
 |---|---|
 | 1라운드 대표 가이드 | 8/8 작성 (`src/content/guides/*.mdx`) |
-| 편집 상태 | `published` 6(SW-001·AU-001·AI-002·IN-002·AD-003·CR-003 — 관리자 승인 2026-11-26, 공개 빌드 대상·미리보기 noindex) · `in_review` 2(DA-001·EN-001) (나머지 120개 `planned`) |
+| 편집 상태 | **`published` 8/8** (관리자 승인 2026-11-26 — 6개는 1차 검토 권고, DA-001·EN-001은 검토 재확인 후. 공개 빌드 대상·미리보기 noindex) · `in_review` 0 (나머지 120개 `planned`) |
 | 공통 실습(스크립트·명령) | 8/8 `passed` — 이 PC에서 실제 실행, 증거는 `docs/practice/<ID>/evidence/` |
 | Claude Code 절차 | 8/8 `not-run` — 이 PC의 PATH에 `claude` 없음 |
 | Codex 절차 | 8/8 `blocked` — Codex CLI 미설치 |
@@ -25,9 +25,9 @@
 |---|---|---|---|---|---|---|---|---|---|
 | SW-001 | 개인 포트폴리오 웹사이트 제작 (`portfolio-website`) | published | 9 | official | official | passed | not-run | blocked | `docs/practice/SW-001/evidence/` (기록 + 스크린샷 2장) |
 | AU-001 | 폴더 파일 일괄 이름 변경과 드라이런 (`batch-rename-dry-run`) | published | 7 | official | official | passed | not-run | blocked | `docs/practice/AU-001/evidence/run-2026-11-25.txt` |
-| DA-001 | CSV 데이터 품질 점검 (`csv-data-quality-check`) | in_review | 7 | integration | integration | passed | not-run | blocked | `docs/practice/DA-001/evidence/` (기록 + 보고서 예시) |
+| DA-001 | CSV 데이터 품질 점검 (`csv-data-quality-check`) | published | 7 | integration | integration | passed | not-run | blocked | `docs/practice/DA-001/evidence/` (기록 + 보고서 예시) |
 | AI-002 | 프롬프트 템플릿 라이브러리 (`prompt-template-library`) | published | 5 | official | official | passed | not-run | blocked | `docs/practice/AI-002/evidence/run-2026-11-25.txt` |
-| EN-001 | 단위 변환·공학 계산 도구 (`unit-conversion-engineering-calc`) | in_review | 6 | integration | integration | passed | not-run | blocked | `docs/practice/EN-001/evidence/run-2026-11-25.txt` |
+| EN-001 | 단위 변환·공학 계산 도구 (`unit-conversion-engineering-calc`) | published | 6 | integration | integration | passed | not-run | blocked | `docs/practice/EN-001/evidence/run-2026-11-25.txt` |
 | IN-002 | Git 기본과 충돌 해결 (`git-basics-merge-conflicts`) | published | 9 | official | integration (11-25 변경) | passed | not-run | blocked | `docs/practice/IN-002/evidence/` (통과 기록 + CRLF 실패 기록) |
 | AD-003 | CLAUDE.md 프로젝트 지침 설계 (`claude-md-project-instructions`) | published | 7 | official | official | passed | not-run | blocked | `docs/practice/AD-003/evidence/run-2026-11-25.txt` |
 | CR-003 | 마크다운에서 PDF 보고서 제작 (`markdown-to-pdf-report`) | published | 6 | integration | integration | passed | not-run | blocked | `docs/practice/CR-003/evidence/` (기록 + report.pdf/html) |
@@ -136,7 +136,7 @@
 - [x] 라이선스 — **결정(2026-11-26): 가이드 글 CC BY 4.0, 실습 자료(`docs/practice/**`) MIT.** `docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE` 추가, 8개 `license_notes`·본문 반영(§12). 사이트 자체 소스 코드 라이선스는 이 결정 범위 밖
 - [x] 출처 직접 확인 기록 — **결정(2026-11-26): 관리자 본인의 직접 확인 대신 검토 담당의 출처 대조(`docs/reviews/2026-11-25-round01.md` §3)를 근거로 삼음**. 승인 글 변경 이력에 이 근거를 적음
 - [x] 도구 절차 미실행 상태 공개 — **결정(2026-11-26): `claude-code: not-run`, `codex: blocked` 그대로 공개**. 본문 '실행 결과 검증' 표와 화면 배지(공통 실습 통과 / Claude Code 절차 미실행 / Codex 절차 차단)가 이 상태를 보여 주는 것을 렌더 산출물로 확인(§11)
-- [x] 승인 — **결정(2026-11-26): 검토 권고를 따름.** SW-001·AU-001·AI-002·IN-002·AD-003·CR-003 → `approved`(`approved_by: '관리자'`, `approved_at: 2026-11-26`). DA-001·EN-001은 `in_review` 유지(검토 담당이 수정 확인 후 승인). `published`는 라이선스 결정 후 총괄 지시로
+- [x] 승인 — **결정(2026-11-26): 검토 권고를 따름.** SW-001·AU-001·AI-002·IN-002·AD-003·CR-003 → `approved`(`approved_by: '관리자'`, `approved_at: 2026-11-26`). DA-001·EN-001은 검토 재확인(2026-11-26, '승인 가능') 후 승인되어 `published`(§13). `published`는 라이선스 결정 후 총괄 지시로
 
 ### 글별 확인 포인트
 
@@ -231,3 +231,21 @@
 | `npx astro check` | 109 files · 0 errors · 0 warnings |
 
 `npm run build` 자체는 KST 09:00 이후(또는 개발 요청 7 반영 후) 다시 돌려 통과를 확인해야 한다.
+
+## 13. DA-001·EN-001 승인·공개 전환 (2026-11-26)
+
+- 근거: 검토 재확인 `docs/reviews/2026-11-25-round01.md` '재확인(2026-11-26)'(검토 `1390148`) — DA-001·EN-001 M-1 '해결', 두 글 '승인 가능', 새 결함 없음. 관리자 결정 ④(검토 권고를 따른다) 적용 기록: 통합 `docs/STATUS.md`(`9ad1034`).
+- 브랜치: `git merge --no-edit feature/step02-prototype`(통합 `7d3cc11`) → 병합 커밋 `4c3413b`, 충돌 없음(문서·검토 보고서만 변경).
+- 반영: 두 글 `editorial_status: 'published'`, `approved_by: '관리자'`, `approved_at: 2026-11-26`, 변경 이력 '관리자 승인 - 근거: 검토 재확인(2026-11-26 …)'·'공개 빌드 대상(미리보기 배포, noindex)'. 날짜는 바꾸지 않음.
+- 결과: **8/8 `published`**.
+
+**검사 (2026-11-26 01:57 KST):**
+
+| 명령 | 결과 |
+|---|---|
+| `npm run check:content` (기본, 기준일 UTC 2026-11-25) | 오류 8건 → 빌드 차단(`content_updated_at 2026-11-26` 미래 날짜 판정, §11·§12와 같은 원인) |
+| `node scripts/check-content.mjs --today 2026-11-26` | 오류 0 · 경고 0 |
+| `npm run check:render` | `{"published":8}` 8개 모두 렌더 |
+| `npm run build` | **날짜 검사에서 차단**(위와 같은 8건). 개발 담당이 한국 시간 기준으로 고치는 중(총괄 안내) — 날짜는 바꾸지 않고 기록만 함 |
+| `npm run build`와 같은 단계(`check-content --today 2026-11-26` → `astro build` → `build-search-index` → `write-deploy-files` → `verify-build --allow-local-site`) | 통과. **가이드 페이지 8개, 검색 인덱스 페이지 8개**, 사이트맵 주소 23개, noindex 페이지 12개, 색인 정책 "공개 전(모든 페이지 noindex)", 비공개 노출 0건, 비밀 키 0건, dist 파일 93개 |
+| `npx astro check` | 109 files · 0 errors · 0 warnings |
