@@ -1,7 +1,8 @@
 // 프롬프트 생성기(J7): 입력 → 템플릿 기반 생성 → 편집 → 복사/로컬 저장. LLM을 호출하지 않는다.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { announce, copyText } from '@/lib/announce';
 import { buildPrompt, EMPTY_INPUT, validate, warnings, type BuilderInput, type FieldError } from '@/lib/promptBuilder';
+import { typedBeforeHydration } from '@/lib/preHydration';
 import { KEYS, newId, readPrompts, writeJSON } from '@/lib/storage';
 
 const FIELDS: { key: Exclude<keyof BuilderInput, 'tool' | 'planFirst'>; label: string; hint: string; required?: boolean; rows: number }[] = [
@@ -23,7 +24,20 @@ export default function PromptBuilder() {
   const summaryRef = useRef<HTMLDivElement>(null);
   const outRef = useRef<HTMLTextAreaElement>(null);
 
+  // 수화 전에는 '프롬프트 만들기'가 브라우저 기본 제출(새로고침)로 입력을 날리므로, 준비될 때까지 비활성(검토 M-2와 같은 원인)
+  const [ready, setReady] = useState(false);
   const set = <K extends keyof BuilderInput>(k: K, v: BuilderInput[K]) => setInput((s) => ({ ...s, [k]: v }));
+
+  // 수화 전에 입력한 글자를 상태로 옮긴다(검토 M-2)
+  useEffect(() => {
+    const typed: Partial<BuilderInput> = {};
+    for (const f of FIELDS) {
+      const v = typedBeforeHydration(`pb-${f.key}`, EMPTY_INPUT[f.key]);
+      if (v !== null) typed[f.key] = v;
+    }
+    if (Object.keys(typed).length) setInput((s) => ({ ...s, ...typed }));
+    setReady(true);
+  }, []);
   const errOf = (k: string) => errors.find((e) => e.field === k);
 
   const generate = (e: { preventDefault: () => void }) => {
@@ -126,7 +140,7 @@ export default function PromptBuilder() {
           구현 전에 계획을 먼저 받기
         </label>
         <div className="mt-5 flex gap-2">
-          <button type="submit" className="btn btn-primary">
+          <button type="submit" className="btn btn-primary" disabled={!ready}>
             프롬프트 만들기
           </button>
           <button

@@ -1,0 +1,175 @@
+# 개발 담당 상태 기록
+
+> 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
+> 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
+
+## 2026-11-25 (3) — 픽스처 증거 로그 미커밋(통합 시험에서 발견)
+
+### 무엇이 문제였나
+총괄이 `feature/step04-pipeline` + `content/round-01`을 합친 깨끗한 폴더에서 `npm run test:all`을 돌리자 Vitest 117/121(4개 실패), E2E 웹 서버 빌드 실패.
+원인: 픽스처 증거 로그 3개(`tests/fixtures/evidence/IN-002-run.log`, `tests/fixtures/pipeline/good/evidence/{AU-001-dry-run,SW-001-run}.log`)가 `.gitignore`의 `*.log`에 걸려 **커밋되지 않았고**, 이 작업 폴더에는 파일이 있어서 여기서만 통과했다. 앞선 "test:all 통과" 기록은 이 폴더 기준이었고 깨끗한 checkout에서는 재현되지 않았다.
+
+### 고친 것 (`6b9ec40`)
+- `.gitignore`: `*.log`는 유지, 예외 `!docs/evidence/**/*.log`(가이드 실습 증거 — 같은 함정이 콘텐츠 작성에도 생길 수 있어 함께 추가), `!tests/fixtures/**/*.log`
+- 빠졌던 픽스처 로그 3개 커밋
+- 재발 방지: `check-content`가 참조 파일(이미지·실습 파일·증거)이 **있어도 `git check-ignore` 대상이면 `ref-git-ignored` 오류**. `-z`로 한글 경로 처리, Git 저장소가 아니면 알림만. 단위 테스트 2개 + CLI 음성 테스트 1개(무시되는 `reports/` 안의 증거 → exit 1)
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| `git status --ignored --short` (수정 전) | `!! tests/fixtures/evidence/`, `!! tests/fixtures/pipeline/good/evidence/` — 총괄 보고와 같음 |
+| `git check-ignore -v tests/fixtures/evidence/IN-002-run.log` (수정 후) | 예외 규칙 `!tests/fixtures/**/*.log`에 걸림(=무시 안 됨). `app.log`는 여전히 무시 |
+| `npx vitest run tests/unit/pipeline-cli.test.ts tests/unit/pipeline-evidence.test.ts` | 34/34 통과 |
+| 깨끗한 checkout: `git worktree add --detach <세션 임시 폴더> 6b9ec40` → `npm ci` → `E2E_PORT=4498 npm run test:all` | `npm ci` 취약점 0건. **test:all 통과(exit 0)**: lint 0 problems, astro check 0 errors, Vitest **124/124**(121 + 새 3), 빌드 검사 통과, E2E 픽스처 콘텐츠 검사 오류 0 → E2E **127/127**. 확인 후 임시 worktree 삭제(`git worktree remove`) |
+
+참고: 이 결과는 개발 브랜치 단독 기준이다. 콘텐츠 브랜치와 합친 상태의 재시험은 총괄 몫(콘텐츠 8개 검사는 총괄 시험에서 오류 0이었음).
+
+## 2026-11-25 (2) — STEP 02 검토 결함 수정
+
+입력: 검토 보고서 `docs/reviews/2026-11-25-step02.md`(브랜치 `review/step02`, 커밋 `12d775d`, 읽기만 함), 총괄 지시(H-1 → M-1~M-4 → 작은 낮음 항목, L-10은 메모만).
+
+### (1) 항목별 처리
+| 항목 | 처리 | 내용 |
+|---|---|---|
+| **H-1** 비밀 키 검사 누락 | **고침** | `scripts/lib/secret-scan.mjs` 신설, `verify-build`가 사용. ① `eyJ….eyJ….…` JWT의 payload를 base64url로 풀어 `role === 'service_role'`이면 실패(`anon`은 통과) ② GitHub `\bgh[opsur]_[A-Za-z0-9]{36,}` + `github_pat_` ③ 검사 대상 = 바이너리(이미지·글꼴·wasm 등, NUL 바이트 포함 파일)를 뺀 **모든 파일**(확장자 없는 `_headers`·`_redirects` 포함), gzip 파일은 풀어서 검사 ④ 음성 테스트 고정(`tests/unit/verify-build.test.ts`: 임시 dist에 가짜 `sb_secret_`·인코딩된 service_role JWT·`ghs_`·`gho_`·`ghu_`(확장자 없는 `_headers`)·`ghr_`(gzip)·`github_pat_` → 각각 exit 1, anon JWT만 → exit 0). 가짜 키는 테스트 실행 중에 조립(저장소에 키 모양 문자열 없음) |
+| **M-1** 실습 격리 문구 과장 | **고침**(문구 + 완화) | 문구: 실습 화면 '격리 방식과 한계'와 `/privacy/`를 "fetch·XHR·WebSocket·외부 스크립트·이미지는 CSP로 막음 / **실습 영역 자체의 페이지 이동과 WebRTC는 막지 못함**"으로 정정. 완화(보장 아님으로 표시): 프렐류드가 WebRTC 생성자 6개를 지움(하위 iframe 등으로 우회 가능), 실습 문서가 떠날 때(`pagehide`) 부모에 알려 미리보기를 지우고 상태 '페이지 이동 감지'·콘솔 경고("이동 요청은 이미 전송되었을 수 있음") 표시. 격리 샘플에 WebRTC 확인 추가, E2E에 페이지 이동 감지 시험 추가 |
+| **M-2** 수화 전 입력 유실 | **고침** | `src/lib/preHydration.ts`: 마운트 직후 DOM 값을 상태로 옮김. 질문 도우미는 제출 시 입력창 실제 값(FormData)을 읽고, 버튼은 '찾는 중'일 때만 비활성(빈 질문은 안내), 수화 전 제출(`?q=`)도 바로 답함. 같은 패턴인 가이드 검색창·프롬프트 생성기·실습 편집기·실습 샘플 선택에도 적용, 생성기 제출 버튼은 수화 전 비활성. E2E: 섬 스크립트를 1.5초 늦춰 수화 전에 조작하는 결정적 재현 시험 3개 + `?q=` 시험 |
+| **M-3** 승인 전 콘텐츠가 사이트맵에 | **고침**(권고 1+2) | 정책: 가이드 밖 사이트 콘텐츠(프롬프트·생성기 템플릿, 로드맵, 비교표)는 편집 상태가 `published`가 아니면 **페이지는 초안 라벨을 단 채 보여 주되 `noindex` + 사이트맵 제외**. 상태는 `src/data/siteContent.ts`(비교표에 `COMPARE_STATUS = draft` 추가). 사이트맵은 빌드된 HTML의 noindex를 보고 자동 제외(`astro.config.mjs`), `verify-build`는 "noindex 페이지가 사이트맵에 있으면 실패"를 검사. 결과: 사이트맵 24 → 16개(8개 제외), noindex 11페이지 |
+| **M-4** 사이트맵 주소 localhost | **고침**(정책 결정) | 정책: 도메인이 정해지기 전에는 **가짜 도메인을 넣지 않는다.** `SITE_URL` 환경 변수만 배포 주소로 쓴다. ① `npm run build`(로컬 확인·test:all) = SITE_URL 없으면 `http://localhost:4321`, `verify-build --allow-local-site`가 "로컬 확인용 빌드 — 배포하지 않는다" 알림 ② **`npm run build:deploy`** = 시작 전에 `SITE_URL`이 https 실제 주소인지 확인(없음·http·localhost·경로 포함이면 exit 1), 빌드 후 사이트맵 주소가 https·비로컬·SITE_URL과 같은지 다시 확인. 배포 설정(Cloudflare)은 `build:deploy`를 써야 한다 |
+| L-1 반복문 보호 우회 집계 | **일부**(문구만) | 한계 목록에 "정규식 리터럴 뒤 코드·인라인 이벤트 속성·문자열 setTimeout"과 "탭이 잠시 멈출 수 있음"을 추가. 토크나이저 수준 수정은 **보류**(범위가 커서 별도 작업, 4초 감시가 최종 방어) |
+| L-2 손상 저장값으로 화면 중단 | **고침** | `readPrompts`가 필드를 검사·보정, `/me/`는 날짜가 없으면 '날짜 모름', 관리자 데모는 알 수 없는 상태면 예시 상태로 되돌림. E2E 회귀 시험 |
+| L-3 비공개 노출 검사 범위 | **고침** | 요약·(계획과 다른) 제목에 더해 비공개 문서 본문의 고유 평문 줄(최대 3줄)을 검사하고, 압축 푼 Pagefind 조각 텍스트도 검사 대상에 포함 |
+| L-4 canonical·OG·robots.txt | 보류 | 배포 도메인(SITE_URL)이 정해진 뒤 함께 넣는 것이 맞음. 지금 넣으면 localhost 주소가 박힘 |
+| L-5 보안 헤더(`_headers`) | 보류 | 배포 설정 파일이라 Cloudflare 연결 승인 후. 다만 `_headers`가 생기면 비밀 키 검사 대상에 들어감(H-1) |
+| L-6 E2E 서버 재사용 | **고침** | `reuseExistingServer: false`(다른 작업 폴더 서버를 조용히 재사용하지 않음, 포트가 쓰이면 실패로 알림). 병렬 실행은 폴더마다 `E2E_PORT` |
+| L-7 테스트 서버 경로 검사 | **고침** | 접두어 비교 → 상대 경로 판정(형제 폴더 차단), 잘못된 `%` 인코딩은 400(프로세스 종료 안 함) |
+| L-8 즐겨찾기 저장 실패 | **고침** | 저장 성공일 때만 눌림 상태 변경 |
+| L-9 접근성 소소한 항목 | **고침** | '표시 설정'이 Esc(포커스는 열기 버튼으로)·바깥 클릭으로 닫힘(E2E 시험). 관리자 상단 고정 안내 `role="alert"` → `role="note"`(이름 '데모 안내') |
+| L-10 STATUS 기록 불일치 | 메모만(총괄 소관) | `docs/STATUS.md:12` "커밋 전"은 실제로 `045b665`에 커밋됨. `:62` "112/112 연속 3회"는 검토 재실행에서 재현 안 됨(M-2 원인) → 수정 후 다시 잰 결과는 아래 (3). 총괄이 STATUS 통합 때 고쳐 주세요 |
+| 검토 §2 경고 `DEP0190` | **고침** | E2E 서버가 `npx`+`shell:true` 대신 `node node_modules/astro/bin/astro.mjs`로 실행 |
+
+### (2) 변경 파일
+`scripts/lib/secret-scan.mjs`(신규), `scripts/lib/site-url.mjs`(신규), `scripts/check-site-url.mjs`(신규), `scripts/verify-build.mjs`, `scripts/e2e-server.mjs`, `scripts/lib/static-server.mjs`, `scripts/lib/pagefind-fragments.mjs`(조각 본문 반환), `astro.config.mjs`, `package.json`(`build`에 `--allow-local-site`, `build:deploy` 추가), `playwright.config.ts`, `src/data/siteContent.ts`(신규), `src/data/compare.ts`, `src/data/playgroundSamples.ts`, `src/lib/preHydration.ts`(신규), `src/lib/sandboxDoc.ts`, `src/lib/storage.ts`, `src/components/{Playground,AskAssistant,GuideExplorer,PromptBuilder,AdminDemo,MyArea,FavoriteButton}.tsx`, `src/scripts/site.ts`, `src/pages/{privacy,admin,compare}.astro`, `src/pages/prompts/{index,builder}.astro`, `src/pages/roadmap/{index,[level]}.astro`, `tests/unit/verify-build.test.ts`(신규), `tests/e2e/journeys.spec.ts`.
+스키마(`src/content.config.ts`)는 이번에 바꾸지 않았다.
+
+### (3) 실제 실행한 테스트와 결과
+| 명령 | 결과 |
+|---|---|
+| `npx vitest run tests/unit/verify-build.test.ts tests/unit/sandboxDoc.test.ts` | 22/22 통과 |
+| `npx eslint .` / `npx astro check` | 0 problems / 처음 1 error(`astro.config.mjs` 필터 인자 암시적 any) → JSDoc 타입 추가 후 0 errors·0 warnings·2 hints(기존) |
+| `npx vitest run` | 11파일 **121/121** 통과(기존 103 + 새 18) |
+| `npm run build` (SITE_URL 없음) | 통과. 사이트맵 16개(이전 24개), noindex 11페이지, 비밀 키 검사 61개 파일(바이너리 1개 제외), "로컬 확인용 빌드 — 배포하지 않는다" 알림 |
+| 검토 H-1 재현: 위 dist 사본의 `_astro/Excerpt.*.js` 끝에 가짜 service_role JWT 추가 후 `verify-build` | **exit 1** ("Supabase service_role JWT(인코딩된 키) 의심") — 수정 전에는 exit 0이었음(검토 보고서) |
+| `SITE_URL= npm run build:deploy` | **exit 1** ("배포 빌드 중단: SITE_URL 환경 변수가 없습니다") — 빌드 시작 전 |
+| `SITE_URL=https://deploy-test.invalid OUT_DIR=reports/deploy-test npm run build:deploy` (시험 전용 예약 도메인, 산출물은 확인 후 삭제) | 통과, 사이트맵 주소가 모두 `https://deploy-test.invalid/…` |
+| `npx playwright test -g "검토\|J8\|J9\|관리자\|사이트맵"` 1차 | 13/14 — 새 페이지 이동 시험 실패: 떠나는 문서의 메시지는 `event.source`가 iframe 창이 아니어서 버려짐(디버그 스크립트로 확인) → 'leave'는 실행 번호만으로 받도록 수정 |
+| 같은 명령 2차 | **14/14 통과** |
+| `npm run test:all` (1차 세트) | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 121/121, 빌드 통과, E2E 125/125 |
+| 이어서 `npx playwright test` 3회 연속 (1차 세트) | **1회차 124/125 실패 1**, 2회차 125/125, **3회차 124/125 실패 1** — 둘 다 M-2와 같은 원인(수화 전 조작): ① J7 프롬프트 생성기 — 수화 전에 '프롬프트 만들기'를 눌러 브라우저 기본 제출(새로고침)이 일어나 오류 요약이 안 뜸 ② J9 격리 샘플 — 수화 전에 고른 샘플이 무시되고 첫 샘플이 실행됨 |
+| 수정 | 생성기: 수화될 때까지 '프롬프트 만들기' 비활성(입력은 수화 후 상태로 옮김). 실습: 수화 전에 고른 샘플을 읽어 그 샘플을 실행. 섬 스크립트를 늦춰 두 상황을 결정적으로 만드는 E2E 2개 추가. 관리자 데모 상태 검사 `in` → `Object.hasOwn`(상속 속성 이름 차단) |
+| `npx playwright test -g "수화 전\|J7\|J9\|검토"` | 13/13 통과 |
+| `npm run test:all` (2차 세트, **최종 코드 = 커밋 `cf7056b`**) | **통과(exit 0)**: lint 0 problems, astro check 0 errors·0 warnings·2 hints(기존), Vitest 11파일 **121/121**, 빌드 통과(로컬 확인용 알림), E2E **127/127** |
+| 이어서 `npx playwright test` **3회 연속** (2차 세트) | **127/127 · 127/127 · 127/127** (각 1.3~1.4분), 실패 0 |
+
+E2E 127개 = 기존 119 + 새 8개(M-3 사이트맵·noindex 1, M-2 질문 도우미 수화 전 입력 1·`?q=` 1, 실습 샘플 수화 전 선택 1, 생성기 수화 전 1, M-1 페이지 이동 1, L-2 1, L-9 1). 실행 로그는 세션 임시 폴더에만 있고 저장소에는 남기지 않았다.
+
+### (4) 미확인·리스크
+- WebRTC 생성자 제거는 우회 가능(하위 iframe의 생성자 등). 페이지 이동은 감지·초기화만 하고 **이동 요청 자체는 막지 못함** — 화면 문구에 그대로 밝혔다. 완전한 차단은 별도 오리진(실습 전용 도메인) 분리가 필요하고 배포 도메인 결정 후 검토할 일.
+- M-2 수정은 Chromium(Playwright 번들)에서만 확인. 검토 보고서의 Edge 158 결정적 재현은 다시 돌리지 않았고, 같은 방식(섬 스크립트 지연)을 E2E에 넣었다. 새 결정적 E2E가 '수정 전 코드에서 실패하는지'는 따로 돌려 보지 않았다(수정 전 간헐 실패 2건은 위 로그로 확인).
+- 수화 전 조작 대응은 텍스트 입력·샘플 선택·생성기 제출까지다. 가이드 목록의 필터 체크박스·라디오를 수화 전에 바꾸면 여전히 무시될 수 있다(E2E에서는 아직 실패 없음).
+- noindex·사이트맵 제외는 검색 엔진 비노출일 뿐 페이지는 열린다(초안 라벨 표시). 이 정책 자체(공개는 하되 색인 제외)는 총괄·사용자 확인 대상.
+- `/updates/`(도구 변경 기록)는 이번 범위(M-3 지적 8개)에 넣지 않았다. 상태 값이 없어 그대로 사이트맵에 있다.
+
+### (5) 총괄에게 (STATUS 통합 때)
+- M-3·M-4 정책 결정을 `docs/STATUS.md`에 기록해 주세요(위 표의 '정책' 문장). 배포 설정은 `npm run build:deploy` + `SITE_URL`.
+- L-10 메모 참고.
+
+---
+
+## 2026-11-25 — STEP 04 콘텐츠 파이프라인(외부 계정 없이 되는 부분)
+
+### (1) 지금까지 구현
+| 할 일 | 명령 | 상태 |
+|---|---|---|
+| 콘텐츠 현황 집계 | `npm run content:status` (`--json`, `--out`, `--list`) | 구현·테스트 통과. `/admin/` 현황표가 같은 함수를 씀 |
+| 빌드 차단 검사 | `npm run check:content` — `npm run build`의 첫 단계 | 구현·테스트 통과 |
+| 출처 링크 점검(네트워크) | `npm run check:links` — 기본 빌드와 분리 | 구현·테스트 통과, 실제 URL 33개 점검 |
+| 실습 증거 점검 | `check:content`에 포함(오프라인) | 구현·테스트 통과 |
+| 이미지 종류 표시(스크린샷/모식도) | 화면 라벨(CSS) + 검사 | 구현·E2E 통과 |
+| 실제 콘텐츠용 검색 품질 평가 | `npm run search:eval` | 구현·픽스처로 실행 확인. 실제 콘텐츠 0개라 실측은 아직 |
+
+규칙 요약 (`docs/CONTENT_STANDARD.md` 기준, 콘텐츠 담당에게 공유한 메모와 같음)
+- **항상 오류:** id·slug 중복, 백로그에 없는 id, `related_guides`의 모르는 id, 분야 불일치, 제목·요약 중복(공백·문장부호·대소문자 무시), 본문 거의 같음(문자 5-gram 자카드 ≥ 0.80, 0.60 이상은 경고), 미래 날짜·잘못된 날짜, frontmatter 없는 `.md`/`.mdx`, 없는 참조 파일·이미지·증거 파일, 저장소 밖 경로, 없는 `/guides/<slug>/` 링크, 공개 문서 → 비공개 문서 링크(배포 후 404)
+- **`in_review`·`approved`·`published`면 오류, `draft`면 경고:** `source_urls`·`source_checked_at` 없음, 이미지 대체 텍스트에 `스크린샷:`/`모식도:` 접두어 없음, 스크린샷의 캡처 기록(`media.captured_at`·`captured_from`) 없음, 실습 `passed`/`failed`인데 확인 가능한 증거(있는 파일 경로 또는 https URL) 없음
+- **경고만:** 제목이 백로그와 다름, 출처 확인일 90일 초과, 스크린샷 `media.rights` 없음, `media`에 적었지만 안 쓰는 이미지, 공개 전 문서가 `public/` 파일 사용(초안이어도 배포 산출물에 복사됨)
+- 공개 수는 `published`만 센다. 같은 ID 문서가 여러 개면 가장 덜 진행된 상태로 센다(공개 수 부풀림 방지)
+
+### (2) 변경 파일·기능
+| 파일 | 내용 |
+|---|---|
+| `src/lib/pipeline/guideDoc.ts` | 가이드 파일 → 검사용 값(frontmatter 해석, 날짜 정규화, BOM 허용) |
+| `src/lib/pipeline/load.ts` | Node 전용 로더(가이드·백로그), 인자 해석 |
+| `src/lib/pipeline/inventory.ts` | 현황 집계 `computeInventory` |
+| `src/lib/pipeline/checks.ts`, `similarity.ts`, `issues.ts` | 문서 간 규칙, 본문 유사도, 결과 형식 |
+| `src/lib/pipeline/evidence.ts`, `imageKind.ts` | 참조·증거 파일, 이미지 종류·캡처 기록 |
+| `src/lib/pipeline/links.ts` | 리다이렉트를 직접 따라가는 URL 점검, 보고서(JSON·Markdown) |
+| `src/lib/pipeline/searchEval.ts` | 질문 세트 검증, recall@5·top-1·MRR 채점, 누출 검사 |
+| `scripts/check-content.mjs`, `content-status.mjs`, `check-links.mjs`, `search-eval.mjs` | 명령줄 도구 |
+| `scripts/lib/pagefind-fragments.mjs` | Pagefind 조각 읽기(빌드 후 검사·검색 평가 공용) |
+| `scripts/verify-build.mjs` | 위 공용 함수 사용 + **비공개 문서 제목(계획 제목과 다른 것)이 산출물에 있으면 실패** 추가 |
+| `scripts/e2e-server.mjs` | E2E 빌드도 실제 빌드와 같은 순서(콘텐츠 검사 먼저) |
+| `src/lib/content.ts`, `src/pages/admin.astro` | 관리자 현황표 → `computeInventory` 사용, '공개 수' 열, 집계 제외 문서 수 안내(숫자만) |
+| `src/styles/global.css` | `스크린샷:`/`모식도:` 대체 텍스트에 따라 '실제 화면 캡처' / '설명용 그림, 실제 화면 아님' 라벨, 모식도는 점선 테두리 |
+| `src/lib/backlog.ts` | import에 `.ts` 확장자(Node 스크립트가 직접 읽도록). 동작 변화 없음 |
+| `package.json` | `build` 첫 단계에 `check-content` 추가. `check:content`·`content:status`·`check:links`·`search:eval` 추가 |
+| `.gitignore`, `eslint.config.js`, `tsconfig.json` | `reports/`(링크 점검·검색 평가 보고서 기본 위치)를 Git·린트·타입 검사에서 제외. 남길 보고서는 `docs/evidence/`로 복사해 커밋 |
+| `tests/search/questions.json` | 1라운드 8개 대상 질문 31개(초안 — 본문이 나오면 콘텐츠 담당과 조정) |
+| `tests/unit/pipeline-*.test.ts` (6개) | 단위·음성 테스트 65개 |
+| `tests/fixtures/pipeline/` | 정상 1폴더 + 일부러 틀린 5폴더(`bad-duplicates`·`bad-review`·`bad-similar`·`bad-evidence`·`bad-frontmatter`) |
+| `tests/fixtures/guides/SW-001.mdx`, `IN-002.mdx`, `img/`, `tests/fixtures/evidence/` | E2E 픽스처에 스크린샷·모식도 이미지와 실재하는 가짜 증거 로그 추가(픽스처임을 본문에 표시) |
+| `tests/e2e/journeys.spec.ts`, `quality.spec.ts` | 이미지 라벨·관리자 공개 수 E2E 2개, axe·가로 넘침 대상에 `/guides/test-portfolio/` 추가 |
+| `docs/evidence/step04/link-check-sources-2026-11-25.*` | 실제 네트워크 링크 점검 보고서 |
+| `docs/evidence/step04/image-labels-light-1280.png`, `image-labels-dark-360.png` | 이미지 종류 라벨 화면 캡처(픽스처) |
+
+**스키마 변경 (`src/content.config.ts`) — 필드 추가만, 삭제·이름 변경 없음**
+- `media` (선택, 기본값 `[]`): `[{ src, kind: screenshot|diagram, captured_at, captured_from, rights }]`. 본문 이미지의 종류와 캡처 기록. 필수 여부는 상태별로 `check:content`가 검사한다.
+
+### (3) 실제 실행한 테스트와 결과
+(모두 2026-11-25 이 작업 폴더에서 실행. Node v26.13.1, Windows 11)
+
+| 명령 | 결과 |
+|---|---|
+| `npm install` | 452개 패키지, 취약점 0건 |
+| `npx eslint .` | 0 errors, 0 warnings |
+| `npx astro check` | 0 errors, 0 warnings, 2 hints(기존: `document.execCommand`, `tseslint.config` deprecated) |
+| `npx vitest run` | 10파일 **103개 통과**(기존 38 + 새 65). 첫 실행 3개 실패 — 테스트 입력이 유사도 최소 길이(200자)보다 짧았던 것 2개, 증거 테스트가 링크 대상 문서를 빼고 검사한 것 1개 → 테스트 입력 수정 후 통과 |
+| `node scripts/check-content.mjs --guides tests/fixtures/pipeline/<폴더> --today 2026-11-25` | `good` exit 0(오류 0, 경고 2) · `bad-duplicates` 오류 10 · `bad-review` 4 · `bad-similar` 2(자카드 97%) · `bad-evidence` 12 · `bad-frontmatter` 2 — **음성 폴더 5개 모두 exit 1** |
+| `node scripts/content-status.mjs --guides tests/fixtures/guides --list` | 계획 122, 초안 1, 공개 5 (E2E 관리자 화면 숫자와 같음) |
+| `node scripts/check-links.mjs --url https://developers.openai.com/codex --from-file docs/SOURCES.md` | **실제 네트워크** 33개: 정상 30, 리다이렉트 3, 깨짐 0. `developers.openai.com/codex` **308 → `learn.chatgpt.com/docs`** 기록 |
+| 음성: 픽스처 빌드 사본에서 초안 문서 제목을 계획 제목과 다르게 바꾸고 `index.html`에 그 제목을 넣은 뒤 `verify-build` | 넣기 전 exit 0 → 넣은 뒤 **exit 1** ("비공개(draft) 문서 제목(계획 제목과 다름)이 산출물에 있음: AI-002") |
+| `node scripts/search-eval.mjs --questions tests/fixtures/search/questions.fixture.json --dist dist-e2e --guides tests/fixtures/guides` | 실제 Chromium 질의. 색인 5개, 질문 8개 중 평가 6·건너뜀 2(초안 AI-002, 없는 AD-003), recall@5 100%, top-1 100%, MRR 1.000, negative 통과, exit 0 |
+| `node scripts/search-eval.mjs --min-recall 0.8 --min-top1 0.6` (실제 `dist`, 콘텐츠 0개) | 질문 31개 중 30개 건너뜀(공개 문서 없음), negative 1개 통과, exit 0 |
+| 음성: 같은 색인에 대해 SW-001을 `draft`로 바꾼 가이드 폴더로 `search-eval` | **exit 1** ("비공개 문서가 검색 결과에 나온 질의 1개") |
+| `npm run test:all` 1차 | **통과(exit 0).** lint 0, astro check 0 errors, Vitest 103/103, 실제 빌드(콘텐츠 0개, 27페이지, 검사 통과), E2E **119/119**(기존 112 + 이미지 라벨·관리자 공개 수 2 + `/guides/test-portfolio/` axe 2·가로 넘침 3) |
+| `npm run test:all` 2차(1차 후 증거 경로 판정 보완·`reports/` 린트 제외 반영, **최종 코드 기준**) | **통과(exit 0).** lint 0, astro check 0 errors·0 warnings·2 hints, Vitest 10파일 103/103, 실제 빌드(콘텐츠 검사 통과 → 27페이지 → 검사 통과), E2E **119/119 (1.5분)** |
+| Playwright로 픽스처 빌드의 `/guides/test-portfolio/` 캡처(라이트 1280px, 다크 360px) | 두 라벨 모두 보임, 모식도 점선, 가로 넘침 0px → `docs/evidence/step04/image-labels-*.png` |
+
+커밋(브랜치 `feature/step04-pipeline`, 원격 없음·푸시 안 함): `24cffe0` 현황 집계 · `5859ef7` 빌드 차단 검사·실습 증거 · `4580d11` 링크 점검·검색 평가 · 이 기록 커밋
+
+### (4) 미확인·리스크
+- **실제 콘텐츠 0개.** 모든 검사는 픽스처로만 확인했다. 콘텐츠 담당의 8개 가이드가 통합되면 `check:content`가 막을 가능성이 있다(규칙은 공유 메모에 미리 적어 둠). 막히면 규칙이 과한지 콘텐츠가 틀렸는지 총괄과 함께 판단한다.
+- 본문 유사도는 단순 문자 5-gram 자카드다. 같은 문장을 순서만 바꾸거나 말만 바꾼 복제(의역)는 못 잡고, 공통 안전 문구가 길면 오탐 가능성이 있다. 기준(0.80/0.60)은 실제 문서로 다시 맞춰야 한다.
+- 실습 증거 점검은 '파일이 있는가'까지다. 로그 내용이 진짜인지, 스크린샷이 실제 화면인지는 사람이 확인해야 한다.
+- 이미지 라벨은 CSS `:has()`·`::after`에 의존한다. 미지원 브라우저에서는 라벨이 안 보이고 대체 텍스트 접두어만 남는다. Chromium만 검사했다.
+- 링크 점검: 일부 사이트는 자동 요청을 막거나(403·429) 지역·시간에 따라 다르게 응답할 수 있다. 결과는 점검 시각 기준 기록이며 출처 내용 확인을 대신하지 않는다.
+- 검색 평가 질문 31개는 본문을 보지 않고 제목으로 만든 초안이다. 실제 본문 용어에 맞춰 조정해야 한다. 기준선(`--min-recall`·`--min-top1`)은 아직 정하지 않았다(누출·negative 실패만 항상 실패).
+- `docs/SOURCES.md`의 URL 2개가 새로 리다이렉트된다(아래 '다음 작업' 3). SOURCES.md는 총괄 문서라 고치지 않았다.
+
+### (5) 다음 작업
+1. 콘텐츠 8개 통합 후: `npm run check:content` → `npm run content:status` → `npm run build` → `npm run search:eval` (질문 세트 조정) → `npm run check:links`.
+2. 검토 담당의 결함 목록이 오면 수정.
+3. (총괄 판단) `docs/SOURCES.md` 갱신 후보: `https://nodejs.org/blog/release/v26.0.0` → 307 → `/en/blog/release/v26.0.0`, `https://github.com/facebook/docusaurus/releases` → 301 → `github.com/meta/docusaurus/releases`.
+4. 남은 STEP 04 항목(외부 계정 필요 또는 범위 밖): 승인 감사 이력·릴리스 PR(STEP 03 Supabase·GitHub 원격 필요), 주간 변경 감지(STEP 06), GitHub 실습 저장소 라이선스 자동 확인(원격 API 필요).
+
+### (6) 승인 필요
+- 없음(이번 작업은 로컬 브랜치 커밋까지). 원격 푸시·`main` 병합·배포·외부 계정 연결은 하지 않았다.

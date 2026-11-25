@@ -1,5 +1,8 @@
 // 코드 실습 iframe 문서(srcdoc) 생성. iframe은 sandbox="allow-scripts"(allow-same-origin 없음)로 열어
-// 부모 페이지·쿠키·저장소에 접근할 수 없게 하고, CSP로 외부 네트워크 요청을 막는다.
+// 부모 페이지·쿠키·저장소에 접근할 수 없게 하고, CSP로 fetch·XHR·WebSocket·외부 스크립트·이미지 요청을 막는다.
+// 한계(검토 M-1): CSP는 실습 영역 자체의 페이지 이동과 WebRTC 연결을 막지 못한다.
+//  - WebRTC: 프렐류드에서 생성자를 지운다(완화일 뿐, 하위 iframe 등으로 우회 가능)
+//  - 페이지 이동: 프렐류드가 문서를 떠날 때(pagehide) 부모에게 알리고, 부모가 미리보기를 초기화한다(이동 요청 자체는 이미 나감)
 import { addLoopGuards, GUARD_FN, guardInlineScripts } from './loopGuard';
 
 export const SANDBOX_CSP = [
@@ -12,6 +15,9 @@ export const SANDBOX_CSP = [
   "form-action 'none'",
   "base-uri 'none'",
 ].join('; ');
+
+/** 실습 영역에서 지우는 WebRTC 생성자(완화) */
+export const WEBRTC_NAMES = ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel', 'RTCSessionDescription', 'RTCIceCandidate', 'RTCRtpTransceiver'];
 
 export const LOOP_LIMIT_MS = 1000;
 export const LOOP_MESSAGE = `반복문이 ${LOOP_LIMIT_MS / 1000}초 넘게 멈추지 않아 중단했습니다(무한 루프 보호).`;
@@ -36,6 +42,8 @@ function prelude(runId: string): string {
   return `(function(){
 var RUN=${JSON.stringify(runId)};
 function send(type,level,text){try{parent.postMessage({cxg:RUN,type:type,level:level,text:String(text).slice(0,4000)},'*');}catch(e){}}
+${JSON.stringify(WEBRTC_NAMES)}.forEach(function(k){try{Object.defineProperty(window,k,{value:undefined,writable:false,configurable:false});}catch(e){}});
+window.addEventListener('pagehide',function(){send('leave','warn','');});
 function fmt(v){
   if(typeof v==='string')return v;
   if(v===undefined)return 'undefined';

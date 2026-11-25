@@ -499,4 +499,41 @@ dialog.search-dialog::backdrop {
   padding-left: 1rem;
   color: var(--color-text-muted);
 }
+
+/* 이미지 종류 라벨: 실제 화면 캡처(스크린샷)와 설명용 그림(모식도)을 눈으로 구분한다.
+   접두어는 src/lib/pipeline/imageKind.ts와 같아야 하고, 접두어 누락은 scripts/check-content.mjs가 잡는다.
+   대체 텍스트에도 접두어가 남아 화면 낭독기 사용자에게 같은 정보가 전달된다. */
+.prose-guide :where(img) {
+  max-width: 100%;
+  height: auto;
+}
+.prose-guide p:has(> img[alt^='스크린샷:']),
+.prose-guide p:has(> img[alt^='모식도:']) {
+  display: grid;
+  justify-items: start;
+  gap: 0.375rem;
+}
+.prose-guide p:has(> img[alt^='스크린샷:'])::after,
+.prose-guide p:has(> img[alt^='모식도:'])::after {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 0.125rem 0.625rem;
+}
+.prose-guide p:has(> img[alt^='스크린샷:'])::after {
+  content: '스크린샷 — 실제 화면 캡처';
+}
+.prose-guide p:has(> img[alt^='모식도:'])::after {
+  content: '모식도 — 설명용 그림, 실제 화면 아님';
+  border-style: dashed;
+}
+.prose-guide img[alt^='스크린샷:'] {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.prose-guide img[alt^='모식도:'] {
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius-md);
+}
 } /* @layer components */

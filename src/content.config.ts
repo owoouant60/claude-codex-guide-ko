@@ -13,6 +13,7 @@ import {
   TEST_STATUS_KEYS,
   TOOL_KEYS,
 } from './lib/taxonomy';
+import { IMAGE_KIND_KEYS } from './lib/pipeline/imageKind';
 
 // POC·테스트용 픽스처를 별도 폴더에서 읽을 수 있게 한다(실제 콘텐츠와 섞지 않음).
 const GUIDES_DIR = process.env.GUIDES_DIR ?? './src/content/guides';
@@ -59,6 +60,19 @@ export const guideSchema = z
     related_guides: z.array(z.string()).default([]),
     // 확장 필드(ADR-001 §5-2): 화면에 '관련 용어'로 보이고 검색에도 쓰이는 동의어·영문 표기
     search_aliases: z.array(z.string()).default([]),
+    // 확장 필드(STEP 04, 2026-11-25 추가): 본문 이미지의 종류와 캡처 기록. 스크린샷은 캡처 시점·대상·사용 권한을 남긴다
+    // (CONTENT_STANDARD '실제 스크린샷은 캡처 경로·제작 시점·권한을 확인'). 필수 여부는 scripts/check-content.mjs가 상태별로 검사한다.
+    media: z
+      .array(
+        z.object({
+          src: z.string().min(1),
+          kind: z.enum(IMAGE_KIND_KEYS),
+          captured_at: nullableDate.default(null),
+          captured_from: z.string().nullable().default(null),
+          rights: z.string().nullable().default(null),
+        }),
+      )
+      .default([]),
   })
   .superRefine((d, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });

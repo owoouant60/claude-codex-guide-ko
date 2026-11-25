@@ -15,7 +15,7 @@ export default function FavoriteButton({ id, title }: { id: string; title: strin
     const list = readList(KEYS.favorites).filter((x) => x !== id);
     const next = on ? list : [id, ...list];
     const ok = writeJSON(KEYS.favorites, next);
-    setOn(!on);
+    if (ok) setOn(!on); // 저장에 실패하면 눌림 상태를 바꾸지 않는다(검토 L-8)
     announce(ok ? `${title}을(를) 즐겨찾기${on ? '에서 뺐습니다' : '에 추가했습니다'}.` : '저장소를 쓸 수 없어 즐겨찾기를 저장하지 못했습니다.');
   };
   return (

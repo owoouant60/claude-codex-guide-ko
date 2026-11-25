@@ -62,8 +62,9 @@ console.log('여기는 실행되지 않습니다.');`,
   },
   {
     id: 'isolation',
-    name: '격리 확인: 부모 페이지·네트워크 접근 시도',
-    html: `<p>실습 코드는 이 사이트의 페이지·저장소·네트워크에 접근할 수 없어야 합니다.</p>`,
+    name: '격리 확인: 부모 페이지·저장소·fetch·WebRTC',
+    html: `<p>실습 코드는 이 사이트의 페이지·저장소에 접근할 수 없고, fetch 같은 네트워크 요청은 막힙니다.</p>
+<p>단, 실습 영역 자체의 페이지 이동과 WebRTC 연결은 CSP로 막지 못합니다(이동은 감지해 미리보기를 초기화).</p>`,
     css: ``,
     js: `try {
   console.log(parent.document.title);
@@ -76,8 +77,13 @@ try {
 } catch (e) {
   console.log('저장소 접근 차단됨:', e.name);
 }
+console.log(
+  typeof RTCPeerConnection === 'undefined'
+    ? 'WebRTC 생성자 없음(완화 조치 — 우회될 수 있음)'
+    : 'WebRTC 생성자 있음(예상과 다름)',
+);
 fetch('https://example.com/')
   .then(() => console.log('네트워크 요청 성공(예상과 다름)'))
-  .catch((e) => console.log('네트워크 요청 차단됨:', e.name));`,
+  .catch((e) => console.log('fetch 네트워크 요청 차단됨:', e.name));`,
   },
 ];

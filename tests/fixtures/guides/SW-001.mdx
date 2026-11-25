@@ -27,6 +27,14 @@ changelog:
   - date: 2026-11-20
     summary: '테스트 픽스처 생성'
 search_aliases: ['포트폴리오', 'portfolio']
+media:
+  - src: './img/SW-001-home.png'
+    kind: screenshot
+    captured_at: 2026-11-25
+    captured_from: '테스트 픽스처 — Playwright Chromium으로 픽스처용 HTML을 렌더링해 캡처'
+    rights: '직접 만든 픽스처 화면'
+  - src: './img/SW-001-flow.png'
+    kind: diagram
 ---
 
 > 이 문서는 자동 테스트용 픽스처입니다. 실제 가이드가 아닙니다.
@@ -36,6 +44,10 @@ search_aliases: ['포트폴리오', 'portfolio']
 
 ## 구현 단계
 작업을 작은 단계로 나누어 진행합니다.
+
+![스크린샷: 픽스처 포트폴리오 첫 화면](./img/SW-001-home.png)
+
+![모식도: 입력에서 에이전트를 거쳐 검증까지의 흐름](./img/SW-001-flow.png)
 
 ```powershell
 Get-ChildItem -Path . -File | Select-Object -First 5

@@ -5,11 +5,12 @@ import StatusBadge from '@/components/StatusBadge.astro';
 import { PROMPTS, PROMPT_STATUS, INSTRUCTIONS_FILE, renderPrompt } from '@/data/prompts';
 import { categoryByKey, levelName, TOOLS } from '@/lib/taxonomy';
 import { getBacklog } from '@/lib/backlog.server';
+import { isIndexable } from '@/data/siteContent';
 
 const titles = new Map(getBacklog().map((b) => [b.id, b.title]));
 ---
 
-<BaseLayout title="프롬프트 라이브러리" description="배경·목표·제약·출력 형식·검증 절차를 갖춘 재사용 프롬프트">
+<BaseLayout title="프롬프트 라이브러리" description="배경·목표·제약·출력 형식·검증 절차를 갖춘 재사용 프롬프트" noindex={!isIndexable('prompts')}>
   <section class="mx-auto max-w-5xl px-4 py-10 prompt-lib">
     <PageHeader
       title="프롬프트 라이브러리"

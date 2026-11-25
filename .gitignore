@@ -36,6 +36,13 @@ Desktop.ini
 !.vscode/extensions.json
 .idea/
 *.log
+# 단, 가이드가 참조하는 실습 증거 로그와 테스트 픽스처 로그는 커밋해야 한다.
+# 무시되면 작성자 폴더에서만 검사가 통과하고 깨끗한 checkout에서는 check-content가 빌드를 막는다(2026-11-25 통합 시험에서 발견).
+!docs/evidence/**/*.log
+!tests/fixtures/**/*.log
 
 # 에이전트 작업 트리(역할별 세션)
 .claude/worktrees/
+
+# 파이프라인 보고서(링크 점검·검색 평가·현황). 증거로 남길 것만 docs/evidence/로 복사해 커밋
+/reports/

@@ -28,7 +28,10 @@ import { KEYS, SETTING_KEYS } from '@/lib/storage';
       </section>
       <section aria-labelledby="p3">
         <h2 id="p3" class="text-xl font-bold">코드 실습</h2>
-        <p class="mt-2">실습 코드는 격리된 영역에서 실행되고 저장되지 않습니다. 실습 영역은 이 사이트의 저장소·쿠키에 접근할 수 없고 외부 네트워크 요청이 차단됩니다.</p>
+        <p class="mt-2">
+          실습 코드는 격리된 영역에서 실행되고 저장·전송되지 않습니다. 실습 영역은 이 사이트의 페이지·저장소·쿠키에 접근할 수 없고, fetch·XHR·WebSocket·외부 스크립트·이미지 요청은 콘텐츠 보안 정책(CSP)으로 막습니다.
+          다만 <strong>실습 영역 자체의 페이지 이동과 WebRTC 연결은 CSP로 막지 못합니다</strong>(이동을 감지하면 미리보기를 초기화하고, WebRTC 생성자는 지워 두지만 우회될 수 있습니다). 붙여 넣은 코드가 외부로 데이터를 보낼 수 없다고 보장하지 않으니, 출처를 모르는 코드는 실행하지 마세요.
+        </p>
       </section>
       <section aria-labelledby="p4">
         <h2 id="p4" class="text-xl font-bold">외부 링크</h2>

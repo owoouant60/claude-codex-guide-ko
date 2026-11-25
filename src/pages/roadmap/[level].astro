@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import { isIndexable } from '@/data/siteContent';
 import PageHeader from '@/components/PageHeader.astro';
 import StatusBadge from '@/components/StatusBadge.astro';
 import RoadmapChecklist from '@/components/RoadmapChecklist';
@@ -29,7 +30,7 @@ const steps = level.steps.map((s) => ({
 }));
 ---
 
-<BaseLayout title={`${level.name} 로드맵`} description={level.goal}>
+<BaseLayout title={`${level.name} 로드맵`} description={level.goal} noindex={!isIndexable('roadmap')}>
   <section class="mx-auto max-w-4xl px-4 py-10">
     <nav aria-label="이동 경로" class="text-sm text-muted mb-2">
       <a href="/roadmap/">학습 로드맵</a> <span aria-hidden="true">›</span> <span>{level.name}</span>
