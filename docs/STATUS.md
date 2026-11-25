@@ -56,7 +56,10 @@
 - **ADR-003 단계 1(a)** (개발 `d6d15a5`, 병합 `53bce85`): Cloudflare 어댑터로 Worker 빌드(`npm run build:worker` → `dist-worker/client` 정적 자산 + `dist-worker/server` Worker, `/api/health`, D1 스키마 `migrations/`, `wrangler.jsonc` — 이름 `claude-codex-guide-ko`, `database_id`는 자리표시자). 새 의존성(정확한 판 고정): `@astrojs/cloudflare` 14.4.9, `@simplewebauthn/server` 14.1.0·`browser` 14.0.0, 개발용 `wrangler` 4.168.0. 기존 정적 경로(`npm run build`·`build:deploy`) 유지.
   - 총괄 확인(깨끗한 checkout): `npm run test:all` 통과(vitest 158/158, 렌더 8/8, E2E 140/140). `SITE_URL=… npm run build:deploy` 결과가 **현재 배포된 dist와 94개 파일 모두 동일(차이 0)** → 재업로드 불필요. `npm run build:worker` 로컬 통과(배포 금지 표시). 빌드 산출물·로그는 Git에서 제외됨(추적 안 되는 파일 0).
   - 통합 checkout `npm install` 성공. `esbuild`·`workerd` 설치 스크립트는 npm 정책으로 실행 안 됨 — 개발 기록상 실행 없이 동작.
-- 개발 담당: 단계 1(b) 로그인·동기화·권한 시험 진행 중.
+- **ADR-003 단계 1(b)** (개발 `1bf21b3`·`4cf2047`·`dec2aae`, 병합 `88598bd`): 패스키 가입·로그인·로그아웃·계정 삭제·내보내기, 즐겨찾기·학습 진도·내 프롬프트 동기화 API와 내 공간 계정 칸, `wrangler dev`(로컬 workerd + 로컬 D1) Worker E2E — 권한 시험 8종 포함, 문서(SECURITY_DATA_MODEL D1·API 기준, ADR-002 대체 표시, COST_FREE_TIER, DEPLOY_CLOUDFLARE 경로 A 정적 / 경로 B 서버 포함, 개인정보 안내).
+  - 총괄 확인(깨끗한 checkout): `npm run test:all` 통과 — vitest 16파일 172/172, 렌더 8/8, 운영 빌드 검사, E2E(Chromium) 140/140, **Worker E2E 10/10**. 정적 배포 빌드는 계정 칸 등 화면 변경으로 배포본과 43개 항목이 달라짐(재업로드는 첫 서버 배포 때 함께).
+  - 개발 담당은 통합 브랜치에 총괄 기록 커밋이 있어 `--ff-only` 실패를 보고하고 지시대로 멈춤(정상). 총괄이 병합.
+- 검토 담당 배정: **첫 실제 서버 배포 전 보안 검토**(패스키·세션·권한·입력·삭제·비용·API 헤더·정적 모드 정직성) → `docs/reviews/2026-11-26-auth-security.md`. 결과를 보고 배포 승인 요청.
 - 개발 담당 배정: 1차 품질 결함(M-1~M-3) 수정 → 2차 ADR-003 §8 단계 1(로컬 본구현).
 
 ## 2026-11-25 (4) — 미리보기 첫 배포 (사용자가 대시보드에서 직접 업로드)
