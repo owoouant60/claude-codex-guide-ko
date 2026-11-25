@@ -1,6 +1,8 @@
 // 질문 도우미(J8): 검색 기반. 공개 문서에서 관련 문단을 찾아 근거 링크와 함께 보여 준다.
 // LLM을 호출하지 않으며, 찾지 못하면 모른다고 답한다.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { announce } from '@/lib/announce';
+import { typedBeforeHydration } from '@/lib/preHydration';
 import type { GuideSummary } from '@/lib/guideFilter';
 import { toQuery } from '@/lib/askQuery';
 import { searchGuides, type SearchHit } from '@/lib/pagefind';
@@ -20,6 +22,19 @@ export default function AskAssistant({ guides }: { guides: GuideSummary[] }) {
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState<Answer>({ kind: 'idle' });
   const byUrl = new Map(guides.map((g) => [g.href, g]));
+
+  // 수화 전에 입력한 질문을 상태로 옮기고(검토 M-2), 수화 전에 제출되어 ?q= 로 다시 열린 경우 바로 답한다
+  useEffect(() => {
+    const typed = typedBeforeHydration('ask-q', '');
+    const fromUrl = new URLSearchParams(window.location.search).get('q')?.trim();
+    if (typed) setQuestion(typed);
+    else if (fromUrl) {
+      setQuestion(fromUrl);
+      void ask(fromUrl);
+    }
+    // 최초 1회만(ask는 매 렌더 새로 만들어지지만 상태 setter만 쓴다)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const ask = async (q: string) => {
     const term = toQuery(q);
@@ -57,9 +72,18 @@ export default function AskAssistant({ guides }: { guides: GuideSummary[] }) {
     <div>
       <form
         className="flex flex-col gap-2 sm:flex-row"
+        method="get"
         onSubmit={(e) => {
           e.preventDefault();
-          void ask(question);
+          // 상태가 아니라 입력창의 실제 값으로 답한다(수화 전 입력 포함)
+          const q = String(new FormData(e.currentTarget).get('q') ?? question).trim();
+          if (!q) {
+            announce('질문을 입력하세요.');
+            e.currentTarget.querySelector('input')?.focus();
+            return;
+          }
+          setQuestion(q);
+          void ask(q);
         }}
       >
         <label htmlFor="ask-q" className="sr-only">
@@ -67,13 +91,14 @@ export default function AskAssistant({ guides }: { guides: GuideSummary[] }) {
         </label>
         <input
           id="ask-q"
+          name="q"
           className="field flex-1"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="예: 파일 이름을 한꺼번에 바꾸기 전에 무엇을 확인해야 하나요?"
           maxLength={300}
         />
-        <button type="submit" className="btn btn-primary" disabled={!question.trim() || answer.kind === 'loading'}>
+        <button type="submit" className="btn btn-primary" disabled={answer.kind === 'loading'}>
           질문하기
         </button>
       </form>

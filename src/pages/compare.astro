@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import { isIndexable } from '@/data/siteContent';
 import PageHeader from '@/components/PageHeader.astro';
 import { COMPARE_CHECKED, COMPARE_ROWS, type CompareCell } from '@/data/compare';
 import { TOOLS, UNVERIFIED } from '@/lib/taxonomy';
@@ -10,7 +11,7 @@ const total = COMPARE_ROWS.length * TOOLS.length;
 const md = (s: string) => s.split(/(`[^`]+`)/).map((p) => (p.startsWith('`') ? { code: p.slice(1, -1) } : { text: p }));
 ---
 
-<BaseLayout title="도구 비교" description="Claude Code와 Codex의 기능을 공식 근거와 확인일로 비교합니다.">
+<BaseLayout title="도구 비교" description="Claude Code와 Codex의 기능을 공식 근거와 확인일로 비교합니다." noindex={!isIndexable('compare')}>
   <section class="mx-auto max-w-7xl px-4 py-10">
     <PageHeader
       title="Claude Code vs Codex 비교"

@@ -27,10 +27,14 @@ const SEED: ReviewItem[] = [
 
 const fresh = (): DemoState => ({ items: SEED.map((s) => ({ ...s })), log: [] });
 
+/** 저장값이 손상·구버전이면(알 수 없는 상태 등) 예시 상태로 되돌린다(검토 L-2) */
 function load(): DemoState {
   const v = readJSON<DemoState | null>(KEYS.adminDemo, null);
   if (!v || !Array.isArray(v.items) || !Array.isArray(v.log)) return fresh();
-  return v;
+  const itemOk = (i: unknown): i is ReviewItem =>
+    !!i && typeof i === 'object' && typeof (i as ReviewItem).id === 'string' && typeof (i as ReviewItem).title === 'string' && Object.hasOwn(TRANSITIONS, (i as ReviewItem).status);
+  const logOk = (l: unknown) => !!l && typeof l === 'object';
+  return v.items.length > 0 && v.items.every(itemOk) && v.log.every(logOk) ? v : fresh();
 }
 
 const TEST_NAME: Record<string, string> = { 'not-run': '미실행', passed: '통과', failed: '실패', blocked: '차단' };

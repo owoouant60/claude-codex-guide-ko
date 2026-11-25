@@ -11,7 +11,7 @@ function walk(dir) {
   });
 }
 
-/** @returns {{ fragments: { file: string, url: string, meta: Record<string, string> }[], errors: string[] }} */
+/** @returns {{ fragments: { file: string, url: string, meta: Record<string, string>, content: string }[], errors: string[] }} */
 export function readFragments(dist) {
   const fragments = [];
   const errors = [];
@@ -24,7 +24,7 @@ export function readFragments(dist) {
     }
     try {
       const frag = JSON.parse(text.slice(text.indexOf('{')));
-      fragments.push({ file, url: frag.url ?? '', meta: frag.meta ?? {} });
+      fragments.push({ file, url: frag.url ?? '', meta: frag.meta ?? {}, content: String(frag.content ?? '') });
     } catch {
       errors.push(file);
     }

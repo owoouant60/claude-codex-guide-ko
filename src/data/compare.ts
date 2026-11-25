@@ -25,6 +25,8 @@ const CC_MEMORY = { title: 'Claude Code 문서: 메모리(CLAUDE.md)', url: 'htt
 const CX_AGENTS = { title: 'Codex 문서: AGENTS.md', url: 'https://learn.chatgpt.com/docs/agent-configuration/agents-md' };
 
 export const COMPARE_CHECKED = '2026-11-23';
+// 비교표 전체의 편집 상태. 근거를 확인한 칸이 있어도 관리자 검토 전이므로 draft(검토 M-3: 승인 전에는 검색 엔진·사이트맵 제외).
+export const COMPARE_STATUS = { editorial: 'draft' } as const;
 
 export const COMPARE_ROWS: CompareRow[] = [
   {

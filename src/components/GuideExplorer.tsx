@@ -1,6 +1,7 @@
 // 가이드 목록: 검색(Pagefind) + 동적 필터 + URL 동기화.
 // 목록 메타데이터는 빌드 시 공개 문서만 넘겨받는다(props). 검색어가 있으면 Pagefind 순위를 따른다.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { typedBeforeHydration } from '@/lib/preHydration';
 import {
   activeFilterCount,
   applyFilters,
@@ -45,7 +46,8 @@ export default function GuideExplorer({ guides, plannedTotal }: { guides: GuideS
   // URL → 상태 (최초 1회)
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
-    setQ(p.get('q') ?? '');
+    // 수화 전에 검색창에 친 글자가 있으면 그것을 우선한다(검토 M-2)
+    setQ(typedBeforeHydration('guide-q', '') ?? p.get('q') ?? '');
     setFilters(filtersFromParams(p, ALLOWED));
     setReady(true);
   }, []);

@@ -36,6 +36,17 @@ test.describe('J1 탐색: 홈 → 분야 → 가이드', () => {
     expect(xml).toContain('/guides/test-portfolio/');
     for (const p of ['/me/', '/admin/', 'test-draft-prompts']) expect(xml).not.toContain(p);
   });
+
+  test('승인 전 사이트 콘텐츠(프롬프트·로드맵·비교표)는 noindex이고 사이트맵에 없다(검토 M-3)', async ({ page, request }) => {
+    const xml = await (await request.get('/sitemap-0.xml')).text();
+    for (const p of ['/prompts/', '/prompts/builder/', '/roadmap/', '/roadmap/beginner/', '/compare/']) {
+      expect(xml, p).not.toContain(`${p}</loc>`);
+      await page.goto(p);
+      await expect(page.locator('meta[name="robots"]'), p).toHaveAttribute('content', 'noindex');
+    }
+    // 공개 화면은 그대로 사이트맵에 있다
+    for (const p of ['/', '/guides/', '/explore/']) expect(xml).toContain(`${p}</loc>`);
+  });
 });
 
 test.describe('J2 검색·필터', () => {
@@ -190,6 +201,30 @@ test.describe('J7 프롬프트 생성기', () => {
 });
 
 test.describe('J8 질문 도우미', () => {
+  test('수화 전에 입력해도 질문하기가 동작한다(검토 M-2)', async ({ page }) => {
+    // 섬 스크립트를 일부러 늦춰 '수화 전 입력' 상황을 결정적으로 만든다
+    await page.route('**/_astro/AskAssistant*.js', async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    });
+    await page.goto('/ask/', { waitUntil: 'domcontentloaded' });
+    const island = page.locator('astro-island[component-url*="AskAssistant"]');
+    await expect(island).toHaveAttribute('ssr', '');
+    await page.getByLabel('질문').fill('드라이런은 어떻게 하나요?');
+    await expect(island).not.toHaveAttribute('ssr', '', { timeout: 10_000 });
+    await expect(page.getByLabel('질문')).toHaveValue('드라이런은 어떻게 하나요?');
+    const btn = page.getByRole('button', { name: '질문하기' });
+    await expect(btn).toBeEnabled();
+    await btn.click();
+    await expect(page.getByTestId('ask-answer').getByRole('link', { name: '폴더 파일 일괄 이름 변경과 드라이런' })).toBeVisible();
+  });
+
+  test('주소의 ?q= 질문에 바로 답한다(수화 전 제출 대비)', async ({ page }) => {
+    await page.goto('/ask/?q=' + encodeURIComponent('드라이런'));
+    await expect(page.getByLabel('질문')).toHaveValue('드라이런');
+    await expect(page.getByTestId('ask-answer').getByRole('link', { name: '폴더 파일 일괄 이름 변경과 드라이런' })).toBeVisible();
+  });
+
   test('근거 문서와 함께 답하고, 모르면 모른다고 한다', async ({ page }) => {
     await page.goto('/ask/');
     await page.getByLabel('질문').fill('드라이런은 어떻게 하나요?');
@@ -239,9 +274,25 @@ test.describe('J9 코드 실습', () => {
     const c = page.getByTestId('pg-console');
     await expect(c).toContainText('부모 페이지 접근 차단됨');
     await expect(c).toContainText('저장소 접근 차단됨');
-    await expect(c).toContainText('네트워크 요청 차단됨', { timeout: 8000 });
+    await expect(c).toContainText('WebRTC 생성자 없음');
+    await expect(c).toContainText('fetch 네트워크 요청 차단됨', { timeout: 8000 });
     await expect(c).not.toContainText('예상과 다름');
     await expect(c).not.toContainText('SECRET-ID');
+  });
+
+  test('실습 영역이 페이지를 이동하면 감지해 미리보기를 초기화하고 그 사실을 알린다(검토 M-1)', async ({ page }) => {
+    await page.goto('/playground/');
+    await expect(page.getByTestId('pg-status')).toHaveAttribute('data-state', 'done');
+    // 같은 로컬 서버의 없는 주소로 이동(외부 네트워크 사용 안 함)
+    await page.getByLabel('JavaScript').fill("console.log('이동 전'); location.href = '/playground-navigation-test/';");
+    await page.getByLabel('JavaScript').press('Control+Enter');
+    await expect(page.getByTestId('pg-status')).toHaveAttribute('data-state', 'navigated', { timeout: 8000 });
+    await expect(page.getByTestId('pg-status')).toContainText('페이지 이동 감지');
+    await expect(page.getByTestId('pg-console')).toContainText('다른 주소로 이동해 미리보기를 초기화');
+    await expect(page.locator('iframe[title^="실습 미리보기"]')).toHaveCount(0);
+    // 안내 문구가 실제 한계를 밝힌다
+    await page.getByText('격리 방식과 한계').click();
+    await expect(page.getByText('실습 영역 자체의 페이지 이동')).toBeVisible();
   });
 });
 
@@ -269,7 +320,7 @@ test.describe('J10·J11 내 공간(로컬 모드)', () => {
 test.describe('관리자 데모', () => {
   test('DEMO 표시, 전환 규칙, 감사 로그', async ({ page }) => {
     await page.goto('/admin/');
-    await expect(page.getByRole('alert').filter({ hasText: '관리자 기능은 아직 서버에 연결되지 않았습니다' }).first()).toBeVisible();
+    await expect(page.getByRole('note', { name: '데모 안내' })).toContainText('관리자 기능은 아직 서버에 연결되지 않았습니다');
     // 실제 콘텐츠 현황(픽스처: 공개 5, 초안 1, 나머지 계획)
     const table = page.getByTestId('status-table');
     await expect(table.locator('tr', { hasText: '합계' })).toContainText('122');
@@ -344,5 +395,64 @@ test.describe('STEP 04 콘텐츠 파이프라인 화면', () => {
     const cells = await total.locator('td').allTextContents();
     expect(cells).toEqual(['122', '1', '0', '0', '5', '0', '5']);
     await expect(page.getByTestId('status-problems')).toHaveCount(0);
+  });
+});
+
+test.describe('검토 결함 회귀(STEP 02 검토 L-2·L-9)', () => {
+  test('손상·구버전 저장값이 있어도 내 공간·관리자 화면이 그려진다', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('/privacy/');
+    await page.evaluate(() => {
+      localStorage.setItem('cxg:prompts', JSON.stringify([{ id: 'x', title: 't', tool: 'codex', text: 'hello' }, null, { text: 5 }]));
+      localStorage.setItem('cxg:admin-demo', JSON.stringify({ items: [{ id: 'D', title: 't', status: 'bogus' }], log: [] }));
+    });
+    await page.goto('/me/');
+    await expect(page.getByTestId('prompt-list')).toContainText('날짜 모름');
+    await expect(page.getByRole('button', { name: /내 데이터 삭제/ })).toBeVisible();
+    await page.goto('/admin/');
+    await expect(page.locator('[data-item="DEMO-01"]')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("'표시 설정'은 Esc로 닫히고 포커스가 열기 버튼으로 돌아온다", async ({ page }) => {
+    await page.goto('/');
+    const summary = page.locator('#display-settings > summary');
+    await summary.click();
+    await expect(page.locator('#display-settings')).toHaveAttribute('open', '');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#display-settings')).not.toHaveAttribute('open', '');
+    await expect(summary).toBeFocused();
+    // 바깥을 누르면 닫힌다
+    await summary.click();
+    await page.locator('main').click({ position: { x: 5, y: 5 } });
+    await expect(page.locator('#display-settings')).not.toHaveAttribute('open', '');
+  });
+});
+
+test.describe('수화 전 조작(검토 M-2와 같은 원인의 간헐 실패 재현)', () => {
+  const delayIsland = (page: import('@playwright/test').Page, name: string) =>
+    page.route(`**/_astro/${name}*.js`, async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    });
+
+  test('실습: 수화 전에 고른 샘플을 수화 후 실행한다', async ({ page }) => {
+    await delayIsland(page, 'Playground');
+    await page.goto('/playground/', { waitUntil: 'domcontentloaded' });
+    await page.getByLabel('샘플').selectOption('isolation');
+    await expect(page.getByTestId('pg-console')).toContainText('부모 페이지 접근 차단됨', { timeout: 10_000 });
+    await expect(page.getByLabel('샘플')).toHaveValue('isolation');
+  });
+
+  test('프롬프트 생성기: 수화 전에는 만들기 버튼이 비활성이고, 수화 후 검증이 동작한다', async ({ page }) => {
+    await delayIsland(page, 'PromptBuilder');
+    await page.goto('/prompts/builder/', { waitUntil: 'domcontentloaded' });
+    const btn = page.getByRole('button', { name: '프롬프트 만들기' });
+    await expect(btn).toBeDisabled();
+    await page.getByLabel(/^목표/).fill('수화 전에 쓴 목표');
+    await expect(btn).toBeEnabled({ timeout: 10_000 });
+    await btn.click();
+    await expect(page.locator('#pb-out')).toHaveValue(/수화 전에 쓴 목표/);
   });
 });

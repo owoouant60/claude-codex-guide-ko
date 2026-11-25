@@ -82,6 +82,22 @@ function initNav(): void {
   });
 }
 
+// '표시 설정' 팝오버(details): Esc·바깥 클릭으로 닫고, Esc면 열기 버튼으로 포커스를 돌린다(모바일 메뉴와 같은 동작, 검토 L-9)
+function initPopover(): void {
+  const box = document.querySelector<HTMLDetailsElement>('#display-settings');
+  if (!box) return;
+  const summary = box.querySelector('summary');
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && box.open) {
+      box.open = false;
+      summary?.focus();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (box.open && e.target instanceof Node && !box.contains(e.target)) box.open = false;
+  });
+}
+
 // 가이드 본문의 코드 블록마다 '코드 복사' 버튼을 붙이고, 가로 스크롤 영역을 키보드로 접근 가능하게 한다.
 function initCodeBlocks(): void {
   document.querySelectorAll<HTMLPreElement>('.prose-guide pre').forEach((pre) => {
@@ -129,5 +145,6 @@ function initCopy(): void {
 
 initSettings();
 initNav();
+initPopover();
 initCodeBlocks();
 initCopy();

@@ -63,10 +63,20 @@ export function readRecord(key: string): Record<string, boolean> {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, boolean>) : {};
 }
 
+/** 저장된 프롬프트. 손상·구버전 항목은 빼거나 기본값으로 보정해 화면이 멈추지 않게 한다(검토 L-2). */
 export function readPrompts(): SavedPrompt[] {
   const v = readJSON<unknown>(KEYS.prompts, []);
   if (!Array.isArray(v)) return [];
-  return v.filter((p): p is SavedPrompt => !!p && typeof p === 'object' && typeof (p as SavedPrompt).text === 'string');
+  const str = (x: unknown, d: string) => (typeof x === 'string' ? x : d);
+  return v
+    .filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && typeof (p as Record<string, unknown>).text === 'string')
+    .map((p, i) => ({
+      id: str(p.id, `restored-${i}`),
+      title: str(p.title, '(제목 없음)'),
+      tool: str(p.tool, 'claude-code'),
+      text: p.text as string,
+      createdAt: str(p.createdAt, ''),
+    }));
 }
 
 /** 내 데이터 내보내기(J11). 이 사이트가 저장한 키만 모은다. */

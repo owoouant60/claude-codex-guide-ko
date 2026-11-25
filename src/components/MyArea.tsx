@@ -181,7 +181,7 @@ export default function MyArea({ guides, levels }: Props) {
                   </div>
                 </div>
                 <p className="text-xs text-muted mt-1">
-                  {toolName(p.tool)} 판 · 저장 {p.createdAt.slice(0, 10)}
+                  {toolName(p.tool)} 판 · 저장 {p.createdAt.slice(0, 10) || '날짜 모름'}
                 </p>
                 <details className="mt-2 text-sm">
                   <summary className="cursor-pointer">내용 보기</summary>

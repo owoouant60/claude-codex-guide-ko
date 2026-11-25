@@ -1,10 +1,11 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import { isIndexable } from '@/data/siteContent';
 import PageHeader from '@/components/PageHeader.astro';
 import PromptBuilder from '@/components/PromptBuilder';
 ---
 
-<BaseLayout title="프롬프트 생성기" description="목표·환경·제약·검증 기준을 입력해 요청문 뼈대를 만듭니다.">
+<BaseLayout title="프롬프트 생성기" description="목표·환경·제약·검증 기준을 입력해 요청문 뼈대를 만듭니다." noindex={!isIndexable('prompts')}>
   <section class="mx-auto max-w-7xl px-4 py-10">
     <nav aria-label="이동 경로" class="text-sm text-muted mb-2">
       <a href="/prompts/">프롬프트 라이브러리</a> <span aria-hidden="true">›</span> <span>생성기</span>
