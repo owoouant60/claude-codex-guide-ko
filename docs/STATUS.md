@@ -36,6 +36,12 @@
 | `c10f60e`를 임시 worktree(깨끗한 checkout)로 꺼내 `npm run test:all` | 통과: eslint 0, astro check 0 errors, vitest 13파일 130/130, 렌더 검사 8/8, 운영 빌드(비공개 노출 0·비밀 키 0), E2E 130/130 |
 | 병합 후 날짜 주석 정정 → `npx eslint .`, `npx astro check`, `npx vitest run` | 0 / 0 errors / 130/130 (병합 트리는 `c10f60e`와 동일, 주석 2줄만 다름) |
 
+### 이어서 — 배포 준비·1라운드 사실 검증 (병합 `a5c75c3`·`3c9439d`)
+- 개발(`21fa94a`): **Cloudflare Pages 직접 업로드(B안)** 채택(ADR-002), 빌드마다 `dist/_headers`(CSP·nosniff·Referrer·Permissions·X-Frame·COOP·공개 전 `X-Robots-Tag: noindex`)·`robots.txt` 생성, `SITE_URL`이 있을 때만 canonical·og:url, 안내 `docs/DEPLOY_CLOUDFLARE.md`(단계·되돌리기·비용·공개 전 점검표). A안(Git 연동)은 GitHub 비공개 저장소 승인 후. 주의: 직접 업로드로 만든 Pages 프로젝트는 나중에 Git 연동으로 바꿀 수 없다.
+- 검토(`82293ce`): `docs/reviews/2026-11-25-round01.md` — 치명 0·높음 0·중간 2·낮음 8. 권고: 6개 '승인 가능', DA-001·EN-001 '수정 후 승인'. 공통 C-1: Python 실행기 6개가 출력 캡처 환경(cp949)에서 중단. 콘텐츠 담당에게 반영 배정.
+- 총괄: 두 브랜치를 임시 worktree에서 합쳐 `npm run test:all` 통과(vitest 138/138, 렌더 8/8, E2E 132/132 — 시험 서버가 배포용 `_headers` 적용), `SITE_URL=https://deploy-test.invalid npm run build:deploy` 통과(파일 64개, 비밀 키 검사 `_headers` 포함 0건). 통합 브랜치 병합 트리가 시험한 트리와 같음을 확인.
+- 미확인: 실제 Cloudflare에서 `_headers`·404·noindex 적용, Cloudflare 빌드 서버 Node 버전(목록 22·24, 로컬 26 — B안은 로컬 빌드라 영향 없음).
+
 ## 2026-11-25 (2) — 역할 분담 진행 결과 통합
 
 ### 한 일
