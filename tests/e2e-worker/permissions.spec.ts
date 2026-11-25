@@ -1,7 +1,7 @@
 // 권한 시험 8종(docs/SECURITY_DATA_MODEL.md §4, D1·API 기준). 실제 Worker·D1(로컬)·패스키로, 브라우저 밖에서 요청을 직접 만들어 시험한다.
 // 규칙: 모든 개인 쿼리는 세션의 user_id로만 범위를 정한다 · 역할은 DB에서만 · 상태 변경은 같은 출처 + JSON만.
 import { expect, test, type Browser } from '@playwright/test';
-import { api, BASE, d1, newDevice, q, sid, signUpUi } from './helpers';
+import { api, BASE, d1, newDevice, q, registerInPage, SESSION_COOKIE, sid, signUpUi } from './helpers';
 
 type Sync = { favorites: string[]; progress: Record<string, boolean>; prompts: { id: string; title: string; text: string }[] };
 
@@ -42,9 +42,10 @@ test.describe('권한 시험 8종', () => {
 
     // 읽기: B에게는 B의 것만. 주소·본문에 A의 ID를 넣어도 무시(세션의 user_id만 씀)
     for (const path of ['/api/sync', `/api/sync?user_id=${a.id}`, `/api/sync?userId=${a.id}`]) {
-      const s = await api<Sync>(b.token, 'GET', path);
+      const s = await api<Sync & { user: { id: string } }>(b.token, 'GET', path);
       expect(s.status).toBe(200);
-      expect(s.body).toEqual({ favorites: [], progress: {}, prompts: [] });
+      expect(s.body).toMatchObject({ favorites: [], progress: {}, prompts: [] });
+      expect(s.body.user.id).toBe(b.id);
     }
     const ex = await api(b.token, 'GET', `/api/me/export?id=${a.id}`);
     expect(JSON.stringify(ex.body)).not.toContain('A의 비밀 프롬프트');
@@ -81,20 +82,13 @@ test.describe('권한 시험 8종', () => {
     const d = await newDevice(browser);
     await d.page.goto('/me/');
     // 가입 요청 본문에 role: 'admin'을 넣어 직접 가입(브라우저 기본 WebAuthn API)
-    const status = await d.page.evaluate(async () => {
-      const post = (p: string, body: unknown) => fetch(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-      const o = await (await post('/api/auth/register/options', { displayName: '역할 조작', role: 'admin', isAdmin: true })).json();
-      const PKC = PublicKeyCredential as unknown as { parseCreationOptionsFromJSON(o: unknown): PublicKeyCredentialCreationOptions };
-      const cred = (await navigator.credentials.create({ publicKey: PKC.parseCreationOptionsFromJSON(o) })) as PublicKeyCredential & { toJSON(): Record<string, unknown> };
-      const v = await post('/api/auth/register/verify', { ...cred.toJSON(), role: 'admin' });
-      localStorage.setItem('role', 'admin');
-      return v.status;
-    });
+    const { status } = await registerInPage(d.page, '역할 조작', { role: 'admin', isAdmin: true });
+    await d.page.evaluate(() => localStorage.setItem('role', 'admin'));
     expect(status).toBe(200);
     const token = await sid(d.ctx);
     const me = await api<{ user: { role: string } }>(token, 'GET', '/api/me');
     expect(me.body.user.role).toBe('user');
-    const tampered: Record<string, string>[] = [{ cookie: `sid=${token}; role=admin; isAdmin=true` }, { 'x-role': 'admin', 'x-user-role': 'admin' }, { authorization: 'Bearer admin' }];
+    const tampered: Record<string, string>[] = [{ cookie: `${SESSION_COOKIE}=${token}; role=admin; isAdmin=true` }, { 'x-role': 'admin', 'x-user-role': 'admin' }, { authorization: 'Bearer admin' }];
     for (const extra of tampered) {
       expect((await api(token, 'GET', '/api/admin/audit', undefined, extra)).status).toBe(403);
     }

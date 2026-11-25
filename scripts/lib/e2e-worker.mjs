@@ -9,6 +9,8 @@ export const E2E_WORKER = {
   out,
   state,
   port: Number(process.env.E2E_WORKER_PORT ?? 4399),
+  /** 시험용 상한(운영 기본값은 src/server/config.ts). 시험이 상한에 실제로 닿는지 확인할 수 있게 작게 */
+  vars: { MAX_USERS: '200', MAX_SIGNUPS_PER_DAY: '100', USER_WRITES_PER_DAY: '300', DATA_WRITES_PER_DAY: '40000', AUTH_WRITES_PER_DAY: '20000' },
   /** wrangler 인자: 시험 빌드가 만든 설정 + 시험 전용 로컬 상태 폴더(실제 .wrangler/state와 분리) */
   wranglerArgs: (...args) => [WRANGLER, ...args, '--config', join(out, 'server', 'wrangler.json'), '--persist-to', state],
 };
