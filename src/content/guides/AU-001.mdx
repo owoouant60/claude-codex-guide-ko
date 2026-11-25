@@ -39,6 +39,8 @@ approved_by: null
 approved_at: null
 changelog:
   - date: 2026-11-25
+    summary: '검토 보고서 2026-11-25-round01 반영 - acceptEdits가 작업 폴더 안 rm·rmdir까지 자동 승인한다는 점 보강(권한 모드 문서 재확인)'
+  - date: 2026-11-25
     summary: '도구별 실습 상태(hands_on_by_tool) 기록 — 공통 passed, Claude Code not-run, Codex blocked (본문 변경 없음)'
   - date: 2026-11-25
     summary: '1라운드 초안 — Rename-Item·문자 인코딩 문서와 두 도구 문서 확인, 드라이런·충돌·되돌리기 실습 실행(passed)'
@@ -122,7 +124,7 @@ $PSVersionTable.PSVersion
 
 ## Claude Code 절차
 
-1. **승인을 받는 모드로 시작:** `claude --permission-mode default`(Manual). 권한 모드 문서에 따르면 `acceptEdits` 모드는 `mv`·`cp` 같은 흔한 파일 시스템 명령을 묻지 않고 실행하므로, 일괄 이름 변경 작업에는 쓰지 않는 편이 안전합니다. 먼저 살펴보기만 하려면 `plan` 모드를 씁니다.
+1. **승인을 받는 모드로 시작:** `claude --permission-mode default`(Manual). 권한 모드 문서에 따르면 `acceptEdits` 모드는 작업 폴더 안 경로에 대해 `mkdir`·`touch`·`mv`·`cp`·`sed`뿐 아니라 **`rm`·`rmdir`(삭제)까지** 묻지 않고 실행하므로(문서는 Bash 명령 기준), 일괄 이름 변경 작업에는 쓰지 않는 편이 안전합니다. 먼저 살펴보기만 하려면 `plan` 모드를 씁니다.
 2. **명령 실행 도구:** 설치 문서에 따르면 네이티브 Windows에서 Git for Windows가 없으면 PowerShell 도구, 있으면 Git Bash(Bash 도구)를 씁니다. 이 가이드의 스크립트는 PowerShell용이므로 요청문에서 `powershell -File`로 실행하라고 지정합니다.
 3. **되돌리기 한계 알기:** 체크포인트(`/rewind`)는 Claude의 편집 도구가 바꾼 파일만 추적하고 "A file that only Bash commands changed isn't tracked"라고 문서에 적혀 있습니다. 문서는 Bash 명령 기준으로 설명하며 PowerShell 도구에 대해서는 따로 언급이 없으므로, 셸로 바꾼 이름은 `/rewind`로 돌아오지 않는다고 가정하고 되돌리기 CSV를 쓰세요.
 4. **샌드박스 없음:** 설치 문서의 Windows 표에서 네이티브 Windows는 샌드박스(Sandboxing) "Not supported"입니다. 대상 폴더를 좁게 지정하고 매 명령을 직접 승인하세요.
@@ -236,7 +238,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\run_practice.ps1 -Save
 |---|---|---|
 | Windows에서 명령 실행 | PowerShell 도구(Git for Windows 없을 때) 또는 Git Bash | 네이티브 Windows 샌드박스로 PowerShell에서 실행 |
 | 실행 격리 | 네이티브 Windows 샌드박스 미지원(WSL 2에서 지원) | MXC·elevated·unelevated 샌드박스, 쓰기는 작업 폴더로 제한 |
-| 묻지 않고 실행되는 경우 | `acceptEdits`는 `mv`·`cp` 등 자동 승인, `auto`는 분류기 검토 | 샌드박스가 허용하는 범위는 승인 없이 실행(`on-request`) |
+| 묻지 않고 실행되는 경우 | `acceptEdits`는 작업 폴더 안 `mv`·`cp`·`rm`·`rmdir` 등 자동 승인, `auto`는 분류기 검토 | 샌드박스가 허용하는 범위는 승인 없이 실행(`on-request`) |
 | 되돌리기 | `/rewind`는 편집 도구 변경만 | 문서가 Git 체크포인트 권장 |
 
 ## 안전·개인정보·라이선스
@@ -255,7 +257,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\run_practice.ps1 -Save
 | Microsoft Learn — Rename-Item (PowerShell 5.1) | Description(이동·대체 불가), Example 2·4, `-LiteralPath`, `-WhatIf` |
 | Microsoft Learn — about_Character_Encoding (5.1) | The byte-order-mark, Character encoding in Windows PowerShell(BOM 없는 스크립트는 ANSI로 해석, `UTF8`은 BOM 포함) |
 | Claude Code Docs — Advanced setup | Set up on Windows(PowerShell 도구·Git Bash, 네이티브 샌드박스 미지원) |
-| Claude Code Docs — Choose a permission mode | Available modes(`acceptEdits`의 mv·cp 자동 승인, `plan`) |
+| Claude Code Docs — Choose a permission mode | Available modes(`plan`), Auto-approve file edits with acceptEdits mode(mkdir·touch·rm·rmdir·mv·cp·sed 자동 승인, 작업 폴더 안만) |
 | Claude Code Docs — Checkpointing | Limitations(Bash command changes not tracked) |
 | ChatGPT Learn — Windows sandbox (`learn.chatgpt.com/docs/windows/windows-sandbox`) | 지원 구현(MXC·elevated·unelevated), 샌드박스 권한(전체 권한 경고) — ko-KR AI 번역본으로 표시됨 |
 | ChatGPT Learn — Agent approvals & security | Sandbox and approvals(작업 폴더 쓰기 제한, 밖은 승인) |

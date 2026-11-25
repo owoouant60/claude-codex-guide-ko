@@ -5,7 +5,10 @@
     python csv_quality.py data.csv --schema schema.json  # 열 규칙(형식·범위·허용값·정규식)까지 점검
     python csv_quality.py data.csv --schema schema.json --out report.md --json summary.json
 
-종료 코드: ERROR가 1건 이상이면 1, 아니면 0 (CI·예약 작업에서 실패를 감지할 수 있음).
+종료 코드 (CI·예약 작업에서 원인을 구분할 수 있게):
+    0 = 점검 완료, ERROR 없음    1 = 점검 완료, 데이터에 ERROR 있음
+    2 = 명령줄 인수 오류(argparse)  3 = 실행 오류(파일 없음·스키마 JSON 오류·점검기 내부 예외)
+출력: 콘솔·파이프 인코딩(cp949 등)에 없는 문자는 ?로 바꿔 출력하고 중단하지 않는다. --out 보고서는 항상 UTF-8.
 
 근거로 삼은 공식 문서(2026-11-25 확인):
 - csv 모듈: 파일은 newline='' 로 열어야 따옴표 안 줄바꿈을 올바르게 해석한다.
@@ -22,10 +25,12 @@ import io
 import json
 import re
 import sys
+import traceback
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+EXIT_OK, EXIT_DATA_ERROR, EXIT_RUN_ERROR = 0, 1, 3  # 2는 argparse 인수 오류
 MISSING_TOKENS = {"", "na", "n/a", "null", "none", "-"}
 MAX_EXAMPLES = 5
 
@@ -218,7 +223,7 @@ def analyze(path: Path, schema: dict | None = None) -> Report:
     for col, rows in whitespace_rows.items():
         report.add("WARN", "value-whitespace", f"{col}: 값 앞뒤 공백 {len(rows)}건", rows)
     for (col, kind), rows in violations.items():
-        report.add("ERROR", f"schema-{kind if kind == 'required' else 'value'}", f"{col}: {examples[(col, kind)]} — {len(rows)}건", rows)
+        report.add("ERROR", f"schema-{kind if kind == 'required' else 'value'}", f"{col}: {examples[(col, kind)]} - {len(rows)}건", rows)
     if not schema:
         for col, n in report.missing_by_column.items():
             if n:
@@ -240,22 +245,41 @@ def to_markdown(r: Report) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _safe_stdio() -> None:
+    """콘솔·파이프 인코딩(예: 한국어 Windows의 cp949)에 없는 문자가 있어도 출력 때문에 중단되지 않게 한다.
+    인코딩은 그대로 두고 표시할 수 없는 문자만 ?로 바꾼다(파일로 저장하는 보고서·기록은 UTF-8 그대로)."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _safe_stdio()
     ap = argparse.ArgumentParser(description="CSV 데이터 품질 점검")
     ap.add_argument("csv", type=Path)
     ap.add_argument("--schema", type=Path)
     ap.add_argument("--out", type=Path, help="Markdown 보고서 저장 경로")
     ap.add_argument("--json", type=Path, help="JSON 요약 저장 경로")
-    a = ap.parse_args(argv)
-    schema = json.loads(a.schema.read_text(encoding="utf-8")) if a.schema else None
-    r = analyze(a.csv, schema)
-    md = to_markdown(r)
-    if a.out:
-        a.out.write_text(md, encoding="utf-8")
-    if a.json:
-        a.json.write_text(json.dumps(asdict(r), ensure_ascii=False, indent=2), encoding="utf-8")
-    sys.stdout.write(md)
-    return 1 if r.count("ERROR") else 0
+    a = ap.parse_args(argv)  # 인수 오류는 argparse가 종료 코드 2로 끝낸다
+    try:
+        schema = json.loads(a.schema.read_text(encoding="utf-8")) if a.schema else None
+        r = analyze(a.csv, schema)
+        md = to_markdown(r)
+        if a.out:
+            a.out.write_text(md, encoding="utf-8")
+        if a.json:
+            a.json.write_text(json.dumps(asdict(r), ensure_ascii=False, indent=2), encoding="utf-8")
+        sys.stdout.write(md)
+    except (OSError, json.JSONDecodeError) as e:
+        print(f"실행 오류: {type(e).__name__}: {e}", file=sys.stderr)
+        return EXIT_RUN_ERROR
+    except Exception:  # 점검기 결함 등 예상하지 못한 예외도 '데이터 오류(1)'와 구분한다
+        traceback.print_exc()
+        print("실행 오류: 예상하지 못한 예외(위 추적 참고)", file=sys.stderr)
+        return EXIT_RUN_ERROR
+    return EXIT_DATA_ERROR if r.count("ERROR") else EXIT_OK
 
 
 if __name__ == "__main__":

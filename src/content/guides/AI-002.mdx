@@ -29,6 +29,7 @@ hands_on_test_evidence:
   - '[작성 중 실패 기록] 첫 실행에서 Install-Skills.ps1의 param 기본값 안 $MyInvocation.MyCommand.Path가 null이라 설치 단계 3건 failed → 기본 경로를 본문에서 $PSScriptRoot로 계산하도록 수정 후 passed'
   - '[Claude Code 절차 not-run] /review-checklist-ko 호출·자동 선택 동작 미확인 (이 PC의 PATH에 claude 없음)'
   - '[Codex 절차 blocked] $review-checklist-ko 호출·/skills 목록 미확인 (Codex CLI 미설치)'
+  - '[검토 반영 재실행 passed] 2026-11-25 · PYTHONUTF8·PYTHONIOENCODING 없이 출력을 파일로 받는 상태(cp949)에서 python run_practice.py --save 재실행 → passed · 기록: docs/practice/AI-002/evidence/run-2026-11-25.txt'
 hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
@@ -37,6 +38,8 @@ editorial_status: 'in_review'
 approved_by: null
 approved_at: null
 changelog:
+  - date: 2026-11-25
+    summary: '검토 보고서 2026-11-25-round01 반영 - Codex Custom Prompts 자리표시자 설명 보강($ARGUMENTS·이름 자리표시자·$$), 실행기 출력 인코딩 수정 후 재실행'
   - date: 2026-11-25
     summary: '도구별 실습 상태(hands_on_by_tool) 기록 — 공통 passed, Claude Code not-run, Codex blocked (본문 변경 없음)'
   - date: 2026-11-25
@@ -255,7 +258,7 @@ python -m unittest -v test_validate_skills
 | 직접 호출 | `/<이름>` | `/skills` 또는 `$<이름>` |
 | 필수 frontmatter | 없음(description 권장) | `name`, `description` |
 | 자동 호출 끄기 | `disable-model-invocation: true` | `agents/openai.yaml`의 `allow_implicit_invocation: false` |
-| 인수 치환 | `$ARGUMENTS`, `$0` 등 | 스킬 문서에서 확인 못 함(예전 Custom Prompts는 `$1`~`$9`) |
+| 인수 치환 | `$ARGUMENTS`, `$0` 등 | 스킬 문서에서 확인 못 함(예전 Custom Prompts는 `$1`~`$9`, `$ARGUMENTS`, 이름 자리표시자 `$FILE` 등(`KEY=value`로 전달), `$$`(문자 `$`)) |
 | 예전 방식 | `.claude/commands/`(계속 동작) | Custom Prompts(deprecated) |
 | 공통 기반 | Agent Skills 공개 표준 | Agent Skills 공개 표준 |
 

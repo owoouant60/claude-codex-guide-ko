@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import locale
+import os
 import platform
 import subprocess
 import sys
@@ -34,14 +36,33 @@ def log(s: str = "") -> None:
     out.write(s + "\n")
 
 
+def run_captured(args: list[str]) -> tuple[int, str, str]:
+    """에이전트 셸·CI처럼 출력을 파이프로 받는 상태로 실행한다(UTF-8 모드 없이, 시스템 로캘 인코딩)."""
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+    p = subprocess.run([sys.executable, *args], cwd=HERE, capture_output=True, env=env)
+    enc = locale.getencoding()
+    return p.returncode, (p.stdout + p.stderr).decode(enc, "replace").rstrip(), enc
+
+
 def run(args: list[str]) -> tuple[int, str]:
     p = subprocess.run([sys.executable, "-X", "utf8", *args], cwd=HERE, capture_output=True, text=True, encoding="utf-8")
     return p.returncode, (p.stdout + p.stderr).rstrip()
 
 
+def _safe_stdio() -> None:
+    """콘솔·파이프 인코딩(예: 한국어 Windows의 cp949)에 없는 문자가 있어도 출력 때문에 중단되지 않게 한다.
+    인코딩은 그대로 두고 표시할 수 없는 문자만 ?로 바꾼다(파일로 저장하는 보고서·기록은 UTF-8 그대로)."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main() -> int:
+    _safe_stdio()
     save = "--save" in sys.argv
-    log(f"# EN-001 실습 실행 기록 — {dt.datetime.now().astimezone().isoformat(timespec='seconds')}")
+    log(f"# EN-001 실습 실행 기록 - {dt.datetime.now().astimezone().isoformat(timespec='seconds')}")
     log(f"환경: {platform.platform()} · Python {platform.python_version()}")
     log("")
     log("## 1. 단위 테스트")
@@ -63,6 +84,20 @@ def main() -> int:
         log(f"  - 기대: 종료 코드 {want_code}, '{want_text}' 포함 -> {'OK' if ok else '불일치'}")
         if not ok:
             failures.append(" ".join(args))
+
+    log("")
+    log("## 2-2. 출력 캡처 상태(UTF-8 모드 없이)")
+    for args, want_code, want_text in [
+        (["stress", "--force", "1000", "lbf", "--diameter", "0.5", "in", "--to", "MPa"], 0, "35.115 MPa"),
+        (["stress", "--force", "abc", "lbf", "--diameter", "0.5", "in"], 2, "숫자가 아닌 값"),
+    ]:
+        code, text, enc = run_captured(["unitcalc.py", *args])
+        log(f"$ python unitcalc.py {' '.join(args)}   (출력 캡처, 인코딩 {enc}, 종료 코드 {code})")
+        log(text)
+        ok = code == want_code and want_text in text and "Traceback" not in text
+        log(f"  - 기대: 종료 코드 {want_code}, '{want_text}' 포함, 중단 없음 -> {'OK' if ok else '불일치'}")
+        if not ok:
+            failures.append("캡처 " + " ".join(args))
 
     log("")
     log("## 3. 단위 목록")

@@ -1,10 +1,13 @@
 """csv_quality.py 단위 테스트 (python -m unittest -v test_csv_quality)."""
 from __future__ import annotations
 
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 import csv_quality as cq
 import make_samples
@@ -71,6 +74,32 @@ class CleanSample(unittest.TestCase):
         r = cq.analyze(HERE / "samples" / "orders_clean.csv", schema)
         self.assertEqual((r.count("ERROR"), r.count("WARN")), (0, 0), [str(i) for i in r.issues])
         self.assertEqual(r.records, 4)
+
+
+class ExitCodes(unittest.TestCase):
+    """0 정상 / 1 데이터 ERROR / 2 인수 오류 / 3 실행 오류 (검토 2026-11-25 DA-001 M-1)"""
+
+    def quiet(self, argv):
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            return cq.main(argv)
+
+    def test_missing_file_is_run_error(self):
+        self.assertEqual(self.quiet([str(HERE / "samples" / "no_such_file.csv")]), 3)
+
+    def test_bad_schema_json_is_run_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d) / "schema.json"
+            bad.write_text("{ not json", encoding="utf-8")
+            self.assertEqual(self.quiet([str(HERE / "samples" / "orders_clean.csv"), "--schema", str(bad)]), 3)
+
+    def test_internal_exception_is_run_error(self):
+        with mock.patch.object(cq, "analyze", side_effect=RuntimeError("boom")):
+            self.assertEqual(self.quiet([str(HERE / "samples" / "orders_clean.csv")]), 3)
+
+    def test_bad_argument_is_2(self):
+        with self.assertRaises(SystemExit) as cm, redirect_stderr(io.StringIO()):
+            cq.main(["--no-such-option"])
+        self.assertEqual(cm.exception.code, 2)
 
 
 class EncodingAndDelimiter(unittest.TestCase):

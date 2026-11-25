@@ -26,10 +26,11 @@ source_checked_at: 2026-11-25
 content_updated_at: 2026-11-25
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
-  - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · python docs/practice/EN-001/run_practice.py --save → 단위 테스트 17개 통과, 대표 명령 9개 기대값 일치 · 기록: docs/practice/EN-001/evidence/run-2026-11-25.txt'
+  - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · python docs/practice/EN-001/run_practice.py --save → 단위 테스트 19개 통과, 대표 명령 9개·출력 캡처 상태 명령 2개 기대값 일치 · 기록: docs/practice/EN-001/evidence/run-2026-11-25.txt'
   - '[작성 중 실패 기록] 첫 테스트에서 단위 이름 제안이 대소문자를 구분해 mpa에 MPa를 제안하지 못함(FAIL) → 대소문자 무시 제안으로 수정 후 통과. 실행기의 기대 문자열 오타(5092.9)도 1건 수정'
   - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
   - '[Codex 절차 blocked] Codex CLI 미설치'
+  - '[검토 반영 재실행 passed] 2026-11-25 · PYTHONUTF8·PYTHONIOENCODING 없이 출력을 파일로 받는 상태(cp949)에서 python run_practice.py --save 재실행 → passed · 기록: docs/practice/EN-001/evidence/run-2026-11-25.txt'
 hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
@@ -38,6 +39,8 @@ editorial_status: 'in_review'
 approved_by: null
 approved_at: null
 changelog:
+  - date: 2026-11-25
+    summary: '검토 보고서 2026-11-25-round01 반영 - 출력 캡처(cp949) 중단 수정, 종료 코드 2·3 분리, 대처 안내·검증 표·흔한 오류 정정, 재실행'
   - date: 2026-11-25
     summary: '도구별 실습 상태(hands_on_by_tool) 기록 — 공통 passed, Claude Code not-run, Codex blocked (본문 변경 없음)'
   - date: 2026-11-25
@@ -80,7 +83,7 @@ $ python unitcalc.py stress --force 1000 lbf --diameter 0.5 in --to MPa
 하중 F = 4448.22 N
 단면적 A = π d²/4 = 126.677 mm²
 축 응력 σ = F/A = 35.115 MPa
-참고: 반올림된 NIST 계수 사용(lbf) — 유효숫자 약 7자리
+참고: 반올림된 NIST 계수 사용(lbf) - 유효숫자 약 7자리
 ```
 
 ## 문제 정의와 성공 기준
@@ -91,7 +94,7 @@ $ python unitcalc.py stress --force 1000 lbf --diameter 0.5 in --to MPa
 
 1. 정확한 계수(inch = 0.0254 m 등)는 상대 오차 10⁻¹² 안에서 일치(단위 테스트).
 2. 반올림된 표 값(psi, lbf, lb)을 쓰면 출력에 그 사실이 표시된다.
-3. 차원이 다른 변환(압력 → 길이)은 종료 코드 2의 오류.
+3. 차원이 다른 변환(압력 → 길이)·모르는 단위·숫자가 아닌 값은 종료 코드 2(입력 오류), 도구 내부 예외는 종료 코드 3(실행 오류).
 4. 모르는 단위는 비슷한 단위를 **제안만** 하고 자동으로 고치지 않는다.
 5. 같은 응력을 SI 경로와 psi 경로로 계산한 결과가 10⁻⁶ 안에서 일치.
 
@@ -136,7 +139,7 @@ python -m unittest -v test_unitcalc
 python unitcalc.py units
 ```
 
-이 가이드는 Python 3.14.7에서 실행했습니다. `π`·`²` 같은 문자가 깨지면 `python -X utf8 unitcalc.py …`로 실행하세요. 별도 패키지 설치가 없으므로 회사·학교 PC에서도 Python만 있으면 됩니다.
+이 가이드는 Python 3.14.7에서 실행했습니다. 출력을 파일이나 다른 프로그램으로 넘기면 한국어 Windows에서는 출력 인코딩이 cp949가 됩니다. `π`·`²`·`σ`는 cp949에 있어 문제가 없지만, 수정 전에는 반올림 계수 안내 줄의 `—`(cp949에 없음) 때문에 lbf 응력 명령이 `UnicodeEncodeError`로 중단되었습니다(검토 담당 재현). 지금 버전은 그 문자를 쓰지 않고, 표시할 수 없는 문자는 `?`로 바꿔 계속 출력합니다. 출력을 받는 프로그램이 UTF-8을 기대하면 `python -X utf8 unitcalc.py …`로 실행하세요. 별도 패키지 설치가 없으므로 회사·학교 PC에서도 Python만 있으면 됩니다.
 
 ## Claude Code 절차
 
@@ -195,7 +198,7 @@ python unitcalc.py stress --force 10 kN --diameter 20 mm --to MPa --yield 250 MP
 python -m unittest -v test_unitcalc
 ```
 
-테스트 17개가 확인하는 것: 정확한 계수 5개(10⁻¹²), 반올림 표 값 3개(psi = lbf/in²가 서로 맞는지 포함), 온도 기준점, 음의 켈빈 거부, 모든 단위 쌍 왕복 변환, 차원 오류, 단위 제안, 응력 두 경로 일치, CLI 출력과 종료 코드.
+테스트 19개가 확인하는 것: 정확한 계수 5개(10⁻¹²), 반올림 표 값 3개(psi = lbf/in²가 서로 맞는지 포함), 온도 기준점, 음의 켈빈 거부, 모든 단위 쌍 왕복 변환, 차원 오류, 단위 제안, 응력 두 경로 일치, CLI 출력과 종료 코드(입력 오류 2·실행 오류 3 구분).
 
 새 단위를 넣을 때는 **기대값을 출처 표에서 사람이 직접 계산해 테스트에 먼저 적고**, 그다음 계수를 추가합니다. AI가 계수와 기대값을 동시에 만들면 둘 다 틀려도 테스트가 통과하기 때문입니다.
 
@@ -203,14 +206,15 @@ python -m unittest -v test_unitcalc
 
 - **유효숫자:** 반올림 계수(7자리)를 쓰는 결과는 출력도 5~6자리로 제한합니다. 1000 lbf 예시는 SI 경로와 psi 경로가 10⁻⁶ 안에서 일치함을 테스트로 확인했습니다.
 - **외부 단위 라이브러리:** 단위가 많아지면 차원 해석을 지원하는 외부 라이브러리를 검토할 수 있습니다. 이 가이드에서는 설치·시험하지 않았으므로(not-run) 특정 라이브러리의 기능을 주장하지 않습니다.
-- **자동 실행:** `python run_practice.py --save`는 테스트와 대표 명령 9개를 실행해 기대값을 확인하고 기록을 남깁니다.
+- **자동 실행:** `python run_practice.py --save`는 테스트, 대표 명령 9개, 출력 캡처 상태(UTF-8 모드 없이) 명령 2개를 실행해 기대값을 확인하고 기록을 남깁니다.
 
 ## 실행 결과 검증
 
 | 검증 항목 | 상태 | 증거 |
 |---|---|---|
-| 단위 테스트 17개 | passed | `docs/practice/EN-001/evidence/run-2026-11-25.txt` 1단계 |
+| 단위 테스트 19개 | passed | `docs/practice/EN-001/evidence/run-2026-11-25.txt` 1단계 |
 | 대표 명령 9개(변환·오류·제안·응력) | passed | 같은 파일 2단계 |
+| 출력 캡처 상태(cp949): lbf 응력 종료 코드 0, 숫자 아닌 값 종료 코드 2 | 수정 전 failed(검토 재현) → 수정 후 passed | 같은 파일 2-2단계 |
 | 작성 중 발견한 결함(대소문자 제안) | 첫 실행 FAIL → 수정 후 passed | 실습 증거 메모(frontmatter) |
 | Claude Code 요청문으로 단위 추가 | not-run | 이 PC에 claude CLI 없음 |
 | Codex 요청문으로 단위 추가 | blocked | Codex CLI 미설치 |
@@ -227,6 +231,7 @@ python -m unittest -v test_unitcalc
 
 | 증상 | 진단 | 해결 | 이 가이드에서 재현 |
 |---|---|---|---|
+| 출력을 파일·파이프로 받을 때 `UnicodeEncodeError`로 중단(수정 전) | cp949에 없는 `—`를 출력 | 지금 버전에서 해결. UTF-8이 필요하면 `python -X utf8` | 검토에서 재현, 수정 후 passed |
 | 결과가 10⁹배 틀림 | `mPa`(밀리)와 `MPa`(메가) 혼동 | 대소문자를 정확히, 도구는 제안만 하고 자동 수정하지 않음 | 제안 동작 재현(passed) |
 | 온도 변환이 이상함 | 온도를 곱셈 계수로 변환 | 켈빈을 거치는 1차식 사용 | 기준점 테스트(passed) |
 | ΔT 변환이 틀림 | 온도와 온도 간격은 다른 변환 | 간격은 곱셈(°F 간격 = 5/9 K), 이 도구는 미지원 | 미구현(범위 밖) |

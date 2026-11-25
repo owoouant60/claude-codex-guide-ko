@@ -1,4 +1,4 @@
-# DA-001 실습 실행 기록 — 2026-11-25T16:43:47+09:00
+# DA-001 실습 실행 기록 - 2026-11-25T20:58:09+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7
 
 ## 1. 표본 생성
@@ -10,6 +10,10 @@ $ python -m unittest -v test_csv_quality  (종료 코드 0)
 test_clean_passes (test_csv_quality.CleanSample.test_clean_passes) ... ok
 test_cp949_is_warned (test_csv_quality.EncodingAndDelimiter.test_cp949_is_warned) ... ok
 test_semicolon_delimiter (test_csv_quality.EncodingAndDelimiter.test_semicolon_delimiter) ... ok
+test_bad_argument_is_2 (test_csv_quality.ExitCodes.test_bad_argument_is_2) ... ok
+test_bad_schema_json_is_run_error (test_csv_quality.ExitCodes.test_bad_schema_json_is_run_error) ... ok
+test_internal_exception_is_run_error (test_csv_quality.ExitCodes.test_internal_exception_is_run_error) ... ok
+test_missing_file_is_run_error (test_csv_quality.ExitCodes.test_missing_file_is_run_error) ... ok
 test_bom_and_records (test_csv_quality.FlawedSample.test_bom_and_records) ... ok
 test_duplicate_keys_and_rows (test_csv_quality.FlawedSample.test_duplicate_keys_and_rows) ... ok
 test_exit_code (test_csv_quality.FlawedSample.test_exit_code) ... ok
@@ -18,9 +22,9 @@ test_multiline_record_is_one_record (test_csv_quality.FlawedSample.test_multilin
 test_required (test_csv_quality.FlawedSample.test_required) ... ok
 test_structure (test_csv_quality.FlawedSample.test_structure) ... ok
 test_value_rules (test_csv_quality.FlawedSample.test_value_rules) ... ok
-Ran 11 tests in 0.045s
+Ran 15 tests in 0.086s
 OK
-  - 기대: 단위 테스트 11개 통과 -> OK
+  - 기대: 단위 테스트 15개 통과 -> OK
 
 ## 3. 문제 데이터 점검 (스키마 사용)
 $ python csv_quality.py samples/orders_sample.csv --schema samples/orders_schema.json --out <보고서>  (종료 코드 1)
@@ -34,13 +38,13 @@ $ python csv_quality.py samples/orders_sample.csv --schema samples/orders_schema
 | ERROR | field-count | 필드 개수가 헤더와 다른 행 2개 (헤더 8개, 이 행 9개 등) | 15, 16 |
 | ERROR | duplicate-key | 키 order_id='A-1003'가 2번 나옵니다. | 4, 5 |
 | ERROR | duplicate-key | 키 order_id='A-1005'가 2번 나옵니다. | 6, 7 |
-| ERROR | schema-required | customer: 값 없음: '' — 1건 | 8 |
-| ERROR | schema-value | order_date: 날짜 형식(%Y-%m-%d) 아님 또는 없는 날짜: '2026-13-01' — 2건 | 9, 10 |
-| ERROR | schema-value | quantity: 최솟값 1 미만: '-2' — 1건 | 11 |
-| ERROR | schema-value | unit_price: 숫자가 아님: '12,000' (천 단위 쉼표?) — 1건 | 12 |
-| ERROR | schema-value | region: 허용값 아님: 'Gwangju' (허용: Seoul, Busan, Daegu, Incheon) — 1건 | 13 |
-| ERROR | schema-required | status: 값 없음: 'NA' — 1건 | 14 |
-| ERROR | schema-value | order_id: 형식(정규식 ^A-\d{4}$) 불일치: '1016' — 1건 | 18 |
+| ERROR | schema-required | customer: 값 없음: '' - 1건 | 8 |
+| ERROR | schema-value | order_date: 날짜 형식(%Y-%m-%d) 아님 또는 없는 날짜: '2026-13-01' - 2건 | 9, 10 |
+| ERROR | schema-value | quantity: 최솟값 1 미만: '-2' - 1건 | 11 |
+| ERROR | schema-value | unit_price: 숫자가 아님: '12,000' (천 단위 쉼표?) - 1건 | 12 |
+| ERROR | schema-value | region: 허용값 아님: 'Gwangju' (허용: Seoul, Busan, Daegu, Incheon) - 1건 | 13 |
+| ERROR | schema-required | status: 값 없음: 'NA' - 1건 | 14 |
+| ERROR | schema-value | order_id: 형식(정규식 ^A-\d{4}$) 불일치: '1016' - 1건 | 18 |
 | WARN | header-whitespace | 열 이름 앞뒤 공백: ' customer' -> 'customer'로 비교합니다. |  |
 | WARN | blank-row | 빈 행 1개 | 17 |
 | WARN | duplicate-row | 앞 행과 완전히 같은 행 1개 | 7 |
@@ -70,11 +74,19 @@ $ python csv_quality.py samples/orders_clean.csv --schema samples/orders_schema.
 - 결과: ERROR 0 · WARN 0 · INFO 0
   - 기대: 정상 데이터는 종료 코드 0 -> OK
 
+## 4-2. 출력 캡처 상태(UTF-8 모드 없이)에서 종료 코드 구분
+$ python csv_quality.py samples/orders_sample.csv --schema samples/orders_schema.json  (출력 캡처, 인코딩 cp949, 종료 코드 1)
+- 결과: ERROR 10 · WARN 4 · INFO 2
+  - 기대: 데이터 ERROR는 종료 코드 1, 요약 줄 정상 출력(중단 없음) -> OK
+$ python csv_quality.py samples/no_such_file.csv  (출력 캡처, 종료 코드 3)
+실행 오류: FileNotFoundError: [Errno 2] No such file or directory: 'samples\\no_such_file.csv'
+  - 기대: 없는 파일은 '실행 오류' 종료 코드 3 (데이터 오류 1과 구분) -> OK
+
 ## 5. pandas 교차 확인 (설치되어 있을 때만)
 pandas 3.0.6
 기본 설정(on_bad_lines='error'): ParserError: Error tokenizing data. C error: Expected 8 fields in line 15, saw 9
   - 기대: pandas 기본 설정은 필드가 많은 행에서 예외 -> OK
-on_bad_lines='warn': 경고 1건 — Skipping line 15: expected 8 fields, saw 9
+on_bad_lines='warn': 경고 1건 - Skipping line 15: expected 8 fields, saw 9
 읽힌 행 수: 16 (점검기 데이터 행 16 + 빈 행 1 - 필드 초과로 버려진 행)
 열 이름: ['order_id', 'order_date', ' customer', 'region', 'quantity', 'unit_price', 'status', 'memo']
 order_id 중복 값: ['A-1003', 'A-1003', 'A-1005', 'A-1005']

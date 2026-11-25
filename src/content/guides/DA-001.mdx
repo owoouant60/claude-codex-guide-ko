@@ -27,10 +27,11 @@ source_checked_at: 2026-11-25
 content_updated_at: 2026-11-25
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
-  - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · pandas 3.0.6 · python docs/practice/DA-001/run_practice.py --save → 단위 테스트 11개 통과, 점검기 종료 코드(문제 데이터 1·정상 데이터 0), pandas 교차 확인 기대값 모두 일치 · 기록: docs/practice/DA-001/evidence/run-2026-11-25.txt'
+  - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · pandas 3.0.6 · python docs/practice/DA-001/run_practice.py --save → 단위 테스트 15개 통과, 점검기 종료 코드(문제 데이터 1·정상 데이터 0·출력 캡처 상태 1·없는 파일 3), pandas 교차 확인 기대값 모두 일치 · 기록: docs/practice/DA-001/evidence/run-2026-11-25.txt'
   - '[보고서 예시] docs/practice/DA-001/evidence/report-orders_sample.md (ERROR 10 · WARN 4 · INFO 2)'
   - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
   - '[Codex 절차 blocked] Codex CLI 미설치'
+  - '[검토 반영 재실행 passed] 2026-11-25 · PYTHONUTF8·PYTHONIOENCODING 없이 출력을 파일로 받는 상태(cp949)에서 python run_practice.py --save 재실행 → passed · 기록: docs/practice/DA-001/evidence/run-2026-11-25.txt'
 hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
@@ -39,6 +40,8 @@ editorial_status: 'in_review'
 approved_by: null
 approved_at: null
 changelog:
+  - date: 2026-11-25
+    summary: '검토 보고서 2026-11-25-round01 반영 - 출력 캡처(cp949) 중단 수정, 종료 코드 0·1·2·3 분리, 대처 안내·검증 표·흔한 오류 정정, 재실행'
   - date: 2026-11-25
     summary: '도구별 실습 상태(hands_on_by_tool) 기록 — 공통 passed, Claude Code not-run, Codex blocked (본문 변경 없음)'
   - date: 2026-11-25
@@ -52,7 +55,7 @@ search_aliases: ['데이터 검증', 'data validation', 'CSV 오류', '결측치
 
 ## 30초 요약
 
-- **만드는 것:** `csv_quality.py` — CSV 하나를 읽어 구조(인코딩·구분자·열 이름·필드 개수·빈 행), 값(결측·중복 키·완전 중복 행·앞뒤 공백), 스키마 규칙(형식·날짜·범위·허용값·정규식)을 검사하고 **행 번호가 붙은 Markdown 보고서**를 만듭니다. ERROR가 있으면 종료 코드 1을 내 CI·예약 작업에 넣을 수 있습니다.
+- **만드는 것:** `csv_quality.py` — CSV 하나를 읽어 구조(인코딩·구분자·열 이름·필드 개수·빈 행), 값(결측·중복 키·완전 중복 행·앞뒤 공백), 스키마 규칙(형식·날짜·범위·허용값·정규식)을 검사하고 **행 번호가 붙은 Markdown 보고서**를 만듭니다. 종료 코드가 0(ERROR 없음)·1(데이터 ERROR)·2(인수 오류)·3(실행 오류)으로 나뉘어 CI·예약 작업에 넣을 수 있습니다.
 - **대상:** Excel에서 받은 CSV로 분석을 시작하기 전에 "이 데이터 믿어도 되나?"를 빠르게 확인하고 싶은 입문자.
 - **도구 지원:** Claude Code·Codex 모두 `integration` — 두 도구가 공식적으로 지원하는 것은 코드 작성·명령 실행이고, 실제 점검은 별도 런타임인 Python이 합니다.
 - **전제:** Python 3(표준 라이브러리만). pandas는 결과를 교차 확인하는 선택 사항입니다. AI 도구 절차를 따라 하려면 각 도구의 유료 플랜이 필요합니다(AD-003 가이드의 환경 표 참고).
@@ -69,9 +72,9 @@ search_aliases: ['데이터 검증', 'data validation', 'CSV 오류', '결측치
 | 수준  | 규칙            | 내용                                                    | 행     |
 | ERROR | field-count     | 필드 개수가 헤더와 다른 행 2개 (헤더 8개, 이 행 9개 등) | 15, 16 |
 | ERROR | duplicate-key   | 키 order_id='A-1003'가 2번 나옵니다.                    | 4, 5   |
-| ERROR | schema-required | customer: 값 없음: '' — 1건                             | 8      |
-| ERROR | schema-value    | order_date: 날짜 형식(%Y-%m-%d) 아님 또는 없는 날짜 — 2건 | 9, 10 |
-| ERROR | schema-value    | unit_price: 숫자가 아님: '12,000' (천 단위 쉼표?) — 1건 | 12     |
+| ERROR | schema-required | customer: 값 없음: '' - 1건                             | 8      |
+| ERROR | schema-value    | order_date: 날짜 형식(%Y-%m-%d) 아님 또는 없는 날짜 - 2건 | 9, 10 |
+| ERROR | schema-value    | unit_price: 숫자가 아님: '12,000' (천 단위 쉼표?) - 1건 | 12     |
 | WARN  | header-whitespace | 열 이름 앞뒤 공백: ' customer' -> 'customer'          |        |
 | INFO  | multiline       | 따옴표 안 줄바꿈이 있는 행 1개                          | 3      |
 ```
@@ -84,10 +87,11 @@ search_aliases: ['데이터 검증', 'data validation', 'CSV 오류', '결측치
 
 **성공 기준:**
 
-1. 표본의 문제 13종이 모두 정확한 행 번호로 보고된다(단위 테스트 11개로 고정).
+1. 표본의 문제 13종이 모두 정확한 행 번호로 보고된다(단위 테스트로 고정).
 2. 정상 데이터는 ERROR·WARN 0건, 종료 코드 0.
-3. 문제 데이터는 종료 코드 1 → 자동화에서 "실패"로 잡힌다.
-4. UTF-8 BOM 파일과 cp949(옛 Windows 한글) 파일을 모두 읽고, cp949는 WARN으로 알린다.
+3. 문제 데이터는 종료 코드 1, 파일 없음·스키마 JSON 오류·점검기 내부 예외 같은 **실행 오류는 종료 코드 3** → 자동화에서 "데이터를 고쳐야 함"과 "점검 자체가 실패함"을 구분한다(명령줄 인수 오류는 2).
+4. 출력을 파일이나 다른 프로그램으로 넘겨도(에이전트 셸·CI) 중단되지 않는다.
+5. UTF-8 BOM 파일과 cp949(옛 Windows 한글) 파일을 모두 읽고, cp949는 WARN으로 알린다.
 
 **하지 못하는 것:** 값이 "그럴듯하지만 틀린" 경우(예: 단가가 실제보다 10배)는 규칙으로 정하지 않으면 잡지 못합니다. 수 GB 파일은 시험하지 않았습니다(전체를 메모리에 읽음). 통계적 이상치 탐지는 DA-002 이후 주제입니다.
 
@@ -119,7 +123,7 @@ python make_samples.py
 python -m unittest -v test_csv_quality
 ```
 
-이 가이드는 Python 3.14.7에서 실행했습니다. 한글 출력이 깨지면 `python -X utf8 …`처럼 UTF-8 모드로 실행하세요(이 가이드의 실행기는 이 옵션을 씀). pandas 교차 확인은 pandas가 설치되어 있을 때만 실행되고, 없으면 건너뜁니다.
+이 가이드는 Python 3.14.7에서 실행했습니다. 점검기는 출력 인코딩에 없는 문자를 `?`로 바꿔 출력하고 멈추지 않습니다(`--out` 보고서 파일은 항상 UTF-8). 한국어 Windows에서 출력을 파일·파이프로 받으면 출력 인코딩이 cp949가 되며, 수정 전에는 보고서의 `—` 문자 때문에 `UnicodeEncodeError`로 중단되고 종료 코드 1(데이터 ERROR와 같은 값)을 냈습니다(검토 담당 재현). 출력을 받는 프로그램이 UTF-8을 기대하면 `python -X utf8 …`로 실행하세요. pandas 교차 확인은 pandas가 설치되어 있을 때만 실행되고, 없으면 건너뜁니다.
 
 ## Claude Code 절차
 
@@ -231,15 +235,16 @@ python run_practice.py --save
 - pandas는 열 이름 앞 공백을 그대로 둡니다(`' customer'`). 이후 `df['customer']`가 KeyError를 내는 흔한 원인입니다.
 - 줄 번호 기준이 다릅니다: pandas는 그 행을 "line 15"로, 점검기는 레코드 15로 표시했지만, 앞의 여러 줄 레코드 때문에 파일의 물리적 줄은 16번째입니다. 보고서를 볼 때 어느 기준인지 확인하세요.
 
-자동화: 점검기는 ERROR가 있으면 종료 코드 1을 내므로, CI나 Windows 작업 스케줄러에서 실패를 감지할 수 있습니다(이 가이드에서는 CI·스케줄러에 등록하지 않음 — not-run). 정기 점검은 AU-006 주제로 따로 다룰 예정입니다.
+자동화: 종료 코드가 0(ERROR 없음)·1(데이터 ERROR)·2(명령줄 인수 오류)·3(실행 오류)으로 나뉘므로, CI나 Windows 작업 스케줄러에서 "데이터를 고쳐야 하는지"와 "점검 자체가 실패했는지"를 구분할 수 있습니다(이 가이드에서는 CI·스케줄러에 등록하지 않음 — not-run). 정기 점검은 AU-006 주제로 따로 다룰 예정입니다.
 
 ## 실행 결과 검증
 
 | 검증 항목 | 상태 | 증거 |
 |---|---|---|
-| 단위 테스트 11개 | passed | `docs/practice/DA-001/evidence/run-2026-11-25.txt` 2단계 |
+| 단위 테스트 15개(종료 코드 구분 4개 포함) | passed | `docs/practice/DA-001/evidence/run-2026-11-25.txt` 2단계 |
 | 문제 데이터 종료 코드 1, 보고서 생성 | passed | 같은 파일 3단계, `report-orders_sample.md` |
 | 정상 데이터 종료 코드 0 | passed | 같은 파일 4단계 |
+| 출력 캡처 상태(cp949): 문제 데이터 종료 코드 1·요약 줄 출력, 없는 파일 종료 코드 3 | 수정 전 failed(검토 재현) → 수정 후 passed | 같은 파일 4-2단계 |
 | pandas 교차 확인(중복 키 일치, 동작 차이 4가지) | passed | 같은 파일 5단계 |
 | Claude Code 비대화형 실행 예시 | not-run | 이 PC에 claude CLI 없음 |
 | `codex exec` 예시 | blocked | Codex CLI 미설치 |
@@ -256,7 +261,8 @@ python run_practice.py --save
 
 | 증상 | 진단 | 해결 | 이 가이드에서 재현 |
 |---|---|---|---|
-| 첫 열 이름이 `﻿order_id`처럼 보임 | UTF-8 BOM을 `utf-8`로 읽음 | `encoding='utf-8-sig'` | BOM 처리 재현(passed) |
+| 출력을 파일·파이프로 받을 때 `UnicodeEncodeError: 'cp949' codec can't encode character` 로 중단(수정 전) | 한국어 Windows의 출력 인코딩(cp949)에 없는 문자(`—`)를 출력 | 지금 버전은 그 문자를 쓰지 않고, 표시 못 하는 문자는 `?`로 바꿔 계속 출력. UTF-8이 필요하면 `python -X utf8` | 검토에서 재현, 수정 후 캡처 상태 passed |
+| 첫 열 이름이 `\ufefforder_id`처럼 보임(BOM 문자) | UTF-8 BOM을 `utf-8`로 읽음 | `encoding='utf-8-sig'` | BOM 처리 재현(passed) |
 | 한글이 깨짐 / `UnicodeDecodeError` | 옛 Windows 한글(cp949) 파일 | cp949로 읽고 UTF-8로 다시 저장 | cp949 WARN 재현(passed) |
 | 따옴표 안 줄바꿈 때문에 행이 쪼개짐 | 파일을 `newline=''` 없이 열었음 | csv 문서대로 `newline=''` | 올바른 처리만 재현, 잘못된 경우는 미재현 |
 | `ParserError: Expected 8 fields … saw 9` (pandas) | 필드가 많은 행 | 점검기로 행 번호 확인 후 원본 수정, 또는 `on_bad_lines` 지정 | 재현(passed) |

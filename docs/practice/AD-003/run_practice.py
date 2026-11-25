@@ -65,9 +65,20 @@ def build_broken(project: Path) -> None:
         "---\ndescription: API 규칙\npaths:\n  - \"src/api/**/*.ts\"\n---\n- 입력값을 검증한다.\n", encoding="utf-8")
 
 
+def _safe_stdio() -> None:
+    """콘솔·파이프 인코딩(예: 한국어 Windows의 cp949)에 없는 문자가 있어도 출력 때문에 중단되지 않게 한다.
+    인코딩은 그대로 두고 표시할 수 없는 문자만 ?로 바꾼다(파일로 저장하는 보고서·기록은 UTF-8 그대로)."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main() -> int:
+    _safe_stdio()
     save = "--save" in sys.argv
-    log(f"# AD-003 실습 실행 기록 — {dt.datetime.now().astimezone().isoformat(timespec='seconds')}")
+    log(f"# AD-003 실습 실행 기록 - {dt.datetime.now().astimezone().isoformat(timespec='seconds')}")
     log(f"환경: {platform.platform()} · Python {platform.python_version()}")
     log("")
 

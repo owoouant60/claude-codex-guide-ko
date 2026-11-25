@@ -1,4 +1,4 @@
-# AD-003 실습 실행 기록 — 2026-11-25T16:22:30+09:00
+# AD-003 실습 실행 기록 - 2026-11-25T20:58:08+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7
 
 ## 사례 A: 권장 구조(AGENTS.md 공유 + CLAUDE.md에서 @AGENTS.md 가져오기 + 경로 규칙)
@@ -19,9 +19,9 @@ $ python check_instructions.py --root <임시>/broken   (종료 코드 1)
 [WARN] .claude/rules/api.md 'description' 필드는 Claude Code가 읽지 않습니다(paths만 읽음)
 요약: ERROR 2 · WARN 3 · INFO 231
 (휴리스틱 INFO 230건 중 처음 3건)
-[INFO] CLAUDE.md:4 (휴리스틱) 검증하기 어려운 표현 '적절히' — 확인 가능한 문장으로 바꾸세요
-[INFO] CLAUDE.md:5 (휴리스틱) 검증하기 어려운 표현 '적절히' — 확인 가능한 문장으로 바꾸세요
-[INFO] CLAUDE.md:6 (휴리스틱) 검증하기 어려운 표현 '적절히' — 확인 가능한 문장으로 바꾸세요
+[INFO] CLAUDE.md:4 (휴리스틱) 검증하기 어려운 표현 '적절히' - 확인 가능한 문장으로 바꾸세요
+[INFO] CLAUDE.md:5 (휴리스틱) 검증하기 어려운 표현 '적절히' - 확인 가능한 문장으로 바꾸세요
+[INFO] CLAUDE.md:6 (휴리스틱) 검증하기 어려운 표현 '적절히' - 확인 가능한 문장으로 바꾸세요
   - 기대: 종료 코드 1 (ERROR 있음) -> OK
   - 기대: 없는 가져오기 파일을 ERROR로 표시 -> OK
   - 기대: 가짜 키를 ERROR로 표시 -> OK
