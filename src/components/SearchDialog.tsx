@@ -1,10 +1,10 @@
 // 전역 검색 대화상자 (Ctrl+K). 공개(published) 문서만 들어 있는 Pagefind 인덱스를 검색한다.
 // 키보드: Ctrl+K 열기, ↑/↓ 결과 이동, Enter 열기, Esc 닫기. 결과 수는 aria-live로 알린다.
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { searchGuides, type SearchHit } from '@/lib/pagefind';
+import { EMPTY_INDEX_MESSAGE, failureOf, searchGuides, unavailableMessage, type SearchHit } from '@/lib/pagefind';
 import Excerpt from './Excerpt';
 
-type State = 'idle' | 'loading' | 'done' | 'error';
+type State = 'idle' | 'loading' | 'done' | 'empty' | 'error';
 
 export default function SearchDialog() {
   const ref = useRef<HTMLDialogElement>(null);
@@ -62,10 +62,10 @@ export default function SearchDialog() {
         setHits(r);
         setActive(0);
         setState('done');
-      } catch {
+      } catch (e) {
         if (my !== seq.current) return;
         setHits([]);
-        setState('error');
+        setState(failureOf(e) === 'empty' ? 'empty' : 'error');
       }
     }, 150);
     return () => window.clearTimeout(t);
@@ -96,8 +96,10 @@ export default function SearchDialog() {
   const status =
     state === 'loading'
       ? '검색 중…'
-      : state === 'error'
-        ? '검색 인덱스를 불러오지 못했습니다. 빌드된 사이트에서만 검색할 수 있습니다(개발 서버에서는 인덱스가 없습니다).'
+      : state === 'empty'
+        ? EMPTY_INDEX_MESSAGE
+        : state === 'error'
+        ? unavailableMessage()
         : state === 'done'
           ? hits.length
             ? `공개 문서 ${hits.length}개를 찾았습니다.`

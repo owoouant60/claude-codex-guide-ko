@@ -67,7 +67,8 @@ function initNav(): void {
   const nav = document.querySelector<HTMLElement>('#site-nav');
   if (!btn || !nav) return;
   btn.hidden = false;
-  nav.dataset.js = 'on';
+  // 접힘 기준은 <html data-js="on">(첫 페인트 전 설정). 혹시 그 스크립트가 실패했어도 같은 상태가 되게 한 번 더 설정
+  document.documentElement.setAttribute('data-js', 'on');
   btn.addEventListener('click', () => {
     const open = btn.getAttribute('aria-expanded') !== 'true';
     btn.setAttribute('aria-expanded', String(open));

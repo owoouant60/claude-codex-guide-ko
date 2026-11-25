@@ -3,6 +3,40 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-26 (3) — 품질 검토(`docs/reviews/2026-11-26-quality.md`) 결함 수정
+
+시작: `git merge --ff-only feature/step02-prototype` → `b830f5f` 빨리 감기 성공(ADR-003 승인, 콘텐츠 8개 공개 병합).
+
+### (1) 항목별 처리
+| 항목 | 처리 | 내용 |
+|---|---|---|
+| **M-1** 공개 문서 0개일 때 검색·질문 도우미가 '인덱스 못 불러옴/개발 서버' 오류 | **고침** | `src/lib/pagefind.ts`: Pagefind를 부르기 전에 `pagefind-entry.json`의 언어 색인이 비었는지 확인 → 비었으면 Pagefind를 부르지 않고 '빈 색인' 상태(Pagefind의 `No language indexes found` 콘솔 오류도 안 남). 검색 대화상자·질문 도우미는 "아직 공개된 문서가 없습니다. 출처 확인과 관리자 승인을 마친 문서부터 검색됩니다.", 진짜 장애는 "잠시 뒤 다시 시도". '개발 서버' 문구는 `astro dev`에서만. 질문 도우미·가이드 목록은 공개 문서 수가 0이면 색인을 아예 부르지 않음 |
+| **M-2** WebKit에서 실습 오류가 'Script error.'로만, 무한 루프 안내 사라짐 | **고침** | WebKit에서 직접 확인: 격리 iframe(`sandbox` + `srcdoc`)의 오류 이벤트는 `Script error.`·`e.error` 없음·줄 0, `try/catch`로는 원래 메시지를 얻음. 그래서 ① 반복문 보호가 던지기 전에 안내를 직접 보냄(엔진 무관, 중복 없음) ② 실행 직전 일부러 오류를 한 번 내 보아 **오류를 숨기는 브라우저에서만** 사용자 JS를 `try`로 감싸 원래 `TypeError: …`를 보냄(감싸면 최상위 `let`·`const`가 블록 범위가 되므로 숨기지 않는 브라우저는 그대로 실행) ③ 그래도 숨겨진 오류(이벤트 처리기·타이머 안 등)는 "이 브라우저(Safari 계열)가 오류 내용을 숨겼습니다" 설명을 덧붙임 |
+| **M-3** 모바일 메뉴가 늦게 접혀 CLS 0.33~0.35 | **고침** | 첫 페인트 전 인라인 스크립트가 `<html data-js="on">`을 달고, CSS가 그 기준으로 메뉴를 처음부터 접고 메뉴 버튼을 처음부터 보임(JS가 꺼지면 지금처럼 펼침). E2E: 360px에서 `/`·`/guides/`·`/playground/`의 layout-shift 합계 < 0.1 |
+| L-1 실습 오류 줄 번호가 문서 기준 | **고침(일부)** | 사용자 JS 실행 중 난 오류는 "(JavaScript 칸 N번째 줄)". 이벤트 처리기 등 나중에 난 오류는 "(줄 N)" 그대로 |
+| L-2 WebKit 클립보드 시험(테스트 문제) | **고침** | 권한 부여·클립보드 내용 확인은 Chromium에서만, 다른 엔진은 '복사했습니다' 알림 확인 |
+| L-3 WebKit 첫 Tab(엔진 기본 동작) | **고침(시험)** | WebKit에서는 건너뜀 + 이유 기록(Safari 기본 Tab은 링크를 건너뜀). 사이트 수정 없음 |
+| L-5 `:has()` 미지원 시 두 판이 함께 보임 | **고침** | 프롬프트 라이브러리에 `@supports not selector(:has(a))`일 때만 보이는 안내 |
+| L-6 HSTS 없음 | **고침** | `_headers`에 `Strict-Transport-Security: max-age=31536000`(하위 도메인 포함은 사용자 도메인 때 검토). `unsafe-inline`을 해시로 바꾸는 일은 보류(실습 iframe이 부모 CSP를 물려받아 인라인 허용이 필요 — ADR-003 본구현 때 재검토) |
+| (총괄 추가) 요약 카드의 실습 배지 범위 | **고침** | 질문 도우미 답변 카드(`/ask/`)와 분야별 활용 사례 카드(`/explore/[분야]/`)가 '실습 통과'만 표시하던 것을 가이드 목록·카드와 같은 `handsOnView` 문구로("실습: 공통 통과 · Claude Code 미실행 · Codex 차단", 도구별 기록이 없으면 "공통 실습 …"). 점검한 곳: 가이드 상세 배지·가이드 목록·GuideCard(관련 문서·홈 최근 가이드)·분야 카드·질문 도우미·검색 대화상자(실습 표시 없음). `/about/labels/`에 범위 설명 추가. E2E 2개. 실제 콘텐츠 빌드(`dist`)의 `/explore/infra/`·`/ask/`·`/guides/`에서 범위 문구 확인 |
+| L-7 `/404`가 200 | 보류 | 정적 자산 설정만으로 상태 코드를 바꿀 수 없음. ADR-003 본구현(Worker)에서 처리하거나 정식 공개 전 점검표에 유지 |
+| L-4 Firefox 환경 차단 | 보류 | 이 PC 시스템 구성 문제(검토 보고서 §L-4) |
+| (설정) WebKit 프로젝트 | 추가 | `playwright.config.ts`에 `webkit` 프로젝트, `npm run e2e`는 `--project=chromium`(test:all 시간 유지), `npm run e2e:webkit` 추가 |
+
+### (2) 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| WebKit 탐침(임시 스크립트, 저장소 밖에서 지움): 격리 iframe 오류 이벤트 vs `try/catch` | WebKit `Script error.`·`hasErr:false`·줄 0 / `try`로 `TypeError: undefined is not an object (evaluating 'o.name')`. Chromium은 둘 다 원래 메시지 |
+| `npx eslint src tests scripts` / `npx astro check` / `npx vitest run` | 0 / 0 errors / 155/155 |
+| `npx playwright test --project=chromium -g "품질 검토\|J9\|J8\|J6\|J2\|공통 접근성\|배포 보안"` | 23/23 (새 회귀 시험 4개 포함) |
+| `npx playwright test --project=webkit` (전체) | **137 통과, 1 건너뜀(L-3 Tab), 실패 0** — 검토 때 129/134(실패 5) |
+| `npm run test:all` | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 155/155, 렌더 검사 8/8, 운영 빌드 검사 통과, E2E(Chromium) **138/138**(134 + 새 4) |
+| (범위 표시 추가 후) `npm run test:all` | **통과(exit 0)**: Vitest 155/155, 렌더 검사 8/8, 운영 빌드 검사 통과, E2E(Chromium) **140/140**(+ 범위 표시 2) |
+
+### (3) 미확인
+- 실제 Safari(macOS·iOS)는 확인 못 함(Playwright WebKit Windows 빌드만). 실제 미리보기 주소의 Lighthouse CLS는 새 버전 업로드 후 다시 재야 한다.
+- 실습: 오류를 숨기는 브라우저에서는 사용자 코드를 `try`로 감싸므로 최상위 `let`·`const`·`class`를 HTML `onclick` 속성에서 쓸 수 없다(그 브라우저에서만).
+
 ## 2026-11-26 (2) — 날짜 기준을 한국 시간(Asia/Seoul)으로 (콘텐츠 개발 요청 7, 급한 수정)
 
 - **문제:** `check-content`의 '오늘'이 UTC라 한국 00~09시에는 오늘(KST) 날짜를 적은 글이 `date-in-future`로 빌드 차단됨. `content/round-01`(`21dee3c`)이 KST 01시에 8건으로 막힘.

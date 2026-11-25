@@ -14,7 +14,12 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // 기본(test:all)은 Chromium. WebKit은 npm run e2e:webkit 으로 따로 돌린다(품질 검토: Safari 계열 확인).
+  // Firefox는 이 PC에서 실행되지 않아(검토 L-4) 넣지 않았다.
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+  ],
   webServer: {
     command: 'node scripts/e2e-server.mjs',
     url: `http://127.0.0.1:${PORT}/`,

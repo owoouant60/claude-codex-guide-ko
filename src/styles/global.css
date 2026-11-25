@@ -383,10 +383,15 @@ mark {
   padding: 0 0.1em;
 }
 
-/* 모바일 메뉴: JS가 켜진 경우에만 접는다(JS가 없으면 항상 펼침) */
+/* 모바일 메뉴: JS가 켜진 경우에만 접는다(JS가 없으면 항상 펼침).
+   data-js는 <head>의 첫 페인트 전 스크립트가 <html>에 단다 → 처음부터 접힌 채 그려져 레이아웃 이동(CLS)이 없다(품질 검토 M-3).
+   메뉴 버튼도 같은 기준으로 처음부터 보인다(hidden 속성은 JS가 꺼졌을 때만 남는다). */
 @media (max-width: 1023.98px) {
-  #site-nav[data-js='on']:not([data-open='true']) {
+  html[data-js='on'] #site-nav:not([data-open='true']) {
     display: none;
+  }
+  html[data-js='on'] #nav-toggle[hidden] {
+    display: inline-flex;
   }
 }
 

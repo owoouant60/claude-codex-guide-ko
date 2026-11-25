@@ -5,7 +5,7 @@ import { announce } from '@/lib/announce';
 import { typedBeforeHydration } from '@/lib/preHydration';
 import type { GuideSummary } from '@/lib/guideFilter';
 import { toQuery } from '@/lib/askQuery';
-import { searchGuides, type SearchHit } from '@/lib/pagefind';
+import { EMPTY_INDEX_MESSAGE, failureOf, searchGuides, unavailableMessage, type SearchHit } from '@/lib/pagefind';
 import { levelName, testMeta } from '@/lib/taxonomy';
 import Excerpt from './Excerpt';
 
@@ -14,6 +14,7 @@ type Answer =
   | { kind: 'loading'; q: string }
   | { kind: 'found'; q: string; hits: (SearchHit & { meta?: GuideSummary })[] }
   | { kind: 'none'; q: string }
+  | { kind: 'empty'; q: string }
   | { kind: 'error'; q: string };
 
 const SUGGEST = ['드라이런', 'CSV 품질', 'CLAUDE.md', 'AGENTS.md', 'Git 충돌', '테스트'];
@@ -39,6 +40,11 @@ export default function AskAssistant({ guides }: { guides: GuideSummary[] }) {
   const ask = async (q: string) => {
     const term = toQuery(q);
     if (!term) return;
+    // 공개 문서가 0개면 색인을 부르지 않고 바로 안내(품질 검토 M-1)
+    if (guides.length === 0) {
+      setAnswer({ kind: 'empty', q });
+      return;
+    }
     setAnswer({ kind: 'loading', q });
     try {
       let found = await searchGuides(term, 3);
@@ -63,8 +69,8 @@ export default function AskAssistant({ guides }: { guides: GuideSummary[] }) {
       }
       const hits = found.map((h) => ({ ...h, meta: byUrl.get(h.url) }));
       setAnswer(hits.length ? { kind: 'found', q, hits } : { kind: 'none', q });
-    } catch {
-      setAnswer({ kind: 'error', q });
+    } catch (e) {
+      setAnswer({ kind: failureOf(e) === 'empty' ? 'empty' : 'error', q });
     }
   };
 
@@ -121,10 +127,16 @@ export default function AskAssistant({ guides }: { guides: GuideSummary[] }) {
 
       <section aria-live="polite" aria-busy={answer.kind === 'loading'} className="mt-6" data-testid="ask-answer">
         {answer.kind === 'loading' && <p className="text-muted">공개 문서를 찾는 중…</p>}
+        {answer.kind === 'empty' && (
+          <div className="card" data-testid="ask-empty">
+            <p className="font-semibold">아직 답할 근거 문서가 없습니다.</p>
+            <p className="text-sm mt-1">{EMPTY_INDEX_MESSAGE} 이 도우미는 공개 문서에서만 답을 찾습니다.</p>
+          </div>
+        )}
         {answer.kind === 'error' && (
           <div className="notice notice-warning">
-            <p className="font-semibold">검색 인덱스를 불러오지 못했습니다.</p>
-            <p className="text-sm mt-1">빌드된 사이트에서만 동작합니다(개발 서버에는 인덱스가 없습니다). 그래서 이 질문에는 답할 수 없습니다.</p>
+            <p className="font-semibold">{unavailableMessage()}</p>
+            <p className="text-sm mt-1">그래서 이 질문에는 지금 답할 수 없습니다.</p>
           </div>
         )}
         {answer.kind === 'none' && (
@@ -155,7 +167,7 @@ export default function AskAssistant({ guides }: { guides: GuideSummary[] }) {
                   </blockquote>
                   {h.meta && (
                     <p className="text-xs text-muted mt-1">
-                      {levelName(h.meta.level)} · 출처 확인일 {h.meta.checked ?? '미확인'} · {testMeta(h.meta.handsOn)?.name}
+                      {levelName(h.meta.level)} · 출처 확인일 {h.meta.checked ?? '미확인'} · {h.meta.handsOnText ?? testMeta(h.meta.handsOn)?.name}
                     </p>
                   )}
                 </li>
