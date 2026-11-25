@@ -1,0 +1,5 @@
+order_id,order_date,customer,region,quantity,unit_price,status,memo
+A-2001,2026-11-10,김하나,Seoul,2,15000,paid,
+A-2002,2026-11-10,이둘,Busan,1,8500.5,shipped,"문 앞에 두세요"
+A-2003,2026-11-11,박셋,Daegu,3,4200,cancelled,
+A-2004,2026-11-12,최넷,Incheon,10,990,paid,재주문
