@@ -12,7 +12,7 @@ tool_support:
 supported_os: ['windows']
 prerequisites: ['Python 기초 문법', 'CSV 파일 구조(헤더·행·구분자)']
 duration_estimate: '약 60~90분 (작성자 추정, 실측 아님)'
-paid_requirements: true
+paid_requirements: false
 external_dependencies: ['Python 3 (표준 라이브러리만 사용)', '선택: pandas (교차 확인용, 이 가이드는 3.0.6으로 실행)']
 applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7(실행 확인, csv·codecs 문서는 3.14.10 판 확인) · pandas 3.0.6(실행 확인, read_csv 문서는 3.1.1 판 확인) · Claude Code·Codex 공식 문서 2026-11-25 확인(두 CLI는 이 PC에 없어 버전 미고정)'
 source_urls:
@@ -23,8 +23,10 @@ source_urls:
   - 'https://code.claude.com/docs/en/permission-modes'
   - 'https://learn.chatgpt.com/docs/codex/cli'
   - 'https://learn.chatgpt.com/docs/non-interactive-mode'
+  - 'https://code.claude.com/docs/en/setup'
+  - 'https://learn.chatgpt.com/docs/pricing'
 source_checked_at: 2026-11-25
-content_updated_at: 2026-11-25
+content_updated_at: 2026-11-26
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
   - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · pandas 3.0.6 · python docs/practice/DA-001/run_practice.py --save → 단위 테스트 15개 통과, 점검기 종료 코드(문제 데이터 1·정상 데이터 0·출력 캡처 상태 1·없는 파일 3), pandas 교차 확인 기대값 모두 일치 · 기록: docs/practice/DA-001/evidence/run-2026-11-25.txt'
@@ -36,10 +38,18 @@ hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
   codex: 'blocked'
-editorial_status: 'in_review'
-approved_by: null
-approved_at: null
+editorial_status: 'published'
+approved_by: '관리자'
+approved_at: 2026-11-26
 changelog:
+  - date: 2026-11-26
+    summary: '공개 빌드 대상(미리보기 배포, noindex)'
+  - date: 2026-11-26
+    summary: '관리자 승인 - 근거: 검토 재확인(2026-11-26, `docs/reviews/2026-11-25-round01.md` 재확인 절, 승인 가능)'
+  - date: 2026-11-26
+    summary: '라이선스 결정 반영 - 글 CC BY 4.0, 실습 자료 MIT'
+  - date: 2026-11-26
+    summary: '관리자 결정 반영 - 무료 표기(paid_requirements: false)와 무료로 되는 범위 안내, 요금 조건 출처 추가'
   - date: 2026-11-25
     summary: '검토 보고서 2026-11-25-round01 반영 - 출력 캡처(cp949) 중단 수정, 종료 코드 0·1·2·3 분리, 대처 안내·검증 표·흔한 오류 정정, 재실행'
   - date: 2026-11-25
@@ -47,7 +57,7 @@ changelog:
   - date: 2026-11-25
     summary: '1라운드 초안 — Python csv·codecs, pandas read_csv, 두 도구 문서 확인, 점검기·단위 테스트·pandas 교차 확인 실행(passed)'
 license_notes:
-  - '실습 스크립트·표본 데이터(docs/practice/DA-001/)는 이 저장소 작성물이며 저장소 라이선스 미정 — 관리자 결정 필요. 표본의 이름·주문은 만들어 낸 가짜 데이터'
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/DA-001/): MIT (docs/practice/LICENSE) — 2026-11-26 관리자 결정. 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
   - 'pandas는 선택 사항이며 이 가이드에 포함하지 않음(설치된 3.0.6의 패키지 메타데이터 표기: BSD 3-Clause License)'
 related_guides: ['AU-001', 'EN-001']
 search_aliases: ['데이터 검증', 'data validation', 'CSV 오류', '결측치', '중복 데이터', 'BOM', 'utf-8-sig', 'pandas read_csv', '데이터 클리닝']
@@ -58,7 +68,8 @@ search_aliases: ['데이터 검증', 'data validation', 'CSV 오류', '결측치
 - **만드는 것:** `csv_quality.py` — CSV 하나를 읽어 구조(인코딩·구분자·열 이름·필드 개수·빈 행), 값(결측·중복 키·완전 중복 행·앞뒤 공백), 스키마 규칙(형식·날짜·범위·허용값·정규식)을 검사하고 **행 번호가 붙은 Markdown 보고서**를 만듭니다. 종료 코드가 0(ERROR 없음)·1(데이터 ERROR)·2(인수 오류)·3(실행 오류)으로 나뉘어 CI·예약 작업에 넣을 수 있습니다.
 - **대상:** Excel에서 받은 CSV로 분석을 시작하기 전에 "이 데이터 믿어도 되나?"를 빠르게 확인하고 싶은 입문자.
 - **도구 지원:** Claude Code·Codex 모두 `integration` — 두 도구가 공식적으로 지원하는 것은 코드 작성·명령 실행이고, 실제 점검은 별도 런타임인 Python이 합니다.
-- **전제:** Python 3(표준 라이브러리만). pandas는 결과를 교차 확인하는 선택 사항입니다. AI 도구 절차를 따라 하려면 각 도구의 유료 플랜이 필요합니다(AD-003 가이드의 환경 표 참고).
+- **전제:** Python 3(표준 라이브러리만). pandas는 결과를 교차 확인하는 선택 사항입니다.
+- **비용(무료 범위):** 점검기 실습은 무료입니다(Python 표준 라이브러리, 교차 확인용 pandas는 선택). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex CLI는 요금 안내에서 Plus($20/월) 이상 항목에 들어 있습니다(Free·Go는 데스크톱 앱이 "subject to rollout"로 표시, 2026-11-25 확인).
 
 ## 완성 결과물
 
@@ -282,7 +293,7 @@ python run_practice.py --save
 
 - **실제 개인정보가 든 CSV를 AI 도구에 통째로 보여 주지 마세요.** 도구가 읽은 내용은 서비스 제공자에게 전송됩니다. 헤더·스키마·보고서(행 번호와 규칙 이름)만으로도 대부분의 작업이 됩니다. 꼭 값이 필요하면 가명 처리한 표본을 만드세요.
 - 점검기 보고서에는 문제 값의 예시(`'12,000'` 등)가 들어갑니다. 민감한 열이 있으면 보고서를 공유하기 전에 확인하세요.
-- 표본 데이터의 이름·주문은 모두 만들어 낸 것입니다. 실습 스크립트는 이 저장소 작성물이며 라이선스는 아직 정해지지 않았습니다.
+- 표본 데이터의 이름·주문은 모두 만들어 낸 것입니다. 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/DA-001/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
 ## 참고 출처와 변경 이력
 
@@ -297,5 +308,8 @@ python run_practice.py --save
 | Claude Code Docs — Choose a permission mode | Common setups(`claude -p … --permission-mode dontAsk --allowedTools …`) |
 | ChatGPT Learn — Codex CLI | Why use Codex CLI |
 | ChatGPT Learn — Non-interactive mode | Basic usage(stdout·stderr), Permissions and safety(read-only 기본, `--sandbox workspace-write`), Make output machine-readable(`--json`) |
+| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / Pricing options(Free·Go·Plus) — 30초 요약 '비용' 줄의 근거 (2026-11-25 확인) |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/DA-001/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
 변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).

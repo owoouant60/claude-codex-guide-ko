@@ -12,7 +12,7 @@ tool_support:
 supported_os: ['windows']
 prerequisites: ['Python 기초 문법', '고등학교 수준 단위·면적 계산']
 duration_estimate: '약 45~60분 (작성자 추정, 실측 아님)'
-paid_requirements: true
+paid_requirements: false
 external_dependencies: ['Python 3 (표준 라이브러리만 사용)']
 applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7(실행 확인) · 변환 계수: NIST SP 811 Appendix B.8 웹판(2026-11-25 확인) · Claude Code·Codex 공식 문서 2026-11-25 확인(두 CLI는 이 PC에 없어 버전 미고정)'
 source_urls:
@@ -22,8 +22,10 @@ source_urls:
   - 'https://code.claude.com/docs/en/permission-modes'
   - 'https://learn.chatgpt.com/docs/codex/cli'
   - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+  - 'https://code.claude.com/docs/en/setup'
+  - 'https://learn.chatgpt.com/docs/pricing'
 source_checked_at: 2026-11-25
-content_updated_at: 2026-11-25
+content_updated_at: 2026-11-26
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
   - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · python docs/practice/EN-001/run_practice.py --save → 단위 테스트 19개 통과, 대표 명령 9개·출력 캡처 상태 명령 2개 기대값 일치 · 기록: docs/practice/EN-001/evidence/run-2026-11-25.txt'
@@ -35,10 +37,18 @@ hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
   codex: 'blocked'
-editorial_status: 'in_review'
-approved_by: null
-approved_at: null
+editorial_status: 'published'
+approved_by: '관리자'
+approved_at: 2026-11-26
 changelog:
+  - date: 2026-11-26
+    summary: '공개 빌드 대상(미리보기 배포, noindex)'
+  - date: 2026-11-26
+    summary: '관리자 승인 - 근거: 검토 재확인(2026-11-26, `docs/reviews/2026-11-25-round01.md` 재확인 절, 승인 가능)'
+  - date: 2026-11-26
+    summary: '라이선스 결정 반영 - 글 CC BY 4.0, 실습 자료 MIT'
+  - date: 2026-11-26
+    summary: '관리자 결정 반영 - 무료 표기(paid_requirements: false)와 무료로 되는 범위 안내, 요금 조건 출처 추가'
   - date: 2026-11-25
     summary: '검토 보고서 2026-11-25-round01 반영 - 출력 캡처(cp949) 중단 수정, 종료 코드 2·3 분리, 대처 안내·검증 표·흔한 오류 정정, 재실행'
   - date: 2026-11-25
@@ -46,7 +56,7 @@ changelog:
   - date: 2026-11-25
     summary: '1라운드 초안 — NIST SP 811 B.8·SI 접두어와 두 도구 문서 확인, 변환·응력 도구와 단위 테스트 실행(passed)'
 license_notes:
-  - '실습 스크립트(docs/practice/EN-001/)는 이 저장소 작성물이며 저장소 라이선스 미정 — 관리자 결정 필요'
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/EN-001/): MIT (docs/practice/LICENSE) — 2026-11-26 관리자 결정. 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
   - '변환 계수는 NIST 표의 수치(사실 정보)를 출처와 함께 인용'
 related_guides: ['DA-001', 'AI-002']
 search_aliases: ['단위 환산', 'unit conversion', 'psi', 'MPa', '응력 계산', 'axial stress', '안전율', 'NIST SP 811', '화씨 섭씨']
@@ -57,7 +67,8 @@ search_aliases: ['단위 환산', 'unit conversion', 'psi', 'MPa', '응력 계�
 - **만드는 것:** `unitcalc.py` — `convert 100 psi kPa`처럼 단위를 바꾸고, `stress --force 10 kN --diameter 20 mm`처럼 원형 봉의 축 응력 σ = F/A와 안전율을 계산합니다. 모든 계수는 NIST 표의 어느 줄에서 왔는지 코드에 적혀 있고, 반올림 계수를 쓰면 결과에 표시합니다.
 - **대상:** 공학 과제·실험 보고서에서 단위 환산 실수를 줄이고 싶은 입문자, AI 에이전트에게 계산 코드를 맡길 때 "근거 있는 숫자"를 요구하는 방법을 배우고 싶은 사람.
 - **도구 지원:** Claude Code·Codex 모두 `integration` — 두 도구는 코드 작성·실행을 공식 지원하고, 계산은 Python이 합니다.
-- **전제:** Python 3(표준 라이브러리만). AI 도구 절차를 따라 하려면 각 도구의 유료 플랜이 필요합니다(AD-003 가이드의 환경 표 참고).
+- **전제:** Python 3(표준 라이브러리만).
+- **비용(무료 범위):** 계산 도구 실습은 무료입니다(Python 표준 라이브러리만 사용). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex CLI는 요금 안내에서 Plus($20/월) 이상 항목에 들어 있습니다(Free·Go는 데스크톱 앱이 "subject to rollout"로 표시, 2026-11-25 확인).
 
 ## 완성 결과물
 
@@ -253,7 +264,7 @@ python -m unittest -v test_unitcalc
 
 - 이 도구는 학습·검산용입니다. 구조물·압력 용기·기계 부품의 안전 판단은 해당 설계 규격, 검증된 해석 소프트웨어, 자격 있는 사람의 검토를 따르세요. 안전율 7.85라는 숫자만으로 "안전하다"고 판단할 수 없습니다(하중 조건·재료 편차·피로 등 미반영).
 - AI가 만든 계수는 반드시 출처 표와 대조하세요. 이 가이드의 계수는 모두 2026-11-25에 NIST 웹 페이지에서 직접 확인했습니다.
-- 실습 스크립트는 이 저장소 작성물이며 라이선스는 아직 정해지지 않았습니다.
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/EN-001/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
 ## 참고 출처와 변경 이력
 
@@ -267,5 +278,8 @@ python -m unittest -v test_unitcalc
 | Claude Code Docs — Choose a permission mode | Available modes(`plan`, `acceptEdits`, `auto`) |
 | ChatGPT Learn — Codex CLI | Why use Codex CLI |
 | ChatGPT Learn — Agent approvals & security | Sandbox and approvals(`Auto` 프리셋, 네트워크 기본 꺼짐) |
+| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / Pricing options(Free·Go·Plus) — 30초 요약 '비용' 줄의 근거 (2026-11-25 확인) |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/EN-001/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
 변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).
