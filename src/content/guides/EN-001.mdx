@@ -42,6 +42,8 @@ approved_by: null
 approved_at: null
 changelog:
   - date: 2026-11-26
+    summary: '라이선스 결정 반영 - 글 CC BY 4.0, 실습 자료 MIT'
+  - date: 2026-11-26
     summary: '관리자 결정 반영 - 무료 표기(paid_requirements: false)와 무료로 되는 범위 안내, 요금 조건 출처 추가'
   - date: 2026-11-25
     summary: '검토 보고서 2026-11-25-round01 반영 - 출력 캡처(cp949) 중단 수정, 종료 코드 2·3 분리, 대처 안내·검증 표·흔한 오류 정정, 재실행'
@@ -50,7 +52,7 @@ changelog:
   - date: 2026-11-25
     summary: '1라운드 초안 — NIST SP 811 B.8·SI 접두어와 두 도구 문서 확인, 변환·응력 도구와 단위 테스트 실행(passed)'
 license_notes:
-  - '실습 스크립트(docs/practice/EN-001/)는 이 저장소 작성물이며 저장소 라이선스 미정 — 관리자 결정 필요'
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/EN-001/): MIT (docs/practice/LICENSE) — 2026-11-26 관리자 결정. 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
   - '변환 계수는 NIST 표의 수치(사실 정보)를 출처와 함께 인용'
 related_guides: ['DA-001', 'AI-002']
 search_aliases: ['단위 환산', 'unit conversion', 'psi', 'MPa', '응력 계산', 'axial stress', '안전율', 'NIST SP 811', '화씨 섭씨']
@@ -258,7 +260,7 @@ python -m unittest -v test_unitcalc
 
 - 이 도구는 학습·검산용입니다. 구조물·압력 용기·기계 부품의 안전 판단은 해당 설계 규격, 검증된 해석 소프트웨어, 자격 있는 사람의 검토를 따르세요. 안전율 7.85라는 숫자만으로 "안전하다"고 판단할 수 없습니다(하중 조건·재료 편차·피로 등 미반영).
 - AI가 만든 계수는 반드시 출처 표와 대조하세요. 이 가이드의 계수는 모두 2026-11-25에 NIST 웹 페이지에서 직접 확인했습니다.
-- 실습 스크립트는 이 저장소 작성물이며 라이선스는 아직 정해지지 않았습니다.
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/EN-001/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
 ## 참고 출처와 변경 이력
 
@@ -273,5 +275,7 @@ python -m unittest -v test_unitcalc
 | ChatGPT Learn — Codex CLI | Why use Codex CLI |
 | ChatGPT Learn — Agent approvals & security | Sandbox and approvals(`Auto` 프리셋, 네트워크 기본 꺼짐) |
 | Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / Pricing options(Free·Go·Plus) — 30초 요약 '비용' 줄의 근거 (2026-11-25 확인) |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/EN-001/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
 변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).

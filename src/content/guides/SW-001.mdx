@@ -41,10 +41,14 @@ hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
   codex: 'blocked'
-editorial_status: 'approved'
+editorial_status: 'published'
 approved_by: '관리자'
 approved_at: 2026-11-26
 changelog:
+  - date: 2026-11-26
+    summary: '공개 빌드 대상(미리보기 배포, noindex)'
+  - date: 2026-11-26
+    summary: '라이선스 결정 반영 - 글 CC BY 4.0, 실습 자료 MIT'
   - date: 2026-11-26
     summary: '관리자 승인 - 근거: 검토 보고서 `docs/reviews/2026-11-25-round01.md`(관리자 본인의 출처 직접 확인 대신 검토 담당 대조를 근거로 함)'
   - date: 2026-11-26
@@ -56,7 +60,7 @@ changelog:
   - date: 2026-11-25
     summary: '1라운드 초안 — MDN·Python·Chrome 헤드리스·두 도구 문서 확인, 예시 사이트·점검기·스크린샷 실습 실행(passed), 헤드리스 최소 창 너비 문제 발견·기록'
 license_notes:
-  - '예시 사이트·스크립트(docs/practice/SW-001/)는 이 저장소 작성물이며 저장소 라이선스 미정 — 관리자 결정 필요'
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/SW-001/): MIT (docs/practice/LICENSE) — 2026-11-26 관리자 결정. 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
   - '예시 인물(홍길동)·주소(hong@example.com)는 만들어 낸 값이며 외부 이미지·폰트·CDN을 쓰지 않음'
 related_guides: ['AU-001', 'CR-003']
 search_aliases: ['포트폴리오', 'portfolio', '정적 웹사이트', 'HTML CSS', '반응형', '다크 모드', '웹 접근성', 'headless screenshot']
@@ -249,7 +253,7 @@ python run_practice.py --save
 - AI에게 실제 사진·이력서를 넘기면 서비스 제공자에게 전송됩니다. 공개해도 되는 내용만 주세요.
 - 다른 사람의 디자인·사진·아이콘을 쓸 때는 라이선스를 확인하세요. 이 예시는 외부 자원을 전혀 쓰지 않습니다.
 - `python -m http.server`는 개발 확인용입니다. `--bind 127.0.0.1`로 다른 기기에서 접속되지 않게 하고, 확인이 끝나면 Ctrl+C로 끄세요.
-- 예시 사이트·스크립트는 이 저장소 작성물이며 라이선스는 아직 정해지지 않았습니다.
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/SW-001/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
 ## 참고 출처와 변경 이력
 
@@ -265,5 +269,7 @@ python run_practice.py --save
 | Claude Code Docs — Overview / Choose a permission mode | Claude Code 정의, `plan` 모드 |
 | ChatGPT Learn — Codex CLI / Agent approvals & security | Why use Codex CLI, Sandbox and approvals |
 | Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / Pricing options(Free·Go·Plus) — 30초 요약 '비용' 줄의 근거 (2026-11-25 확인) |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/SW-001/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
 변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).

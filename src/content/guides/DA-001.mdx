@@ -43,6 +43,8 @@ approved_by: null
 approved_at: null
 changelog:
   - date: 2026-11-26
+    summary: '라이선스 결정 반영 - 글 CC BY 4.0, 실습 자료 MIT'
+  - date: 2026-11-26
     summary: '관리자 결정 반영 - 무료 표기(paid_requirements: false)와 무료로 되는 범위 안내, 요금 조건 출처 추가'
   - date: 2026-11-25
     summary: '검토 보고서 2026-11-25-round01 반영 - 출력 캡처(cp949) 중단 수정, 종료 코드 0·1·2·3 분리, 대처 안내·검증 표·흔한 오류 정정, 재실행'
@@ -51,7 +53,7 @@ changelog:
   - date: 2026-11-25
     summary: '1라운드 초안 — Python csv·codecs, pandas read_csv, 두 도구 문서 확인, 점검기·단위 테스트·pandas 교차 확인 실행(passed)'
 license_notes:
-  - '실습 스크립트·표본 데이터(docs/practice/DA-001/)는 이 저장소 작성물이며 저장소 라이선스 미정 — 관리자 결정 필요. 표본의 이름·주문은 만들어 낸 가짜 데이터'
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/DA-001/): MIT (docs/practice/LICENSE) — 2026-11-26 관리자 결정. 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
   - 'pandas는 선택 사항이며 이 가이드에 포함하지 않음(설치된 3.0.6의 패키지 메타데이터 표기: BSD 3-Clause License)'
 related_guides: ['AU-001', 'EN-001']
 search_aliases: ['데이터 검증', 'data validation', 'CSV 오류', '결측치', '중복 데이터', 'BOM', 'utf-8-sig', 'pandas read_csv', '데이터 클리닝']
@@ -287,7 +289,7 @@ python run_practice.py --save
 
 - **실제 개인정보가 든 CSV를 AI 도구에 통째로 보여 주지 마세요.** 도구가 읽은 내용은 서비스 제공자에게 전송됩니다. 헤더·스키마·보고서(행 번호와 규칙 이름)만으로도 대부분의 작업이 됩니다. 꼭 값이 필요하면 가명 처리한 표본을 만드세요.
 - 점검기 보고서에는 문제 값의 예시(`'12,000'` 등)가 들어갑니다. 민감한 열이 있으면 보고서를 공유하기 전에 확인하세요.
-- 표본 데이터의 이름·주문은 모두 만들어 낸 것입니다. 실습 스크립트는 이 저장소 작성물이며 라이선스는 아직 정해지지 않았습니다.
+- 표본 데이터의 이름·주문은 모두 만들어 낸 것입니다. 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/DA-001/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
 ## 참고 출처와 변경 이력
 
@@ -303,5 +305,7 @@ python run_practice.py --save
 | ChatGPT Learn — Codex CLI | Why use Codex CLI |
 | ChatGPT Learn — Non-interactive mode | Basic usage(stdout·stderr), Permissions and safety(read-only 기본, `--sandbox workspace-write`), Make output machine-readable(`--json`) |
 | Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / Pricing options(Free·Go·Plus) — 30초 요약 '비용' 줄의 근거 (2026-11-25 확인) |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/DA-001/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
 변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).

@@ -35,10 +35,14 @@ hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
   codex: 'blocked'
-editorial_status: 'approved'
+editorial_status: 'published'
 approved_by: '관리자'
 approved_at: 2026-11-26
 changelog:
+  - date: 2026-11-26
+    summary: '공개 빌드 대상(미리보기 배포, noindex)'
+  - date: 2026-11-26
+    summary: '라이선스 결정 반영 - 글 CC BY 4.0, 실습 자료 MIT'
   - date: 2026-11-26
     summary: '관리자 승인 - 근거: 검토 보고서 `docs/reviews/2026-11-25-round01.md`(관리자 본인의 출처 직접 확인 대신 검토 담당 대조를 근거로 함)'
   - date: 2026-11-26
@@ -50,7 +54,7 @@ changelog:
   - date: 2026-11-25
     summary: '1라운드 초안 — Claude Code·Codex 공식 문서 확인, 지침 점검기 실습 실행(passed), 도구 절차는 not-run/blocked로 기록'
 license_notes:
-  - '실습 스크립트·예시 지침 파일(docs/practice/AD-003/)은 이 저장소 작성물이며 저장소 라이선스는 아직 정해지지 않음 — 관리자 결정 필요'
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/AD-003/): MIT (docs/practice/LICENSE) — 2026-11-26 관리자 결정. 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
 related_guides: ['IN-002', 'AI-002']
 search_aliases: ['CLAUDE.md', 'AGENTS.md', '프로젝트 메모리', 'project instructions', '/init', '.claude/rules', '지침 파일', '에이전트 규칙']
 ---
@@ -300,7 +304,7 @@ python run_practice.py
 - 지침 파일은 Git으로 공유되므로 비밀번호·API 키·개인 경로를 쓰지 않습니다. 점검기는 흔한 키 형태를 ERROR로 표시하지만 모든 비밀정보를 찾지는 못합니다.
 - 남이 만든 저장소를 복제했다면 지침 파일을 먼저 읽어 보세요. 지침은 에이전트 행동에 직접 영향을 줍니다. Claude Code는 작업 폴더 밖 파일을 가져오는 `@` 지시가 처음 나오면 승인 창을 띄운다고 문서에 적혀 있습니다.
 - 반드시 지켜야 하는 보안 규칙(예: `.env` 읽기 금지)은 지침 문장과 함께 권한 설정으로도 막으세요. 지침만으로는 보장되지 않습니다.
-- 실습 파일은 이 저장소 작성물입니다. 저장소 라이선스가 정해지기 전까지 재배포 조건은 미정입니다.
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AD-003/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
 ## 참고 출처와 변경 이력
 
@@ -316,5 +320,7 @@ python run_practice.py
 | ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`, `.md` 원문) | Pricing options(Free·Go·Plus·Pro·API Key) |
 | GitHub openai/codex Releases | Latest 0.172.0 |
 | Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / Pricing options(Free·Go·Plus) — 30초 요약 '비용' 줄의 근거 (2026-11-25 확인) |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AD-003/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
 변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).
