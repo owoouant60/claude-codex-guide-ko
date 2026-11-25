@@ -3,6 +3,46 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-26 (7) — 보안 재확인(`docs/reviews/2026-11-26-auth-security.md` '재확인') R-1~R-4 수정
+
+시작: `git merge --ff-only feature/step02-prototype` → `3d7c54c..cbca24a` 빨리 감기 성공. Cloudflare 로그인·리소스 생성·배포 없음, 푸시 없음.
+공식 문서 확인(2026-11-26): Cloudflare HTTP 헤더(11-15) — `CF-Connecting-IP`는 Worker에 오는 요청에서 "클라이언트 IP를 반영", 클라이언트 값을 덮어쓴다는 명시는 없음 · Turnstile siteverify(11-16)·시험 키(11-05)·CSP(05-05)·요금(08-14, 무료 위젯 20개). 로컬 Miniflare 코드(`entry.worker.js`): `CF-Connecting-IP`가 없을 때만 접속 IP로 채움.
+
+### 항목별 처리
+| 항목 | 처리 | 내용 |
+|---|---|---|
+| **R-1** [중간] 계정 예산 동시 초과 | **고침** | `limits.ts` 전면 교체: 계정 예산을 **한 문장 조건부 원자 증가**(`UPDATE users SET quota_writes = (오늘이면 기존, 아니면 0) + n … WHERE id = ? AND (같은 식) + n <= 상한`)로 먼저 예약, 바뀐 행 0이면 429. 예약 성공 뒤에만 데이터 쓰기, 뒤 단계 실패 시 예약 환불(`withBudget`). 로그인도 같은 경로(`passkey.ts`). 트리거는 쓰지 않음(예약이 쓰기보다 먼저라 묶음 취소가 필요 없음) |
+| **R-3** [낮음] 전체 예산 읽고 쓰기 | **고침** | `usage_daily`도 조건부 upsert(`INSERT … SELECT … WHERE n <= cap ON CONFLICT DO UPDATE SET n = n + excluded.n WHERE n + excluded.n <= cap`)로 예약. 하루 가입 수도 같은 방식 |
+| **R-2** [중간] 공유 일일 상한 | **고침(코드 쪽)** + **보류(대시보드)** | IP별 하루 가입 상한(기본 5명, `MAX_SIGNUPS_PER_IP_PER_DAY`): `CF-Connecting-IP`로 하루 가명(HMAC(서명 키, 날짜\|IP) 앞 22자)을 만들어 `usage_daily`에 원자 예약, 원문 IP 저장 없음, 7일 뒤 정리. Turnstile 서버 검증(`src/server/turnstile.ts`)·화면 위젯·조건부 CSP 준비 — 사이트 키(vars)+비밀 키(Secret) 둘 다 있을 때만 켜짐. Turnstile 켜기·WAF 규칙은 사용자 대시보드 작업이라 보류(`docs/DEPLOY_CLOUDFLARE.md` §B-6). 남은 위험(여러 IP 봇)은 `docs/SECURITY_DATA_MODEL.md` §2-1에 그대로 적음 |
+| R-2 중 관리자 경보·봇 정리 도구 | **보류** | 관리자 화면이 아직 DEMO. 관리자 기능 구현 때 함께(일별 기록은 `usage_daily`에 있음) |
+| **R-4** [낮음] 서명 키 평문 | **고침** | Workers Secret `CHALLENGE_KEY`(32자 이상) 우선, 없을 때만 `app_config`. 교체용 `CHALLENGE_KEY_PREVIOUS`(옛 키 서명도 받음). 비밀 값이 vars에 있으면 Worker 빌드 실패. 절차 `docs/DEPLOY_CLOUDFLARE.md` §B-7 |
+| 사소: `data.ts` 주석 | **고침** | 계정 삭제 주석을 실제(감사 기록 4종의 시각·계정 ID를 보관 기간 동안 남김)와 맞춤 |
+
+### 바뀐 파일
+- 서버: `src/server/limits.ts`(원자 예약 `Budget`·`withBudget`), `passkey.ts`(가입·로그인 예약, IP 가명, Turnstile), `data.ts`(동기화 예약, 주석), `session.ts`(서명 키 Secret 우선·교체, `ipKey`), `http.ts`(`hmac`, 키 바이트), `config.ts`(IP 상한·Secret·Turnstile 설정), `turnstile.ts`(새), `api.ts`(`/api/health`에 `turnstile`)
+- 빌드·설정: `scripts/build-worker.mjs`(생성 설정의 Turnstile 사이트 키 → CSP, 비밀 값이 vars에 있으면 실패), `scripts/lib/deploy-files.mjs`(`siteCsp({ turnstile })`), `scripts/write-deploy-files.mjs`
+- 화면: `src/lib/account.ts`·`accountAuth.ts`(새 오류 안내), `src/components/AccountPanel.tsx`(Turnstile 위젯, 사이트 키가 있을 때만)
+- 시험: `tests/unit/server-security.test.ts`(새 14개), `server-api.test.ts`, `tests/e2e-worker/abuse.spec.ts`(재확인 5개 추가), `helpers.ts`(기기별 IP·사용량 읽기), `scripts/lib/e2e-worker.mjs`(시험값 IP 상한 3·시험용 `CHALLENGE_KEY`)
+- 문서: `docs/SECURITY_DATA_MODEL.md`, `docs/DEPLOY_CLOUDFLARE.md`(§B-3 IP 헤더 확인, §B-6 Turnstile 켜는 순서, §B-7 키), `src/pages/privacy.astro`(IP 하루 가명·Turnstile 전달)
+
+### 실행한 명령과 결과
+(2026-11-26 이 작업 폴더, Node v26.13.1, Windows 11)
+
+| 명령 | 결과 |
+|---|---|
+| `npx vitest run tests/unit/server-security.test.ts …` | 1차 13/14 — Turnstile 공식 시험 비밀 키 형식을 0이 33개로 잘못 셈(실제 31개) → 고친 뒤 **14/14** |
+| `npm run e2e:worker`(새로 빌드) | 26/27. 실패 1: R-3 시험이 거절 코드를 전부 `daily-write-budget`으로 가정했으나, 먼저 성공한 요청이 있으면 뒤 요청은 지우기+넣기(22행)라 계정 예산에도 걸림(정상 동작). 핵심 검사(성공 ≤ 2, 전체 사용량 ≤ 상한)는 통과 → 거절 코드 검사를 '예산 429만, 전체 예산 포함'으로 고침 |
+| 같은 시험만 다시(빌드 생략) | 1/1 통과 |
+| `npm run test:all`(최종 코드) | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 17파일 **194/194**, 렌더 검사 8/8, 운영 빌드 검사 통과, 정적 E2E **140/140**, Worker E2E **27/27**(재확인 5 + 보안 검토 재현 12 + 권한 8종 + 흐름 2), Worker 설정 검사 통과 |
+
+R-1 재현 결과(시험 R-1): 계정 하나·예산 300·서로 다른 목록 동시 20건 × 4묶음 → 200과 429가 섞이고, 계정 카운터 ≤ 300, **전체 카운터 증가분 = 계정 카운터 증가분**(검토 재현에서는 1,040행 대 278).
+
+### 미확인·리스크
+- 실제 D1(원격)에서의 동시성·`meta.changes` 값은 배포 후 확인. 로컬 workerd·D1에서는 위 시험대로 막힘.
+- `CF-Connecting-IP`를 클라이언트가 보냈을 때 Cloudflare가 덮어쓰는지는 공식 문서에 명시가 없어 배포 후 확인(§B-3에 확인 항목).
+- 여러 IP를 쓰는 봇은 하루 가입 상한·예산을 매일 채울 수 있다(과금·유출 없음, 매일 초기화). Turnstile·WAF(사용자 작업)를 공개 홍보 전에 켜야 한다.
+- Turnstile 화면 위젯은 자동 시험하지 않았다(인터넷 필요). 서버 검증은 가짜 응답으로만 시험.
+
 ## 2026-11-26 (6) — 배포 전 보안 검토(`docs/reviews/2026-11-26-auth-security.md`) 결함 수정
 
 시작: `git merge --ff-only feature/step02-prototype` → `dec2aae..5e49049` 빨리 감기 성공. Cloudflare 로그인·리소스 생성·배포 없음(로컬만), 푸시 없음.
