@@ -1,0 +1,24 @@
+---
+id: DA-001
+slug: pipe-good-csv
+category: data
+level: beginner
+project_title: 'CSV 데이터 품질 점검'
+summary: '[파이프라인 픽스처] 결측치와 중복 행을 찾아 품질 보고서를 만드는 초안 문서'
+tools: ['codex']
+tool_support:
+  codex: integration
+supported_os: ['windows', 'linux']
+paid_requirements: false
+applicability: '파이프라인 테스트 픽스처 — 실제 버전 아님'
+hands_on_test_status: 'not-run'
+editorial_status: 'draft'
+---
+
+## 30초 요약
+설문 결과 CSV를 읽어 열마다 결측치 비율, 중복 행 수, 범위를 벗어난 값을 세고 그 결과를 마크다운 보고서로 남긴다. 원본 파일은 수정하지 않는다.
+
+## 단계별 실습
+열 이름과 자료형을 먼저 확인하고, 숫자 열은 최솟값과 최댓값을, 범주 열은 허용 값 목록을 기준으로 이상값을 표시한다. 중복 행은 모든 열이 같은 경우와 식별자 열만 같은 경우를 구분해서 센다.
+
+![모식도: CSV 품질 점검 흐름](./img/flow.png)

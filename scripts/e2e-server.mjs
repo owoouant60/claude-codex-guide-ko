@@ -9,7 +9,9 @@ const port = Number(process.env.E2E_PORT ?? 4398);
 
 if (!process.env.E2E_SKIP_BUILD) {
   const env = { ...process.env, OUT_DIR, GUIDES_DIR: './tests/fixtures/guides' };
+  // 실제 빌드(npm run build)와 같은 순서: 콘텐츠 검사 → 사이트 빌드 → 검색 인덱스 → 빌드 후 검사
   for (const [cmd, args] of [
+    ['node', ['scripts/check-content.mjs']],
     ['npx', ['astro', 'build']],
     ['node', ['scripts/build-search-index.mjs']],
     ['node', ['scripts/verify-build.mjs']],

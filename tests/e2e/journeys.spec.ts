@@ -321,3 +321,28 @@ test.describe('공통 접근성 흐름', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Get-ChildItem');
   });
 });
+
+test.describe('STEP 04 콘텐츠 파이프라인 화면', () => {
+  test('스크린샷과 모식도는 서로 다른 라벨로 보인다', async ({ page }) => {
+    await page.goto('/guides/test-portfolio/');
+    const shot = page.getByRole('img', { name: /^스크린샷:/ });
+    const diagram = page.getByRole('img', { name: /^모식도:/ });
+    await expect(shot).toBeVisible();
+    await expect(diagram).toBeVisible();
+    const label = (img: import('@playwright/test').Locator) =>
+      img.evaluate((el) => getComputedStyle(el.parentElement as Element, '::after').content);
+    expect(await label(shot)).toBe('"스크린샷 — 실제 화면 캡처"');
+    expect(await label(diagram)).toBe('"모식도 — 설명용 그림, 실제 화면 아님"');
+    // 모식도는 점선 테두리로도 구분
+    expect(await diagram.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe('dashed');
+  });
+
+  test('관리자 현황: 공개 수는 published만 센다', async ({ page }) => {
+    await page.goto('/admin/');
+    const total = page.getByTestId('status-table').locator('tr', { hasText: '합계' });
+    // 픽스처: 공개 5, 초안 1(공개 수에 넣지 않음), 계획 122
+    const cells = await total.locator('td').allTextContents();
+    expect(cells).toEqual(['122', '1', '0', '0', '5', '0', '5']);
+    await expect(page.getByTestId('status-problems')).toHaveCount(0);
+  });
+});
