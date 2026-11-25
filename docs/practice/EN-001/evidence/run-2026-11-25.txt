@@ -1,0 +1,92 @@
+# EN-001 실습 실행 기록 — 2026-11-25T16:49:27+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7
+
+## 1. 단위 테스트
+test_both_unit_paths_agree (test_unitcalc.AxialStress.test_both_unit_paths_agree) ... ok
+test_cli (test_unitcalc.AxialStress.test_cli) ... ok
+test_cli_error_exit_code (test_unitcalc.AxialStress.test_cli_error_exit_code) ... ok
+test_si_example (test_unitcalc.AxialStress.test_si_example) ... ok
+test_bar_kpa (test_unitcalc.ExactFactors.test_bar_kpa) ... ok
+test_foot_m (test_unitcalc.ExactFactors.test_foot_m) ... ok
+test_inch_mm (test_unitcalc.ExactFactors.test_inch_mm) ... ok
+test_kgf_n (test_unitcalc.ExactFactors.test_kgf_n) ... ok
+test_square_foot (test_unitcalc.ExactFactors.test_square_foot) ... ok
+test_dimension_mismatch (test_unitcalc.RoundTripAndErrors.test_dimension_mismatch) ... ok
+test_round_trip_all_units (test_unitcalc.RoundTripAndErrors.test_round_trip_all_units) ... ok
+test_unknown_unit_suggestion (test_unitcalc.RoundTripAndErrors.test_unknown_unit_suggestion) ... ok
+test_lbf_n (test_unitcalc.RoundedTableFactors.test_lbf_n) ... ok
+test_lbf_per_in2_matches_psi (test_unitcalc.RoundedTableFactors.test_lbf_per_in2_matches_psi) ... ok
+test_psi_kpa (test_unitcalc.RoundedTableFactors.test_psi_kpa) ... ok
+test_negative_kelvin_rejected (test_unitcalc.Temperature.test_negative_kelvin_rejected) ... ok
+test_points (test_unitcalc.Temperature.test_points) ... ok
+Ran 17 tests in 0.006s
+OK
+  - 기대: 단위 테스트 통과 -> OK
+
+## 2. 대표 명령
+$ python unitcalc.py convert 1 in mm   (종료 코드 0)
+1 in = 25.4 mm
+  - 기대: 종료 코드 0, '1 in = 25.4 mm' 포함 -> OK
+$ python unitcalc.py convert 100 psi kPa   (종료 코드 0)
+100 psi = 689.4757 kPa   (반올림 계수 사용: psi)
+  - 기대: 종료 코드 0, '100 psi = 689.4757 kPa' 포함 -> OK
+$ python unitcalc.py convert 212 degF degC   (종료 코드 0)
+212 degF = 100 degC
+  - 기대: 종료 코드 0, '212 degF = 100 degC' 포함 -> OK
+$ python unitcalc.py convert -40 degC degF   (종료 코드 0)
+-40 degC = -40 degF
+  - 기대: 종료 코드 0, '-40 degC = -40 degF' 포함 -> OK
+$ python unitcalc.py convert 1 psi mm   (종료 코드 2)
+오류: 차원이 다릅니다: psi(pressure) -> mm(length)
+  - 기대: 종료 코드 2, '차원이 다릅니다' 포함 -> OK
+$ python unitcalc.py convert 1 mpa Pa   (종료 코드 2)
+오류: 모르는 단위 'mpa'. 혹시: MPa, m, mm (목록: python unitcalc.py units)
+  - 기대: 종료 코드 2, '혹시: MPa' 포함 -> OK
+$ python unitcalc.py stress --force 10 kN --diameter 20 mm --to MPa --yield 250 MPa   (종료 코드 0)
+하중 F = 10000 N
+단면적 A = π d²/4 = 314.159 mm²
+축 응력 σ = F/A = 31.831 MPa
+안전율(항복 강도/응력) = 7.85
+  - 기대: 종료 코드 0, '31.831 MPa' 포함 -> OK
+$ python unitcalc.py stress --force 1000 lbf --diameter 0.5 in --to psi   (종료 코드 0)
+하중 F = 4448.22 N
+단면적 A = π d²/4 = 126.677 mm²
+축 응력 σ = F/A = 5093 psi
+참고: 반올림된 NIST 계수 사용(lbf, psi) — 유효숫자 약 7자리
+  - 기대: 종료 코드 0, '5093 psi' 포함 -> OK
+$ python unitcalc.py stress --force 1000 lbf --diameter 0.5 in --to MPa   (종료 코드 0)
+하중 F = 4448.22 N
+단면적 A = π d²/4 = 126.677 mm²
+축 응력 σ = F/A = 35.115 MPa
+참고: 반올림된 NIST 계수 사용(lbf) — 유효숫자 약 7자리
+  - 기대: 종료 코드 0, '35.115 MPa' 포함 -> OK
+
+## 3. 단위 목록
+m     length      exact   SI
+km    length      exact   SI 접두어 kilo
+cm    length      exact   SI 접두어 centi
+mm    length      exact   SI 접두어 milli
+in    length      exact   NIST B.8 inch
+ft    length      exact   NIST B.8 foot
+m2    area        exact   SI
+cm2   area        exact   (centi)^2
+mm2   area        exact   (milli)^2
+in2   area        exact   inch^2 (정확한 inch에서 유도)
+ft2   area        exact   NIST B.8 square foot 9.290 304 E-02
+kg    mass        exact   SI
+g     mass        exact   SI
+lb    mass        rounded  NIST B.8 pound (avoirdupois) 4.535 924 E-01 (반올림 값)
+N     force       exact   SI
+kN    force       exact   SI 접두어 kilo
+kgf   force       exact   NIST B.8 kilogram-force 9.806 65 E+00
+lbf   force       rounded  NIST B.8 pound-force 4.448 222 E+00 (반올림 값)
+Pa    pressure    exact   SI
+kPa   pressure    exact   SI 접두어 kilo
+MPa   pressure    exact   SI 접두어 mega
+bar   pressure    exact   NIST B.8 bar 1.0 E+05
+psi   pressure    rounded  NIST B.8 psi 6.894 757 E+03 (반올림 값)
+K     temperature exact   SI
+degC  temperature exact   NIST B.8: T/K = t/°C + 273.15
+degF  temperature exact   NIST B.8: T/K = (t/°F + 459.67)/1.8
+
+결과: 모든 기대값 일치 (passed)
