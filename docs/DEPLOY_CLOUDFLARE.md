@@ -133,6 +133,7 @@ Remove-Item Env:SITE_URL
 | `/api/health` | `{"ok":true,"server":true,"db":true,"login":true}`, `cache-control: no-store` |
 | 버전 URL | Worker 화면 Deployments의 버전 주소가 열리지 않음(`preview_urls: false`) |
 | 다른 호스트 | 사용자 도메인을 붙였다면 그 주소의 `/api/auth/login/options` → 400 `wrong-host`(사이트 주소를 그 도메인으로 바꾸기 전까지) |
+| IP 헤더 | `CF-Connecting-IP`를 직접 붙여 보낸 가입이 실제 IP와 같은 가명으로 세어지는지(Cloudflare가 덮어쓰는지) — 공식 문서에 명시가 없어 배포 후 확인 |
 | 아무 페이지 헤더 | 경로 A와 같음(CSP·nosniff·noindex). `/_headers` 404, 없는 주소 404 + 사이트 404 페이지 |
 | `/me/` | 계정 칸에 '패스키로 로그인'·'패스키로 가입'. 실제 기기(휴대폰·PC)로 가입 → 다른 기기 로그인 → 즐겨찾기 동기화 → 로그아웃 → 계정 삭제 |
 | 다른 출처 요청 | `curl -X POST https://…/api/sync/merge -H "Origin: https://evil.example" -H "content-type: application/json" -d "{}"` → 403 |
@@ -151,11 +152,31 @@ npx wrangler d1 execute DB --remote --command "UPDATE users SET role='admin' WHE
 - 한도 초과(1027·1102·D1 오류)·남용 방지 상한(429): 정적 페이지는 그대로, 로그인·동기화만 그날 멈추고 화면은 '이 브라우저에만 저장'으로 물러난다(초기화: 한국 시간 오전 9시).
 - 가입 인원 상한(기본 1,000명)에 봇 계정이 차면 새 가입이 막힌다 → 관리자가 DB에서 정리(감사 기록의 `register` 시각으로 몰린 가입 찾기). 상한 값은 `wrangler.jsonc` vars로 바꿀 수 있다(§2-1 숫자, `src/server/config.ts`).
 
-### B-6. 선택: 남용 방지 강화 (사용자 대시보드 작업, 주소를 널리 알리기 전 권장)
-코드에는 넣지 않았다. 둘 다 무료지만 계정에서 설정이 필요하다.
+### B-6. 선택: 남용 방지 강화 (사용자 대시보드 작업, 주소를 널리 알리기 전 **꼭** 권장 — 재확인 R-2)
+IP별 하루 가입 상한(기본 5명)은 코드에 있다. 여러 IP를 쓰는 봇은 막지 못하므로 아래 둘을 켠다. 둘 다 무료(Turnstile Free: 위젯 20개, 문서 2026-08-14)지만 계정에서 설정이 필요하다.
 1. **WAF 속도 제한 규칙**(무료 플랜 1개): Security → WAF → Rate limiting rules에서 경로가 `/api/auth/`로 시작하는 요청을 IP별 10초 단위로 제한(예: 10초에 20회). 보안 검토 보고서가 공식 문서로 무료 범위를 확인했다. 만든 뒤 규칙 이름·값을 이 문서에 적는다.
-2. **Turnstile**(봇 확인): 대시보드에서 위젯을 만들어 사이트 키·비밀 키를 받으면, 개발 담당이 가입 화면에 붙이고 서버에서 `register/options` 때 토큰을 검증한다. 로컬 시험은 Cloudflare가 공개한 시험용 키로 한다. 비밀 키는 `npx wrangler secret put TURNSTILE_SECRET`으로만 넣는다(저장소·채팅에 넣지 않음).
+2. **Turnstile**(봇 확인) — 서버 검증·화면 위젯 코드는 준비됨(`src/server/turnstile.ts`, `AccountPanel`). 켜는 순서:
+   1. 대시보드 Turnstile에서 위젯 만들기(호스트: `claude-codex-guide-ko.owoouant60.workers.dev`) → 사이트 키·비밀 키.
+   2. 사이트 키(공개 값)를 `wrangler.jsonc`의 `vars.TURNSTILE_SITE_KEY`에 넣는다(개발 담당 커밋). 빌드가 이 값을 보고 CSP에 `https://challenges.cloudflare.com`(script-src·frame-src)을 허용한다.
+   3. 비밀 키는 사용자가 직접:
+```powershell
+npx wrangler secret put TURNSTILE_SECRET
+```
+   4. B-2로 다시 빌드·배포. 둘 다 있을 때만 가입 옵션이 토큰을 요구한다(하나만 있으면 꺼짐). 서버는 토큰의 `hostname`이 사이트 주소인지도 확인한다.
+   - 로컬 확인(선택, 인터넷 필요): 공식 시험 키 — 사이트 키 `1x00000000000000000000AA`, 비밀 키 `1x0000000000000000000000000000000AA`(항상 통과, 이때만 hostname 검사 생략). 시험 키도 siteverify를 실제로 부른다. 이 저장소의 자동 시험은 가짜 응답으로만 검증한다(`tests/unit/server-security.test.ts`) — 화면 위젯은 자동 시험하지 않았다.
 - Workers Rate Limiting 바인딩은 공식 문서(2026-11-12 갱신본)에서 무료 플랜 제공 여부를 확인하지 못해 쓰지 않았다.
+
+### B-7. 챌린지 서명 키 (Workers Secret, 재확인 R-4)
+- 배포 전 한 번(사용자 작업): 32자 이상 무작위 값을 Secret으로 넣는다. 없으면 서버가 D1 `app_config`에 키를 만들어 쓴다(동작은 같지만 DB 내보내기·복원본에 키가 들어감).
+```powershell
+npx wrangler secret put CHALLENGE_KEY
+```
+- 무작위 값 만들기(이 PC에서, 출력은 붙여 넣은 뒤 지운다):
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+- **교체**: ① 지금 키를 `CHALLENGE_KEY_PREVIOUS`로 넣기 ② 새 값을 `CHALLENGE_KEY`로 넣기 ③ 5분(챌린지 수명) 이상 지난 뒤 `npx wrangler secret delete CHALLENGE_KEY_PREVIOUS`. 진행 중이던 가입·로그인은 옛 키로도 받으므로 끊기지 않는다. 키가 샌 것 같으면 ③을 기다리지 않고 바로 지운다(진행 중인 가입·로그인만 다시 시작하면 됨 — 세션은 영향 없음).
+- 비밀 값을 `vars`에 넣으면 Worker 빌드가 실패한다(검사).
 
 ## 3. 나중에 할 일
 - **새 버전 올리는 경로 확정**(§1-4) — 첫 재업로드 때 사용자가 화면에서 확인해 기록.

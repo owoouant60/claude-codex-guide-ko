@@ -35,13 +35,16 @@ import { KEYS, SETTING_KEYS } from '@/lib/storage';
         </ul>
         <p class="mt-2">
           이메일·비밀번호는 받지 않고, IP 주소·브라우저 정보는 이 사이트의 데이터베이스에 저장하지 않습니다(Cloudflare가 서비스 운영을 위해 남기는 기록은 Cloudflare의 방침을 따릅니다).
-          하루 가입 수·저장 행 수 같은 합계 숫자(개인 정보 없음)는 남용 방지를 위해 7일 동안 둡니다.
+          하루 가입 수·저장 행 수 같은 합계 숫자는 남용 방지를 위해 7일 동안 둡니다. 가입할 때는 같은 곳에서 하루에 너무 많이 가입하지 못하게 IP 주소로
+          <strong>하루 가명</strong>(되돌릴 수 없는 값, 날짜가 바뀌면 달라짐)을 만들어 그날 가입 수만 세고 7일 뒤 지웁니다. IP 주소 원문은 저장하지 않습니다.
+          봇 확인(Turnstile)을 켠 경우 가입할 때 확인 토큰과 IP 주소가 Cloudflare로 전달됩니다.
         </p>
         <h3 class="mt-4 font-semibold">보관 기간 <span class="text-sm text-muted font-normal">(제안값 — 운영자 확인 전)</span></h3>
         <ul class="mt-2 list-disc pl-6 space-y-1 text-sm">
           <li>계정·패스키·즐겨찾기·학습 진도·내 프롬프트: 계정을 삭제할 때까지. 삭제하면 즉시 지웁니다</li>
           <li>로그인 세션: 30일. 로그아웃하거나 '모든 기기에서 로그아웃'하면 즉시, 만료된 것은 하루 1번 정리</li>
           <li>감사 기록: 1년. <strong>계정을 삭제한 뒤에도 이 기간 동안은 계정 ID와 시각이 남고</strong>, 기간이 지나면 하루 1번 정리합니다</li>
+          <li>IP의 하루 가명별 가입 수: 7일</li>
           <li>Cloudflare 데이터베이스의 자동 복원 기록(Time Travel): 7일</li>
         </ul>
         <p class="mt-2">

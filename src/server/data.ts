@@ -6,7 +6,7 @@ import { cleanFavorites, cleanProgress, cleanPrompts, cleanSync, limitError, mer
 import type { Ctx } from './config';
 import type { D1Database, D1PreparedStatement } from './d1';
 import { BODY_LIMIT, HttpError, json, readJson } from './http';
-import { addUsage, assertBudget, chargeUser } from './limits';
+import { withBudget } from './limits';
 import { auditStmt, CLEAR_SESSION, publicUser, requireUser, type User } from './session';
 
 type Kind = keyof SyncData;
@@ -61,12 +61,18 @@ function diffStatements(db: D1Database, userId: string, before: SyncData, after:
   return st;
 }
 
-/** 차이를 쓰고 새 판 번호를 돌려준다. 예산 = 차이 + 계정 사용량 + 전체 사용량 */
+/**
+ * 차이를 쓰고 새 판 번호를 돌려준다. 예산 = 차이 + 예약 2(계정·전체).
+ * 계정·전체 예산을 한 문장 조건부 증가로 먼저 예약하고(재확인 R-1·R-3), 성공했을 때만 쓴다. 쓰기가 실패하면 예약을 돌려준다.
+ */
 async function writeDiff(db: D1Database, ctx: Ctx, user: User, st: D1PreparedStatement[]): Promise<number> {
   if (!st.length) return user.sync_rev;
   const rows = st.length + 2;
-  await assertBudget(db, ctx.cfg, user, rows, 'data_writes');
-  await db.batch([...st, chargeUser(db, user, rows, true), addUsage(db, 'data_writes', rows)]);
+  await withBudget(db, ctx.cfg, async (b) => {
+    await b.user(user.id, rows, true);
+    await b.usage('data_writes', rows);
+    await db.batch(st);
+  });
   return user.sync_rev + 1;
 }
 
@@ -134,7 +140,10 @@ export async function exportMe(ctx: Ctx): Promise<Response> {
   );
 }
 
-/** 계정 삭제: 개인 데이터·패스키·세션을 모두 지운다. 감사 로그에는 사용자 ID와 '삭제'·시각만 남는다(보관 기간 후 정기 삭제) */
+/**
+ * 계정 삭제: 개인 데이터·패스키·세션을 모두 지운다. 감사 기록(가입·로그인·모든 기기 로그아웃·계정 삭제의 시각과 계정 ID)은
+ * 지우지 않고 보관 기간(기본 1년, AUDIT_RETENTION_DAYS) 동안 남겼다가 정기 정리(maintenance.ts)가 지운다 — /privacy/ 안내와 같다.
+ */
 export async function deleteMe(ctx: Ctx): Promise<Response> {
   const { db } = ctx;
   const user = await requireUser(db, ctx.request);

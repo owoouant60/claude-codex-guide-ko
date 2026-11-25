@@ -12,6 +12,8 @@ export interface ServerState {
   db: boolean;
   /** 이 주소에서 로그인할 수 있는가(사이트 주소로 열렸고 서버 설정이 됨) */
   login: boolean;
+  /** 가입에 봇 확인(Turnstile)이 필요하면 공개 사이트 키, 아니면 null */
+  turnstile: string | null;
 }
 export interface AccountUser {
   id: string;
@@ -43,11 +45,14 @@ export function serverState(): Promise<ServerState> {
       } catch {
         /* 저장소 없음 */
       }
-      let state: ServerState = { available: false, db: false, login: false };
+      let state: ServerState = { available: false, db: false, login: false, turnstile: null };
       try {
         const r = await fetch('/api/health', { headers: { accept: 'application/json' } });
-        const j = r.ok && (r.headers.get('content-type') ?? '').includes('application/json') ? ((await r.json()) as { server?: boolean; db?: boolean; login?: boolean }) : null;
-        state = { available: j?.server === true, db: j?.db === true, login: j?.login === true };
+        const j =
+          r.ok && (r.headers.get('content-type') ?? '').includes('application/json')
+            ? ((await r.json()) as { server?: boolean; db?: boolean; login?: boolean; turnstile?: unknown })
+            : null;
+        state = { available: j?.server === true, db: j?.db === true, login: j?.login === true, turnstile: typeof j?.turnstile === 'string' ? j.turnstile : null };
       } catch {
         /* 연결 실패 → 서버 없음 */
       }

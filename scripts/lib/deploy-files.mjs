@@ -11,9 +11,10 @@
  *  ② Astro가 섬 수화·작은 스크립트를 인라인으로 넣는다
  * 해시 기반 CSP로 좁히는 것은 후속 과제(검토 L-5, docs/status/dev.md). 'wasm-unsafe-eval'은 Pagefind 검색(wasm)용.
  */
-export const SITE_CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+/** Turnstile(선택, Worker 배포에서 사이트 키를 설정했을 때만) 공식 CSP 요구: script-src·frame-src https://challenges.cloudflare.com */
+const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
+
+const SITE_CSP_REST = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
@@ -24,7 +25,19 @@ export const SITE_CSP = [
   "form-action 'self'",
   "frame-ancestors 'none'",
   // upgrade-insecure-requests는 넣지 않는다: 사이트에 http 자원이 없고, 넣으면 로컬 http 검사 서버에서 모든 자원이 https로 바뀌어 깨진다
-].join('; ');
+];
+
+/** @param {{ turnstile?: boolean }} [o] */
+export function siteCsp({ turnstile = false } = {}) {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${turnstile ? ` ${TURNSTILE_ORIGIN}` : ''}`,
+    ...(turnstile ? [`frame-src 'self' ${TURNSTILE_ORIGIN}`] : []),
+    ...SITE_CSP_REST,
+  ].join('; ');
+}
+
+export const SITE_CSP = siteCsp();
 
 export const SECURITY_HEADERS = {
   'Content-Security-Policy': SITE_CSP,
@@ -38,12 +51,13 @@ export const SECURITY_HEADERS = {
 };
 
 /**
- * @param {{ indexing: boolean, siteHost?: string | null }} o
+ * @param {{ indexing: boolean, siteHost?: string | null, turnstile?: boolean }} o
  *   siteHost: 배포 주소 호스트. 사용자 도메인이면 *.pages.dev 주소는 색인하지 않는다(중복 방지).
+ *   turnstile: Worker 배포에 Turnstile 사이트 키가 있으면 CSP에 challenges.cloudflare.com 허용
  */
-export function buildHeaders({ indexing, siteHost = null }) {
+export function buildHeaders({ indexing, siteHost = null, turnstile = false }) {
   const lines = ['# 자동 생성(scripts/write-deploy-files.mjs) — 직접 고치지 말 것', '/*'];
-  for (const [k, v] of Object.entries(SECURITY_HEADERS)) lines.push(`  ${k}: ${v}`);
+  for (const [k, v] of Object.entries({ ...SECURITY_HEADERS, 'Content-Security-Policy': siteCsp({ turnstile }) })) lines.push(`  ${k}: ${v}`);
   if (!indexing) lines.push('  X-Robots-Tag: noindex');
   // 해시가 붙은 빌드 자산은 오래 캐시
   lines.push('/_astro/*', '  Cache-Control: public, max-age=31536000, immutable');

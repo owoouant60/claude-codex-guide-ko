@@ -17,9 +17,19 @@ export interface Device {
   authenticatorId: string;
 }
 
-/** 패스키를 저장하는 가상 인증기(지문·PIN 확인 자동 통과)가 달린 새 브라우저 */
-export async function newDevice(browser: Browser): Promise<Device> {
-  const ctx = await browser.newContext({ baseURL: BASE, locale: 'ko-KR', acceptDownloads: true });
+let ipSeq = 0;
+/**
+ * 기기마다 다른 클라이언트 IP(문서용 주소 198.51.100.0/24·203.0.113.0/24). 로컬 Miniflare는 요청에 CF-Connecting-IP가 없을 때만
+ * 접속 IP로 채우므로 시험이 값을 정할 수 있다(운영에서는 Cloudflare가 붙인다). IP별 가입 상한(재확인 R-2) 시험용
+ */
+export const nextIp = () => {
+  ipSeq += 1;
+  return ipSeq <= 250 ? `198.51.100.${ipSeq}` : `203.0.113.${ipSeq - 250}`;
+};
+
+/** 패스키를 저장하는 가상 인증기(지문·PIN 확인 자동 통과)가 달린 새 브라우저. ip: 이 기기의 클라이언트 IP */
+export async function newDevice(browser: Browser, ip: string = nextIp()): Promise<Device> {
+  const ctx = await browser.newContext({ baseURL: BASE, locale: 'ko-KR', acceptDownloads: true, extraHTTPHeaders: { 'cf-connecting-ip': ip } });
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
@@ -107,6 +117,12 @@ export function tableCounts(): Record<string, number> {
   const tables = ['users', 'credentials', 'sessions', 'used_challenges', 'audit_log', 'usage_daily', 'app_config', 'favorites', 'progress', 'prompts'];
   const row = d1<Record<string, number>>(`SELECT ${tables.map((t) => `(SELECT COUNT(*) FROM ${t}) AS ${t}`).join(', ')}`)[0];
   return row;
+}
+
+/** 오늘(UTC) 사용량 값 */
+export function usageNow(kind: string): number {
+  const day = new Date().toISOString().slice(0, 10);
+  return d1<{ n: number }>(`SELECT n FROM usage_daily WHERE day = ${q(day)} AND kind = ${q(kind)}`)[0]?.n ?? 0;
 }
 
 /** 오늘(UTC) 사용량 행을 정한 값으로(상한 시험용). n = null이면 지움 */

@@ -1,8 +1,27 @@
 // 보안 검토(docs/reviews/2026-11-26-auth-security.md) 재현 절차를 시험으로 고정: 이제 막히는지, 상한 안의 정상 사용은 되는지.
 // 시험용 상한은 scripts/lib/e2e-worker.mjs(USER_WRITES_PER_DAY 300 · MAX_SIGNUPS_PER_DAY 100 · MAX_USERS 200).
+import { createHmac } from 'node:crypto';
 import { expect, test, type Browser } from '@playwright/test';
 import { E2E_WORKER } from '../../scripts/lib/e2e-worker.mjs';
-import { api, copyPasskeys, d1, newDevice, OTHER_HOST, panel, q, rawPost, registerInPage, runScheduled, SESSION_COOKIE, setUsage, sid, signUpUi, tableCounts } from './helpers';
+import {
+  api,
+  BASE,
+  copyPasskeys,
+  d1,
+  newDevice,
+  OTHER_HOST,
+  panel,
+  q,
+  rawPost,
+  registerInPage,
+  runScheduled,
+  SESSION_COOKIE,
+  setUsage,
+  sid,
+  signUpUi,
+  tableCounts,
+  usageNow,
+} from './helpers';
 
 const LIM = { prompts: 50, promptText: 8_000, promptTotal: 60_000, favorites: 200 };
 const P = (id: string, text: string) => ({ id, title: id, tool: 'codex', text, createdAt: '2026-11-26T00:00:00.000Z' });
@@ -255,5 +274,97 @@ test.describe('낮음 L-1~L-5', () => {
     expect(reg.body.authenticatorSelection.userVerification).toBe('required');
     const login = await api<{ userVerification: string }>(null, 'POST', '/api/auth/login/options', {});
     expect(login.body.userVerification).toBe('required');
+  });
+});
+
+test.describe('재확인 R-1~R-4', () => {
+  const guides = (k: number) => Array.from({ length: 10 }, (_, i) => `AB-${String((k * 10 + i) % 1000).padStart(3, '0')}`);
+
+  test('R-1: 계정 하나가 서로 다른 목록을 동시 20건씩 4묶음 → 계정이 쓴 행이 예산 이하, 전체·계정 카운터가 같은 수를 센다', async ({ browser }) => {
+    const u = await user(browser, '동시 요청');
+    const q0 = quota(u.id);
+    const before = usageNow('data_writes');
+    const statuses: number[] = [];
+    for (let round = 0; round < 4; round++) {
+      const rs = await Promise.all(Array.from({ length: 20 }, (_, i) => api(u.token, 'PUT', '/api/sync/favorites', { items: guides(round * 20 + i) })));
+      statuses.push(...rs.map((r) => r.status));
+    }
+    const written = usageNow('data_writes') - before;
+    const q1 = quota(u.id);
+    // 검토 재현에서는 예산 300에 1,040행(계정 카운터 278) — 이제 예약 합계가 예산을 넘을 수 없다
+    expect(q1).toBeLessThanOrEqual(Number(E2E_WORKER.vars.USER_WRITES_PER_DAY));
+    expect(written).toBe(q1 - q0);
+    expect(statuses.filter((s) => s === 200).length).toBeGreaterThan(0);
+    expect(statuses.filter((s) => s === 429).length).toBeGreaterThan(0);
+    expect(statuses.every((s) => s === 200 || s === 429)).toBe(true);
+    await u.ctx.close();
+  });
+
+  test('R-1(로그인): 계정 예산이 남지 않으면 로그인도 예약에서 거절(429), 세션이 생기지 않음', async ({ browser }) => {
+    const u = await user(browser, '로그인 예산');
+    await api(u.token, 'POST', '/api/auth/logout', {});
+    d1(`UPDATE users SET quota_writes = ${Number(E2E_WORKER.vars.USER_WRITES_PER_DAY) - 5} WHERE id = ${q(u.id)}`);
+    const sessions = () => d1<{ n: number }>(`SELECT COUNT(*) AS n FROM sessions WHERE user_id = ${q(u.id)}`)[0].n;
+    const s0 = sessions();
+    await u.page.goto('/me/');
+    await u.page.getByRole('button', { name: '패스키로 로그인' }).click();
+    await expect(u.page.getByTestId('account-error')).toContainText('로그인·저장 횟수가 상한');
+    expect(sessions()).toBe(s0);
+    expect(quota(u.id)).toBe(Number(E2E_WORKER.vars.USER_WRITES_PER_DAY) - 5);
+    await u.ctx.close();
+  });
+
+  test('R-3: 전체 하루 예산을 30행 남기고 동시 20건(각 12행 이상) → 2건 이하만 성공, 전체 사용량이 상한을 넘지 않음', async ({ browser }) => {
+    const u = await user(browser, '전체 동시');
+    const cap = Number(E2E_WORKER.vars.DATA_WRITES_PER_DAY);
+    try {
+      setUsage('data_writes', cap - 30);
+      const rs = await Promise.all(Array.from({ length: 20 }, (_, i) => api(u.token, 'PUT', '/api/sync/favorites', { items: guides(500 + i) })));
+      const ok = rs.filter((r) => r.status === 200).length;
+      expect(ok).toBeLessThanOrEqual(2);
+      expect(ok).toBeGreaterThan(0);
+      expect(usageNow('data_writes')).toBeLessThanOrEqual(cap);
+      // 거절은 모두 예산 429. 먼저 성공한 요청이 있으면 뒤 요청은 지우기+넣기(22행)가 되어 계정 예산(300)에 먼저 걸리기도 한다
+      const refused = new Set(rs.filter((r) => r.status !== 200).map((r) => `${r.status} ${(r.body as { error: string }).error}`));
+      expect(refused.has('429 daily-write-budget')).toBe(true);
+      expect([...refused].every((c) => c === '429 daily-write-budget' || c === '429 user-write-budget')).toBe(true);
+    } finally {
+      setUsage('data_writes', null);
+    }
+    await u.ctx.close();
+  });
+
+  test('R-2: 같은 IP는 하루 가입 3명(시험값)까지, 다른 IP는 영향 없음, DB에는 원문 IP가 없고 하루 가명만', async ({ browser }) => {
+    const ip = '203.0.113.200';
+    const d = await newDevice(browser, ip);
+    await d.page.goto('/me/');
+    for (let i = 0; i < Number(E2E_WORKER.vars.MAX_SIGNUPS_PER_IP_PER_DAY); i++) expect((await registerInPage(d.page, `같은 IP ${i}`)).status).toBe(200);
+    expect(await registerInPage(d.page, '같은 IP 초과')).toEqual({ status: 429, body: { error: 'signup-ip-limit' } });
+    // 화면 안내
+    await d.page.goto('/me/');
+    await d.page.getByRole('button', { name: '로그아웃', exact: true }).click();
+    await d.page.getByLabel(/표시 이름/).fill('화면에서 초과');
+    await d.page.getByRole('button', { name: '패스키로 가입' }).click();
+    await expect(d.page.getByTestId('account-error')).toContainText('이 네트워크에서 오늘 가입이 많아');
+    // 다른 IP는 그대로 가입
+    const other = await newDevice(browser, '203.0.113.201');
+    await other.page.goto('/me/');
+    expect((await registerInPage(other.page, '다른 IP')).status).toBe(200);
+    const rows = d1<{ kind: string; n: number }>("SELECT kind, n FROM usage_daily WHERE kind LIKE 'signup-ip:%'");
+    expect(rows.some((r) => r.n === Number(E2E_WORKER.vars.MAX_SIGNUPS_PER_IP_PER_DAY))).toBe(true);
+    expect(rows.every((r) => /^signup-ip:[A-Za-z0-9_-]{22}$/.test(r.kind))).toBe(true);
+    expect(JSON.stringify(d1('SELECT * FROM usage_daily'))).not.toContain('203.0.113');
+    await d.ctx.close();
+    await other.ctx.close();
+  });
+
+  test('R-4: Workers Secret(CHALLENGE_KEY)이 있으면 그 키로 서명하고 D1에 키를 만들지 않는다', async () => {
+    const r = await fetch(BASE + '/api/auth/login/options', { method: 'POST', headers: { origin: BASE, 'content-type': 'application/json' }, body: '{}' });
+    expect(r.status).toBe(200);
+    const cookie = r.headers.getSetCookie().find((c) => c.startsWith('__Secure-chal='));
+    expect(cookie).toBeTruthy();
+    const [body, sig] = cookie!.split(';')[0].slice('__Secure-chal='.length).split('.');
+    expect(createHmac('sha256', E2E_WORKER.vars.CHALLENGE_KEY).update(body).digest('base64url')).toBe(sig);
+    expect(d1<{ n: number }>("SELECT COUNT(*) AS n FROM app_config WHERE key = 'challenge_key'")[0].n).toBe(0);
   });
 });

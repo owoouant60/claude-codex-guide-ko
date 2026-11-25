@@ -14,26 +14,34 @@ const out = typeof args.out === 'string' ? args.out : 'dist-worker';
 const deploy = args.deploy === true;
 const ASTRO = resolve('node_modules', 'astro', 'bin', 'astro.mjs');
 const base = { ...process.env, ...(typeof args.guides === 'string' ? { GUIDES_DIR: args.guides } : {}) };
+const generatedConfig = () => {
+  try {
+    return JSON.parse(readFileSync(join(out, 'server', 'wrangler.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+};
 const steps = [
   ...(deploy ? [{ args: ['scripts/check-site-url.mjs'], env: {} }] : []),
   { args: ['scripts/check-content.mjs'], env: {} },
   { args: [ASTRO, 'build'], env: { BUILD_TARGET: 'worker', OUT_DIR: out } },
   { args: ['scripts/build-search-index.mjs'], env: { OUT_DIR: join(out, 'client') } },
-  { args: ['scripts/write-deploy-files.mjs'], env: { OUT_DIR: join(out, 'client') } },
+  // Turnstile 사이트 키가 생성 설정(vars)에 있으면 CSP에 허용(사이트 키는 공개 값)
+  { args: ['scripts/write-deploy-files.mjs'], env: () => ({ OUT_DIR: join(out, 'client'), TURNSTILE_SITE_KEY: generatedConfig()?.vars?.TURNSTILE_SITE_KEY ?? '' }) },
   {
     args: ['scripts/verify-build.mjs', ...(deploy ? [] : ['--allow-local-site'])],
     env: { OUT_DIR: join(out, 'client'), SERVER_DIR: join(out, 'server') },
   },
 ];
 for (const s of steps) {
-  const r = spawnSync(process.execPath, s.args, { env: { ...base, ...s.env }, stdio: 'inherit' });
+  const r = spawnSync(process.execPath, s.args, { env: { ...base, ...(typeof s.env === 'function' ? s.env() : s.env) }, stdio: 'inherit' });
   if (r.status !== 0) {
     console.error(`Worker 빌드 실패: node ${s.args.join(' ')}`);
     process.exit(r.status ?? 1);
   }
 }
 // 생성된 Worker 설정 검사(보안 검토 M-1): 버전·미리보기 주소 끔, 사이트 주소(SITE_ORIGIN) 있음, 배포 빌드는 SITE_URL과 같아야 함
-const generated = JSON.parse(readFileSync(join(out, 'server', 'wrangler.json'), 'utf8'));
+const generated = generatedConfig() ?? {};
 const problems = [];
 if (generated.preview_urls !== false) problems.push('preview_urls가 false가 아님(버전 URL이 운영 D1을 씀)');
 const siteOrigin = generated.vars?.SITE_ORIGIN;
@@ -41,6 +49,8 @@ if (typeof siteOrigin !== 'string' || !/^https:\/\//.test(siteOrigin)) problems.
 if (deploy && typeof siteOrigin === 'string' && new URL(siteOrigin).origin !== new URL(process.env.SITE_URL ?? 'http://invalid').origin)
   problems.push(`vars.SITE_ORIGIN(${siteOrigin})이 SITE_URL(${process.env.SITE_URL})과 다름 — wrangler.jsonc를 고치거나 SITE_URL을 확인`);
 if (!generated.triggers?.crons?.length) problems.push('정기 정리 Cron(triggers.crons)이 없음');
+// 비밀 값은 vars에 두지 않는다(Workers Secret으로만): 챌린지 키·Turnstile 비밀 키(재확인 R-4)
+for (const k of ['CHALLENGE_KEY', 'CHALLENGE_KEY_PREVIOUS', 'TURNSTILE_SECRET']) if (generated.vars?.[k]) problems.push(`vars.${k}가 설정 파일에 있음 — wrangler secret put ${k}로만 넣기`);
 if (problems.length) {
   console.error(['Worker 설정 검사 실패:', ...problems.map((p) => `- ${p}`)].join('\n'));
   process.exit(1);

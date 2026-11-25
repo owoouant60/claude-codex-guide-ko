@@ -4,7 +4,9 @@
 //   한 번만 쓰기: 확인에 성공할 때 챌린지 해시를 used_challenges 기본 키로 같은 묶음(트랜잭션)에 넣는다 → 다시 보내면 키 충돌로 전체 취소.
 // - 역할: 항상 DB의 users.role에서 읽는다(브라우저가 보낸 역할 값은 어디서도 읽지 않음).
 import type { D1Database, D1PreparedStatement } from './d1';
-import { cookie, HttpError, randomId, sha256, signValue, verifyValue } from './http';
+import type { Config } from './config';
+import { cookie, hmac, HttpError, randomId, sha256, signValue, verifyValue } from './http';
+import { utcDay } from './limits';
 
 export interface User {
   id: string;
@@ -75,32 +77,50 @@ export interface Challenge {
   e: number;
 }
 
-let secretCache: string | null = null;
-/** 챌린지 서명 키: app_config에 한 번 만들어 두고 Worker 인스턴스 안에서 재사용(비밀 값을 배포 설정에 넣지 않아도 되게) */
-async function challengeSecret(db: D1Database): Promise<string> {
-  if (secretCache) return secretCache;
-  const read = () => db.prepare("SELECT value FROM app_config WHERE key = 'challenge_key'").first<{ value: string }>();
-  let row = await read();
-  if (!row) {
-    await db.prepare("INSERT OR IGNORE INTO app_config (key, value) VALUES ('challenge_key', ?)").bind(randomId(32)).run();
-    row = await read();
+let dbSecretCache: string | null = null;
+/**
+ * 챌린지 서명 키(재확인 R-4): Workers Secret(CHALLENGE_KEY)을 우선 쓰고, 없을 때만 D1 app_config에 한 번 만든 키를 쓴다.
+ * 교체: 새 키를 CHALLENGE_KEY, 옛 키를 CHALLENGE_KEY_PREVIOUS로 두면 5분(챌린지 수명) 동안 옛 키 서명도 받는다.
+ */
+async function signingKeys(db: D1Database, cfg: Config): Promise<{ current: string; accept: string[] }> {
+  if (cfg.challengeKey) return { current: cfg.challengeKey, accept: [cfg.challengeKey, ...(cfg.challengeKeyPrevious ? [cfg.challengeKeyPrevious] : [])] };
+  if (!dbSecretCache) {
+    const read = () => db.prepare("SELECT value FROM app_config WHERE key = 'challenge_key'").first<{ value: string }>();
+    let row = await read();
+    if (!row) {
+      await db.prepare("INSERT OR IGNORE INTO app_config (key, value) VALUES ('challenge_key', ?)").bind(randomId(32)).run();
+      row = await read();
+    }
+    if (!row) throw new Error('challenge key missing');
+    dbSecretCache = row.value;
   }
-  if (!row) throw new Error('challenge key missing');
-  secretCache = row.value;
-  return secretCache;
+  return { current: dbSecretCache, accept: [dbSecretCache] };
 }
 
-export async function challengeCookie(db: D1Database, ch: Omit<Challenge, 'e'>): Promise<string> {
-  const token = await signValue(await challengeSecret(db), { ...ch, e: Date.now() + CHALLENGE_MS });
+export async function challengeCookie(db: D1Database, cfg: Config, ch: Omit<Challenge, 'e'>): Promise<string> {
+  const token = await signValue((await signingKeys(db, cfg)).current, { ...ch, e: Date.now() + CHALLENGE_MS });
   return `${CHALLENGE_COOKIE}=${token}; Path=/api/auth; HttpOnly; Secure; SameSite=Strict; Max-Age=${CHALLENGE_MS / 1000}`;
 }
 
 export const CLEAR_CHALLENGE = `${CHALLENGE_COOKIE}=; Path=/api/auth; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
 
-/** 서명·목적·만료가 맞는 챌린지(아직 '사용' 처리 전). 아니면 null */
-export async function readChallenge(db: D1Database, request: Request, purpose: Challenge['p']): Promise<Challenge | null> {
-  const ch = await verifyValue<Challenge>(await challengeSecret(db), cookie(request, CHALLENGE_COOKIE));
-  return ch && ch.p === purpose && typeof ch.c === 'string' && ch.e > Date.now() ? ch : null;
+/** 서명·목적·만료가 맞는 챌린지(아직 '사용' 처리 전). 아니면 null. 교체 중이면 옛 키 서명도 받는다 */
+export async function readChallenge(db: D1Database, cfg: Config, request: Request, purpose: Challenge['p']): Promise<Challenge | null> {
+  const token = cookie(request, CHALLENGE_COOKIE);
+  for (const k of (await signingKeys(db, cfg)).accept) {
+    const ch = await verifyValue<Challenge>(k, token);
+    if (ch) return ch.p === purpose && typeof ch.c === 'string' && ch.e > Date.now() ? ch : null;
+  }
+  return null;
+}
+
+/**
+ * IP의 하루 가명(재확인 R-2): HMAC(서명 키, 날짜|IP) 앞 22자. 원문 IP는 어디에도 저장하지 않고, 날짜가 바뀌면 같은 IP도 다른 값이 된다.
+ * IP는 Cloudflare가 붙이는 CF-Connecting-IP(없으면 'unknown' 한 묶음 — 더 엄격해짐).
+ */
+export async function ipKey(db: D1Database, cfg: Config, request: Request): Promise<string> {
+  const ip = (request.headers.get('cf-connecting-ip') ?? 'unknown').slice(0, 64);
+  return `signup-ip:${(await hmac((await signingKeys(db, cfg)).current, `ip|${utcDay()}|${ip}`)).slice(0, 22)}`;
 }
 
 /** 확인 성공 묶음의 첫 문장: 같은 챌린지를 두 번 쓰면 기본 키 충돌 → 묶음 전체 취소 */
@@ -118,6 +138,6 @@ export async function runOnce(db: D1Database, statements: D1PreparedStatement[])
   }
 }
 
-/** 감사 로그 문장(추가만). 묶음에 함께 넣는다 */
+/** 감사 기록 문장(추가만). 묶음에 함께 넣는다 */
 export const auditStmt = (db: D1Database, actorId: string | null, action: string): D1PreparedStatement =>
   db.prepare('INSERT INTO audit_log (actor_id, action, target, detail, at) VALUES (?, ?, NULL, NULL, ?)').bind(actorId, action, Date.now());
