@@ -9,7 +9,7 @@
 | 항목 | 결과 |
 |---|---|
 | 1라운드 대표 가이드 | 8/8 작성 (`src/content/guides/*.mdx`) |
-| 편집 상태 | `in_review` 8 · `draft` 0 · `approved` 0 · `published` 0 (나머지 120개 `planned`) |
+| 편집 상태 | `approved` 6(SW-001·AU-001·AI-002·IN-002·AD-003·CR-003, 관리자 승인 2026-11-26) · `in_review` 2(DA-001·EN-001) · `published` 0 (나머지 120개 `planned`) |
 | 공통 실습(스크립트·명령) | 8/8 `passed` — 이 PC에서 실제 실행, 증거는 `docs/practice/<ID>/evidence/` |
 | Claude Code 절차 | 8/8 `not-run` — 이 PC의 PATH에 `claude` 없음 |
 | Codex 절차 | 8/8 `blocked` — Codex CLI 미설치 |
@@ -23,14 +23,14 @@
 
 | ID | 제목 (slug) | 상태 | 출처 URL 수 | Claude Code | Codex | 공통 실습 | CC 절차 | Codex 절차 | 증거 |
 |---|---|---|---|---|---|---|---|---|---|
-| SW-001 | 개인 포트폴리오 웹사이트 제작 (`portfolio-website`) | in_review | 9 | official | official | passed | not-run | blocked | `docs/practice/SW-001/evidence/` (기록 + 스크린샷 2장) |
-| AU-001 | 폴더 파일 일괄 이름 변경과 드라이런 (`batch-rename-dry-run`) | in_review | 7 | official | official | passed | not-run | blocked | `docs/practice/AU-001/evidence/run-2026-11-25.txt` |
+| SW-001 | 개인 포트폴리오 웹사이트 제작 (`portfolio-website`) | approved | 9 | official | official | passed | not-run | blocked | `docs/practice/SW-001/evidence/` (기록 + 스크린샷 2장) |
+| AU-001 | 폴더 파일 일괄 이름 변경과 드라이런 (`batch-rename-dry-run`) | approved | 7 | official | official | passed | not-run | blocked | `docs/practice/AU-001/evidence/run-2026-11-25.txt` |
 | DA-001 | CSV 데이터 품질 점검 (`csv-data-quality-check`) | in_review | 7 | integration | integration | passed | not-run | blocked | `docs/practice/DA-001/evidence/` (기록 + 보고서 예시) |
-| AI-002 | 프롬프트 템플릿 라이브러리 (`prompt-template-library`) | in_review | 5 | official | official | passed | not-run | blocked | `docs/practice/AI-002/evidence/run-2026-11-25.txt` |
+| AI-002 | 프롬프트 템플릿 라이브러리 (`prompt-template-library`) | approved | 5 | official | official | passed | not-run | blocked | `docs/practice/AI-002/evidence/run-2026-11-25.txt` |
 | EN-001 | 단위 변환·공학 계산 도구 (`unit-conversion-engineering-calc`) | in_review | 6 | integration | integration | passed | not-run | blocked | `docs/practice/EN-001/evidence/run-2026-11-25.txt` |
-| IN-002 | Git 기본과 충돌 해결 (`git-basics-merge-conflicts`) | in_review | 9 | official | integration (11-25 변경) | passed | not-run | blocked | `docs/practice/IN-002/evidence/` (통과 기록 + CRLF 실패 기록) |
-| AD-003 | CLAUDE.md 프로젝트 지침 설계 (`claude-md-project-instructions`) | in_review | 7 | official | official | passed | not-run | blocked | `docs/practice/AD-003/evidence/run-2026-11-25.txt` |
-| CR-003 | 마크다운에서 PDF 보고서 제작 (`markdown-to-pdf-report`) | in_review | 6 | integration | integration | passed | not-run | blocked | `docs/practice/CR-003/evidence/` (기록 + report.pdf/html) |
+| IN-002 | Git 기본과 충돌 해결 (`git-basics-merge-conflicts`) | approved | 9 | official | integration (11-25 변경) | passed | not-run | blocked | `docs/practice/IN-002/evidence/` (통과 기록 + CRLF 실패 기록) |
+| AD-003 | CLAUDE.md 프로젝트 지침 설계 (`claude-md-project-instructions`) | approved | 7 | official | official | passed | not-run | blocked | `docs/practice/AD-003/evidence/run-2026-11-25.txt` |
+| CR-003 | 마크다운에서 PDF 보고서 제작 (`markdown-to-pdf-report`) | approved | 6 | integration | integration | passed | not-run | blocked | `docs/practice/CR-003/evidence/` (기록 + report.pdf/html) |
 
 ### 가이드별 남은 검증 항목
 
@@ -60,9 +60,10 @@
 - 화면은 이제 배지를 "공통 실습: 실습 통과 / Claude Code 절차: 실습 미실행 / Codex 절차: 실습 차단"으로 나눠 보여 준다(`check:render --keep`로 8개 페이지 모두 확인 후 임시 산출물 삭제). 예전 단일 배지 때의 과장 우려는 해소되었다.
 - 도구 절차를 실제로 실행하면 해당 키를 `passed`/`failed`로 바꾸고, 스키마 규칙대로 `hands_on_test_evidence`에 확인 가능한 증거(파일 경로·https URL)를 추가한다.
 
-### 3-3. `paid_requirements: true`
+### 3-3. `paid_requirements` — **관리자 결정(2026-11-26): 8개 모두 `false`(무료 표기)**
 
-- 실습 스크립트는 무료지만, Claude Code는 Pro 이상 또는 Console 계정이 필요(설치 문서 Authenticate), Codex CLI는 요금 안내에서 Plus 이상 항목에 표시(Free·Go는 데스크톱 앱 "subject to rollout")되어 **도구 절차를 따르려면 유료 플랜이 필요**하다고 판단했다. 각 글 "30초 요약"에 "스크립트 실습만은 무료"라고 함께 적었다.
+- 기준: 글의 실습 스크립트·명령은 무료(이 PC의 Python·PowerShell·Git·Edge 등). 화면의 '무료' 필터(`/guides/?paid=free`)가 이 값을 쓰므로 8개 모두 '무료'에 나온다.
+- 각 글 30초 요약에 **비용(무료 범위)** 줄을 넣었다: 그 글에서 무료로 되는 범위 1문장 + 도구 이용 조건 1문장(Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정 필요, 무료 claude.ai 플랜 미포함 / Codex CLI는 요금 안내의 Plus($20/월) 이상 항목, Free·Go는 데스크톱 앱 "subject to rollout" — 2026-11-25 확인한 Claude Code Advanced setup·Codex Pricing 문서). 이 두 출처가 없던 글에는 `source_urls`와 본문 출처 표에 추가했다.
 
 ### 3-4. 공통 작성 방식
 
@@ -130,12 +131,12 @@
 
 - [ ] §3-1 지원 분류 기준(official / integration)에 동의하는가? — 검토 C-4에 따라 IN-002의 Codex를 `integration`으로 바꿨다. "Git은 개발 기본 도구로 본다"를 기준에 추가하기로 하면 `official`로 되돌린다.
 - [ ] §3-2 실습 상태 기록: `hands_on_test_status`(공통 실습 `passed`)와 `hands_on_by_tool`(`common: passed`, `claude-code: not-run`, `codex: blocked`)이 8개 글의 증거 파일·메모와 맞는가? 화면의 세 배지(공통 실습 / Claude Code 절차 / Codex 절차) 표시가 적절한가?
-- [ ] §3-3 `paid_requirements: true` 해석(도구 이용료 포함)에 동의하는가? — **검토 C-2 근거:** 8개 모두 `true`라서 홈 빠른 필터 `/guides/?paid=free`와 목록 필터에서 1라운드 8개가 하나도 나오지 않는다(검토 담당 코드 읽기로 확인, 공개 문서 0개라 화면 재현은 못 함). 본문 "30초 요약"의 "스크립트 실습만은 무료" 문장은 사실과 맞다고 판정됨. 선택지: (가) 해석 유지 + 필터 이름을 "도구 없이 무료 실습 가능" 등으로 바꾸는 개발 요청, (나) 공통 실습 기준으로 `false`로 바꾸고 도구 이용료는 본문에만 적기. (보고서 `docs/reviews/2026-11-25-round01.md` §4 C-2)
+- [x] §3-3 비용 표기 — **결정(2026-11-26): `paid_requirements: false`, 무료 범위 안내** → 8개 반영 완료(§11)
 - [ ] 실습 자료 위치(`docs/practice/<ID>/`)와 증거 파일(스크린샷·PDF 포함) 커밋을 허용하는가?
-- [ ] 저장소 라이선스 미정 — 실습 스크립트·예시의 재배포 조건 결정
-- [ ] 본문 끝 "참고 출처" 표에서 글마다 최소 1개 출처를 직접 열어 핵심 사실을 확인했는가? (`CONTENT_STANDARD.md` 공개 최소 기준)
-- [ ] Claude Code·Codex 절차가 미실행(not-run/blocked)인 상태로 공개할지, 도구 환경에서 실행 후 공개할지 결정 — **검토 C-3 근거:** 8개 모두 `hands_on_by_tool { common: passed, claude-code: not-run, codex: blocked }`이고 본문·증거 메모·frontmatter가 서로 일치함(검토 담당 대조). 도구 명령·설정은 모두 공식 출처로 확인됨(보고서 §3, 출처 31개). `CONTENT_STANDARD.md`는 "실행 미검증으로 공개할 수는 있으나 근거 없는 기능·명령은 허용하지 않는다"고 정한다. (보고서 §4 C-3)
-- [ ] 검토 보고서 권고: SW-001·AU-001·AI-002·IN-002·AD-003·CR-003 "승인 가능(정정 권장)", DA-001·EN-001 "수정 후 승인" — 정정·수정은 §10에 반영 완료. 승인 여부는 관리자 결정
+- [ ] 저장소 라이선스 미정 — **사용자 결정 대기**(2026-11-26). `license_notes`는 그대로 둠
+- [x] 출처 직접 확인 기록 — **결정(2026-11-26): 관리자 본인의 직접 확인 대신 검토 담당의 출처 대조(`docs/reviews/2026-11-25-round01.md` §3)를 근거로 삼음**. 승인 글 변경 이력에 이 근거를 적음
+- [x] 도구 절차 미실행 상태 공개 — **결정(2026-11-26): `claude-code: not-run`, `codex: blocked` 그대로 공개**. 본문 '실행 결과 검증' 표와 화면 배지(공통 실습 통과 / Claude Code 절차 미실행 / Codex 절차 차단)가 이 상태를 보여 주는 것을 렌더 산출물로 확인(§11)
+- [x] 승인 — **결정(2026-11-26): 검토 권고를 따름.** SW-001·AU-001·AI-002·IN-002·AD-003·CR-003 → `approved`(`approved_by: '관리자'`, `approved_at: 2026-11-26`). DA-001·EN-001은 `in_review` 유지(검토 담당이 수정 확인 후 승인). `published`는 라이선스 결정 후 총괄 지시로
 
 ### 글별 확인 포인트
 
@@ -184,3 +185,26 @@
 **참고 관찰:** 이 작성 세션의 셸은 기본으로 `PYTHONIOENCODING=utf-8:surrogateescape`를 설정하고 있었다. 작성 당시 실행기가 `PYTHONUTF8=1`과 이 변수 아래에서 돌아 cp949 문제가 드러나지 않았던 이유다. 재검증은 두 변수를 모두 지운 상태에서 했다.
 
 **검사 (2026-11-25, 검토 반영 후):** `npm run check:content` 오류 0·경고 0, `npm run check:render` 8개 렌더, `npm run build` 통과(공개 문서 0개, 비공개 노출 0건), `npx astro check` 106 files · 0 errors · 0 warnings. 반영 중 SW-001 변경 이력 문장의 작은따옴표가 YAML을 깨뜨려 `check:content`가 빌드를 막은 것을 확인하고 고쳤다. `npm run lint`·`npm run test`·`npm run e2e`는 이번 변경(가이드·실습 스크립트만)에서 다시 돌리지 않았다.
+
+## 11. 관리자 1라운드 결정 반영 (2026-11-26, 결정 원문 `docs/STATUS.md` 승인 기록 '1라운드 관리자 결정')
+
+| 결정 | 반영 |
+|---|---|
+| ① 비용: 무료 표기 + 무료 범위 안내 | 8개 `paid_requirements: false`. 30초 요약의 '전제'에서 비용 문구를 빼고 **비용(무료 범위)** 줄 추가. 요금 조건 출처(Claude Code Advanced setup, Codex Pricing — 2026-11-25 확인)가 없던 7개 글에 출처 추가(AD-003은 이미 있음) |
+| ② 도구 절차 상태 그대로 공개 | 바꿀 것 없음. `hands_on_by_tool { common: passed, claude-code: not-run, codex: blocked }`·본문 검증 표 유지. 렌더 산출물에서 IN-002(승인)·DA-001(검토 중) 배지 확인 |
+| ③ 라이선스 | 결정 대기 — `license_notes` 변경 없음 |
+| ④ 승인 | 6개 `approved`, `approved_by: '관리자'`, `approved_at: 2026-11-26`, 변경 이력에 승인 근거(검토 보고서) 기록. DA-001·EN-001 `in_review` 유지. `published` 없음 |
+
+공통: `content_updated_at: 2026-11-26`(본문 수정), 변경 이력 '관리자 결정 반영' 1줄. 따라잡기: `git merge --ff-only feature/step02-prototype` → `2bd0cc8`.
+
+**검사 (2026-11-26 01시 KST 실행):**
+
+| 명령 | 결과 |
+|---|---|
+| `node scripts/check-content.mjs` (기본, 기준일 = 오늘 UTC 2026-11-25) | **오류 8건 → 빌드 차단**: `content_updated_at 2026-11-26`이 기준일보다 미래(`date-in-future`). 실행 시각이 KST 11-26 01시 = UTC 11-25 16시였기 때문 |
+| `node scripts/check-content.mjs --today 2026-11-26` | 오류 0·경고 0 |
+| `npm run check:render` | 8개 렌더 `{"approved":6,"in_review":2}` |
+| `npm run build`와 같은 단계(`check-content --today 2026-11-26` → `astro build` → `build-search-index` → `write-deploy-files` → `verify-build --allow-local-site`) | 통과. 빌드된 가이드 페이지 0개(published 없음), 비공개 노출 0건 |
+| `npx astro check` | 109 files · 0 errors · 0 warnings |
+
+**주의 — `npm run build`는 KST 09:00(UTC 날짜가 11-26으로 바뀜) 전까지 위 날짜 검사로 실패한다.** 날짜를 UTC에 맞춰 11-25로 적으면 결정 기록(11-26)과 어긋나므로 실제 날짜를 유지했다. **개발 요청 7:** 날짜 검사의 기준일을 UTC 대신 프로젝트 시간대(Asia/Seoul) 또는 '오늘 + 1일 허용'으로 바꾸기 — 한국 시간 00~09시에 작업하면 같은 문제가 반복된다.

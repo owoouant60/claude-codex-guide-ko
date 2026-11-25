@@ -12,7 +12,7 @@ tool_support:
 supported_os: ['windows']
 prerequisites: ['PowerShell 기본 명령', 'Git 설치(Git for Windows)']
 duration_estimate: '약 30~45분 (작성자 추정, 실측 아님)'
-paid_requirements: true
+paid_requirements: false
 external_dependencies: ['Git for Windows (이 가이드는 2.56.0.windows.4로 실행)']
 applicability: 'Windows 11 Pro 10.0.26200 · Windows PowerShell 5.1.26100 · Git 2.56.0.windows.4(실행 확인) · git-merge 문서는 "last updated in 2.54.0" 표기 · Claude Code·Codex 공식 문서 2026-11-25 확인(두 CLI는 이 PC에 없어 버전 미고정)'
 source_urls:
@@ -25,8 +25,9 @@ source_urls:
   - 'https://learn.chatgpt.com/docs/agent-approvals-security'
   - 'https://learn.chatgpt.com/docs/non-interactive-mode'
   - 'https://code.claude.com/docs/en/setup'
+  - 'https://learn.chatgpt.com/docs/pricing'
 source_checked_at: 2026-11-25
-content_updated_at: 2026-11-25
+content_updated_at: 2026-11-26
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
   - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · PowerShell 5.1 · Git 2.56.0.windows.4 · docs/practice/IN-002/run_practice.ps1 -Save → 기대값 12개 모두 일치 · 기록: docs/practice/IN-002/evidence/run-2026-11-25.txt'
@@ -37,10 +38,14 @@ hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
   codex: 'blocked'
-editorial_status: 'in_review'
-approved_by: null
-approved_at: null
+editorial_status: 'approved'
+approved_by: '관리자'
+approved_at: 2026-11-26
 changelog:
+  - date: 2026-11-26
+    summary: '관리자 승인 - 근거: 검토 보고서 `docs/reviews/2026-11-25-round01.md`(관리자 본인의 출처 직접 확인 대신 검토 담당 대조를 근거로 함)'
+  - date: 2026-11-26
+    summary: '관리자 결정 반영 - 무료 표기(paid_requirements: false)와 무료로 되는 범위 안내, 요금 조건 출처 추가'
   - date: 2026-11-25
     summary: '검토 보고서 2026-11-25-round01 반영 - CRLF 함정의 조건(core.autocrlf=false) 명시, Codex 지원 분류를 integration으로 맞춤(분류 기준 일관성)'
   - date: 2026-11-25
@@ -58,7 +63,8 @@ search_aliases: ['merge conflict', '병합 충돌', 'git merge', 'git merge --ab
 - **만드는 것:** `New-ConflictLab.ps1`로 충돌이 반드시 나는 연습 저장소를 만들고, 충돌을 읽고 → 해결하고 → 검사하고 → 병합 커밋을 만든 뒤, 두 번째 충돌은 `git merge --abort`로 안전하게 되돌립니다.
 - **대상:** `CONFLICT (content)` 메시지를 보면 당황하는 Git 입문자, AI 에이전트에게 충돌 해결을 맡기기 전에 원리를 알고 싶은 사람.
 - **도구 지원:** Claude Code — `official`(공식 개요 문서에 "Claude Code works directly with git"과 브랜치·커밋 작업이 명시). Codex — `integration`(CLI 문서는 "run the tools already installed on your machine"과 작업 전후 Git 체크포인트 권장만 적고 Git 작업을 기능으로 따로 설명하지 않음. 외부 프로그램을 실행하는 다른 글(DA-001·EN-001)과 같은 기준). 두 문서 모두 **충돌 해결 전용 기능은 설명하지 않으며**, 파일 편집과 git 명령 실행으로 처리합니다.
-- **전제:** Git for Windows. AI 도구 절차를 따라 하려면 유료 플랜이 필요하지만(AD-003 가이드의 환경 표 참고), 연습 자체는 Git만으로 무료입니다.
+- **전제:** Git for Windows.
+- **비용(무료 범위):** 충돌 연습은 무료입니다(Git·Windows PowerShell). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex CLI는 요금 안내에서 Plus($20/월) 이상 항목에 들어 있습니다(Free·Go는 데스크톱 앱이 "subject to rollout"로 표시, 2026-11-25 확인).
 
 ## 완성 결과물
 
@@ -306,5 +312,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\run_practice.ps1 -Save
 | ChatGPT Learn — Agent approvals & security (`learn.chatgpt.com/docs/agent-approvals-security`) | Sandbox and approvals(read-only, Auto 프리셋, 네트워크 기본 꺼짐) |
 | ChatGPT Learn — Non-interactive mode (`learn.chatgpt.com/docs/non-interactive-mode`) | Permissions and safety(`codex exec` 기본 read-only 샌드박스) |
 | Claude Code Docs — Advanced setup (`code.claude.com/docs/en/setup`) | Set up on Windows(네이티브 Windows는 샌드박스 미지원, Git Bash가 있으면 Bash 도구) |
+| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / Pricing options(Free·Go·Plus) — 30초 요약 '비용' 줄의 근거 (2026-11-25 확인) |
 
 변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).

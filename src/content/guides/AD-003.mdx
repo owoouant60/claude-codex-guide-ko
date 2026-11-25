@@ -12,7 +12,7 @@ tool_support:
 supported_os: ['windows']
 prerequisites: ['Git 기본', '마크다운 문법', 'PowerShell에서 Python 실행']
 duration_estimate: '약 40~60분 (작성자 추정, 실측 아님)'
-paid_requirements: true
+paid_requirements: false
 external_dependencies: ['Python 3 (점검기 실행용, 표준 라이브러리만 사용)']
 applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7(점검기 실행 확인) · Claude Code 공식 문서 2026-11-25 확인(변경 이력 최상단 2.1.332, AGENTS.md 직접 읽기는 v2.1.277 이상) · Codex 공식 문서 2026-11-25 확인(GitHub 최신 릴리스 0.172.0) · 이 PC에는 claude·codex CLI가 없어 도구 버전을 고정하지 못함'
 source_urls:
@@ -24,7 +24,7 @@ source_urls:
   - 'https://learn.chatgpt.com/docs/pricing'
   - 'https://github.com/openai/codex/releases'
 source_checked_at: 2026-11-25
-content_updated_at: 2026-11-25
+content_updated_at: 2026-11-26
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
   - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · python docs/practice/AD-003/run_practice.py --save → 기대값 8개 모두 일치 · 기록: docs/practice/AD-003/evidence/run-2026-11-25.txt'
@@ -35,10 +35,14 @@ hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
   codex: 'blocked'
-editorial_status: 'in_review'
-approved_by: null
-approved_at: null
+editorial_status: 'approved'
+approved_by: '관리자'
+approved_at: 2026-11-26
 changelog:
+  - date: 2026-11-26
+    summary: '관리자 승인 - 근거: 검토 보고서 `docs/reviews/2026-11-25-round01.md`(관리자 본인의 출처 직접 확인 대신 검토 담당 대조를 근거로 함)'
+  - date: 2026-11-26
+    summary: '관리자 결정 반영 - 무료 표기(paid_requirements: false)와 무료로 되는 범위 안내, 요금 조건 출처 추가'
   - date: 2026-11-25
     summary: '검토 보고서 2026-11-25-round01 반영 - Codex 확인 명령을 문서 그대로로 정정, AGENTS.md 읽기 조건·4 MiB 범위 표현 정정, 실행기 출력 인코딩 수정 후 재실행'
   - date: 2026-11-25
@@ -56,7 +60,8 @@ search_aliases: ['CLAUDE.md', 'AGENTS.md', '프로젝트 메모리', 'project in
 - **만드는 것:** 한 저장소에 `AGENTS.md`(모든 에이전트 공통 규칙) + `CLAUDE.md`(첫 줄 `@AGENTS.md` 가져오기 + Claude Code 전용 규칙) + `.claude/rules/api.md`(특정 경로에만 적용되는 규칙)를 두고, 지침 파일 점검기(`check_instructions.py`)로 검사합니다.
 - **대상:** Claude Code나 Codex를 팀 저장소에서 쓰기 시작했는데, 매 세션마다 같은 설명을 반복하고 있는 입문자.
 - **도구 지원:** Claude Code — 공식 지원(`official`, CLAUDE.md는 내장 기능). Codex — 공식 지원(`official`, Codex의 지침 파일은 `AGENTS.md`이고, `CLAUDE.md`는 공식 설정 `project_doc_fallback_filenames`에 이름을 넣어야 읽음).
-- **전제:** Git 저장소 하나, Python 3. 도구 절차를 따라 하려면 Claude Code는 유료 플랜(Pro 이상 또는 Console 계정)이 필요하고, Codex CLI는 요금 안내에서 Plus 이상 플랜 항목에 포함되어 있습니다. 점검기 실습만은 계정 없이 무료로 됩니다.
+- **전제:** Git 저장소 하나, Python 3.
+- **비용(무료 범위):** 지침 파일 작성과 점검기 실습은 무료입니다(계정 없이 Python 표준 라이브러리만 사용). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex CLI는 요금 안내에서 Plus($20/월) 이상 항목에 들어 있습니다(Free·Go는 데스크톱 앱이 "subject to rollout"로 표시, 2026-11-25 확인).
 
 | 구분 | Claude Code | Codex |
 |---|---|---|
@@ -310,5 +315,6 @@ python run_practice.py
 | ChatGPT Learn — Codex CLI (`learn.chatgpt.com/docs/codex/cli`, `.md` 원문) | 설치(Windows), 첫 화면의 `/init`·`/status` 안내 |
 | ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`, `.md` 원문) | Pricing options(Free·Go·Plus·Pro·API Key) |
 | GitHub openai/codex Releases | Latest 0.172.0 |
+| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / Pricing options(Free·Go·Plus) — 30초 요약 '비용' 줄의 근거 (2026-11-25 확인) |
 
 변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).

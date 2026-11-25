@@ -12,7 +12,7 @@ tool_support:
 supported_os: ['windows']
 prerequisites: ['HTML 태그 기초', 'CSS 선택자 기초']
 duration_estimate: '약 60~90분 (작성자 추정, 실측 아님)'
-paid_requirements: true
+paid_requirements: false
 external_dependencies: ['웹 브라우저(확인용)', '선택: Python 3 (점검기·로컬 서버·실행기)', '선택: Microsoft Edge 또는 Chrome (헤드리스 스크린샷)']
 applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7 · Microsoft Edge 158.0.4370.33 헤드리스(실행 확인) · HTML·CSS 표준 기능만 사용 · MDN·Python·Chrome 헤드리스 문서와 Claude Code·Codex 공식 문서 2026-11-25 확인(두 CLI는 이 PC에 없어 버전 미고정)'
 source_urls:
@@ -25,8 +25,10 @@ source_urls:
   - 'https://code.claude.com/docs/en/permission-modes'
   - 'https://learn.chatgpt.com/docs/codex/cli'
   - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+  - 'https://code.claude.com/docs/en/setup'
+  - 'https://learn.chatgpt.com/docs/pricing'
 source_checked_at: 2026-11-25
-content_updated_at: 2026-11-25
+content_updated_at: 2026-11-26
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
   - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Edge 158 헤드리스 · python docs/practice/SW-001/run_practice.py --save → 점검기 통과, 망가뜨린 사본 문제 5종 검출(기대값 6개 일치), 로컬 서버 200 응답, 390px·1280px 가로 넘침 없음, 스크린샷 2장 · 기록: docs/practice/SW-001/evidence/run-2026-11-25.txt'
@@ -39,10 +41,14 @@ hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
   codex: 'blocked'
-editorial_status: 'in_review'
-approved_by: null
-approved_at: null
+editorial_status: 'approved'
+approved_by: '관리자'
+approved_at: 2026-11-26
 changelog:
+  - date: 2026-11-26
+    summary: '관리자 승인 - 근거: 검토 보고서 `docs/reviews/2026-11-25-round01.md`(관리자 본인의 출처 직접 확인 대신 검토 담당 대조를 근거로 함)'
+  - date: 2026-11-26
+    summary: '관리자 결정 반영 - 무료 표기(paid_requirements: false)와 무료로 되는 범위 안내, 요금 조건 출처 추가'
   - date: 2026-11-25
     summary: '검토 보고서 2026-11-25-round01 반영 - 검증 표·증거 메모의 "문제 6종"을 실제 5종(기대값 6개)으로 정정, 실행기 출력 인코딩 수정 후 재실행'
   - date: 2026-11-25
@@ -61,7 +67,8 @@ search_aliases: ['포트폴리오', 'portfolio', '정적 웹사이트', 'HTML CS
 - **만드는 것:** `site/index.html` + `site/styles.css` 두 파일짜리 한 페이지 포트폴리오. 모바일 우선 반응형, 시스템 다크 모드, 본문 건너뛰기 링크, 키보드 포커스 표시, 모션 줄이기 설정을 갖추고, `check_site.py`로 구조·접근성 기본 요건을 검사합니다.
 - **대상:** 첫 포트폴리오 페이지를 만들고 싶은 입문자, AI 에이전트가 만든 웹 페이지를 "보기만 하고" 넘기지 않고 검증하는 방법을 익히고 싶은 사람.
 - **도구 지원:** Claude Code·Codex 모두 `official` — 결과물이 HTML·CSS 파일 작성으로 완성되고, 두 도구 모두 파일 편집과 명령 실행을 공식 문서에 기본 기능으로 적고 있습니다. 배포(GitHub Pages 등)는 이 가이드 범위 밖입니다.
-- **전제:** 웹 브라우저. 점검·스크린샷 실습은 Python 3과 Edge(또는 Chrome)를 씁니다. AI 도구 절차를 따라 하려면 각 도구의 유료 플랜이 필요합니다(AD-003 가이드의 환경 표 참고).
+- **전제:** 웹 브라우저. 점검·스크린샷 실습은 Python 3과 Edge(또는 Chrome)를 씁니다.
+- **비용(무료 범위):** 사이트 작성·점검·스크린샷 실습은 무료입니다(웹 브라우저, Python, Windows 기본 Edge). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex CLI는 요금 안내에서 Plus($20/월) 이상 항목에 들어 있습니다(Free·Go는 데스크톱 앱이 "subject to rollout"로 표시, 2026-11-25 확인).
 
 ## 완성 결과물
 
@@ -257,5 +264,6 @@ python run_practice.py --save
 | Chrome for Developers — Chrome Headless command-line reference (최종 수정 2024-10-21 표기) | `--screenshot`, `--window-size`, `--print-to-pdf`, `--timeout` |
 | Claude Code Docs — Overview / Choose a permission mode | Claude Code 정의, `plan` 모드 |
 | ChatGPT Learn — Codex CLI / Agent approvals & security | Why use Codex CLI, Sandbox and approvals |
+| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / Pricing options(Free·Go·Plus) — 30초 요약 '비용' 줄의 근거 (2026-11-25 확인) |
 
 변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).

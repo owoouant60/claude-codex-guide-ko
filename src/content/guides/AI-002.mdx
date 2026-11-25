@@ -12,7 +12,7 @@ tool_support:
 supported_os: ['windows']
 prerequisites: ['마크다운 문법', 'PowerShell에서 Python 실행']
 duration_estimate: '약 45~60분 (작성자 추정, 실측 아님)'
-paid_requirements: true
+paid_requirements: false
 external_dependencies: ['Python 3 (검증기, 표준 라이브러리만 사용)']
 applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7 · Windows PowerShell 5.1.26100(실행 확인) · Agent Skills 명세·Claude Code Skills 문서·Codex Build skills 문서 2026-11-25 확인 · 두 CLI는 이 PC에 없어 스킬 호출 동작과 도구 버전은 미확인'
 source_urls:
@@ -21,8 +21,10 @@ source_urls:
   - 'https://learn.chatgpt.com/docs/build-skills'
   - 'https://learn.chatgpt.com/docs/custom-prompts'
   - 'https://code.claude.com/docs/en/memory'
+  - 'https://code.claude.com/docs/en/setup'
+  - 'https://learn.chatgpt.com/docs/pricing'
 source_checked_at: 2026-11-25
-content_updated_at: 2026-11-25
+content_updated_at: 2026-11-26
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
   - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · PowerShell 5.1 · python docs/practice/AI-002/run_practice.py --save → 검증기(--strict) 통과, 단위 테스트 10개 통과, 임시 프로젝트 설치 드라이런·적용·재적용 기대값 일치 · 기록: docs/practice/AI-002/evidence/run-2026-11-25.txt'
@@ -34,10 +36,14 @@ hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
   codex: 'blocked'
-editorial_status: 'in_review'
-approved_by: null
-approved_at: null
+editorial_status: 'approved'
+approved_by: '관리자'
+approved_at: 2026-11-26
 changelog:
+  - date: 2026-11-26
+    summary: '관리자 승인 - 근거: 검토 보고서 `docs/reviews/2026-11-25-round01.md`(관리자 본인의 출처 직접 확인 대신 검토 담당 대조를 근거로 함)'
+  - date: 2026-11-26
+    summary: '관리자 결정 반영 - 무료 표기(paid_requirements: false)와 무료로 되는 범위 안내, 요금 조건 출처 추가'
   - date: 2026-11-25
     summary: '검토 보고서 2026-11-25-round01 반영 - Codex Custom Prompts 자리표시자 설명 보강($ARGUMENTS·이름 자리표시자·$$), 실행기 출력 인코딩 수정 후 재실행'
   - date: 2026-11-25
@@ -55,7 +61,8 @@ search_aliases: ['프롬프트 템플릿', 'prompt template', 'Agent Skills', 'S
 - **만드는 것:** 요청문 템플릿 3종(변경 검토·재현 테스트 우선 버그 수정·릴리스 노트)을 `skills/<이름>/SKILL.md` 형식으로 만들고, `validate_skills.py`로 명세를 검사한 뒤 `Install-Skills.ps1`로 프로젝트의 `.claude/skills/`(Claude Code)와 `.agents/skills/`(Codex)에 한 번에 설치합니다.
 - **대상:** 같은 요청문을 매번 복사해 붙이고 있거나, 팀원마다 요청 방식이 달라 결과 품질이 들쭉날쭉한 입문자.
 - **도구 지원:** Claude Code — `official`(Skills 문서: SKILL.md를 만들면 `/스킬이름`으로 호출, Agent Skills 공개 표준을 따름). Codex — `official`(Build skills 문서: CLI·IDE 확장·데스크톱 앱에서 스킬 사용, 같은 공개 표준 기반). Codex의 예전 "Custom Prompts"는 **deprecated**이며 문서가 스킬을 쓰라고 안내합니다.
-- **전제:** Python 3, Windows PowerShell 5.1. 템플릿을 도구에서 호출하려면 각 도구의 유료 플랜이 필요합니다(AD-003 가이드의 환경 표 참고). 검증·설치 실습은 무료입니다.
+- **전제:** Python 3, Windows PowerShell 5.1.
+- **비용(무료 범위):** 템플릿 작성·검증기·설치 스크립트 실습은 무료입니다(Python·Windows PowerShell). 템플릿을 도구 안에서 호출하는 단계만 아래 도구 이용 조건을 따릅니다. Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex CLI는 요금 안내에서 Plus($20/월) 이상 항목에 들어 있습니다(Free·Go는 데스크톱 앱이 "subject to rollout"로 표시, 2026-11-25 확인).
 
 ## 완성 결과물
 
@@ -280,5 +287,6 @@ python -m unittest -v test_validate_skills
 | ChatGPT Learn — Build skills (`learn.chatgpt.com/docs/build-skills`) | 스킬 구조, 호출 방식(`/skills`, `$`), 로컬 스킬 위치 표, 선택적 메타데이터(`allow_implicit_invocation`), 목록 크기(2%·8,000자) — ko-KR AI 번역본으로 표시됨 |
 | ChatGPT Learn — Custom Prompts (`learn.chatgpt.com/docs/custom-prompts`, `.md` 원문) | Deprecated 안내, `~/.codex/prompts`, 자리표시자 |
 | Claude Code Docs — How Claude remembers your project | When to add to CLAUDE.md(여러 단계 절차는 스킬로) |
+| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / Pricing options(Free·Go·Plus) — 30초 요약 '비용' 줄의 근거 (2026-11-25 확인) |
 
 변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).

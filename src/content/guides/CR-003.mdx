@@ -12,7 +12,7 @@ tool_support:
 supported_os: ['windows']
 prerequisites: ['마크다운 문법', 'PowerShell에서 Python 실행', 'CSS 기초(선택)']
 duration_estimate: '약 45~60분 (작성자 추정, 실측 아님)'
-paid_requirements: true
+paid_requirements: false
 external_dependencies: ['Python 3', 'mistune 3 (Python 패키지, 이 가이드는 3.4.0으로 실행)', 'Microsoft Edge 또는 Google Chrome (헤드리스 인쇄)', '대안(미실행): Pandoc + PDF 엔진']
 applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7 · mistune 3.4.0(문서도 3.4.0 판) · Microsoft Edge 158.0.4370.33 헤드리스(실행 확인, Chrome 157은 설치만 확인) · 맑은 고딕·Consolas 글꼴(Windows 기본) · Pandoc은 이 PC에 없어 미실행 · Claude Code·Codex 공식 문서 2026-11-25 확인(두 CLI는 이 PC에 없어 버전 미고정)'
 source_urls:
@@ -22,8 +22,10 @@ source_urls:
   - 'https://code.claude.com/docs/en/overview'
   - 'https://learn.chatgpt.com/docs/codex/cli'
   - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+  - 'https://code.claude.com/docs/en/setup'
+  - 'https://learn.chatgpt.com/docs/pricing'
 source_checked_at: 2026-11-25
-content_updated_at: 2026-11-25
+content_updated_at: 2026-11-26
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
   - '[공통 실습 passed] 2026-11-25 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · mistune 3.4.0 · Edge 158 헤드리스 · python docs/practice/CR-003/run_practice.py --save → HTML 기대값 4개·PDF 기대값 5개 모두 일치(2페이지, MalgunGothic·Consolas 포함, 자바스크립트 없음) · 기록: docs/practice/CR-003/evidence/run-2026-11-25.txt'
@@ -37,10 +39,14 @@ hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
   codex: 'blocked'
-editorial_status: 'in_review'
-approved_by: null
-approved_at: null
+editorial_status: 'approved'
+approved_by: '관리자'
+approved_at: 2026-11-26
 changelog:
+  - date: 2026-11-26
+    summary: '관리자 승인 - 근거: 검토 보고서 `docs/reviews/2026-11-25-round01.md`(관리자 본인의 출처 직접 확인 대신 검토 담당 대조를 근거로 함)'
+  - date: 2026-11-26
+    summary: '관리자 결정 반영 - 무료 표기(paid_requirements: false)와 무료로 되는 범위 안내, 요금 조건 출처 추가'
   - date: 2026-11-25
     summary: '검토 보고서 2026-11-25-round01 반영 - Pandoc CJK 조건(xelatex→xeCJK, lualatex→luatexja) 정정, 실행기 출력 인코딩 수정 후 재실행'
   - date: 2026-11-25
@@ -60,7 +66,8 @@ search_aliases: ['markdown pdf', '마크다운 변환', 'PDF 보고서', 'print 
 - **만드는 것:** `build_pdf.py report.md` 한 줄로 `report.html`과 A4 `report.pdf`를 만드는 변환기. 인쇄용 `print.css`(여백·표·코드 글꼴·페이지 나눔)와, 결과를 검사하는 `check_pdf.py`(PDF 구조·페이지 수·포함 글꼴)를 함께 만듭니다.
 - **대상:** 회의록·실험 보고서를 마크다운으로 쓰고 PDF로 제출해야 하는 입문자. 워드 프로세서 없이 텍스트 파일로 문서를 관리하고 싶은 사람.
 - **도구 지원:** Claude Code·Codex 모두 `integration` — 두 도구는 스크립트 작성·실행을 공식 지원하고, 변환은 외부 프로그램(Python 패키지 mistune, 브라우저 헤드리스 인쇄)이 합니다.
-- **전제:** Python 3 + `mistune`, Edge 또는 Chrome. Windows 11에는 Edge가 기본으로 있습니다. AI 도구 절차를 따라 하려면 각 도구의 유료 플랜이 필요합니다(AD-003 가이드의 환경 표 참고).
+- **전제:** Python 3 + `mistune`, Edge 또는 Chrome. Windows 11에는 Edge가 기본으로 있습니다.
+- **비용(무료 범위):** 변환·검사 실습은 무료입니다(Python과 무료 패키지 mistune, Windows 기본 Edge). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex CLI는 요금 안내에서 Plus($20/월) 이상 항목에 들어 있습니다(Free·Go는 데스크톱 앱이 "subject to rollout"로 표시, 2026-11-25 확인).
 
 ## 완성 결과물
 
@@ -258,5 +265,6 @@ python run_practice.py --save
 | Pandoc User's Guide (`pandoc.org/MANUAL.html`) | Creating a PDF(LaTeX 기본, `--pdf-engine`, `CJKmainfont` 지정 시 xelatex→xeCJK, lualatex→luatexja) |
 | Claude Code Docs — Overview | Claude Code 정의(편집·명령 실행) |
 | ChatGPT Learn — Codex CLI / Agent approvals & security | Why use Codex CLI, Sandbox and approvals(작업 폴더 쓰기, 네트워크 기본 꺼짐) |
+| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / Pricing options(Free·Go·Plus) — 30초 요약 '비용' 줄의 근거 (2026-11-25 확인) |
 
 변경 이력: 2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).
