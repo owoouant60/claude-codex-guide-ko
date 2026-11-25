@@ -1,0 +1,72 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PageHeader from '@/components/PageHeader.astro';
+import StatusBadge from '@/components/StatusBadge.astro';
+import RoadmapChecklist from '@/components/RoadmapChecklist';
+import { ROADMAP, ROADMAP_STATUS, type RoadmapLevel } from '@/data/roadmap';
+import { getVisibleGuides, guideHref, isPubliclyVisible } from '@/lib/content';
+import { getBacklog } from '@/lib/backlog.server';
+
+export function getStaticPaths() {
+  return ROADMAP.map((r, i) => ({ params: { level: r.key }, props: { level: r, next: ROADMAP[i + 1] ?? null, prev: ROADMAP[i - 1] ?? null } }));
+}
+
+interface Props {
+  level: RoadmapLevel;
+  next: RoadmapLevel | null;
+  prev: RoadmapLevel | null;
+}
+const { level, next, prev } = Astro.props;
+const guides = (await getVisibleGuides()).filter(isPubliclyVisible);
+const byId = new Map(guides.map((g) => [g.data.id, g]));
+const titles = new Map(getBacklog().map((b) => [b.id, b.title]));
+const steps = level.steps.map((s) => ({
+  ...s,
+  related: s.related.map((id) => {
+    const g = byId.get(id);
+    return { id, title: g?.data.project_title ?? titles.get(id) ?? id, href: g ? guideHref(g) : null };
+  }),
+}));
+---
+
+<BaseLayout title={`${level.name} 로드맵`} description={level.goal}>
+  <section class="mx-auto max-w-4xl px-4 py-10">
+    <nav aria-label="이동 경로" class="text-sm text-muted mb-2">
+      <a href="/roadmap/">학습 로드맵</a> <span aria-hidden="true">›</span> <span>{level.name}</span>
+    </nav>
+    <PageHeader title={`${level.name} 로드맵`} lead={level.goal}>
+      <p class="mt-3 flex flex-wrap items-center gap-2 text-sm">
+        <StatusBadge kind="editorial" value={ROADMAP_STATUS.status} label="로드맵 구성" />
+        <span class="text-muted">{ROADMAP_STATUS.note}</span>
+      </p>
+    </PageHeader>
+
+    <section aria-labelledby="pre" class="card">
+      <h2 id="pre" class="font-semibold">선행 지식</h2>
+      <ul class="mt-2 list-disc pl-6 text-sm space-y-1">
+        {level.prerequisites.map((p) => <li>{p}</li>)}
+      </ul>
+    </section>
+
+    <h2 class="text-xl font-bold mt-8 mb-3">단계별 할 일</h2>
+    <RoadmapChecklist client:load steps={steps} levelName={level.name} />
+
+    <section aria-labelledby="alt" class="mt-8">
+      <h2 id="alt" class="text-xl font-bold">대체 경로</h2>
+      <ul class="mt-3 space-y-2">
+        {
+          level.alternatives.map((a) => (
+            <li class="notice text-sm">
+              <strong>{a.when}:</strong> {a.then} {a.href && <a href={a.href}>바로 가기</a>}
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <nav aria-label="로드맵 단계 이동" class="mt-10 flex flex-wrap justify-between gap-3 text-sm">
+      {prev ? <a href={`/roadmap/${prev.key}/`}>← {prev.name} 로드맵</a> : <span />}
+      {next && <a href={`/roadmap/${next.key}/`}>{next.name} 로드맵 →</a>}
+    </nav>
+  </section>
+</BaseLayout>

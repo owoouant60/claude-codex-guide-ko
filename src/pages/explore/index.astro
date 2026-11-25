@@ -1,0 +1,40 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PageHeader from '@/components/PageHeader.astro';
+import { getVisibleGuides } from '@/lib/content';
+import { getBacklog } from '@/lib/backlog.server';
+import { CATEGORIES } from '@/lib/taxonomy';
+
+const guides = await getVisibleGuides();
+const backlog = getBacklog();
+---
+
+<BaseLayout title="활용 사례 탐색" description="8개 분야에서 Claude Code와 Codex로 만들 수 있는 프로젝트를 찾아보세요.">
+  <section class="mx-auto max-w-7xl px-4 py-10">
+    <PageHeader
+      title="활용 사례 탐색"
+      lead="웹 개발만이 아닙니다. 8개 분야에서 실제 결과물을 만드는 프로젝트를 고르세요. 분야마다 입문부터 전문가까지 16개 주제를 다룹니다."
+    />
+    <ul class="card-grid cols-4 keep-grid">
+      {
+        CATEGORIES.map((c) => {
+          const items = backlog.filter((b) => b.category === c.key);
+          const pub = guides.filter((g) => g.data.category === c.key).length;
+          return (
+            <li class="card flex flex-col">
+              <h2 class="font-semibold text-lg">
+                <a href={`/explore/${c.key}/`}>{c.name}</a>
+              </h2>
+              <p class="text-xs text-muted">{c.en}</p>
+              <p class="text-sm mt-2 flex-1">{c.desc}</p>
+              <p class="text-sm text-muted mt-3">예: {items.slice(0, 2).map((i) => i.title).join(', ')}</p>
+              <p class="text-sm mt-2">
+                공개 <strong>{pub}</strong> / {items.length}개
+              </p>
+            </li>
+          );
+        })
+      }
+    </ul>
+  </section>
+</BaseLayout>

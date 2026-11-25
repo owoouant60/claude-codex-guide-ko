@@ -1,0 +1,71 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PageHeader from '@/components/PageHeader.astro';
+import StatusBadge from '@/components/StatusBadge.astro';
+import { EDITORIAL, EDITORIAL_NAME, SUPPORT, TEST_STATUS } from '@/lib/taxonomy';
+
+const supportDesc: Record<string, string> = {
+  official: '해당 도구의 공식 문서가 뒷받침하는 내장 기능입니다. 문서에 적은 버전·확인일 기준입니다.',
+  integration: '외부 라이브러리·CLI·MCP·API 등을 추가로 설정해야 가능한 작업입니다. 도구 자체의 기본 기능이 아닙니다.',
+  experimental: '실험적·베타 기능이거나 운영 제약을 아직 확인하지 못했습니다. 안정성이 검증되지 않았습니다.',
+  unsupported: '현재 불가능하거나 근거를 찾지 못했습니다.',
+};
+const testDesc: Record<string, string> = {
+  'not-run': '문서의 절차를 아직 실제로 실행해 보지 않았습니다. 명령·코드가 그대로 동작한다고 보장하지 않습니다.',
+  passed: '적힌 환경에서 실제로 실행해 성공했고, 실행 증거(로그 등)가 있습니다.',
+  failed: '실제로 실행했지만 실패했습니다. 실패한 절차를 정답처럼 안내하지 않습니다.',
+  blocked: '필요한 환경·계정·장비가 없어 실행할 수 없었습니다.',
+};
+const editorialDesc: Record<string, string> = {
+  planned: '주제와 학습 목표만 정한 상태입니다. 문서가 없습니다.',
+  draft: '본문 초안이 있지만 출처·실행을 검증하지 않았습니다. 공개하지 않습니다.',
+  in_review: '관리자가 출처와 정확성을 검토하고 있습니다. 공개하지 않습니다.',
+  approved: '관리자가 승인했고 배포를 기다립니다.',
+  published: '배포되어 페이지·검색·사이트맵에 나타납니다.',
+  archived: '오래되었거나 기능이 사라진 문서입니다.',
+};
+---
+
+<BaseLayout title="라벨 설명" description="지원 상태·실습 상태·문서 상태 라벨의 뜻">
+  <section class="mx-auto max-w-4xl px-4 py-10">
+    <PageHeader title="라벨 설명" lead="모든 문서는 도구별 지원 상태, 실습 상태, 문서 상태를 함께 표시합니다. 색만으로 구분하지 않도록 기호·한국어·원어를 같이 적습니다." />
+
+    <section aria-labelledby="support">
+      <h2 id="support" class="text-xl font-bold">도구별 지원 상태</h2>
+      <dl class="mt-3 space-y-3">
+        {SUPPORT.map((s) => (
+          <div class="card">
+            <dt><StatusBadge kind="support" value={s.key} /></dt>
+            <dd class="mt-2 text-sm">{supportDesc[s.key]}</dd>
+          </div>
+        ))}
+      </dl>
+      <p class="text-sm text-muted mt-3">기능 버전(도구의 버전)과 가이드 검증 날짜(이 사이트가 확인한 날)는 서로 다릅니다.</p>
+    </section>
+
+    <section aria-labelledby="test" class="mt-10">
+      <h2 id="test" class="text-xl font-bold">실습 상태</h2>
+      <dl class="mt-3 space-y-3">
+        {TEST_STATUS.map((s) => (
+          <div class="card">
+            <dt><StatusBadge kind="test" value={s.key} /></dt>
+            <dd class="mt-2 text-sm">{testDesc[s.key]}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+
+    <section aria-labelledby="editorial" class="mt-10">
+      <h2 id="editorial" class="text-xl font-bold">문서 상태</h2>
+      <dl class="mt-3 space-y-3">
+        {EDITORIAL.map((s) => (
+          <div class="card">
+            <dt><StatusBadge kind="editorial" value={s} /> <span class="sr-only">{EDITORIAL_NAME[s]}</span></dt>
+            <dd class="mt-2 text-sm">{editorialDesc[s]}</dd>
+          </div>
+        ))}
+      </dl>
+      <p class="text-sm mt-3">공개 검색·목록·사이트맵에는 <strong>공개(published)</strong> 문서만 나타납니다.</p>
+    </section>
+  </section>
+</BaseLayout>

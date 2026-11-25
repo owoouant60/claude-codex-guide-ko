@@ -2,7 +2,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
-import { serveDist } from './static-server.mjs';
+import { serveDist } from '../lib/static-server.mjs';
 
 const path = process.argv[2] ?? '/guides/poc-au-004/';
 const out = join(process.cwd(), 'poc', 'shots');

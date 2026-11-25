@@ -3,7 +3,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import * as pagefind from 'pagefind';
 import { chromium } from '@playwright/test';
-import { serveDist } from './static-server.mjs';
+import { serveDist } from '../lib/static-server.mjs';
 
 const VARIANTS = {
   'u00b7': '이력서·포트폴리오 관리와 CSV·Excel 병합',

@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import * as pagefind from 'pagefind';
 
-const dist = join(process.cwd(), 'dist');
+const dist = join(process.cwd(), process.env.OUT_DIR ?? 'dist');
 const SEPARATORS = /([·・‧])(?=\S)/g;
 
 function walk(dir) {

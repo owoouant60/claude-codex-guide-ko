@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
-import { serveDist } from './static-server.mjs';
+import { serveDist } from '../lib/static-server.mjs';
 
 // type: particle(조사·어미가 붙은 본문), compound(띄어쓰기 없는 질의), english(원문 용어),
 //       alias(관련 용어로만 연결), plain(제목 단어), negative(결과 0이어야 함)

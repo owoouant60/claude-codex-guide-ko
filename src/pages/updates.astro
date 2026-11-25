@@ -1,0 +1,51 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PageHeader from '@/components/PageHeader.astro';
+import { KIND_NAME, UPDATES, type UpdateEntry } from '@/data/updates';
+import { getVisibleGuides, guideHref, isPubliclyVisible, isoDate } from '@/lib/content';
+
+// 공개 문서의 변경 이력도 함께 모은다
+const guides = (await getVisibleGuides()).filter(isPubliclyVisible);
+const guideEntries: (UpdateEntry & { href: string })[] = guides.flatMap((g) =>
+  g.data.changelog.map((c) => ({
+    date: isoDate(c.date) ?? '',
+    kind: 'guide' as const,
+    title: `${g.data.id} ${g.data.project_title}`,
+    summary: c.summary,
+    href: guideHref(g),
+  })),
+);
+const all = [...UPDATES.map((u) => ({ ...u, href: undefined as string | undefined })), ...guideEntries].sort((a, b) => b.date.localeCompare(a.date));
+const kinds = ['tool', 'guide', 'site'] as const;
+---
+
+<BaseLayout title="업데이트" description="도구 변경 확인 기록, 문서 변경 이력, 사이트 변경">
+  <section class="mx-auto max-w-4xl px-4 py-10">
+    <PageHeader title="업데이트" lead="두 도구의 공식 변경 이력을 확인한 기록, 가이드 문서의 변경 이력, 사이트 변경을 날짜순으로 모았습니다.">
+      <p class="notice mt-4 text-sm">
+        지금은 <strong>사람이 직접 확인해 기록</strong>합니다. 매주 공식 출처를 자동으로 확인하는 변경 감지는 이후 단계(STEP 06)에서 만들며, 감지 결과도 관리자 검토 후에만 반영합니다. 기록 날짜 이후의 변경은 아직 반영되지 않았을 수 있습니다.
+      </p>
+    </PageHeader>
+    <p class="text-sm text-muted">
+      종류별: {kinds.map((k) => `${KIND_NAME[k]} ${all.filter((a) => a.kind === k).length}건`).join(' · ')}
+    </p>
+    <ol class="mt-4 space-y-4">
+      {
+        all.map((u) => (
+          <li class="card" data-kind={u.kind}>
+            <p class="text-xs text-muted">
+              <time datetime={u.date}>{u.date}</time> · {KIND_NAME[u.kind]}
+            </p>
+            <h2 class="font-semibold mt-1">{u.href ? <a href={u.href}>{u.title}</a> : u.title}</h2>
+            <p class="text-sm mt-1">{u.summary}</p>
+            {u.source && (
+              <p class="text-xs mt-2 break-anywhere">
+                출처: <a href={u.source.url} rel="noopener noreferrer">{u.source.title}</a>
+              </p>
+            )}
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+</BaseLayout>

@@ -1,0 +1,18 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PageHeader from '@/components/PageHeader.astro';
+import Playground from '@/components/Playground';
+---
+
+<BaseLayout title="코드 실습" description="브라우저에서 HTML·CSS·JavaScript를 바로 고치고 실행해 봅니다.">
+  <section class="mx-auto max-w-7xl px-4 py-10">
+    <PageHeader
+      title="코드 실습"
+      lead="HTML·CSS·JavaScript를 고치고 바로 실행해 보세요. 코드는 격리된 영역에서만 실행되며, 오류와 콘솔 출력이 아래에 나타납니다."
+    >
+      <p class="text-sm text-muted mt-2">현재는 웹 기본(HTML·CSS·JS)만 지원합니다. Python 등 다른 언어는 안전성 검토 후 추가합니다.</p>
+    </PageHeader>
+    <Playground client:load />
+    <noscript><p class="notice notice-warning mt-4">코드 실습은 JavaScript가 켜져 있어야 동작합니다.</p></noscript>
+  </section>
+</BaseLayout>

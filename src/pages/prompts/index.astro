@@ -1,0 +1,87 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PageHeader from '@/components/PageHeader.astro';
+import StatusBadge from '@/components/StatusBadge.astro';
+import { PROMPTS, PROMPT_STATUS, INSTRUCTIONS_FILE, renderPrompt } from '@/data/prompts';
+import { categoryByKey, levelName, TOOLS } from '@/lib/taxonomy';
+import { getBacklog } from '@/lib/backlog.server';
+
+const titles = new Map(getBacklog().map((b) => [b.id, b.title]));
+---
+
+<BaseLayout title="프롬프트 라이브러리" description="배경·목표·제약·출력 형식·검증 절차를 갖춘 재사용 프롬프트">
+  <section class="mx-auto max-w-5xl px-4 py-10 prompt-lib">
+    <PageHeader
+      title="프롬프트 라이브러리"
+      lead="그대로 복사해 고쳐 쓸 수 있는 요청문입니다. 모두 배경·목표·제약·출력 형식·검증 절차로 나뉘어 있습니다. 대괄호 [ ] 부분을 내 상황에 맞게 바꾸세요."
+    >
+      <div class="notice notice-warning mt-4 text-sm">
+        <p class="flex flex-wrap items-center gap-2">
+          <StatusBadge kind="editorial" value={PROMPT_STATUS.editorial} label="문서 상태" />
+          <StatusBadge kind="test" value={PROMPT_STATUS.test} label="실습" />
+        </p>
+        <p class="mt-2">
+          작성자 초안이며 아직 실제 도구에서 실행해 결과를 검증하지 않았습니다. 두 도구 판은 지침 파일 이름({INSTRUCTIONS_FILE['claude-code']} / {INSTRUCTIONS_FILE.codex})만 다릅니다. 도구별 명령은 공식 문서로 확인한 뒤 추가합니다.
+        </p>
+      </div>
+    </PageHeader>
+
+    <fieldset class="card mb-6">
+      <legend class="font-semibold px-1">도구 판 선택</legend>
+      <div class="flex flex-wrap gap-4">
+        {
+          TOOLS.map((t, i) => (
+            <label class="inline-flex items-center gap-2 min-h-8">
+              <input type="radio" name="prompt-tool" id={`tool-${t.key}`} value={t.key} class="size-4" checked={i === 0} />
+              {t.name}
+            </label>
+          ))
+        }
+      </div>
+    </fieldset>
+
+    <p class="text-sm mb-4">
+      내 상황에 맞춰 새로 만들고 싶다면 <a href="/prompts/builder/">프롬프트 생성기</a>를 쓰세요.
+    </p>
+
+    <ul class="space-y-6">
+      {
+        PROMPTS.map((p) => (
+          <li class="card" id={p.id}>
+            <p class="text-xs text-muted">
+              {p.id} · {categoryByKey(p.category)?.name} · {levelName(p.level)}
+            </p>
+            <h2 class="text-xl font-bold mt-1">{p.title}</h2>
+            <p class="mt-1 text-muted">{p.useCase}</p>
+            {p.related.length > 0 && (
+              <p class="text-sm mt-2">
+                <span class="text-muted">관련 주제:</span> {p.related.map((id) => `${id} ${titles.get(id) ?? ''}`.trim()).join(', ')}
+              </p>
+            )}
+            {TOOLS.map((t) => {
+              const id = `${p.id}-${t.key}`;
+              return (
+                <div class={`mt-3 v-${t.key}`}>
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <span class="text-sm font-semibold">{t.name} 판</span>
+                    <button type="button" class="btn btn-sm" data-copy-target={id} data-copy-label={`${p.title} (${t.name} 판)`}>
+                      프롬프트 복사
+                    </button>
+                  </div>
+                  <pre class="prompt-text" id={id} tabindex="0" aria-label={`${p.title} ${t.name} 판 프롬프트`}>{renderPrompt(p, t.key)}</pre>
+                </div>
+              );
+            })}
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</BaseLayout>
+
+<style>
+  .prompt-lib:has(#tool-claude-code:checked) .v-codex,
+  .prompt-lib:has(#tool-codex:checked) .v-claude-code {
+    display: none;
+  }
+</style>

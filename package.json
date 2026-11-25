@@ -15,8 +15,10 @@
     "verify": "node scripts/verify-build.mjs",
     "preview": "astro preview",
     "check": "astro check",
+    "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test",
+    "test:all": "npm run lint && npm run check && npm run test && npm run build && npm run e2e",
     "poc:fixtures": "node scripts/poc/gen-fixtures.mjs",
     "poc:search": "node scripts/poc/search-eval.mjs"
   },
@@ -31,14 +33,26 @@
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@axe-core/playwright": "4.14.0",
+    "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "eslint": "10.15.0",
+    "eslint-plugin-astro": "3.2.1",
+    "eslint-plugin-jsx-a11y-x": "0.2.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.14.0",
     "pagefind": "1.6.0",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
     "vitest": "5.1.1",
     "yaml": "2.9.1"
+  },
+  "overrides": {
+    "eslint-plugin-jsx-a11y-x": {
+      "minimatch": "11.0.9"
+    }
   }
 }

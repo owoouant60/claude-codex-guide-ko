@@ -1,0 +1,20 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PageHeader from '@/components/PageHeader.astro';
+import AskAssistant from '@/components/AskAssistant';
+import { getVisibleGuides, toSummary } from '@/lib/content';
+
+const guides = (await getVisibleGuides()).map(toSummary);
+---
+
+<BaseLayout title="질문 도우미" description="공개 문서에서 근거를 찾아 링크와 함께 답하는 검색 기반 도우미">
+  <section class="mx-auto max-w-4xl px-4 py-10">
+    <PageHeader title="질문 도우미" lead="질문을 적으면 공개된 가이드에서 관련 문단을 찾아 근거 링크와 함께 보여 드립니다.">
+      <div class="notice mt-4 text-sm">
+        <p><strong>검색 기반 도우미입니다(LLM 아님).</strong> AI가 문장을 지어내지 않고, 승인·공개된 문서의 발췌와 링크만 보여 줍니다. 근거를 찾지 못하면 모른다고 답합니다.</p>
+        <p class="mt-1 text-muted">질문은 이 브라우저 안에서만 처리되며 서버로 전송되지 않습니다. 외부 LLM 연결은 비용·안전 검토 후(STEP 06) 결정합니다.</p>
+      </div>
+    </PageHeader>
+    <AskAssistant client:load guides={guides} />
+  </section>
+</BaseLayout>

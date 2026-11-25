@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { parse as parseYaml } from 'yaml';
 
 const root = process.cwd();
-const dist = join(root, 'dist');
+const dist = join(root, process.env.OUT_DIR ?? 'dist');
 const guidesDir = join(root, process.env.GUIDES_DIR ?? 'src/content/guides');
 const errors = [];
 const fail = (m) => errors.push(m);
@@ -35,7 +35,7 @@ const docs = walk(guidesDir)
       return null;
     }
     const fm = parseYaml(m[1]);
-    return { file: relative(root, f), id: fm.id, slug: fm.slug, status: fm.editorial_status };
+    return { file: relative(root, f), id: fm.id, slug: fm.slug, status: fm.editorial_status, summary: String(fm.summary ?? '') };
   })
   .filter(Boolean);
 
@@ -83,6 +83,21 @@ for (const d of published) {
   if (!sitemapText.includes(url)) fail(`공개 문서가 사이트맵에 없음: ${d.id}`);
   if (pagefindBuilt && ![...indexedUrls].some((u) => u.includes(url))) fail(`공개 문서가 검색 인덱스에 없음: ${d.id}`);
 }
+// 비공개 문서의 요약 문장이 어떤 산출물(목록 JSON·관리자 화면 등)에도 섞여 들어가지 않았는지
+// (제목은 계획 목록과 같을 수 있어 검사하지 않는다)
+{
+  const builtText = walk(dist)
+    .filter((f) => /\.(html|js|mjs|json)$/.test(f) && !/[\\/]pagefind[\\/]/.test(f))
+    .map((f) => [f, readFileSync(f, 'utf8')]);
+  for (const d of hidden) {
+    if (d.summary.length < 10) continue;
+    const hit = builtText.find(([, t]) => t.includes(d.summary));
+    if (hit) fail(`비공개(${d.status}) 문서 요약이 산출물에 있음: ${d.id} → ${relative(root, hit[0])}`);
+  }
+}
+// 개인 영역·관리자 데모는 사이트맵에 넣지 않는다
+for (const p of ['/me/', '/admin/']) if (sitemapText.includes(p)) fail(`사이트맵에 비공개 화면이 있음: ${p}`);
+
 // 페이지 수 = 공개 문서 수
 const builtGuidePages = existsSync(join(dist, 'guides'))
   ? readdirSync(join(dist, 'guides')).filter((n) => existsSync(join(dist, 'guides', n, 'index.html'))).length

@@ -1,0 +1,323 @@
+// 핵심 사용자 여정(PLAN_STEP01 §2 J1~J11의 시제품 범위). 테스트 픽스처(가짜 문서 5개 공개 + 초안 1개)로 빌드한 사이트 대상.
+import { readFileSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+
+const live = (page: import('@playwright/test').Page) => page.locator('#live-region');
+
+test.describe('J1 탐색: 홈 → 분야 → 가이드', () => {
+  test('3번의 클릭 안에 가이드 상세에 도달하고 지원 상태를 본다', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('무엇을 만들 수 있나요');
+    await expect(page.getByTestId('publish-status')).toContainText('5 / 128');
+    await page.getByRole('link', { name: '소프트웨어 개발', exact: true }).first().click();
+    await expect(page).toHaveURL(/\/explore\/software\/$/);
+    // 공개 전 주제는 링크 없이 '준비 중'
+    const planned = page.locator('li[data-status="planned"]', { hasText: '반응형 랜딩 페이지 구현' });
+    await expect(planned).toContainText('준비 중');
+    await expect(planned.getByRole('link')).toHaveCount(0);
+    await page.getByRole('link', { name: '개인 포트폴리오 웹사이트 제작' }).click();
+    await expect(page).toHaveURL(/\/guides\/test-portfolio\/$/);
+    await expect(page.getByRole('list', { name: '도구별 지원 상태' })).toContainText('Claude Code:');
+    await expect(page.getByRole('list', { name: '도구별 지원 상태' })).toContainText('(integration)');
+  });
+
+  test('비공개(초안) 문서는 페이지·분야 목록 어디에도 링크되지 않는다', async ({ page }) => {
+    const res = await page.goto('/guides/test-draft-prompts/');
+    expect(res?.status()).toBe(404);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('페이지를 찾을 수 없습니다');
+    await page.goto('/explore/ai/');
+    const item = page.locator('li', { hasText: 'AI-002' });
+    await expect(item).toContainText('준비 중');
+    await expect(item.getByRole('link')).toHaveCount(0);
+  });
+
+  test('사이트맵에 개인 영역·관리자·초안이 없다', async ({ request }) => {
+    const xml = await (await request.get('/sitemap-0.xml')).text();
+    expect(xml).toContain('/guides/test-portfolio/');
+    for (const p of ['/me/', '/admin/', 'test-draft-prompts']) expect(xml).not.toContain(p);
+  });
+});
+
+test.describe('J2 검색·필터', () => {
+  test('검색어 → 결과 → 필터 → 빈 상태 → 초기화, 주소에 상태가 남는다', async ({ page }) => {
+    await page.goto('/guides/');
+    await expect(page.getByTestId('result-count')).toContainText('공개 문서 5개 중 5개');
+    await page.getByLabel('가이드 검색').fill('드라이런');
+    await expect(page.getByTestId('result-count')).toContainText('5개 중 1개');
+    await expect(page.getByRole('link', { name: '폴더 파일 일괄 이름 변경과 드라이런' })).toBeVisible();
+    await expect(page.locator('mark').first()).toBeVisible(); // 결과 강조
+    await page.getByLabel('고급', { exact: true }).check();
+    await expect(page.getByTestId('empty-state')).toBeVisible();
+    await expect(page).toHaveURL(/level=advanced/);
+    await page.getByTestId('empty-state').getByRole('button', { name: '필터 초기화' }).click();
+    await expect(page.getByTestId('result-count')).toContainText('5개 중 1개');
+  });
+
+  test('관련 용어·영문 용어로 찾는다, 비공개 문서는 검색되지 않는다', async ({ page }) => {
+    await page.goto('/guides/?q=' + encodeURIComponent('아두이노'));
+    await expect(page.getByRole('link', { name: 'Arduino 시리얼 데이터 로깅' })).toBeVisible();
+    await page.getByLabel('가이드 검색').fill('Git');
+    await expect(page.getByRole('link', { name: 'Git 기본과 충돌 해결' })).toBeVisible();
+    await page.getByLabel('가이드 검색').fill('비공개노출검사토큰');
+    await expect(page.getByTestId('empty-state')).toBeVisible();
+  });
+
+  test('홈의 빠른 필터가 목록 필터로 이어진다', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('a.chip', { hasText: '무료로 가능' }).click();
+    await expect(page).toHaveURL(/paid=free/);
+    await expect(page.getByLabel('무료로 가능')).toBeChecked();
+    await expect(page.getByTestId('result-count')).toContainText('5개 중 4개');
+  });
+
+  test('키보드만으로: Ctrl+K → 입력 → Enter로 문서 열기', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    await page.keyboard.press('Control+K');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.type('깃');
+    await expect(dialog.getByRole('option').first()).toContainText('Git 기본과 충돌 해결');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/guides\/test-git\/$/);
+  });
+
+  test('검색 대화상자: 결과 없음 안내와 Esc 닫기', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('link', { name: /검색/ }).first().click();
+    await page.keyboard.type('없는낱말zzqx');
+    await expect(page.getByRole('dialog')).toContainText('일치하는 공개 문서가 없습니다');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+  });
+});
+
+test.describe('J3 테마·밀도', () => {
+  test('선택값이 새로고침 뒤에도 유지된다', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('#display-settings summary').click();
+    await page.getByLabel('테마').selectOption('dark');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.getByLabel('정보 밀도').selectOption('compact');
+    await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
+  });
+
+  test('시스템 설정을 따른다', async ({ browser }) => {
+    const ctx = await browser.newContext({ colorScheme: 'dark' });
+    const page = await ctx.newPage();
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await ctx.close();
+  });
+});
+
+test.describe('J4 로드맵', () => {
+  test('단계 완료가 저장되고 목록에 진행률이 보인다', async ({ page }) => {
+    await page.goto('/roadmap/beginner/');
+    await expect(page.getByTestId('roadmap-progress')).toContainText('0 / 6');
+    await page.getByLabel('1. 도구 설치 상태 확인').check();
+    await expect(page.getByTestId('roadmap-progress')).toContainText('1 / 6');
+    await expect(live(page)).toContainText('1/6단계 완료');
+    await page.reload();
+    await expect(page.getByLabel('1. 도구 설치 상태 확인')).toBeChecked();
+    await page.goto('/roadmap/');
+    await expect(page.getByText('입문 1 / 6단계 완료')).toBeVisible();
+  });
+});
+
+test.describe('J5 비교', () => {
+  test('근거 있는 칸은 링크·확인일, 없는 칸은 검증 필요', async ({ page }) => {
+    await page.goto('/compare/');
+    const row = page.locator('tr[data-row="instructions-file"]');
+    await expect(row.locator('td[data-tool="claude-code"] a')).toHaveAttribute('href', 'https://code.claude.com/docs/en/memory');
+    await expect(row).toContainText('확인일 2026-11-23');
+    const mcp = page.locator('tr[data-row="mcp"] td');
+    await expect(mcp).toHaveCount(2);
+    for (const td of await mcp.all()) await expect(td).toContainText('검증 필요');
+  });
+});
+
+test.describe('J6 프롬프트 라이브러리', () => {
+  test('도구 판을 바꾸고 복사하면 알림이 나온다', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/prompts/');
+    await expect(page.locator('#P-001-claude-code')).toBeVisible();
+    await expect(page.locator('#P-001-codex')).toBeHidden();
+    await page.getByRole('radio', { name: 'Codex' }).check();
+    await expect(page.locator('#P-001-codex')).toBeVisible();
+    await expect(page.locator('#P-001-claude-code')).toBeHidden();
+    await page.locator('[data-copy-target="P-001-codex"]').click();
+    await expect(live(page)).toContainText('복사했습니다');
+    const text = await page.evaluate(() => navigator.clipboard.readText());
+    expect(text).toContain('AGENTS.md');
+    expect(text).not.toContain('CLAUDE.md');
+  });
+});
+
+test.describe('J7 프롬프트 생성기', () => {
+  test('검증 오류 → 생성 → 편집 → 저장 → 내 공간에서 확인', async ({ page }) => {
+    await page.goto('/prompts/builder/');
+    await page.getByRole('button', { name: '프롬프트 만들기' }).click();
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('입력을 확인해 주세요');
+    await expect(alert).toBeFocused();
+    await expect(page.getByLabel(/^목표/)).toHaveAttribute('aria-invalid', 'true');
+    await page.getByLabel(/^목표/).fill('사진 파일을 촬영일 기준으로 이름 바꾸기');
+    await page.getByLabel(/^제약/).fill('원본은 수정하지 않는다');
+    await page.getByRole('button', { name: '프롬프트 만들기' }).click();
+    const out = page.locator('#pb-out');
+    await expect(out).toBeFocused();
+    await expect(out).toHaveValue(/사진 파일을 촬영일 기준으로 이름 바꾸기/);
+    await expect(out).toHaveValue(/CLAUDE\.md/);
+    await expect(out).toHaveValue(/- 원본은 수정하지 않는다/);
+    await expect(page.getByText('템플릿 기반 생성')).toBeVisible();
+    await out.fill((await out.inputValue()) + '\n추가 메모');
+    await page.getByLabel('저장 이름').fill('사진 이름 바꾸기');
+    await page.getByRole('button', { name: '이 브라우저에 저장' }).click();
+    await expect(page.getByRole('status').filter({ hasText: '저장했습니다' })).toBeVisible();
+    await page.goto('/me/');
+    const list = page.getByTestId('prompt-list');
+    await expect(list).toContainText('사진 이름 바꾸기');
+    await list.getByText('내용 보기').click();
+    await expect(list).toContainText('추가 메모');
+  });
+});
+
+test.describe('J8 질문 도우미', () => {
+  test('근거 문서와 함께 답하고, 모르면 모른다고 한다', async ({ page }) => {
+    await page.goto('/ask/');
+    await page.getByLabel('질문').fill('드라이런은 어떻게 하나요?');
+    await page.getByRole('button', { name: '질문하기' }).click();
+    const ans = page.getByTestId('ask-answer');
+    await expect(ans).toContainText('검색 기반 답변 — LLM 아님');
+    await expect(ans.getByRole('link', { name: '폴더 파일 일괄 이름 변경과 드라이런' })).toBeVisible();
+    await page.getByLabel('질문').fill('양자역학 블랙홀 증발 공식');
+    await page.getByRole('button', { name: '질문하기' }).click();
+    await expect(ans).toContainText('모르겠습니다');
+  });
+});
+
+test.describe('J9 코드 실습', () => {
+  test('샘플 실행 → 미리보기 조작 → 코드 수정 실행', async ({ page }) => {
+    await page.goto('/playground/');
+    const consoleBox = page.getByTestId('pg-console');
+    await expect(consoleBox).toContainText('준비 완료');
+    await expect(page.getByTestId('pg-status')).toHaveAttribute('data-state', 'done');
+    const frame = page.frameLocator('iframe[title^="실습 미리보기"]');
+    await frame.getByRole('button', { name: '눌러 보기' }).click();
+    await expect(consoleBox).toContainText('버튼을 눌렀습니다: 1');
+    await page.getByLabel('JavaScript').fill('console.log("합계", 1 + 2);');
+    await page.getByLabel('JavaScript').press('Control+Enter');
+    await expect(consoleBox).toContainText('합계 3');
+  });
+
+  test('오류는 콘솔에 오류로 표시된다', async ({ page }) => {
+    await page.goto('/playground/');
+    await page.getByLabel('샘플').selectOption('error');
+    await expect(page.getByTestId('pg-console').locator('[data-level="error"]')).toContainText('TypeError');
+  });
+
+  test('무한 루프는 중단되고 페이지는 계속 반응한다', async ({ page }) => {
+    await page.goto('/playground/');
+    await page.getByLabel('샘플').selectOption('loop');
+    await expect(page.getByTestId('pg-console')).toContainText('무한 루프 보호', { timeout: 8000 });
+    await expect(page.getByTestId('pg-console')).not.toContainText('여기는 실행되지 않습니다');
+    await page.getByRole('button', { name: '콘솔 지우기' }).click();
+    await expect(page.getByTestId('pg-console')).toContainText('출력 없음');
+  });
+
+  test('실습 코드는 부모 페이지·저장소·네트워크에 접근하지 못한다', async ({ page }) => {
+    await page.goto('/playground/');
+    await page.evaluate(() => localStorage.setItem('cxg:favorites', JSON.stringify(['SECRET-ID'])));
+    await page.getByLabel('샘플').selectOption('isolation');
+    const c = page.getByTestId('pg-console');
+    await expect(c).toContainText('부모 페이지 접근 차단됨');
+    await expect(c).toContainText('저장소 접근 차단됨');
+    await expect(c).toContainText('네트워크 요청 차단됨', { timeout: 8000 });
+    await expect(c).not.toContainText('예상과 다름');
+    await expect(c).not.toContainText('SECRET-ID');
+  });
+});
+
+test.describe('J10·J11 내 공간(로컬 모드)', () => {
+  test('즐겨찾기 → 내 공간 → JSON 내보내기 → 삭제', async ({ page }) => {
+    await page.goto('/guides/test-rename/');
+    const fav = page.getByRole('button', { name: /즐겨찾기/ });
+    await expect(fav).toHaveAttribute('aria-pressed', 'false');
+    await fav.click();
+    await expect(fav).toHaveAttribute('aria-pressed', 'true');
+    await page.goto('/me/');
+    await expect(page.getByTestId('fav-list')).toContainText('폴더 파일 일괄 이름 변경과 드라이런');
+    await expect(page.getByRole('button', { name: '로그인 (준비 중)' })).toBeDisabled();
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'JSON으로 내보내기' }).click()]);
+    const json = JSON.parse(readFileSync((await dl.path())!, 'utf8'));
+    expect(json.scope).toBe('this-browser-only');
+    expect(json.data['cxg:favorites']).toContain('AU-001');
+    await page.getByRole('button', { name: /내 데이터 삭제/ }).click();
+    await page.getByRole('group', { name: '삭제 확인' }).getByRole('button', { name: '삭제' }).click();
+    await expect(page.getByText('즐겨찾기한 가이드가 없습니다')).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('cxg:favorites'))).toBeNull();
+  });
+});
+
+test.describe('관리자 데모', () => {
+  test('DEMO 표시, 전환 규칙, 감사 로그', async ({ page }) => {
+    await page.goto('/admin/');
+    await expect(page.getByRole('alert').filter({ hasText: '관리자 기능은 아직 서버에 연결되지 않았습니다' }).first()).toBeVisible();
+    // 실제 콘텐츠 현황(픽스처: 공개 5, 초안 1, 나머지 계획)
+    const table = page.getByTestId('status-table');
+    await expect(table.locator('tr', { hasText: '합계' })).toContainText('122');
+    const b = page.locator('[data-item="DEMO-02"]');
+    await b.getByRole('button', { name: '승인' }).click();
+    await expect(b.getByRole('alert')).toContainText('출처 확인이 끝나지 않았습니다');
+    await expect(page.getByTestId('status-DEMO-02')).toHaveText('검토 중');
+    await b.getByRole('button', { name: '반려' }).click();
+    await expect(b.getByRole('alert')).toContainText('사유가 필요합니다');
+    await b.getByLabel(/사유/).fill('출처 부족');
+    await b.getByRole('button', { name: '반려' }).click();
+    await expect(page.getByTestId('status-DEMO-02')).toHaveText('초안');
+    const a = page.locator('[data-item="DEMO-01"]');
+    await a.getByRole('button', { name: '승인' }).click();
+    await expect(page.getByTestId('status-DEMO-01')).toHaveText('승인됨');
+    const log = page.getByTestId('audit-log');
+    await expect(log.locator('tbody tr')).toHaveCount(2);
+    await expect(log).toContainText('출처 부족');
+  });
+});
+
+test.describe('공통 접근성 흐름', () => {
+  test('첫 Tab은 본문 건너뛰기 링크', async ({ page }) => {
+    await page.goto('/');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: '본문으로 건너뛰기' })).toBeFocused();
+  });
+
+  test('모바일: 메뉴 버튼으로 탐색을 열고 Esc로 닫는다', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 780 } });
+    const page = await ctx.newPage();
+    await page.goto('/');
+    const nav = page.getByRole('navigation', { name: '주요 메뉴' });
+    await expect(nav).toBeHidden();
+    const btn = page.getByRole('button', { name: '메뉴' });
+    await btn.click();
+    await expect(nav).toBeVisible();
+    await expect(btn).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(nav).toBeHidden();
+    await ctx.close();
+  });
+
+  test('코드 블록 복사 버튼', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/guides/test-git/');
+    await page.getByRole('button', { name: '코드 복사' }).first().click();
+    await expect(live(page)).toContainText('복사했습니다');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Get-ChildItem');
+  });
+});

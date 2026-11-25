@@ -1,0 +1,86 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PageHeader from '@/components/PageHeader.astro';
+import { COMPARE_CHECKED, COMPARE_ROWS, type CompareCell } from '@/data/compare';
+import { TOOLS, UNVERIFIED } from '@/lib/taxonomy';
+
+const groups = [...new Set(COMPARE_ROWS.map((r) => r.group))];
+const verified = COMPARE_ROWS.flatMap((r) => Object.values(r.cells)).filter((c) => c.status !== 'unverified').length;
+const total = COMPARE_ROWS.length * TOOLS.length;
+const md = (s: string) => s.split(/(`[^`]+`)/).map((p) => (p.startsWith('`') ? { code: p.slice(1, -1) } : { text: p }));
+---
+
+<BaseLayout title="도구 비교" description="Claude Code와 Codex의 기능을 공식 근거와 확인일로 비교합니다.">
+  <section class="mx-auto max-w-7xl px-4 py-10">
+    <PageHeader
+      title="Claude Code vs Codex 비교"
+      lead="공식 문서에서 직접 확인한 칸만 채웁니다. 확인하지 못한 칸은 추측하지 않고 '검증 필요'로 둡니다. 어느 도구가 더 낫다는 판단은 하지 않습니다."
+    >
+      <p class="mt-3 text-sm">
+        근거 확인 <strong>{verified}</strong> / {total}칸 · 확인일 <time datetime={COMPARE_CHECKED}>{COMPARE_CHECKED}</time> · 기능은 자주 바뀌므로 확인일 이후 변경은 반영되지 않았을 수 있습니다.
+      </p>
+    </PageHeader>
+
+    <div class="table-wrap" tabindex="0" role="region" aria-label="기능 비교표 (가로 스크롤 가능)">
+      <table class="data-table">
+        <caption class="sr-only">Claude Code와 Codex 기능 비교. 각 칸은 상태, 설명, 근거 링크, 확인일로 구성됩니다.</caption>
+        <thead>
+          <tr>
+            <th scope="col">항목</th>
+            {TOOLS.map((t) => <th scope="col">{t.name}</th>)}
+          </tr>
+        </thead>
+        {
+          groups.map((g) => (
+            <tbody>
+              <tr>
+                <th scope="colgroup" colspan={TOOLS.length + 1} class="bg-surface-2 text-sm">
+                  {g}
+                </th>
+              </tr>
+              {COMPARE_ROWS.filter((r) => r.group === g).map((r) => (
+                <tr data-row={r.id}>
+                  <th scope="row">
+                    {r.feature}
+                    {r.note && <p class="text-xs text-muted font-normal mt-1">{r.note}</p>}
+                  </th>
+                  {TOOLS.map((t) => {
+                    const c: CompareCell = r.cells[t.key];
+                    return (
+                      <td data-status={c.status} data-tool={t.key}>
+                        {c.status === 'unverified' ? (
+                          <p class="text-warning font-semibold">
+                            <span aria-hidden="true">{UNVERIFIED.icon}</span> {UNVERIFIED.name}
+                          </p>
+                        ) : (
+                          <p class="text-success font-semibold">
+                            <span aria-hidden="true">✓</span> 공식 문서 확인 <span class="text-muted font-normal">(official)</span>
+                          </p>
+                        )}
+                        <p class="text-sm mt-1">
+                          {md(c.text).map((p) => ('code' in p ? <code>{p.code}</code> : p.text))}
+                        </p>
+                        {c.source && (
+                          <p class="text-xs mt-1 break-anywhere">
+                            근거: <a href={c.source.url} rel="noopener noreferrer">{c.source.title}</a> · 확인일 {c.checked}
+                          </p>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          ))
+        }
+      </table>
+    </div>
+
+    <section class="mt-8 max-w-[72ch] text-sm space-y-2" aria-labelledby="how">
+      <h2 id="how" class="text-lg font-bold">이 표를 읽는 법</h2>
+      <p>‘공식 문서 확인’은 해당 도구의 공식 문서에 그 내용이 있다는 뜻입니다. 이 사이트가 직접 실습으로 검증했다는 뜻은 아닙니다.</p>
+      <p>‘검증 필요’는 기능이 없다는 뜻이 아닙니다. 아직 공식 근거를 확인하지 않았다는 뜻입니다.</p>
+      <p>각 가이드의 도구별 지원 상태(공식 지원·외부 연동·실험적·미지원)는 <a href="/about/labels/">라벨 설명</a>을 보세요.</p>
+    </section>
+  </section>
+</BaseLayout>

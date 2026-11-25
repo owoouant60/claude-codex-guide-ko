@@ -11,6 +11,9 @@ const TYPES = {
   '.json': 'application/json',
   '.xml': 'application/xml',
   '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+  '.pf_meta': 'application/octet-stream',
   '.png': 'image/png',
   '.woff2': 'font/woff2',
   '.wasm': 'application/wasm',
@@ -26,7 +29,10 @@ export function serveDist(dir, port = 0) {
     }
     if (existsSync(p) && statSync(p).isDirectory()) p = join(p, 'index.html');
     if (!existsSync(p)) {
-      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('404');
+      // 빌드된 404 페이지가 있으면 그것을 404 상태로 돌려준다
+      const nf = join(dir, '404.html');
+      if (existsSync(nf)) res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }).end(readFileSync(nf));
+      else res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('404');
       return;
     }
     res.writeHead(200, { 'content-type': TYPES[extname(p)] ?? 'application/octet-stream' });
