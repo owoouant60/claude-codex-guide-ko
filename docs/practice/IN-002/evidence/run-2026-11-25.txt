@@ -1,0 +1,103 @@
+# IN-002 practice run - 2026-11-25T16:31:41+09:00
+Environment: Microsoft Windows 11 Pro 10.0.26200.0 | PowerShell 5.1.26100.9818 | git version 2.56.0.windows.4
+
+## 1. Create the lab
+Lab ready: %TEMP%\git-conflict-lab-20261125-163141
+Next: Set-Location to that folder, then run: git merge docs/update-install
+PS> git log --oneline --graph --all
+* d322399 docs: skip audit during install
+| * 96cdad4 docs: use npm ci and add a test step
+|/  
+* fa531d0 base: README with install and run steps
+(exit 0)
+
+## 2. Merge and hit the conflict
+PS> git merge docs/update-install
+Auto-merging README.md
+CONFLICT (content): Merge conflict in README.md
+Automatic merge failed; fix conflicts and then commit the result.
+(exit 1)
+  - expect: merge stops with a non-zero exit code -> OK
+PS> git status --short
+UU README.md
+(exit 0)
+  - expect: README.md is reported as both modified (UU) -> OK
+
+## 3. Inspect
+PS> Get-Content README.md
+# Lab Project
+<<<<<<< HEAD
+Install: npm install --no-audit
+||||||| fa531d0
+Install: npm install
+=======
+Install: npm ci
+>>>>>>> docs/update-install
+Run: npm start
+Test: npm test
+(exit 0)
+  - expect: markers include the zdiff3 base section (|||||||) -> OK
+  - expect: the non-overlapping line (Test: npm test) was merged automatically -> OK
+PS> git show :1:README.md
+# Lab Project
+Install: npm install
+Run: npm start
+(exit 0)
+PS> git show :2:README.md
+# Lab Project
+Install: npm install --no-audit
+Run: npm start
+(exit 0)
+PS> git show :3:README.md
+# Lab Project
+Install: npm ci
+Run: npm start
+Test: npm test
+(exit 0)
+PS> git diff --check
+README.md:2: leftover conflict marker
+README.md:4: leftover conflict marker
+README.md:6: leftover conflict marker
+README.md:8: leftover conflict marker
+(exit 2)
+  - expect: git diff --check reports leftover conflict markers -> OK
+
+## 4. Resolve (keep both intentions: npm ci + --no-audit)
+PS> (editor) README.md saved with the resolved text
+PS> git diff --check
+(exit 0)
+  - expect: git diff --check is clean after resolving -> OK
+PS> git add README.md
+(exit 0)
+PS> git commit --no-edit
+[main aa22a21] Merge branch 'docs/update-install'
+(exit 0)
+  - expect: merge commit created with git commit --no-edit -> OK
+PS> git log --oneline --graph -n 4
+*   aa22a21 Merge branch 'docs/update-install'
+|\  
+| * 96cdad4 docs: use npm ci and add a test step
+* | d322399 docs: skip audit during install
+|/  
+* fa531d0 base: README with install and run steps
+(exit 0)
+  - expect: the new commit has two parents (merge commit) -> OK
+  - expect: committed README.md equals the resolved text -> OK
+
+## 5. Second conflict, then back out with git merge --abort
+PS> (created branch exp/run-command and a conflicting commit on main)
+PS> git merge exp/run-command
+Auto-merging README.md
+CONFLICT (content): Merge conflict in README.md
+Automatic merge failed; fix conflicts and then commit the result.
+(exit 1)
+  - expect: second merge conflicts -> OK
+PS> git merge --abort
+(exit 0)
+PS> git status --short
+(exit 0)
+  - expect: HEAD is unchanged after --abort -> OK
+  - expect: working tree is clean after --abort -> OK
+
+Result: all expectations matched (passed)
+Lab folder kept for inspection: %TEMP%\git-conflict-lab-20261125-163141
