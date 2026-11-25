@@ -22,6 +22,32 @@
 | 콘텐츠 검토 완료 | 아니오 (승인 0/128, `in_review` 8) |
 | 공개 가능 | 아니오 |
 
+## 2026-11-25 (4) — 미리보기 첫 배포 (사용자가 대시보드에서 직접 업로드)
+
+### 한 일
+- 사용자 승인('미리보기로 올리기') 후 사용자가 자기 브라우저로 Cloudflare 대시보드에 로그인해 `dist`(`00c403d` 빌드, 파일 65개)를 직접 업로드. 결과 주소: **https://claude-codex-guide-ko.owoouant60.workers.dev/** — 계획한 Pages(`*.pages.dev`)가 아니라 **Workers 정적 자산**으로 만들어짐.
+- 앱 내장 브라우저에서는 Cloudflare 로그인의 사람 확인이 두 번 실패해, 사용자가 자기 브라우저를 쓰기로 함. 앞으로 업로드는 사용자가 직접 한다.
+
+### 실제 배포 확인 (총괄, 2026-11-25, `curl`·내장 브라우저)
+| 확인 | 결과 |
+|---|---|
+| `/` 응답 헤더 | 200. CSP·`x-content-type-options: nosniff`·`referrer-policy`·`permissions-policy`·`x-frame-options: DENY`·`cross-origin-opener-policy`·**`x-robots-tag: noindex`** 모두 적용 → Workers 정적 자산도 `_headers`를 적용함 |
+| 없는 주소 `/no-such-page-xyz/` | **404** + 사이트의 404 페이지(제목 '페이지를 찾을 수 없음') |
+| `/robots.txt` | 공개 전 내용 그대로 |
+| 주요 화면 9개(`/guides/` `/explore/` `/compare/` `/prompts/` `/playground/` `/ask/` `/me/` `/admin/` `/roadmap/`)·`/pagefind/pagefind.js` | 모두 200 |
+| `/_headers` | 404(설정 파일이 공개되지 않음) |
+| `/_astro/*` | `cache-control: public, max-age=31536000, immutable` |
+| 코드 실습(`/playground/`) '실행' | 실제 CSP 아래에서 동작: iframe `sandbox="allow-scripts"`·`srcdoc`, 상태 '실행 완료 · 콘솔 1줄', 콘솔 오류 0 |
+| **문제** canonical·`og:url`·사이트맵 | `https://claude-codex-guide-ko.pages.dev/`(존재하지 않는 주소)를 가리킴 — 빌드 때 Pages 주소로 `SITE_URL`을 정했기 때문 |
+
+### 조치
+- `SITE_URL=https://claude-codex-guide-ko.owoouant60.workers.dev npm run build:deploy`(`3345171`) 통과 — 파일 65개, canonical·사이트맵이 workers.dev 주소, `pages.dev` 문자열 0건, 비밀 키 0. **사용자가 같은 Worker에 새 버전으로 다시 업로드해야 반영됨.**
+- `docs/ADR-002-…`·`docs/DEPLOY_CLOUDFLARE.md`는 Pages 기준이라 실제(Workers 정적 자산) 기준으로 고쳐야 함 → 개발 담당.
+
+### 미확인
+- 배포 ID·버전 이력·되돌리기 방법(Workers 대시보드 업로드 기준).
+- 주소에 Cloudflare 계정 하위 도메인(`owoouant60`)이 들어간다. 바꾸려면 계정의 workers.dev 하위 도메인 변경 또는 사용자 도메인 연결(별도 결정).
+
 ## 2026-11-25 (3) — 2차 배정 통합, 공개 방식 결정
 
 ### 한 일
