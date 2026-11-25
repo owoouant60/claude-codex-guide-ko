@@ -33,6 +33,8 @@ export const SECURITY_HEADERS = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), hid=()',
   'X-Frame-Options': 'DENY',
   'Cross-Origin-Opener-Policy': 'same-origin',
+  // HTTPS 강제(첫 http 요청 보호). 하위 도메인 포함은 사용자 도메인 연결 때 검토(품질 검토 L-6)
+  'Strict-Transport-Security': 'max-age=31536000',
 };
 
 /**

@@ -56,14 +56,36 @@ function fmt(v){
   var orig=console[l];
   console[l]=function(){var a=[];for(var i=0;i<arguments.length;i++)a.push(fmt(arguments[i]));send('console',l,a.join(' '));try{orig.apply(console,arguments);}catch(e){}};
 });
-window.addEventListener('error',function(e){send('error','error',(e.message||'스크립트 오류')+(e.lineno?' (줄 '+e.lineno+')':''));});
+var t0=0,tripped=false,LIMIT=${LOOP_LIMIT_MS},MSG=${JSON.stringify(LOOP_MESSAGE)},RUNNING_JS=false,HIDDEN=false;
+// 품질 검토 M-2: WebKit(Safari 계열)은 이 격리 영역의 오류 이벤트에서 내용을 숨긴다('Script error.', e.error 없음).
+// 미리 일부러 오류를 한 번 내 보아 숨기는 브라우저인지 확인하고, 그때만 사용자 코드를 try로 감싸 원래 오류를 직접 보낸다.
+// (감싸면 최상위 let·const·class가 블록 범위가 되므로, 숨기지 않는 브라우저는 코드를 그대로 실행한다)
+(function(){var h=function(e){HIDDEN=!e.error;if(e.preventDefault)e.preventDefault();};window.addEventListener('error',h);
+try{var s=document.createElement('script');s.textContent='throw new Error("cxg-probe")';(document.head||document.documentElement).appendChild(s);if(s.parentNode)s.parentNode.removeChild(s);}catch(x){}
+window.removeEventListener('error',h);})();
+window.addEventListener('error',function(e){
+  var m=e.message||'스크립트 오류';
+  if(m.indexOf(MSG)>=0)return;
+  var hidden=!e.error&&/^Script error\\.?$/.test(m);
+  if(hidden&&tripped)return;
+  if(hidden)m+=' — 이 브라우저(Safari 계열)가 실습 영역의 오류 내용을 숨겼습니다. 다른 브라우저에서 자세히 볼 수 있습니다.';
+  else if(e.lineno)m+=RUNNING_JS?' (JavaScript 칸 '+e.lineno+'번째 줄)':' (줄 '+e.lineno+')';
+  send('error','error',m);
+});
 window.addEventListener('unhandledrejection',function(e){send('error','error','처리되지 않은 Promise 거부: '+fmt(e.reason));});
-var t0=0,tripped=false,LIMIT=${LOOP_LIMIT_MS},MSG=${JSON.stringify(LOOP_MESSAGE)};
+window.__cxgReport=function(err){if(err&&err.message===MSG)return;send('error','error',err&&err.name?err.name+': '+err.message:String(err));};
+window.__cxgRun=function(id){
+  var src=document.getElementById(id);if(!src)return;
+  var code=src.textContent,s=document.createElement('script');
+  s.textContent=HIDDEN?'try{'+code+'\\n}catch(__cxgE){__cxgReport(__cxgE)}':code;
+  RUNNING_JS=true;try{document.body.appendChild(s);}finally{RUNNING_JS=false;}
+};
 window.${GUARD_FN}=function(){
   if(tripped)throw new RangeError(MSG);
   var now=Date.now();
   if(!t0){t0=now;Promise.resolve().then(function(){t0=0;tripped=false;});}
-  else if(now-t0>LIMIT){tripped=true;throw new RangeError(MSG);}
+  // 엔진과 상관없이 보호 안내가 보이도록 던지기 전에 직접 알린다(품질 검토 M-2)
+  else if(now-t0>LIMIT){tripped=true;send('error','error',MSG);throw new RangeError(MSG);}
 };
 window.addEventListener('load',function(){setTimeout(function(){send('done','info','');},0);});
 })();`;
@@ -80,7 +102,8 @@ export function buildSrcdoc({ html, css, js, runId }: SandboxInput): SandboxBuil
 <style>body{font-family:system-ui,'Malgun Gothic',sans-serif;margin:16px;}${escStyle(css)}</style>
 </head><body>
 ${h.code}
-<script>${escScript(j.code)}</script>
+<script type="text/x-cxg-user-js" id="cxg-user-js">${escScript(j.code)}</script>
+<script>__cxgRun('cxg-user-js')</script>
 </body></html>`;
   return { srcdoc, guarded: h.guarded + j.guarded, unguarded: h.unguarded + j.unguarded };
 }

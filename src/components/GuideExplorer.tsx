@@ -64,7 +64,8 @@ export default function GuideExplorer({ guides, plannedTotal }: { guides: GuideS
   useEffect(() => {
     if (!ready) return;
     const term = q.trim();
-    if (!term) {
+    // 공개 문서가 0개면 색인을 부르지 않는다(빈 색인에서 '불러오지 못함' 경고가 뜨던 문제, 품질 검토 M-1)
+    if (!term || guides.length === 0) {
       setSearch({ kind: 'none' });
       return;
     }
@@ -190,7 +191,7 @@ export default function GuideExplorer({ guides, plannedTotal }: { guides: GuideS
         </p>
         {search.kind === 'fallback' && (
           <p className="notice notice-warning mt-3 text-sm" role="status">
-            검색 인덱스를 불러오지 못해 <strong>제목·요약·관련 용어</strong>에서만 찾았습니다. 본문 검색은 빌드된 사이트에서 동작합니다.
+            검색 인덱스를 불러오지 못해 <strong>제목·요약·관련 용어</strong>에서만 찾았습니다.{import.meta.env.DEV ? ' (개발 서버에는 본문 검색 인덱스가 없습니다.)' : ' 잠시 뒤 다시 시도하면 본문까지 찾습니다.'}
           </p>
         )}
 

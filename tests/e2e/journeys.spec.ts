@@ -155,8 +155,9 @@ test.describe('J5 비교', () => {
 });
 
 test.describe('J6 프롬프트 라이브러리', () => {
-  test('도구 판을 바꾸고 복사하면 알림이 나온다', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  test('도구 판을 바꾸고 복사하면 알림이 나온다', async ({ page, context, browserName }) => {
+    // 클립보드 권한 이름은 Chromium만 안다(WebKit은 'Unknown permission') → 내용 확인은 Chromium에서만(품질 검토 L-2)
+    if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/prompts/');
     await expect(page.locator('#P-001-claude-code')).toBeVisible();
     await expect(page.locator('#P-001-codex')).toBeHidden();
@@ -165,6 +166,7 @@ test.describe('J6 프롬프트 라이브러리', () => {
     await expect(page.locator('#P-001-claude-code')).toBeHidden();
     await page.locator('[data-copy-target="P-001-codex"]').click();
     await expect(live(page)).toContainText('복사했습니다');
+    if (browserName !== 'chromium') return;
     const text = await page.evaluate(() => navigator.clipboard.readText());
     expect(text).toContain('AGENTS.md');
     expect(text).not.toContain('CLAUDE.md');
@@ -343,7 +345,9 @@ test.describe('관리자 데모', () => {
 });
 
 test.describe('공통 접근성 흐름', () => {
-  test('첫 Tab은 본문 건너뛰기 링크', async ({ page }) => {
+  test('첫 Tab은 본문 건너뛰기 링크', async ({ page, browserName }) => {
+    // Safari(WebKit) 기본 설정은 Tab이 링크를 건너뛴다(엔진·플랫폼 동작, 사이트 결함 아님 — 품질 검토 L-3)
+    test.skip(browserName === 'webkit', 'WebKit 기본 Tab 동작은 링크를 건너뜀');
     await page.goto('/');
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: '본문으로 건너뛰기' })).toBeFocused();
@@ -364,12 +368,12 @@ test.describe('공통 접근성 흐름', () => {
     await ctx.close();
   });
 
-  test('코드 블록 복사 버튼', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  test('코드 블록 복사 버튼', async ({ page, context, browserName }) => {
+    if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/guides/test-git/');
     await page.getByRole('button', { name: '코드 복사' }).first().click();
     await expect(live(page)).toContainText('복사했습니다');
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Get-ChildItem');
+    if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Get-ChildItem');
   });
 });
 
@@ -540,5 +544,65 @@ test.describe('수화 전 클릭(즐겨찾기 간헐 실패 원인) — 준비�
     await first.check();
     await expect(first).toBeChecked();
     expect(await page.evaluate(() => localStorage.getItem('cxg:roadmap'))).toContain('true');
+  });
+});
+
+test.describe('품질 검토 2026-11-26 회귀(M-1·M-2·M-3·L-6)', () => {
+  test('M-1: 색인이 비어 있으면(공개 문서 0개) 검색·질문 도우미가 오류 대신 빈 상태를 안내한다', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    // 공개 문서 0개 빌드의 색인 목록과 같은 응답
+    await page.route('**/pagefind/pagefind-entry.json', (r) => r.fulfill({ contentType: 'application/json', body: '{"version":"1.6.0","languages":{}}' }));
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    await page.keyboard.press('Control+K');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.type('드라이런');
+    await expect(page.getByRole('dialog')).toContainText('아직 공개된 문서가 없습니다');
+    await expect(page.getByRole('dialog')).not.toContainText('개발 서버');
+    await page.goto('/ask/?q=' + encodeURIComponent('드라이런'));
+    await expect(page.getByTestId('ask-empty')).toContainText('아직 공개된 문서가 없습니다');
+    await expect(page.getByTestId('ask-answer')).not.toContainText('개발 서버');
+    expect(errors).toEqual([]);
+  });
+
+  test('M-2·L-1: 실습 오류는 원래 메시지와 JavaScript 칸 기준 줄 번호로, 무한 루프 보호 안내는 엔진과 상관없이 보인다', async ({ page, browserName }) => {
+    await page.goto('/playground/');
+    await page.getByLabel('샘플').selectOption('error');
+    const err = page.getByTestId('pg-console').locator('[data-level="error"]');
+    await expect(err).toContainText('TypeError');
+    await expect(err).not.toContainText('Script error');
+    if (browserName === 'chromium') await expect(err).toContainText('JavaScript 칸');
+    await page.getByLabel('샘플').selectOption('loop');
+    await expect(page.getByTestId('pg-console')).toContainText('무한 루프 보호', { timeout: 8000 });
+    // 같은 안내가 두 번 나오지 않는다
+    await expect(page.getByTestId('pg-console').getByText(/무한 루프 보호/)).toHaveCount(1);
+  });
+
+  test('M-3: 모바일(360px) 첫 화면에서 메뉴 접힘으로 인한 레이아웃 이동이 없다', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 780 } });
+    const page = await ctx.newPage();
+    for (const path of ['/', '/guides/', '/playground/']) {
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+      await expect(page.getByRole('button', { name: '메뉴' })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: '주요 메뉴' })).toBeHidden();
+      const cls = await page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            let sum = 0;
+            new PerformanceObserver((list) => {
+              for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) if (!e.hadRecentInput) sum += e.value;
+            }).observe({ type: 'layout-shift', buffered: true });
+            setTimeout(() => resolve(sum), 300);
+          }),
+      );
+      expect(cls, path).toBeLessThan(0.1);
+    }
+    await ctx.close();
+  });
+
+  test('L-6: HTTPS 강제 헤더(HSTS)', async ({ request }) => {
+    expect((await request.get('/')).headers()['strict-transport-security']).toBe('max-age=31536000');
   });
 });

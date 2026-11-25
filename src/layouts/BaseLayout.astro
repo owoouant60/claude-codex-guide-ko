@@ -63,6 +63,8 @@ const canonical = deploySite && deploySite.protocol === 'https:' ? new URL(path,
         d.setAttribute('data-theme', dark ? 'dark' : 'light');
         d.setAttribute('data-theme-pref', theme);
         d.setAttribute('data-density', density);
+        // 스크립트가 켜져 있음을 첫 페인트 전에 표시 → 모바일 메뉴가 처음부터 접힌 채 그려져 레이아웃 이동이 없다(품질 검토 M-3)
+        d.setAttribute('data-js', 'on');
       })();
     </script>
   </head>
