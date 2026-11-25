@@ -50,3 +50,6 @@ Desktop.ini
 
 # 파이프라인 보고서(링크 점검·검색 평가·현황). 증거로 남길 것만 docs/evidence/로 복사해 커밋
 /reports/
+
+# ADR-003 POC 실행 결과(증거 사본은 docs/evidence/adr-003/)
+experiments/cloudflare-poc/poc-result.json

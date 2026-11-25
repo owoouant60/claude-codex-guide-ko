@@ -1,0 +1,44 @@
+---
+// 사전 렌더(정적) 페이지 — Worker를 거치지 않고 정적 자산으로 제공되어야 한다
+export const prerender = true;
+---
+
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>ADR-003 POC</title>
+  </head>
+  <body>
+    <h1>ADR-003 POC</h1>
+    <p id="static-marker">이 페이지는 사전 렌더된 정적 파일입니다.</p>
+    <script>
+      import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
+      const call = (method: string, url: string, body?: unknown) =>
+        fetch(url, {
+          method,
+          headers: body === undefined ? {} : { 'content-type': 'application/json' },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
+      // 시험 스크립트(poc-test.mjs)가 page.evaluate로 부른다
+      (window as unknown as { poc: unknown }).poc = {
+        async register(name: string) {
+          const o = await call('POST', '/api/auth/register-options', { name });
+          if (o.status !== 200) return o;
+          return call('POST', '/api/auth/register-verify', await startRegistration({ optionsJSON: o.body }));
+        },
+        async login() {
+          const o = await call('POST', '/api/auth/login-options', {});
+          return call('POST', '/api/auth/login-verify', await startAuthentication({ optionsJSON: o.body }));
+        },
+        logout: () => call('POST', '/api/auth/logout', {}),
+        me: () => call('GET', '/api/me'),
+        exportMe: () => call('GET', '/api/me?export=1'),
+        deleteMe: () => call('DELETE', '/api/me', {}),
+        addFav: (guideId: string) => call('POST', '/api/favorites', { guideId }),
+        favs: () => call('GET', '/api/favorites'),
+        approve: (guideId: string) => call('POST', '/api/admin/approve', { guideId }),
+        audit: () => call('GET', '/api/admin/approve'),
+      };
+    </script>
+  </body>
+</html>

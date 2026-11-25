@@ -3,6 +3,30 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-26 (1) — ADR-003 운영 기반 결정안 + 로컬 POC
+
+시작: `git merge --ff-only feature/step02-prototype` → `ce62ef8` 빨리 감기 성공. **Cloudflare 계정 로그인·리소스 생성·배포·결제·외부 유료 API 호출은 하지 않았다(로컬만).**
+
+### (1) 한 일
+- `docs/ADR-003-cloudflare-full-stack.md`(제안, 사용자 확인 대기): 공식 문서 약 30개 페이지 확인(Workers·정적 자산·D1·KV·R2·Workers AI·Vectorize·Cron·Turnstile·Access·wrangler·Astro 어댑터·Supabase 일시 중지·Neon 요금·SimpleWebAuthn). 후보 비교(Cloudflare / Supabase / Neon), 기능별 설계(패스키 로그인·동기화·관리자 서버 권한·GitHub 없는 공개 절차·AI 예산 장치·주간 출처 확인·MDX 유지), 배포·운영(`wrangler deploy`, 백업, 한도 감시, 장애 시 물러나기), 비용 위험, 이행 계획, 영향 문서.
+- **추천안:** Cloudflare Workers(정적 자산 + `/api/*`만 서버) + D1 + 패스키 로그인(관리자는 DB 역할, 선택으로 Access) + Workers AI(무료 한도 안, 초과 시 검색 기반) + Cron, 이 PC에서 `wrangler deploy`, 콘텐츠는 MDX 유지.
+- 로컬 POC `experiments/cloudflare-poc/`(자체 `package.json`, 루트 lint·타입 검사에서 제외 — `eslint.config.js`·`tsconfig.json`에 `experiments` 추가). 새 의존성은 이 폴더에만: `@astrojs/cloudflare` 14.4.9(MIT), `wrangler` 4.168.0(MIT/Apache-2.0), `@simplewebauthn/server` 14.1.0·`browser` 14.0.0(MIT), `astro` 7.4.13(루트와 같은 판). 루트 `package.json`·잠금 파일은 바꾸지 않음.
+
+### (2) 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| `npm view <패키지> version license time.modified peerDependencies` (4개) | 위 판·라이선스, 최근 수정 2026-09~11(유지 중). 어댑터 peer: astro ^7.4.0, wrangler ^4.125.0 |
+| `experiments/cloudflare-poc`: `npm install` | 성공. `workerd`·`esbuild` 설치 스크립트는 npm 정책으로 실행 안 됨 — 실행 없이도 `workerd.exe`가 선택 의존성으로 설치되어 동작 |
+| `npx astro build` | 성공 27.6초. `dist/client`(사전 렌더 페이지·자산·`_headers`) + `dist/server`(Worker, 1.16 MB/압축 271 KB). 어댑터가 `SESSION`(KV)·`IMAGES` 바인딩을 자동 추가함(ADR §5 주의) |
+| `node poc-test.mjs` (로컬 D1 마이그레이션 → `wrangler dev` → Chromium 가상 패스키) | **17/17 통과** — 정적 200, 다른 출처 POST 403, 로그인 전 401, 패스키 가입 392 ms, D1 쓰기·읽기, 일반 사용자 관리자 API 403, 브라우저 역할 조작 후에도 403, 로그아웃·재로그인 169 ms, 내보내기, DB 역할 부여 후 승인·감사 로그, 계정 삭제, `/api/me` 중앙값 26 ms. 결과 `docs/evidence/adr-003/poc-result.json` |
+| 루트 `npm run test:all` (experiments 제외 설정 후) | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 138/138, 렌더 검사 8/8, 운영 빌드 검사 통과, E2E 134/134 — POC 폴더가 기존 검사에 영향 없음 |
+
+### (3) 미확인·리스크
+- 무료 Workers **요청당 CPU 10 ms** 안에 패스키 검증·AI 처리가 드는지 — 로컬은 CPU를 재지 않음, 첫 배포 후 측정.
+- `wrangler deploy`를 같은 이름(`claude-codex-guide-ko`)으로 하면 대시보드로 만든 Worker를 대체하고 주소를 유지하는지 — 문서에 없음.
+- 본 사이트 전체를 어댑터로 빌드하면 산출물이 `dist` → `dist/client`로 바뀐다 → 빌드 후 검사·검색 색인·E2E 서버 경로 수정 필요(본구현 1단계).
+- Zero Trust 무료 사용자 수, D1 FTS5 지원, Workers AI 모델별 Neuron 소모, Vectorize 무료 여부(문서 충돌) — 미확인.
+
 ## 2026-11-25 (7) — 배포 문서를 실제 방식(Workers 정적 자산)으로 정정
 
 시작: `git merge --ff-only feature/step02-prototype` → `7019350` 빨리 감기 성공. 코드는 바꾸지 않았다(문서만).
