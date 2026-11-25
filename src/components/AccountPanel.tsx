@@ -3,12 +3,33 @@
 // - 서버 있음, 로그아웃 상태: 패스키로 가입·로그인(이메일·비밀번호 없음)
 // - 로그인 상태: 동기화 안내, 로그아웃, 계정 데이터 내보내기, 계정 삭제(확인 후)
 // 패스키 코드(@simplewebauthn/browser)는 버튼을 누를 때만 불러온다. 이 칸의 버튼·입력은 서버 확인(수화 후) 뒤에만 그려지므로 수화 전 조작이 사라지지 않는다.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { announce } from '@/lib/announce';
 import { ACCOUNT_EVENT, accountSnapshot, syncNow, type AccountDetail } from '@/lib/account';
 import { LIMITS } from '@/lib/syncData';
 
 const auth = () => import('@/lib/accountAuth');
+
+// Turnstile(선택, 서버가 사이트 키를 알려 줄 때만): 공식 스크립트를 명시적 렌더 모드로 한 번만 불러온다.
+// CSP는 빌드가 사이트 키를 알 때만 challenges.cloudflare.com을 허용한다(scripts/lib/deploy-files.mjs).
+interface TurnstileApi {
+  render(el: HTMLElement, o: { sitekey: string; callback: (t: string) => void; 'expired-callback': () => void; 'error-callback': () => void }): string;
+  reset(id?: string): void;
+}
+let turnstileScript: Promise<TurnstileApi | null> | null = null;
+function loadTurnstile(): Promise<TurnstileApi | null> {
+  turnstileScript ??= new Promise((resolve) => {
+    const w = window as unknown as { turnstile?: TurnstileApi };
+    if (w.turnstile) return resolve(w.turnstile);
+    const s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    s.async = true;
+    s.onload = () => resolve(w.turnstile ?? null);
+    s.onerror = () => resolve(null);
+    document.head.appendChild(s);
+  });
+  return turnstileScript;
+}
 
 export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
   const [detail, setDetail] = useState<AccountDetail | null>(null);
@@ -17,6 +38,10 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
   const [name, setName] = useState('');
   const [wipeOnLogout, setWipeOnLogout] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [botToken, setBotToken] = useState('');
+  const [botError, setBotError] = useState(false);
+  const botBox = useRef<HTMLDivElement>(null);
+  const botWidget = useRef<{ api: TurnstileApi; id: string } | null>(null);
 
   useEffect(() => {
     const on = (e: Event) => setDetail((e as CustomEvent<AccountDetail>).detail);
@@ -28,6 +53,25 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
 
   const user = detail?.user ?? null;
   const server = detail?.server;
+  const siteKey = !user && server?.login ? server.turnstile : null;
+  useEffect(() => {
+    if (!siteKey || !botBox.current || botWidget.current) return;
+    let alive = true;
+    void loadTurnstile().then((api) => {
+      if (!alive || !botBox.current) return;
+      if (!api) return setBotError(true);
+      const id = api.render(botBox.current, {
+        sitekey: siteKey,
+        callback: (t) => setBotToken(t),
+        'expired-callback': () => setBotToken(''),
+        'error-callback': () => setBotToken(''),
+      });
+      botWidget.current = { api, id };
+    });
+    return () => {
+      alive = false;
+    };
+  }, [siteKey]);
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError('');
@@ -40,7 +84,12 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
 
   const signUp = () =>
     run(async () => {
-      const r = await (await auth()).signUp(name);
+      const r = await (await auth()).signUp(name, siteKey ? botToken : undefined);
+      // 봇 확인 토큰은 한 번만 쓸 수 있다 → 결과와 상관없이 새로 받게
+      if (botWidget.current) {
+        botWidget.current.api.reset(botWidget.current.id);
+        setBotToken('');
+      }
       if (r.ok) announce('패스키로 가입하고 로그인했습니다. 이 브라우저의 기록을 계정에 합쳤습니다.');
       else setError(r.error ?? '가입하지 못했습니다.');
     });
@@ -127,10 +176,12 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
               <span className="block">처음이면: 표시 이름(다른 사람에게 보이지 않음, 40자까지)</span>
               <input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="nickname" required />
             </label>
-            <button type="submit" className="btn" disabled={busy || !name.trim()}>
+            {siteKey && <div ref={botBox} data-testid="turnstile-box" />}
+            <button type="submit" className="btn" disabled={busy || !name.trim() || (!!siteKey && !botToken)}>
               패스키로 가입
             </button>
           </form>
+          {siteKey && botError && <p className="text-xs text-muted">봇 확인 상자를 불러오지 못해 지금은 가입할 수 없습니다. 로그인은 그대로 됩니다.</p>}
           <p className="text-xs text-muted">패스키를 잃으면 계정에 다시 들어갈 수 없습니다. 기기 두 대 이상에 패스키를 두거나, 가끔 계정 데이터를 내보내 두세요.</p>
         </div>
       )}

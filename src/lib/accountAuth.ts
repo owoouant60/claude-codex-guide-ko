@@ -19,14 +19,18 @@ const why = (e: unknown) => {
 const limitWhy = (code: string | undefined): string | null => {
   if (code === 'signup-limit') return '오늘 새 가입이 상한에 도달했습니다(한국 시간 오전 9시에 초기화). 내일 다시 시도하세요. 로그인 없이도 이 브라우저에 기록이 저장됩니다.';
   if (code === 'signup-closed') return '가입 인원이 다 찼습니다. 로그인 없이도 이 브라우저에 기록이 저장됩니다.';
+  if (code === 'signup-ip-limit') return '이 네트워크에서 오늘 가입이 많아 잠시 막혔습니다(한국 시간 오전 9시에 초기화). 다른 네트워크에서 가입하거나 내일 다시 시도하세요.';
+  if (code === 'turnstile-required' || code === 'turnstile-failed') return '봇 확인을 통과하지 못했습니다. 확인 상자를 다시 완료한 뒤 가입하세요.';
+  if (code === 'turnstile-unavailable') return '봇 확인 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도하세요.';
   if (code === 'user-write-budget') return '오늘 이 계정의 로그인·저장 횟수가 상한에 도달했습니다(한국 시간 오전 9시에 초기화).';
   if (code === 'daily-write-budget') return '오늘 사이트 전체의 로그인 처리 한도에 도달했습니다(한국 시간 오전 9시에 초기화).';
   if (code === 'challenge-used' || code === 'challenge-expired') return '패스키 요청이 만료되었거나 이미 처리되었습니다. 다시 시도하세요.';
   return null;
 };
 
-export async function signUp(displayName: string): Promise<AuthResult> {
-  const o = await api<Record<string, unknown> & { error?: string }>('POST', '/api/auth/register/options', { displayName });
+/** turnstileToken: 서버가 봇 확인을 요구할 때(Turnstile 위젯이 준 일회용 토큰) */
+export async function signUp(displayName: string, turnstileToken?: string): Promise<AuthResult> {
+  const o = await api<Record<string, unknown> & { error?: string }>('POST', '/api/auth/register/options', { displayName, ...(turnstileToken ? { turnstileToken } : {}) });
   if (o.status !== 200 || !o.data)
     return { ok: false, error: limitWhy(o.data?.error) ?? (o.status === 400 ? '이름을 입력하세요.' : '서버에 연결하지 못했습니다.') };
   let att;

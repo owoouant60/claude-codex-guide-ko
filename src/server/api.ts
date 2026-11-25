@@ -24,9 +24,9 @@ async function health(request: Request, env: ApiEnv): Promise<Response> {
       db = false;
     }
   }
-  const { siteOrigin } = config(env);
-  // login: 이 주소에서 로그인할 수 있는가(사이트 주소로 열렸고 DB가 됨)
-  return json({ ok: true, server: true, db, login: db && !!siteOrigin && new URL(request.url).origin === siteOrigin });
+  const { siteOrigin, turnstile } = config(env);
+  // login: 이 주소에서 로그인할 수 있는가(사이트 주소로 열렸고 DB가 됨). turnstile: 가입에 봇 확인이 필요하면 공개 사이트 키
+  return json({ ok: true, server: true, db, login: db && !!siteOrigin && new URL(request.url).origin === siteOrigin, turnstile: turnstile?.siteKey ?? null });
 }
 
 type Handler = (ctx: Ctx) => Promise<Response>;

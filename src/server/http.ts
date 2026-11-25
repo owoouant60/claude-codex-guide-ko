@@ -95,7 +95,13 @@ export const fromB64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+
 export const sha256 = async (s: string) => b64url(await crypto.subtle.digest('SHA-256', enc.encode(s)));
 export const randomId = (bytes = 16) => b64url(crypto.getRandomValues(new Uint8Array(bytes)));
 
-const hmacKey = (secret: string, usage: KeyUsage) => crypto.subtle.importKey('raw', fromB64url(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [usage]);
+/** 키 문자열의 UTF-8 바이트를 HMAC 키로(Workers Secret은 어떤 형식의 문자열이든 받게) */
+const hmacKey = (secret: string, usage: KeyUsage) => crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [usage]);
+
+/** HMAC-SHA256 값(base64url) — IP 해시 등 되돌릴 수 없는 가명용 */
+export async function hmac(secret: string, text: string): Promise<string> {
+  return b64url(await crypto.subtle.sign('HMAC', await hmacKey(secret, 'sign'), enc.encode(text)));
+}
 
 /** 값에 서명을 붙인다: base64url(JSON).base64url(HMAC) */
 export async function signValue(secret: string, value: unknown): Promise<string> {

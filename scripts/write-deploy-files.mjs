@@ -15,6 +15,8 @@ if (wantIndexing && !site.ok) {
 const indexing = wantIndexing && site.ok;
 const siteUrl = site.ok ? site.origin : null;
 
-writeFileSync(join(dist, '_headers'), buildHeaders({ indexing, siteHost: siteUrl ? new URL(siteUrl).host : null }), 'utf8');
+// Turnstile: Worker 빌드가 생성 설정의 사이트 키를 넘겨줄 때만(scripts/build-worker.mjs). 정적 빌드에는 없음
+const turnstile = !!process.env.TURNSTILE_SITE_KEY;
+writeFileSync(join(dist, '_headers'), buildHeaders({ indexing, siteHost: siteUrl ? new URL(siteUrl).host : null, turnstile }), 'utf8');
 writeFileSync(join(dist, 'robots.txt'), buildRobots({ indexing, siteUrl }), 'utf8');
-console.log(`배포 파일: _headers·robots.txt 생성 — ${indexing ? `색인 허용(${siteUrl})` : '공개 전(모든 페이지 noindex)'}`);
+console.log(`배포 파일: _headers·robots.txt 생성 — ${indexing ? `색인 허용(${siteUrl})` : '공개 전(모든 페이지 noindex)'}${turnstile ? ', CSP에 Turnstile 허용' : ''}`);
