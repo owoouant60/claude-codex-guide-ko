@@ -17,7 +17,7 @@
 - **로그인 전·정적 배포:** 즐겨찾기·학습 진도·내 프롬프트·화면 설정은 이 브라우저(`localStorage`)에만 저장한다. 정적 배포(대시보드 업로드)에는 서버가 없어 화면이 `/api/health` 실패로 알아채고 '로그인 (준비 중)'을 비활성으로 둔다.
 - **가입을 시작했다가 그만두면 DB에 아무것도 남지 않는다.** 챌린지·새 사용자 ID·입력한 이름은 5분짜리 서명 쿠키(`__Secure-chal`)에만 담긴다.
 - **로그인 시 합치기:** 처음 로그인할 때 한 번 이 브라우저의 기록과 계정 기록을 합친다(합집합, 같은 프롬프트 ID는 서버 것 유지). 계정 상한을 넘으면 합치지 않고 안내한다. 그 뒤로는 서버가 기준이고, 페이지를 열 때 서버 판(`sync_rev`)이 바뀌었을 때만 전체를 받는다.
-- 화면 설정(테마·밀도)은 서버로 보내지 않는다. **IP 주소 원문은 저장하지 않는다.** 가입 확인 때만 `CF-Connecting-IP`로 하루 가명(HMAC(서명 키, 날짜|IP) 앞 22자)을 만들어 그날 가입 수를 센다(재확인 R-2, 7일 보관). 날짜가 바뀌면 같은 IP도 다른 값이 되고, 키 없이는 되돌릴 수 없다.
+- 화면 설정(테마·밀도)은 서버로 보내지 않는다. **IP 주소 원문은 저장하지 않는다.** 가입 확인 때만 `CF-Connecting-IP`로 하루 가명(HMAC(서명 키, 날짜|IP 묶음) 앞 22자)을 만들어 그날 가입 수를 센다(재확인 R-2, 7일 보관). 묶음: IPv4는 주소 그대로, **IPv6는 앞 64비트(/64)**, IPv4 대응 IPv6는 IPv4(재확인 2 R-2a, `src/server/ip.ts`). 날짜가 바뀌면 같은 IP도 다른 값이 되고, 키 없이는 되돌릴 수 없다.
 
 ## 2. 권한 판단 원칙
 - D1에는 행 수준 보안(RLS)이 없다. 그래서 **모든 개인 쿼리는 세션에서 얻은 `user_id`로만 범위를 정한다.** 요청 본문·주소의 사용자 ID는 어디서도 읽지 않는다(`src/server/data.ts`).
@@ -26,7 +26,7 @@
 - **사이트 주소는 설정값(`SITE_ORIGIN`, `wrangler.jsonc` vars)으로 고정**한다(검토 M-1). 패스키 rpID·origin, 같은 출처 검사가 모두 이 값을 쓴다. 다른 호스트(버전 URL·다른 도메인)로 온 요청은 `/api/health` 말고 모두 400 `wrong-host`, 그 주소의 화면은 '로그인할 수 없음'으로 표시. 배포 빌드는 `SITE_URL`과 같은지 검사한다. 버전·미리보기 URL은 `preview_urls: false`로 끈다(옛 버전 코드가 운영 D1을 쓰지 않게).
 - 상태를 바꾸는 요청(POST·PUT·PATCH·DELETE)은 **사이트 주소에서 온 Origin + JSON 본문**만 받는다. 다른 사이트의 폼·이미지·`no-cors` 요청으로는 보낼 수 없다(+ 쿠키 `SameSite=Lax`).
 - 세션: 32바이트 난수, 쿠키 `__Host-sid`(`HttpOnly; Secure; SameSite=Lax; Path=/`, Domain 없음, 30일). 로그아웃·**모든 기기에서 로그아웃**·계정 삭제 시 DB에서 지운다.
-- 챌린지: DB에 저장하지 않고 HMAC 서명 쿠키(`__Secure-chal`, `Path=/api/auth; SameSite=Strict`, 5분). 서명 키는 **Workers Secret `CHALLENGE_KEY`를 우선**(32자 이상), 없을 때만 `app_config`에 한 번 만든 키(재확인 R-4). 교체 때는 옛 키를 `CHALLENGE_KEY_PREVIOUS`로 5분 이상 두면 진행 중인 가입·로그인이 끊기지 않는다(`docs/DEPLOY_CLOUDFLARE.md` §B-7). 비밀 값(`CHALLENGE_KEY`·`TURNSTILE_SECRET`)이 `vars`에 있으면 Worker 빌드가 실패한다. **한 번만 쓰기**는 확인에 성공할 때 챌린지 해시를 `used_challenges` 기본 키로 같은 묶음(트랜잭션)에 넣어 지킨다 — 같은 응답을 동시에·다시 보내면 키 충돌로 묶음 전체 취소(검토 L-1).
+- 챌린지: DB에 저장하지 않고 HMAC 서명 쿠키(`__Secure-chal`, `Path=/api/auth; SameSite=Strict`, 5분). 서명 키는 **Workers Secret `CHALLENGE_KEY`를 우선**(32자 이상), 없을 때만 `app_config`에 한 번 만든 키(재확인 R-4). 교체 때는 옛 키를 `CHALLENGE_KEY_PREVIOUS`로 5분 이상 두면 진행 중인 가입·로그인이 끊기지 않는다(`docs/DEPLOY_CLOUDFLARE.md` §B-7). Secret이 32자 미만이거나 이전 키만 있으면 조용히 D1 키로 바꾸지 않고 가입·로그인을 503으로 멈추며, `/api/health`의 `signingKey`(`secret`·`d1`·`invalid`, 값은 없음)로 출처를 알린다(재확인 2 R-4a). 키를 바꾸면 그날의 IP별 가입 수가 새로 시작된다(R-4b). 비밀 값(`CHALLENGE_KEY`·`TURNSTILE_SECRET`)이 `vars`에 있으면 Worker 빌드가 실패한다. **한 번만 쓰기**는 확인에 성공할 때 챌린지 해시를 `used_challenges` 기본 키로 같은 묶음(트랜잭션)에 넣어 지킨다 — 같은 응답을 동시에·다시 보내면 키 충돌로 묶음 전체 취소(검토 L-1).
 - 패스키: SimpleWebAuthn(서버 검증), 발견 가능한 자격 증명(이름 입력 없이 재로그인), **사용자 확인(지문·PIN) 필수**(검토 L-5), 서명 횟수 검사(복제 의심 거부).
 - 본문 상한(바이트, 스트림으로 읽으며 넘는 즉시 중단 — 길이 헤더 없는 청크 전송 포함, 검토 L-4): 로그인 전 경로 16 KB, 동기화 512 KB.
 - API 응답은 모두 `cache-control: no-store`, `nosniff`, `x-robots-tag: noindex`, CSP `default-src 'none'`. 내부 오류 내용은 응답에 넣지 않는다.
@@ -38,7 +38,7 @@
 |---|---|---|---|
 | 익명 요청(가입·로그인 옵션) | **DB 쓰기 0행**(서명 쿠키) | — | 봇이 무제한으로 불러도 D1을 쓰지 않음. Workers 요청 한도(일 10만)만 씀 |
 | 하루 새 가입(전체) | 30명 (`MAX_SIGNUPS_PER_DAY`) | 429 `signup-limit` | 봇 가입 속도 제한(UTC 0시 초기화) |
-| 같은 IP(하루 가명)의 하루 새 가입 | 5명 (`MAX_SIGNUPS_PER_IP_PER_DAY`) | 429 `signup-ip-limit` | 한 출처가 전체 상한을 다 쓰지 못하게(재확인 R-2). 학교·회사처럼 IP를 나눠 쓰는 곳은 하루 5명 뒤 막힘 → 값 조정 가능 |
+| 같은 IP(하루 가명, IPv6는 /64)의 하루 새 가입 | 5명 (`MAX_SIGNUPS_PER_IP_PER_DAY`) | 429 `signup-ip-limit` | 한 출처가 전체 상한을 다 쓰지 못하게(재확인 R-2·R-2a). 학교·회사처럼 IP를 나눠 쓰는 곳은 하루 5명 뒤 막힘 → 값 조정 가능 |
 | 전체 가입 인원 | 1,000명 (`MAX_USERS`) | 403 `signup-closed` | 최악 저장량 1,000 × 약 180 KB ≈ 180 MB < D1 무료 500 MB |
 | 계정당 저장 | 즐겨찾기 200 · 학습 기록 100 · 내 프롬프트 50개(하나 8,000자, 합계 60,000자) | 413 + 이유 코드 | 가이드 128개·로드맵 19단계·생성기 목표 2,000자 기준. 잘라서 저장하지 않음 |
 | 계정별 하루 쓰기 | 500행 (`USER_WRITES_PER_DAY`, 동기화 + 로그인) | 429 `user-write-budget` | 계정 하나로 일 쓰기 한도(10만 행)를 못 씀 |
@@ -111,6 +111,8 @@
 | R-3 | 전체 예산 30행 남기고 동시 20건(각 12행) | 성공 ≤ 2, 전체 사용량 ≤ 상한 |
 | R-2 | 같은 IP로 가입 4번 / 다른 IP | 4번째 429 `signup-ip-limit`(화면 안내) / 정상, DB에 원문 IP 없음·가명 22자 |
 | R-4 | `CHALLENGE_KEY`가 있는 서버의 챌린지 쿠키 | 그 키의 HMAC 서명, `app_config`에 키 없음. 교체(옛 키 허용·삭제 후 거절)는 단위 시험 |
+| R-2a | 같은 /64 안의 IPv6 주소 4개로 가입 / 다른 /64 | 4번째 429 `signup-ip-limit` / 정상, DB에 IPv6 원문 없음. 묶음 규칙(생략형·대소문자·영역 표시·IPv4 대응 주소)은 단위 시험 `tests/unit/ip.test.ts` |
+| R-4a | `/api/health` | `signingKey: secret`(값 없음). 짧은 Secret → `invalid`·가입·로그인 503은 단위 시험 |
 
 흐름 시험(`tests/e2e-worker/account.spec.ts`): 가입·합치기·두 기기 동기화·로그아웃·재로그인·내보내기·계정 삭제·복제 패스키 거부·'이 브라우저 데이터 삭제'가 서버 기록을 지우지 않음, 서버 배포의 404·보안 헤더.
 
