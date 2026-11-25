@@ -39,6 +39,15 @@
 | 콘텐츠 검토 완료 | 아니오 (승인 0/128, `in_review` 8) |
 | 공개 가능 | 아니오 |
 
+## 2026-11-26 (2) — 1라운드 8개 공개 빌드
+
+### 한 일
+- 개발(`6a81a6c`): 날짜 판정·표시 기준을 UTC → **Asia/Seoul**(한국 시간 00~09시에 오늘 날짜가 '미래'로 빌드 차단되던 문제).
+- 콘텐츠(`5ffd806`·`21dee3c`·`99300a0`): 무료 표기(`paid_requirements: false`)와 무료 범위 안내, 라이선스(글 CC BY 4.0 `docs/CONTENT_LICENSE.md`, 실습 MIT `docs/practice/LICENSE`), **8개 모두 `published`**(승인자 '관리자', 승인일 2026-11-26).
+- 총괄: 깨끗한 checkout에서 개발+콘텐츠 병합 후 `npm run test:all`(KST 02:00 = UTC 11-25 실행) **통과** — vitest 14파일 155/155, 렌더 8/8, 운영 빌드(가이드 8·검색 인덱스 8·사이트맵 23·noindex 12, 비공개 노출 0·비밀 키 0), E2E 134/134. 통합 병합 `30ee180`·`b830f5f`(트리가 시험한 것과 같음).
+- 배포용 빌드: `SITE_URL=https://claude-codex-guide-ko.owoouant60.workers.dev npm run build:deploy`(`b830f5f`) 통과 — 파일 94개 2.3MB, 가이드 페이지 8개 canonical 확인, `pages.dev` 0건. **사용자 업로드 대기.**
+- 개발 담당 배정: 1차 품질 결함(M-1~M-3) 수정 → 2차 ADR-003 §8 단계 1(로컬 본구현).
+
 ## 2026-11-25 (4) — 미리보기 첫 배포 (사용자가 대시보드에서 직접 업로드)
 
 ### 한 일
