@@ -3,6 +3,39 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-25 (4) — 콘텐츠 담당 개발 요청(`docs/status/content.md` §6) 처리
+
+시작: `git merge --ff-only feature/step02-prototype` → `f5902e8`로 빨리 감기 성공(실제 가이드 8개, 모두 `in_review`). 가이드 파일(`src/content/guides/`)은 고치지 않았다.
+
+### (1) 항목별 처리
+| 요청 | 처리 | 내용 |
+|---|---|---|
+| §6-1 도구별 실습 상태 필드 | **고침** | 스키마에 **선택 필드** `hands_on_by_tool: { common?, claude-code?, codex? }`(값 `passed/failed/not-run/blocked`) 추가 — 필드 추가만, 기존 8개 글은 그대로 통과(운영 빌드·렌더 검사 확인). 스키마 규칙: `tools`에 없는 도구 금지, 어느 값이든 `passed`/`failed`면 증거 필요(`check-content`의 '확인 가능한 증거' 규칙도 도구별 값까지 봄). 화면(`src/lib/handsOn.ts`): 필드가 있으면 상세 배지를 '공통 실습 / Claude Code 절차 / Codex 절차'로 나누고 적지 않은 도구는 '미실행', 없으면 배지 이름을 '공통 실습'으로 하고 "도구별 결과는 아직 따로 기록되지 않았다"는 안내를 붙임. 목록 카드도 "공통 실습 통과" / "실습: 공통 통과 · Claude Code 미실행 · Codex 차단"처럼 같은 기준. `docs/CONTENT_STANDARD.md`에 필드와 기록 규칙 추가. **8개 글에 값 채우기는 콘텐츠 담당 몫** |
+| §6-2 `__pycache__/` | **고침** | `.gitignore`에 `__pycache__/`, `*.py[cod]` |
+| §6-3 초안 렌더 검사 | **고침**, `test:all`에 **넣음** | `npm run check:render`(`scripts/check-render.mjs`): 모든 상태를 `RENDER_ALL_GUIDES=1`로 OS 임시 폴더에 렌더만 하고 지움. 페이지가 빠지거나 '중복' 경고가 나면 실패. 문제 ①(Windows 절대 경로) → `content.config.ts`가 절대 경로를 `file://` URL로 바꿈. 문제 ②(캐시 중복 경고) → `astro.config.mjs`의 `cacheDir`를 `ASTRO_CACHE_DIR`로 바꿀 수 있게 하고, 렌더 검사는 임시 캐시, E2E 빌드는 `node_modules/.astro-e2e`를 씀(운영 캐시를 건드리지 않음 — 시험으로 확인). **`test:all`에 넣은 이유:** 운영 빌드는 `published`만 렌더해 지금 8개 글(전부 `in_review`)의 MDX·스키마 오류를 하나도 검사하지 않음. 추가 시간 약 8초 |
+| (메모) `/updates/` 상태 | **고침** | 도구 변경 확인 기록이 관리자 검토 전이라 `UPDATES_STATUS = draft` → M-3 정책대로 noindex + 사이트맵 제외(사이트맵 16 → 15개) |
+| §6-4 이미지 자산 규칙, §6-5 구조화된 출처 필드, §6-6 실습 파일 다운로드 | 이번 배정 밖(보류) | 총괄 배정에 없음. 참고: 이미지 종류·캡처 기록은 이미 `media` 필드(STEP 04)로 있음. 상대 경로 이미지는 Astro가 해당 페이지를 만들 때만 산출물에 넣으므로 `public/` 대신 가이드 옆에 두면 승인 전 배포물에 포함되지 않음 |
+
+비공개 글 누출 재확인: 실제 8개(`in_review`)로 `npm run build` → 가이드 페이지 0개, 검색 인덱스 0개, `verify-build` 통과(비공개 요약·제목·본문 문장 노출 0, 비밀 키 0). 렌더 검사용 빌드는 임시 폴더에만 생기고, 그 dist를 배포하면 `verify-build`가 비공개 문서 페이지를 잡아 실패한다.
+
+### (2) 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| `node scripts/check-render.mjs` (실제 8개) | 통과, 8개 모두 렌더(약 8초), `node_modules/.astro/data-store.json` 수정 시각 변화 없음 |
+| `node scripts/check-render.mjs --guides <절대 경로>/tests/fixtures/guides` | 통과(초안 1 + 공개 5, 절대 경로 오류 없음) |
+| 음성: `--guides tests/fixtures/render-bad/mdx` / `.../schema` | 둘 다 **exit 1** — "Expected a closing tag for `<div>`" / "tools에 없는 도구의 실습 상태입니다: codex", "hands_on_by_tool.codex가 passed이면 증거가 1개 이상 필요합니다" |
+| `npx eslint .` | 1차 1 error(`check-render.mjs` 쓸모없는 초기값) → 수정 후 0 |
+| `npx astro check` | 0 errors, 0 warnings, 2 hints(기존) |
+| `npx vitest run` | 13파일 **130/130**(기존 124 + 렌더 검사 3 + 실습 표시 3) |
+| `npm run build` (실제 8개, `in_review`) | 통과. 가이드 페이지 0, 사이트맵 15, noindex 12 |
+| `npx playwright test -g "실습 상태\|M-3\|사이트맵\|J2\|J1"` | 13/13 통과 |
+| 깨끗한 checkout: `git worktree add --detach <세션 임시 폴더> 22296f5` → `npm ci` → `E2E_PORT=4498 npm run test:all` | `npm ci` 취약점 0건. **test:all 통과(exit 0)**: lint 0, astro check 0 errors, Vitest **130/130**, 렌더 검사 8개(`in_review` 8) 통과, 콘텐츠 검사 8개 오류 0·경고 0, 운영 빌드 검사 통과(비공개 노출 0), E2E **130/130**(127 + 실습 상태 3). 확인 후 임시 worktree 삭제 |
+
+### (3) 미확인·리스크
+- 렌더 검사는 '빌드가 되는가'까지다. 렌더된 화면이 맞는지(표·이미지·링크)는 보지 않는다.
+- `RENDER_ALL_GUIDES`가 켜진 채 배포 빌드를 하면 비공개 글 페이지가 생긴다. `verify-build`가 잡아 실패시키지만, 배포 설정에 이 변수를 넣지 말 것.
+- 8개 글은 아직 `hands_on_by_tool`이 없어 화면에 '공통 실습' 안내가 붙는다(의도된 상태). 값을 채우면 도구별 배지로 바뀐다.
+
 ## 2026-11-25 (3) — 픽스처 증거 로그 미커밋(통합 시험에서 발견)
 
 ### 무엇이 문제였나
