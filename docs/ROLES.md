@@ -9,10 +9,12 @@
 | 구분 | 상태 | 근거 |
 |---|---|---|
 | STEP 01 조사·계획 | 완료, 사용자 승인 (2026-11-23) | `docs/PLAN_STEP01.md`, `docs/STATUS.md` |
-| STEP 02 시제품 | 전 화면 구현, 자동 검사 통과, **커밋 완료** (`045b665`) | `docs/STATUS.md` 2026-11-25 |
+| STEP 02 시제품 | 전 화면 구현(`045b665`), 독립 검토 결함 높음·중간 수정 완료 | `docs/reviews/2026-11-25-step02.md`, `docs/status/dev.md` |
 | STEP 03 회원·관리자 | **차단** — Supabase 프로젝트·GitHub 원격 저장소 연결 승인 필요 | `docs/STATUS.md` 차단 목록 |
-| STEP 04 콘텐츠 파이프라인 | 일부(스키마·빌드 후 검사)만 있음. 링크·중복·현황 집계 없음 | `prompts/04_CONTENT_PIPELINE.md` |
-| 콘텐츠 128개 | 0개 작성. 전부 `planned` | `docs/CONTENT_BACKLOG.md` |
+| STEP 04 콘텐츠 파이프라인 | 외부 계정 없이 되는 부분 구현(현황 집계·빌드 차단·증거·링크·검색 평가) | `docs/status/dev.md` |
+| 콘텐츠 128개 | 1라운드 8개 `in_review`(관리자 승인 대기), 나머지 120개 `planned` | `docs/status/content.md` |
+
+> 1차 배정(2026-11-25)은 끝나 통합 브랜치에 병합됨. 다음 배정은 `docs/STATUS.md` 2026-11-25 (2) '다음 작업'.
 | 원격 저장소·배포 | 없음 (로컬 Git만) | `git remote -v` 빈 값 |
 
 같은 폴더의 다른 결과물: `../ai-campus-guide.html`(대학생 AI 활용 자료 통합본, 2026-11-22 완료), `../ai-workbook.html`, `../me-campus-guide.html`, `../me-quest.html`. 이 사이트 작업과는 별개이며 진행 중인 작업 없음. `../코덱스 제작 지침서/`는 빈 폴더.

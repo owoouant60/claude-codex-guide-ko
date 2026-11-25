@@ -9,17 +9,62 @@
 
 ## 현재 단계
 - **STEP 01 조사·계획: 완료, 사용자 승인 받음 (2026-11-23).**
-- **STEP 02: POC 완료(ADR-001 채택). 시제품 화면 전체 구현·자동 검사 통과(2026-11-25). 커밋 전.**
-- 브랜치: `feature/step01-plan`(계획 문서) → `feature/step02-prototype`(POC·시제품)
-- 구현: 사이트맵(PLAN §3)의 모든 화면. 로그인·동기화·관리자는 **로컬 데모**(서버 미연결)
-- 콘텐츠: 실제 가이드 0개. 128개 모두 `planned` (승인·공개 0). E2E는 `tests/fixtures/guides`의 **가짜 문서 6개**로 검사
+- **STEP 02: POC 완료(ADR-001 채택). 시제품 화면 전체 구현, 커밋 `045b665`. 독립 검토 결함(높음 1·중간 4) 수정 완료.**
+- **STEP 04: 외부 계정 없이 되는 파이프라인 구현**(현황 집계·빌드 차단 검사·증거 점검·링크 점검·검색 평가). 실제 콘텐츠 검색 품질 측정은 미실행(공개 문서 0개).
+- **콘텐츠 1라운드: 8/8 작성, 전부 `in_review`** (관리자 승인 대기). 나머지 120개 `planned`.
+- 브랜치: `feature/step02-prototype`(통합 브랜치) ← `review/step02`·`feature/step04-pipeline`·`content/round-01` 병합(2026-11-25, 사용자 승인). 역할 분담은 `docs/ROLES.md`
+- 로그인·동기화·관리자는 **로컬 데모**(서버 미연결). E2E는 `tests/fixtures/guides`의 **가짜 문서 6개**로 검사
 
 | 구분 | 상태 |
 |---|---|
 | 시제품 화면 | 구현됨 (STEP 02 범위). 서버 연동 기능은 데모 |
-| 회원·관리자 실제 동작 | 아니오 (STEP 03) |
-| 콘텐츠 검토 완료 | 아니오 (0/128) |
+| 회원·관리자 실제 동작 | 아니오 (STEP 03, Supabase 연결 승인 대기) |
+| 콘텐츠 검토 완료 | 아니오 (승인 0/128, `in_review` 8) |
 | 공개 가능 | 아니오 |
+
+## 2026-11-25 (2) — 역할 분담 진행 결과 통합
+
+### 한 일
+- 역할 분담표 `docs/ROLES.md` 작성. 개발·콘텐츠·검토 담당이 각자 git worktree(`../worktrees/dev|content|review`)와 브랜치에서 작업.
+- **검토** (`review/step02`, `12d775d`): `docs/reviews/2026-11-25-step02.md` — 치명 0 · 높음 1 · 중간 4 · 낮음 10.
+- **개발** (`feature/step04-pipeline`, 최신 `73a0bc5`): STEP 04 파이프라인 + 검토 결함 수정. 기록 `docs/status/dev.md`.
+  - H-1 비밀 키 검사 보강(인코딩된 `service_role` JWT, `gh[opsur]_`, 확장자 없는 파일·gzip 포함, 음성 테스트)
+  - M-1 실습 격리 문구 정정(페이지 이동·WebRTC는 막지 못함) + 완화
+  - M-2 수화 전 입력 유실 수정(E2E 간헐 실패 원인)
+  - **M-3 정책:** 가이드 밖 사이트 콘텐츠(프롬프트·로드맵·비교표)는 `published`가 아니면 초안 라벨 + `noindex` + 사이트맵 제외
+  - **M-4 정책:** 가짜 도메인을 넣지 않는다. 배포는 `SITE_URL`(https 실제 주소) + `npm run build:deploy`만 허용. `npm run build`는 로컬 확인용(localhost)
+  - 낮음: L-2·L-3·L-6~L-9 고침, L-1 문구만, L-4(canonical·OG·robots)·L-5(보안 헤더)는 도메인·Cloudflare 승인 후로 보류
+- **콘텐츠** (`content/round-01`, 최신 `9bf5fcb`): SW-001·AU-001·DA-001·AI-002·EN-001·IN-002·AD-003·CR-003 작성. 기록 `docs/status/content.md`.
+  - 공통 실습(스크립트·명령) 8/8 `passed`, 증거 `docs/practice/<ID>/evidence/`
+  - Claude Code 절차 8/8 `not-run`(PATH에 `claude` 없음), Codex 절차 8/8 `blocked`(Codex CLI 미설치)
+- 총괄 통합 시험에서 발견: 개발 브랜치의 픽스처 증거 로그 3개가 `.gitignore`의 `*.log`에 걸려 미커밋 → 깨끗한 checkout에서 단위 4개·E2E 서버 빌드 실패. 개발 담당이 수정(`6b9ec40`).
+
+### 실행한 명령과 결과 (총괄)
+| 명령 | 결과 |
+|---|---|
+| 임시 worktree에서 개발+콘텐츠 병합 후 `npm run test:all` (1차) | **실패**: vitest 117/121, E2E 서버 빌드 실패 — 픽스처 로그 미커밋 |
+| 같은 방법 (수정 `73a0bc5` 이후) | 통과: vitest 124/124, E2E 127/127 |
+| 통합 브랜치에서 세 브랜치 `--no-ff` 병합 후 `npm run test:all` | **통과**: eslint 0, astro check 0 errors, vitest 11파일 124/124, 운영 빌드(콘텐츠 8개 `in_review`, 가이드 페이지 0, 사이트맵 16, noindex 11, 비공개 노출 0, 비밀 키 0), E2E **127/127** |
+| `npm run content:status` | 분야마다 `in_review` 1 · `planned` 15, 공개 수 0 |
+
+### 기록 정정
+- 아래 STEP 02 기록의 "커밋 전"은 이후 `045b665`로 커밋되었다.
+- 아래 STEP 02 기록의 "112/112 통과를 연속 3회"는 검토 재실행에서 **재현되지 않았다**(3회차 111/112, J8 질문 도우미 — M-2). 수정 후 개발 담당 기록의 마지막 3회 연속은 127/127(`docs/status/dev.md`). 총괄 통합 시험은 1회 실행 결과다.
+
+### 미확인·리스크
+- 실제 콘텐츠로 검색 품질(recall@5·top-1)을 재지 않았다. 공개(`published`) 문서가 0개라 운영 검색 인덱스가 비어 있다.
+- 가이드의 Claude Code·Codex 절차는 실행하지 않았다(`not-run`·`blocked`). 화면의 '실습 통과' 배지는 **공통 실습만** 뜻한다 — 도구별 실습 상태 필드가 필요(콘텐츠 개발 요청 1).
+- 초안 MDX는 운영 빌드에서 렌더되지 않아 문법 오류를 빌드가 잡지 못한다(콘텐츠 개발 요청 3).
+- Chromium에서만 E2E 실행. Firefox·WebKit 미실행.
+
+### 다음 작업
+1. 개발: 콘텐츠 개발 요청 3건(도구별 실습 상태 필드, `__pycache__/` 무시, 초안 렌더 검사 스크립트), `/updates/` 상태 값.
+2. 관리자(사용자): 1라운드 8개 검토 — `docs/status/content.md`의 관리자 검토 체크리스트.
+3. 콘텐츠 2라운드(분야별 3개, 24개)는 1라운드 검토 의견 반영 후.
+
+### 승인 필요
+- 1라운드 가이드 `approved` 승인(관리자)
+- GitHub 원격 저장소(비공개) 생성·푸시, Supabase 연결(STEP 03), Cloudflare 연결·배포, `main` 병합
 
 ## 2026-11-25 — STEP 02 시제품 화면
 
@@ -59,7 +104,7 @@
 | `npx eslint .` | 통과 (0 errors, 0 warnings). 규칙 예외 3곳은 사유 주석(스크롤 영역 tabindex 2, combobox 옵션 클릭 1) |
 | `npx astro check` | 0 errors, 0 warnings, 2 hints (`document.execCommand` 대체 복사 경로·deprecated 표시) |
 | `npx vitest run` | **4파일 38개 통과.** 첫 실행에서 실패 1건 — 세미콜론 없는 `do {} while()` 다음 줄을 '보호 못 한 반복문'으로 잘못 셈 → `loopGuard.ts` 수정 후 통과 |
-| `npx playwright test` (픽스처 빌드 `dist-e2e`) | 1차 92/112, 2차 111/112, 3차 111/112 → 수정 후 **112/112 통과를 연속 3회** |
+| `npx playwright test` (픽스처 빌드 `dist-e2e`) | 1차 92/112, 2차 111/112, 3차 111/112 → 수정 후 **112/112 통과를 연속 3회** (※ 정정: 독립 검토 재실행 3회차 111/112 — 위 2026-11-25 (2) 기록) |
 | `npm run build` (실제 콘텐츠 0개) | 통과. 27페이지, 검색 인덱스 0페이지, dist 61파일, 비공개 노출 0, 비밀 키 0 |
 | `node scripts/capture-evidence.mjs dist-e2e step02 fixture` / `… dist step02 real` | 22장 캡처, 모든 화면 가로 넘침 0px → `docs/evidence/step02/` |
 
