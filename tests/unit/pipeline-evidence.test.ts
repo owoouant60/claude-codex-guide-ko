@@ -107,6 +107,30 @@ describe('실습 증거 점검: 음성 픽스처 bad-evidence/', () => {
   });
 });
 
+describe('실습 증거 점검: Git이 무시하는 참조 파일', () => {
+  const docs = loadGuides(root, 'tests/fixtures/pipeline/good');
+  it('있는 파일이라도 .gitignore 대상이면 ref-git-ignored 오류(위치 포함)', () => {
+    const asked: string[] = [];
+    const issues = checkEvidence(docs, {
+      ...env,
+      isIgnored: (paths) => {
+        asked.push(...paths);
+        return new Set(paths.filter((p) => p.endsWith('.log')));
+      },
+    });
+    const hits = issues.filter((i) => i.rule === 'ref-git-ignored');
+    expect(hits.map((i) => i.file).sort()).toEqual(['tests/fixtures/pipeline/good/AU-001.md', 'tests/fixtures/pipeline/good/SW-001.mdx']);
+    expect(hits.every((i) => i.level === 'error')).toBe(true);
+    // 이미지 등 있는 참조 파일만 물어보고(없는 파일은 묻지 않음), 같은 파일은 한 번만
+    expect(new Set(asked).size).toBe(asked.length);
+    expect(asked.some((p) => p.endsWith('home.png'))).toBe(true);
+  });
+  it('무시되는 파일이 없으면 오류 없음, isIgnored를 주지 않으면 검사 생략', () => {
+    expect(checkEvidence(docs, { ...env, isIgnored: () => new Set() }).some((i) => i.rule === 'ref-git-ignored')).toBe(false);
+    expect(checkEvidence(docs, env).some((i) => i.rule === 'ref-git-ignored')).toBe(false);
+  });
+});
+
 describe('실습 증거 점검: 캡처일 미래', () => {
   it('media.captured_at이 기준일보다 미래면 오류', () => {
     const docs = loadGuides(root, 'tests/fixtures/pipeline/good');

@@ -1,6 +1,6 @@
 // 명령줄 스크립트 음성 테스트: 일부러 틀린 픽스처 폴더에서 실제로 exit 1(빌드 차단)이 나는지, 정상 폴더는 통과하는지.
 import { execFile, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -59,6 +59,43 @@ describe('check-content (빌드 차단)', () => {
 
   it('가이드 폴더가 없으면(실제 콘텐츠 0개) 통과', () => {
     expect(node(['scripts/check-content.mjs', '--guides', `${FIX}/없는-폴더`]).status).toBe(0);
+  });
+
+  it('음성: 참조 파일이 있어도 .gitignore에 걸려 커밋되지 않으면 exit 1 (ref-git-ignored)', () => {
+    // reports/ 는 .gitignore 대상 → 그 안의 증거 로그는 이 폴더에만 있고 커밋되지 않는 파일이다
+    const dir = join('reports', `ignored-fixture-${process.pid}`);
+    mkdirSync(dir, { recursive: true });
+    try {
+      writeFileSync(join(dir, 'run.log'), '가짜 실습 로그');
+      writeFileSync(
+        join(dir, 'IN-003.mdx'),
+        [
+          '---',
+          'id: IN-003',
+          'slug: pipe-ignored-evidence',
+          'category: infra',
+          "project_title: '무시되는 증거 시험'",
+          "summary: '증거 파일이 gitignore에 걸린 음성 픽스처입니다'",
+          "source_urls: ['https://code.claude.com/docs/en/overview']",
+          'source_checked_at: 2026-11-20',
+          "hands_on_test_status: 'passed'",
+          `hands_on_test_evidence: ['${dir.split('\\').join('/')}/run.log']`,
+          "editorial_status: 'draft'",
+          '---',
+          '본문',
+        ].join('\n'),
+      );
+      const r = node(['scripts/check-content.mjs', '--guides', dir, '--today', '2026-11-25', '--json']);
+      const out = JSON.parse(r.stdout) as { issues: { rule: string; level: string; message: string }[] };
+      expect(r.status).toBe(1);
+      const hit = out.issues.find((i) => i.rule === 'ref-git-ignored');
+      expect(hit?.level).toBe('error');
+      expect(hit?.message).toContain('run.log');
+      // 같은 로그를 무시되지 않는 픽스처 위치(tests/fixtures/**/*.log 예외)에 두면 이 오류는 없다
+      expect(checkJson('good').out.issues.some((i) => i.rule === 'ref-git-ignored')).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

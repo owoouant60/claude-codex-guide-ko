@@ -1,0 +1,3 @@
+테스트 픽스처 — 가짜 실습 로그 (E2E용, 실제 실행 기록 아님)
+$ git merge feature
+CONFLICT (content): Merge conflict in README.md

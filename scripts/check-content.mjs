@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { checkContent } from '../src/lib/pipeline/checks.ts';
 import { checkEvidence } from '../src/lib/pipeline/evidence.ts';
 import { countLevel, formatIssue } from '../src/lib/pipeline/issues.ts';
-import { loadBacklog, loadGuides, parseArgs } from '../src/lib/pipeline/load.ts';
+import { gitIgnored, loadBacklog, loadGuides, parseArgs } from '../src/lib/pipeline/load.ts';
 
 const args = parseArgs(process.argv.slice(2));
 const root = process.cwd();
@@ -16,7 +16,13 @@ const today = typeof args.today === 'string' ? args.today : undefined;
 
 const docs = loadGuides(root, guidesDir);
 const backlog = loadBacklog(root);
-const issues = [...checkContent(docs, backlog, { today }), ...checkEvidence(docs, { repoRoot: root, exists: existsSync, today })];
+let gitChecked = true;
+const isIgnored = (paths) => {
+  const s = gitIgnored(root, paths);
+  if (s === null) gitChecked = false;
+  return s ?? new Set();
+};
+const issues = [...checkContent(docs, backlog, { today }), ...checkEvidence(docs, { repoRoot: root, exists: existsSync, today, isIgnored })];
 const errors = countLevel(issues, 'error');
 const warnings = countLevel(issues, 'warning');
 const failed = errors > 0 || (args.strict === true && warnings > 0);
@@ -27,6 +33,7 @@ if (args.json === true) {
   console.log(`콘텐츠 검사: ${guidesDir} — 문서 ${docs.length}개${existsSync(guidesDir) ? '' : ' (폴더 없음)'}`);
   const sorted = [...issues].sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1));
   for (const i of sorted) console[i.level === 'error' ? 'error' : 'warn'](formatIssue(i));
+  if (!gitChecked) console.warn('알림: Git 저장소가 아니라 참조 파일의 .gitignore 여부는 검사하지 못했습니다.');
   console.log(`결과: 오류 ${errors}건, 경고 ${warnings}건${failed ? ' → 빌드 차단' : ' → 통과'}`);
 }
 process.exit(failed ? 1 : 0);

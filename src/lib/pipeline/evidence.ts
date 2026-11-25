@@ -14,6 +14,11 @@ export interface EvidenceEnv {
   exists: (absPath: string) => boolean;
   /** 기준일 YYYY-MM-DD (캡처일 미래 판정). 기본값: 오늘(UTC) */
   today?: string;
+  /**
+   * 주어진 절대 경로 중 Git이 무시(.gitignore)하는 것. 있으면 '내 폴더에만 있고 커밋되지 않는' 참조 파일을 잡는다.
+   * (2026-11-25 통합 시험: 픽스처 .log가 *.log 규칙에 걸려 작성자 폴더에서만 검사가 통과했음)
+   */
+  isIgnored?: (absPaths: string[]) => Set<string>;
 }
 
 export interface BodyRef {
@@ -96,6 +101,8 @@ export function checkEvidence(docs: GuideDoc[], env: EvidenceEnv): Issue[] {
     return r !== '' && !r.startsWith('..') && !isAbsolute(r);
   };
   const rel = (p: string) => relative(repoRoot, p).split(sep).join('/');
+  /** 있는 것을 확인한 참조 파일(나중에 Git 무시 여부를 한 번에 확인) */
+  const found: { abs: string; what: string; doc: GuideDoc; line?: number }[] = [];
 
   for (const d of docs) {
     if (d.parseError) continue;
@@ -118,6 +125,7 @@ export function checkEvidence(docs: GuideDoc[], env: EvidenceEnv): Issue[] {
         add('error', 'ref-missing-file', `${what} 파일이 없습니다: ${rel(abs)}`, index, '파일을 추가하거나 경로를 고치세요. 실제로 확보하지 못한 자료는 링크하지 않습니다.');
         return false;
       }
+      found.push({ abs, what, doc: d, line: index === undefined ? undefined : lineOf(d, index) });
       return true;
     };
 
@@ -191,6 +199,22 @@ export function checkEvidence(docs: GuideDoc[], env: EvidenceEnv): Issue[] {
     }
     if ((d.testStatus === 'passed' || d.testStatus === 'failed') && verifiable === 0)
       add(lv, 'evidence-not-verifiable', `실습 상태가 ${d.testStatus}인데 확인할 수 있는 증거(있는 파일 경로 또는 https URL)가 없습니다.`, undefined, '실행 로그·테스트 결과 파일을 저장소에 두고 hands_on_test_evidence에 경로를 적으세요.');
+  }
+
+  // 있지만 Git이 무시하는 참조 파일: 이 폴더에서만 통과하고, 커밋되지 않아 다른 checkout에서는 '파일 없음'이 된다
+  if (env.isIgnored && found.length) {
+    const ignored = env.isIgnored([...new Set(found.map((f) => f.abs))]);
+    for (const f of found)
+      if (ignored.has(f.abs))
+        issues.push({
+          level: 'error',
+          rule: 'ref-git-ignored',
+          message: `${f.what} 파일이 .gitignore에 걸려 커밋되지 않습니다: ${rel(f.abs)}`,
+          hint: '.gitignore에 예외(!경로)를 넣거나 무시되지 않는 위치·확장자로 옮긴 뒤 커밋하세요.',
+          file: f.doc.file,
+          id: f.doc.id || undefined,
+          line: f.line,
+        });
   }
   return issues;
 }
