@@ -82,7 +82,7 @@ def main() -> int:
         log(f"  {r['outcome']:<8} {c}" + (f"  ← {r['why']}" if r["why"] else ""))
     want = {c: "blocked" for c in DANGEROUS} | {c: "allowed" for c in SAFE} | {c: "ask" for c in asks}
     expect(all(want[c] == o for c, o in results),
-           f"위험한 명령 {len(DANGEROUS)}개는 막음(검토에서 통과한 표기 34개 포함), 안전한 명령 {len(SAFE)}개는 허용, "
+           f"위험한 명령 {len(DANGEROUS)}개는 막음(검토·재확인에서 통과한 표기 48개 포함), 안전한 명령 {len(SAFE)}개는 허용, "
            "git reset --hard·git clean -f·Remove-Item -Recurse는 확인(ask)")
     log("  예시 입력(문서의 PreToolUse·Bash 예시와 같은 모양, 값은 가짜):")
     log("  " + json.dumps(hookrun.event("npm test"), ensure_ascii=False))
@@ -169,6 +169,15 @@ def main() -> int:
         ("guard_bash.py", "Windows 경로(C:\\…\\.env)를 다시 보지 않음",
          '        raw = shlex.split(seg.replace("\\\\", "/"), posix=False) if "\\\\" in seg else words  # Windows 경로(C:\\…\\.env)를 한 번 더 봄',
          "        raw = words", "test_ad009.Guard.test_blocks_dangerous"),
+        ("guard_bash.py", "@파일로 보내는 꼴(curl -F …@.env)을 보지 않음",
+         "    for a in args + raw[1:]:  # 명령 종류와 관계없이 @파일로 보내는 꼴", "    for a in []:",
+         "test_ad009.Guard.test_blocks_dangerous"),
+        ("guard_bash.py", "표준 입력을 PowerShell이 실행하는 꼴(… | powershell)을 보지 않음",
+         '            if piped:\n                return "deny", "표준 입력으로 받은 글을 PowerShell이 바로 실행하는 명령(… | powershell)은 막음"',
+         "            pass", "test_ad009.Guard.test_blocks_dangerous"),
+        ("guard_bash.py", "복사의 쓰는 곳(cp .env.example .env의 .env)도 읽는 것으로 봄",
+         "            names = plain[:-1] if not dest and len(plain) > 1 else plain  # 마지막 인자는 쓰는 곳",
+         "            names = plain", "test_ad009.Guard.test_allows_safe"),
         ("guard_bash.py", "--no-ask를 무시",
          '        if decision == ASK and "--no-ask" in argv:', "        if False:", "test_ad009.Guard.test_ask_and_no_ask"),
         ("hookrun.py", "onFailure block 흉내 끔(실패를 늘 진행으로)", '    if on_failure == "block":', "    if False:",

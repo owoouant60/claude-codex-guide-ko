@@ -29,10 +29,15 @@ MAX_INPUT = 1024 * 1024
 MAX_DEPTH = 4
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "ash", "fish"}
 POWERSHELLS = {"pwsh", "powershell"}
-SECRET_FILE = re.compile(r"(?i)(^|[\\/])(\.env(\.[\w.-]+)?|id_rsa|id_ed25519|[^\\/]*\.pem|[^\\/]*\.key)$")  # envguard: allow (정규식 이름일 뿐 비밀 아님)
+SECRET_FILE = re.compile(r"(?i)(^|[\\/])(\.env(?!\.(?:example|sample|template|dist)$)(\.[\w.-]+)?|id_rsa|id_ed25519|[^\\/]*\.pem|[^\\/]*\.key)$")  # envguard: allow (정규식 이름일 뿐 비밀 아님) — 예시 파일(.env.example 등)은 비밀이 아님
+# 파일 내용을 읽거나 내보내는(묶기·보내기·클립보드) 명령 — 인자에 비밀 파일이 있으면 막는다
 READERS = {"cat", "type", "head", "tail", "less", "more", "get-content", "gc", "bat", "nl", "od", "xxd", "strings", "tac",
            "grep", "egrep", "fgrep", "rg", "sed", "awk", "cut", "sort", "diff", "base64", "jq", "select-string", "sls",
-           "findstr", "cp", "copy", "copy-item", "cpi", "scp", "source", "."}
+           "findstr", "source", ".", "scp", "rsync", "sftp", "zip", "7z", "tar", "gzip", "bzip2", "xz", "rar",
+           "compress-archive", "curl", "wget", "nc", "ncat", "socat", "invoke-webrequest", "iwr", "invoke-restmethod", "irm",
+           "openssl", "gpg", "clip", "xclip", "set-clipboard", "scb", "mail"}
+COPIERS = {"cp", "copy", "copy-item", "cpi", "xcopy", "robocopy"}  # 원본만 본다(마지막 인자·-Destination은 쓰는 곳)
+AT_FILE = re.compile(r"@([^\s;,'\"]+)")  # curl -F file=@.env · -d @.env · --data-binary @.env
 # 앞말: 이름 → 값을 하나 받는 옵션(예: sudo -u 사용자). 이 옵션들을 건너뛴 뒤의 낱말이 실제 명령이다.
 PREFIXES = {
     "sudo": {"-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U", "-r", "-t", "--user", "--group", "--host", "--prompt",
@@ -170,6 +175,7 @@ def strip_prefixes(words: list[str]) -> list[str]:
 
 
 def judge_words(words: list[str], raw: list[str], piped: bool, depth: int) -> tuple[str, str] | None:
+    win = raw is not words  # 역슬래시가 있어 Windows 경로로 한 번 더 쪼갠 낱말이 따로 있음
     if words and base(words[0]) == "env" and any(a in ("-S", "--split-string") for a in words[1:]):
         k = next(i for i, a in enumerate(words) if a in ("-S", "--split-string"))
         if k + 1 < len(words):
@@ -189,14 +195,23 @@ def judge_words(words: list[str], raw: list[str], piped: bool, depth: int) -> tu
             return "deny", "다른 명령의 출력·here-string을 셸이 바로 실행하는 명령(… | bash, bash <<<, bash <(…))은 막음"
     if cmd in POWERSHELLS:
         for k, a in enumerate(low):
-            if a in ("-c", "-c:", "-command", "-com", "-comm", "-comma", "-comman") and k + 1 < len(args):
+            if a in ("-c", "-c:", "-command", "-com", "-comm", "-comma", "-comman") and k + 1 < len(args) and args[k + 1] != "-":
                 return judge(" ".join(args[k + 1:]), depth + 1)
+            if a == "-" or (a in ("-c", "-command") and k + 1 < len(args) and args[k + 1] == "-"):
+                return "deny", "표준 입력으로 받은 글을 PowerShell이 바로 실행하는 명령(… | powershell -)은 막음"
             if a == "-ec" or (len(a) >= 2 and "-encodedcommand".startswith(a)):
                 return "deny", "인코딩된 PowerShell 명령(-EncodedCommand·-ec·-enc)은 내용을 볼 수 없어 막음"
+            if a in ("-f", "-file", "-fi", "-fil") and k + 1 < len(args):
+                break  # 스크립트 파일을 실행(내용은 보지 않음 — '남는 우회')
+        else:
+            if piped:
+                return "deny", "표준 입력으로 받은 글을 PowerShell이 바로 실행하는 명령(… | powershell)은 막음"
     if cmd == "cmd":
         for k, a in enumerate(low):
             if a in ("/c", "/k") and k + 1 < len(args):
                 return judge(" ".join(args[k + 1:]), depth + 1)
+        if piped:
+            return "deny", "표준 입력으로 받은 글을 cmd가 바로 실행하는 명령(… | cmd)은 막음"
     if cmd in ("iex", "invoke-expression") and piped:
         return "deny", "내려받은 내용을 바로 실행(… | sh, … | iex)하는 명령은 막음"
     if cmd == "eval":
@@ -246,11 +261,22 @@ def judge_words(words: list[str], raw: list[str], piped: bool, depth: int) -> tu
                 return ASK, "git reset --hard는 커밋하지 않은 변경을 지움 — 확인 필요"
             if sub == "clean" and "f" in short:
                 return ASK, "git clean -f는 추적하지 않는 파일을 지움 — 확인 필요"
-    if cmd in READERS:
-        names = [a.strip("'\"") for a in args + raw[1:] if not a.startswith("-")]
+    for a in args + raw[1:]:  # 명령 종류와 관계없이 @파일로 보내는 꼴
+        for m in AT_FILE.finditer(a):
+            if SECRET_FILE.search(m.group(1).rstrip(")")):
+                return "deny", f"비밀 파일({m.group(1)})을 내보내는 명령(… @파일)은 막음"
+    if cmd in READERS | COPIERS:
+        items = strip_prefixes(raw)[1:] if win else args  # Windows 경로가 있으면 그쪽 낱말로(C:\…\.env가 posix shlex에서 망가짐)
+        names = [a.split("=", 1)[1] if a.startswith("-") and "=" in a else a for a in items]
+        names = [a.strip("'\"") for a in names if not a.startswith("-")]
+        if cmd in COPIERS:
+            ilow = [a.lower() for a in items]
+            dest = {ilow[k + 1].strip("'\"") for k, a in enumerate(ilow) if a in ("-destination", "-dest", "-d") and k + 1 < len(ilow)}
+            plain = [a for a in names if a.lower() not in dest]
+            names = plain[:-1] if not dest and len(plain) > 1 else plain  # 마지막 인자는 쓰는 곳
         for a in names:
             if SECRET_FILE.search(a.rstrip(")")):
-                return "deny", f"비밀 파일({a})을 읽는 명령은 막음"
+                return "deny", f"비밀 파일({a})을 읽거나 내보내는 명령은 막음"
     return None
 
 

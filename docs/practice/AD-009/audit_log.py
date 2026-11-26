@@ -6,7 +6,8 @@ r"""PostToolUse 훅: 도구 사용을 감사 기록(JSON Lines)으로 남김 (�
 환경 변수, 없으면 입력의 cwd. Bash는 명령의 비밀 모양을 **먼저 가린 뒤** 앞 200자만 남기고(자른 뒤 가리면 경계에 걸린
 토큰 앞부분이 남는다), Edit·Write는 파일 경로만 남기고 내용은 남기지 않는다. 가리는 것: 토큰 모양(공개 접두어만 남김),
 이름에 KEY·SECRET·TOKEN·PASSWORD·PASS·PWD가 든 대입(따옴표 값 포함), mysql -p비밀번호·--password=…, Bearer 값,
-curl -u 사용자:비밀번호, URL 안의 비밀번호.
+curl -u 사용자:비밀번호(붙여 쓴 -u사용자:… 포함), 이름에 key·token·secret·auth·cookie·session이 든
+머리글(-H 'X-Api-Key: …')의 값, URL 안의 비밀번호.
 PostToolUse는 이미 실행된 도구를 되돌리지 못하므로, 이 훅은 무엇이 실패해도 종료 코드 0으로 끝내고 이유만 stderr에 쓴다.
 """
 from __future__ import annotations
@@ -24,8 +25,11 @@ ASSIGN = re.compile(r"""(?i)\b([A-Z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|PAS
 RULES = [
     (re.compile(r"(?i)(\b(?:mysql|mysqldump|mysqladmin|mariadb)\b[^|;&]*?\s-p)(\S+)"), r"\1***"),  # mysql -p비밀번호(붙여 씀)
     (re.compile(r"(?i)(--(?:password|passwd|pass|token|api-key|secret)(?:=|\s+))(\S+)"), r"\1***"),
-    (re.compile(r"(?i)(\bbearer\s+)\S+"), r"\1***"),
-    (re.compile(r"(?i)((?:^|\s)(?:-u|--user)(?:=|\s+)['\"]?[^\s:'\"]+):[^\s'\"]+"), r"\1:***"),  # curl -u 사용자:비밀번호
+    (re.compile(r"(?i)(\bbearer\s+)[^\s'\"]+"), r"\1***"),
+    (re.compile(r"(?i)((?:^|\s)(?:-u|--user)(?:=|\s+)?['\"]?[^\s:'\"]+):[^\s'\"]+"), r"\1:***"),  # curl -u 사용자:비밀번호 · -u사용자:비밀번호
+    (re.compile(r"(?i)((?:-H|--header)(?:=|\s+)?(['\"])[\w-]*(?:key|token|secret|auth|cookie|session)[\w-]*\s*:\s*)(?:(?!\2)[^\n])+"),
+     r"\1***"),  # 키 머리글(따옴표 안 — 닫는 따옴표까지)
+    (re.compile(r"(?i)((?:-H|--header)(?:=|\s+)?[\w-]*(?:key|token|secret|auth|cookie|session)[\w-]*:)[^\s'\"]+"), r"\1***"),  # 따옴표 없음
     (re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://[^\s:/@]+):[^\s@/]+@"), r"\1:***@"),  # URL 안의 비밀번호
 ]
 
