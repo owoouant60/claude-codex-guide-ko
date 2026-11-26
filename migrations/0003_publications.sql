@@ -4,6 +4,8 @@
 -- 저장소 MDX의 가이드 목록 — npm run deploy가 배포할 때(그리고 시험 서버가 시작할 때) 통째로 바꿔 올린다.
 -- 콘텐츠 원본은 저장소 MDX(ADR-003 §4(f))이고, 이 표는 관리자 화면이 '무엇을 승인하는지' 보여 주는 복사본이다.
 -- body: 공개 전(검토 중·승인됨) 글의 원문 — 관리자 API로만 나간다(정적 산출물·Worker 번들에는 넣지 않음, verify-build 검사).
+-- hashed_files: 내용 판 해시에 든 파일 목록 JSON(본문 이미지·링크·import·media·실습 증거·docs/practice/<ID>/). preview_bytes/source_bytes: 미리보기가 원문의 몇 %인지.
+-- (2026-11-26 관리자 보안 검토 M-1·L-2 반영 — 이 마이그레이션은 아직 운영 D1에 적용 전이라 열을 여기서 더함)
 CREATE TABLE guide_manifest (
   guide_id TEXT PRIMARY KEY,
   slug TEXT NOT NULL,
@@ -16,7 +18,10 @@ CREATE TABLE guide_manifest (
   approved_by TEXT,
   approved_at TEXT,
   content_hash TEXT NOT NULL,
+  hashed_files TEXT NOT NULL DEFAULT '[]',
   body TEXT,
+  preview_bytes INTEGER,
+  source_bytes INTEGER NOT NULL DEFAULT 0,
   synced_at INTEGER NOT NULL
 );
 

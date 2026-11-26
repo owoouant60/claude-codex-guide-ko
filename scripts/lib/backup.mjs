@@ -9,7 +9,7 @@ import { d1Query, runWrangler } from './d1.mjs';
 
 /** 기본 보관 폴더: 저장소 밖(사용자 폴더). CXG_BACKUP_DIR 또는 --dir로 바꿀 수 있다 */
 export const DEFAULT_BACKUP_DIR = join(homedir(), 'claude-codex-guide-backups');
-/** 보관 일수(제안값 — 사용자 확인 필요, docs/SECURITY_DATA_MODEL.md §6) */
+/** 보관 일수(2026-11-26 사용자 확정, docs/SECURITY_DATA_MODEL.md §6) */
 export const DEFAULT_KEEP_DAYS = 30;
 /** 복원 확인 때 반드시 있어야 하는 표 */
 export const REQUIRED_TABLES = ['d1_migrations', 'users', 'credentials', 'sessions', 'favorites', 'progress', 'prompts', 'audit_log', 'usage_daily', 'publications', 'guide_manifest'];

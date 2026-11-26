@@ -27,6 +27,8 @@ interface GuideOut {
   contentUpdatedAt: string | null;
   hash: string;
   hasPreview: boolean;
+  /** 검토용 원문이 원문의 몇 %인지(100 미만이면 잘림). 미리보기가 없으면 null */
+  previewPercent: number | null;
   last: DecisionOut | null;
   gate: { state: GateState; label: string };
 }
@@ -65,7 +67,7 @@ function GuideCard({ g, onDone }: { g: GuideOut; onDone: () => Promise<void> }) 
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [detail, setDetail] = useState<{ body: string | null; history: DecisionOut[] } | null>(null);
+  const [detail, setDetail] = useState<{ body: string | null; files: { path: string; sha: string }[]; history: DecisionOut[] } | null>(null);
 
   const approvedNow = g.last?.action === 'approve' && g.last.hash === g.hash;
   const can: Record<Decision, boolean> = {
@@ -76,7 +78,9 @@ function GuideCard({ g, onDone }: { g: GuideOut; onDone: () => Promise<void> }) 
 
   const loadDetail = async () => {
     if (detail) return;
-    const r = await api<{ body: string | null; history: DecisionOut[] }>('GET', `/api/admin/guides/detail?id=${encodeURIComponent(g.id)}`).catch(() => null);
+    const r = await api<{ body: string | null; files: { path: string; sha: string }[]; history: DecisionOut[] }>('GET', `/api/admin/guides/detail?id=${encodeURIComponent(g.id)}`).catch(
+      () => null,
+    );
     if (r?.status === 200 && r.data) setDetail(r.data);
     else setError(errText((r?.data as { error?: string } | null)?.error));
   };
@@ -105,6 +109,12 @@ function GuideCard({ g, onDone }: { g: GuideOut; onDone: () => Promise<void> }) 
       <p className="text-xs text-muted mt-1">
         {catName(g.category)} · 상태 <strong data-testid={`status-${g.id}`}>{statusName(g.status)}</strong> · {testMeta(g.handsOn)?.name ?? g.handsOn} · 출처 확인{' '}
         {g.sourceCheckedAt ?? '없음'} · 내용 갱신 {g.contentUpdatedAt ?? '없음'} · 내용 판 <code title={g.hash}>{g.hash.slice(0, 12)}</code>
+        {g.previewPercent !== null && (
+          <span data-testid={`preview-percent-${g.id}`}>
+            {' '}
+            · 미리보기 {g.previewPercent}%{g.previewPercent < 100 && ' — 나머지는 저장소 파일에서 확인'}
+          </span>
+        )}
       </p>
       <p className={`notice ${GATE_TONE[g.gate.state] ?? ''} mt-2 text-sm`} data-testid={`gate-${g.id}`} data-gate={g.gate.state}>
         {g.gate.label}
@@ -135,6 +145,18 @@ function GuideCard({ g, onDone }: { g: GuideOut; onDone: () => Promise<void> }) 
               </pre>
             )}
             {detail.body === null && <p className="text-xs text-muted">공개 중인 글은 공개 페이지에서 보세요(/guides/{g.slug}/). 검토용 원문은 공개 전 글에만 있습니다.</p>}
+            <div className="text-xs" data-testid={`files-${g.id}`}>
+              <p className="font-semibold">이 내용 판에 든 파일(원문 외 {detail.files.length}개 — 그림·실습 자료는 저장소에서 확인)</p>
+              {detail.files.length > 0 && (
+                <ul className="list-disc pl-5">
+                  {detail.files.map((f) => (
+                    <li key={f.path}>
+                      <code>{f.path}</code> <span className="text-muted">{f.sha}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <ul className="text-xs space-y-1">
               {detail.history.length === 0 && <li>결정 기록 없음</li>}
               {detail.history.map((h) => (
@@ -170,6 +192,9 @@ function GuideCard({ g, onDone }: { g: GuideOut; onDone: () => Promise<void> }) 
           {mode === 'approve' ? (
             <p className="text-sm">
               내용 판 <code>{g.hash.slice(0, 12)}</code>을(를) 승인합니다. 이 판과 다른 내용은 공개되지 않습니다(바뀌면 다시 승인).
+              {g.previewPercent !== null && g.previewPercent < 100 && (
+                <strong data-testid={`approve-truncated-${g.id}`}> 화면 미리보기는 원문의 {g.previewPercent}%뿐입니다 — 나머지와 그림·실습 파일은 저장소에서 확인하고 승인하세요.</strong>
+              )}
             </p>
           ) : (
             <label className="text-sm block">

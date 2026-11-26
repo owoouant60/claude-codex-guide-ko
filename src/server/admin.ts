@@ -23,6 +23,8 @@ interface ManifestRow {
   approved_at: string | null;
   content_hash: string;
   has_preview: number;
+  preview_bytes: number | null;
+  source_bytes: number;
   synced_at: number;
 }
 interface PublicationRow {
@@ -54,13 +56,15 @@ function guideOut(m: ManifestRow, last: PublicationRow | undefined) {
     approvedAt: m.approved_at,
     hash: m.content_hash,
     hasPreview: m.has_preview === 1,
+    // 미리보기가 원문의 몇 %인지(잘렸으면 100 미만 — 승인 확인 화면에 알림, 관리자 보안 검토 L-2)
+    previewPercent: m.preview_bytes === null || !m.source_bytes ? null : Math.min(100, Math.floor((m.preview_bytes / m.source_bytes) * 100)),
     last: last ? decisionOut(last) : null,
-    gate: guideGate(m.editorial_status, m.content_hash, lastOf(last)),
+    gate: guideGate(m.editorial_status, m.content_hash, lastOf(last), { approvedBy: m.approved_by, approvedAt: m.approved_at }),
   };
 }
 
 const MANIFEST_COLS =
-  'guide_id, slug, title, category, editorial_status, hands_on_test_status, source_checked_at, content_updated_at, approved_by, approved_at, content_hash, body IS NOT NULL AS has_preview, synced_at';
+  'guide_id, slug, title, category, editorial_status, hands_on_test_status, source_checked_at, content_updated_at, approved_by, approved_at, content_hash, body IS NOT NULL AS has_preview, preview_bytes, source_bytes, synced_at';
 
 /** GET /api/admin/guides — 저장소 가이드 목록(마지막 배포 때 올린 것) + 글별 마지막 결정 + 공개 판정 */
 export async function listGuides({ db, request }: Ctx): Promise<Response> {
@@ -71,19 +75,25 @@ export async function listGuides({ db, request }: Ctx): Promise<Response> {
   return json({ syncedAt: rows.reduce((t, r) => Math.max(t, r.synced_at), 0) || null, guides: rows.map((r) => guideOut(r, last.get(r.guide_id))) });
 }
 
-/** GET /api/admin/guides/detail?id= — 검토용 원문(공개 전 글만)과 결정 이력 */
+/** GET /api/admin/guides/detail?id= — 검토용 원문(공개 전 글만), 내용 판에 든 파일 목록, 결정 이력 */
 export async function guideDetail({ db, request }: Ctx): Promise<Response> {
   await requireAdmin(db, request);
   const id = new URL(request.url).searchParams.get('id') ?? '';
   if (!GUIDE_ID.test(id)) throw new HttpError(400, 'bad-guide-id');
   const [m, h] = await db.batch([
-    db.prepare(`SELECT ${MANIFEST_COLS}, body FROM guide_manifest WHERE guide_id = ?`).bind(id),
+    db.prepare(`SELECT ${MANIFEST_COLS}, body, hashed_files FROM guide_manifest WHERE guide_id = ?`).bind(id),
     db.prepare('SELECT guide_id, action, content_hash, actor_name, reason, at FROM publications WHERE guide_id = ? ORDER BY id DESC LIMIT 50').bind(id),
   ]);
-  const row = m.results[0] as unknown as (ManifestRow & { body: string | null }) | undefined;
+  const row = m.results[0] as unknown as (ManifestRow & { body: string | null; hashed_files: string }) | undefined;
   if (!row) throw new HttpError(404, 'unknown-guide');
   const history = h.results as unknown as PublicationRow[];
-  return json({ guide: guideOut(row, history[0]), body: row.body, history: history.map(decisionOut) });
+  let files: { path: string; sha: string }[];
+  try {
+    files = JSON.parse(row.hashed_files);
+  } catch {
+    files = [];
+  }
+  return json({ guide: guideOut(row, history[0]), body: row.body, files, history: history.map(decisionOut) });
 }
 
 /**
@@ -103,10 +113,10 @@ export async function decide(ctx: Ctx): Promise<Response> {
   if (reason.length > REASON_MAX) throw new HttpError(400, 'reason-too-long');
 
   const [m, p] = await db.batch([
-    db.prepare('SELECT editorial_status, content_hash FROM guide_manifest WHERE guide_id = ?').bind(guideId),
+    db.prepare('SELECT editorial_status, content_hash, approved_by, approved_at FROM guide_manifest WHERE guide_id = ?').bind(guideId),
     db.prepare('SELECT guide_id, action, content_hash, actor_name, reason, at FROM publications WHERE guide_id = ? ORDER BY id DESC LIMIT 1').bind(guideId),
   ]);
-  const row = m.results[0] as { editorial_status: string; content_hash: string } | undefined;
+  const row = m.results[0] as { editorial_status: string; content_hash: string; approved_by: string | null; approved_at: string | null } | undefined;
   if (!row) throw new HttpError(404, 'unknown-guide');
   if (row.content_hash !== hash) throw new HttpError(409, 'stale-content');
   const prev = p.results[0] as unknown as PublicationRow | undefined;
@@ -115,6 +125,8 @@ export async function decide(ctx: Ctx): Promise<Response> {
 
   const at = Date.now();
   await withBudget(db, cfg, async (b) => {
+    // 계정 하루 쓰기 예산과 사이트 전체 예산을 둘 다(다른 쓰기와 같은 규칙, 관리자 보안 검토 L-5)
+    await b.user(admin.id, 2);
     await b.usage('data_writes', 2);
     await db.batch([
       db
@@ -124,7 +136,7 @@ export async function decide(ctx: Ctx): Promise<Response> {
     ]);
   });
   const last: PublicationRow = { guide_id: guideId, action, content_hash: hash, actor_name: admin.display_name, reason: action === 'approve' ? null : reason, at };
-  return json({ ok: true, last: decisionOut(last), gate: guideGate(row.editorial_status, hash, lastOf(last)) });
+  return json({ ok: true, last: decisionOut(last), gate: guideGate(row.editorial_status, hash, lastOf(last), { approvedBy: row.approved_by, approvedAt: row.approved_at }) });
 }
 
 /**

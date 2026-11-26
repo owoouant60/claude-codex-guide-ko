@@ -9,6 +9,8 @@ export default defineConfig({
   testDir: 'tests/e2e-worker',
   // 하나의 로컬 D1과 wrangler d1 execute(관리자 지정 등)를 함께 쓰므로 차례로 실행한다
   workers: 1,
+  // 패스키 가입(가상 인증기)·wrangler d1 execute를 여러 번 하는 시험이 많아 기본 30초로는 이 PC에서 가끔 넘는다(관리자 보안 검토 L-7)
+  timeout: 60_000,
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: [['list']],

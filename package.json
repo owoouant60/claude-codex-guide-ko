@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "node scripts/check-content.mjs && astro build && node scripts/build-search-index.mjs && node scripts/write-deploy-files.mjs && node scripts/verify-build.mjs --allow-local-site",
-    "build:deploy": "node scripts/check-site-url.mjs && node scripts/check-content.mjs && astro build && node scripts/build-search-index.mjs && node scripts/write-deploy-files.mjs && node scripts/verify-build.mjs",
+    "build:deploy": "node scripts/check-site-url.mjs && node scripts/check-publish-gate.mjs && node scripts/check-content.mjs && astro build && node scripts/build-search-index.mjs && node scripts/write-deploy-files.mjs && node scripts/verify-build.mjs && node scripts/check-publish-gate.mjs",
     "build:worker": "node scripts/build-worker.mjs",
     "build:worker:deploy": "node scripts/build-worker.mjs --deploy",
     "deploy": "node scripts/deploy.mjs",
