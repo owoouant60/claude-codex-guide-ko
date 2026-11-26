@@ -1,0 +1,387 @@
+---
+id: AI-012
+slug: mcp-server-stdio-basics
+category: ai
+level: advanced
+project_title: 'MCP 서버 기초 구현'
+summary: '메모 폴더를 검색·읽는 MCP 서버를 Python 표준 라이브러리만으로 stdio 위에 직접 구현합니다. 2026-07-28 개정(핸드셰이크 없이 요청마다 _meta, server/discover, resultType)과 2025-11-25 개정(initialize, ping)을 함께 받고, 클라이언트 쪽 개정 감지 규칙까지 시험합니다. stdout 오염, 알림에 응답하기, 폴더 밖 읽기(디렉터리 연결 포함), 콘솔 인코딩 같은 함정을 결함 사본으로 확인합니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: official
+  codex: official
+supported_os: ['windows']
+prerequisites: ['Python 기초(클래스·예외·subprocess)', 'JSON과 JSON-RPC 요청·응답 개념', '명령줄에서 Python 실행', 'Claude Code나 Codex에 도구를 연결해 본 경험(있으면 좋음)']
+duration_estimate: '약 120~150분 (작성자 추정, 실측 아님)'
+paid_requirements: false
+external_dependencies: ['Python 3.12 이상 (표준 라이브러리만 — 디렉터리 연결을 알아보는 os.path.isjunction이 3.12에서 추가됨, 이 가이드는 3.14.7로만 실행)']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7(실행 확인) · MCP 명세 2026-07-28(최신 개정)·2025-11-25(이전 개정) · JSON-RPC 2.0 · Claude Code·Codex 공식 문서 2026-11-26 확인(두 CLI는 이 PC에 없어 연결은 실행하지 못함, 도구 버전 미고정)'
+source_urls:
+  - 'https://modelcontextprotocol.io/specification/2026-07-28/changelog'
+  - 'https://modelcontextprotocol.io/specification/2026-07-28/basic/index'
+  - 'https://modelcontextprotocol.io/specification/2026-07-28/basic/lifecycle'
+  - 'https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio'
+  - 'https://modelcontextprotocol.io/specification/2026-07-28/server/discover'
+  - 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools'
+  - 'https://modelcontextprotocol.io/specification/2026-07-28/schema'
+  - 'https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle'
+  - 'https://modelcontextprotocol.io/specification/2025-11-25/basic/transports'
+  - 'https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/ping'
+  - 'https://modelcontextprotocol.io/specification/2025-11-25/server/tools'
+  - 'https://www.jsonrpc.org/specification'
+  - 'https://code.claude.com/docs/en/mcp'
+  - 'https://learn.chatgpt.com/docs/extend/mcp?surface=cli'
+  - 'https://code.claude.com/docs/en/setup'
+  - 'https://learn.chatgpt.com/docs/pricing'
+source_checked_at: 2026-11-26
+content_updated_at: 2026-11-26
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · python docs/practice/AI-012/run_practice.py --save → 단위 테스트 9개 통과, 2026-07-28 세션(server/discover로 새 방식 감지, tools/list·tools/call에 resultType complete), 2025-11-25만 아는 서버에서 server/discover가 -32601 → initialize로 돌아감·ping, 오류 응답(-32602·-32022·-32601·-32700·-32600과 도구 실행 오류 isError 구분), 메모 폴더 밖 읽기 7가지 시도 모두 거부·비밀 내용 0번 나감, stdout은 MCP 메시지만·stderr 기록·입력을 닫으면 0.01초 만에 종료, 결함 사본 6종 검출, UTF-8 모드 없이(cp949)도 stdout·stderr 모두 UTF-8 · 기록: docs/practice/AI-012/evidence/run-2026-11-26.txt'
+  - '[작성 중 발견·수정] ① 최신 개정(2026-07-28)이 initialize 핸드셰이크와 ping을 없앤 것을 출처 확인 중에 알게 되어, 두 개정을 함께 받는 서버로 설계를 바꿈 ② 처음 판은 stderr 기록을 콘솔 인코딩(cp949)으로 써서, UTF-8로 읽는 클라이언트에서 한국어가 깨짐(stdio 규칙은 UTF-8 문자열) → 바이트로 UTF-8을 쓰도록 고치고 결함 사본으로 확인'
+  - '[Claude Code 연결 not-run] 이 PC의 PATH에 claude 없음 — claude mcp add 명령은 문서로만 확인'
+  - '[Codex 연결 blocked] Codex CLI 미설치 — 설정 방법은 문서 요약으로만 확인'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-26
+    summary: '2라운드 두 번째 순환 초안 — MCP 명세 2026-07-28·2025-11-25, JSON-RPC 2.0, Claude Code·Codex MCP 문서 확인, 두 개정을 받는 stdio 서버·개정 감지 클라이언트·오류 응답·경로 안전·stdout/stderr·종료·인코딩·결함 검출 시험 실행(passed)'
+license_notes:
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/AI-012/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
+related_guides: ['AI-006', 'AD-003', 'AU-011']
+search_aliases: ['MCP', 'Model Context Protocol', 'MCP 서버', 'MCP server', 'stdio', 'JSON-RPC', 'server/discover', 'initialize', 'tools/list', 'tools/call', 'resultType', '2026-07-28', '2025-11-25', 'claude mcp add', 'mcp_servers', '디렉터리 연결', 'junction']
+---
+
+## 30초 요약
+
+- **만드는 것:** 내 메모 폴더(.md·.txt)를 검색(`search_notes`)하고 읽는(`read_note`) **MCP 서버**와, 그 서버를 시험하는 작은 클라이언트입니다. 외부 패키지 없이 Python 표준 라이브러리만 씁니다. 서버는 다음을 지킵니다.
+  1. **두 개정을 함께 받기:** 최신 개정 2026-07-28(핸드셰이크 없음, 요청마다 `_meta`, `server/discover`, 결과마다 `resultType`)과 이전 개정 2025-11-25(`initialize`, `ping`)을 모두 받습니다.
+  2. **stdio 규칙:** stdout에는 한 줄에 MCP 메시지 하나만 쓰고, 기록은 stderr로 보냅니다. 둘 다 UTF-8입니다. 표준 입력이 닫히면 바로 끝납니다.
+  3. **오류 두 가지:** 모르는 도구 같은 프로토콜 오류는 JSON-RPC 오류로, 잘못된 인자는 도구 실행 오류(`isError: true`)로 돌려줍니다.
+  4. **폴더 밖은 읽지 않기:** `..`, 절대 경로, 폴더 밖을 가리키는 디렉터리 연결(junction)을 모두 막습니다.
+- **대상:** Claude Code·Codex에 내 도구를 붙이고 싶은데, SDK가 대신해 주는 프로토콜이 실제로 어떻게 오가는지 알고 싶은 사람(고급 단계). MCP 서버를 만들 때 **무엇을 시험해야 하는지** 목록이 필요한 사람.
+- **도구 지원:** Claude Code·Codex 모두 `official`입니다. 두 도구 문서 모두 MCP 서버 연결을 기능으로 설명합니다. 다만 이 PC에는 두 CLI가 없어 실제 연결은 하지 못했습니다(`not-run`·`blocked`).
+- **전제:** Python 3.12 이상(표준 라이브러리만), Windows(시험이 디렉터리 연결을 만듭니다).
+- **비용(무료 범위):** 이 가이드의 실습은 무료입니다(Python 표준 라이브러리). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex는 요금 안내 맨 위 문장에 따르면 ChatGPT Free·Go·Plus·Pro·Business·Edu·Enterprise 플랜에 포함됩니다. 다만 플랜별 항목에서 **CLI**가 적힌 것은 Plus($20/월)부터이고, Free($0/월)·Go($8/월) 항목에는 데스크톱 앱만 적혀 있어 두 플랜에서 CLI를 쓸 수 있는지는 문서로 확인하지 못했습니다. API 키로 쓰면 API 요금이 따로 듭니다(2026-11-26 확인).
+
+## 완성 결과물
+
+이 PC에서 실제로 실행한 기록의 일부입니다(→ 보낸 메시지, ← 받은 메시지). 긴 줄은 실행기가 잘라 `…(생략)`으로 표시했고, 전체는 증거 파일 2·3단계에 있습니다.
+
+```text
+## 2. 2026-07-28 방식 세션(핸드셰이크 없음, 요청마다 _meta)
+  → {"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": {"name": "practice-client", "version": "1.0.0"}, "io.modelcontext …(생략)
+  ← {"jsonrpc": "2.0", "id": 1, "result": {"resultType": "complete", "supportedVersions": ["2026-07-28"], "capabilities": {"tools": {}}, "instructions": "메모 폴더를 검색(search_notes)하고 읽는(read_note) 읽기 전용 서버입니다.", "ttlMs": 3600000, "cacheScope": " …(생략)
+  # 감지한 방식: modern
+
+## 3. 2025-11-25만 아는 서버(--legacy-only)와 개정 감지
+  ← {"jsonrpc": "2.0", "id": 1, "error": {"code": -32601, "message": "Method not found: server/discover"}}
+  → {"jsonrpc": "2.0", "id": 2, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "practice-client", "version": "1.0.0"}}}
+  ← {"jsonrpc": "2.0", "id": 2, "result": {"protocolVersion": "2025-11-25", "capabilities": {"tools": {"listChanged": false}}, "serverInfo": {"name": "notes-server", "version": "1.0.0"}, "instructions": "메모 폴더를 검색(search_notes)하고 읽는(read_note …(생략)
+  → {"jsonrpc": "2.0", "method": "notifications/initialized"}
+  # 감지한 방식: legacy
+```
+
+- **새 방식 서버:** 같은 클라이언트가 먼저 `server/discover`를 보냅니다. 새 방식 서버는 `DiscoverResult`로 답하고, 그 뒤 요청마다 `_meta`를 붙입니다.
+- **옛 방식 서버:** 2025-11-25만 아는 서버는 `server/discover`를 모른다고 답합니다. 그러면 클라이언트는 `initialize` 핸드셰이크로 돌아갑니다.
+
+실행기는 이 밖에 다음을 확인했습니다.
+
+- 오류 응답 8가지
+- 메모 폴더 밖 읽기 7가지 시도(모두 거부, 비밀 내용 0번 나감)
+- stdout에 MCP 메시지가 아닌 줄 0개, 입력을 닫으면 0.01초 만에 종료
+- 결함 사본 6종 검출
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** MCP 서버는 SDK로 몇 줄이면 만들 수 있습니다. 그런데 시험 없이 붙이면 이런 문제가 생깁니다.
+
+- **stdout 오염:** 디버그용 `print` 한 줄이 stdout에 섞이면 클라이언트가 메시지를 읽지 못합니다.
+- **알림에 응답:** 응답하면 안 되는 알림에 응답해 상대를 헷갈리게 합니다.
+- **경로 탈출:** "메모 읽기" 도구가 `..`이나 링크를 따라 폴더 밖 파일을 내보냅니다.
+- **인코딩:** Windows 콘솔 인코딩(cp949)으로 써서 이모지에서 멈추거나 한국어 기록이 깨집니다.
+- **개정 차이:** 최신 개정(2026-07-28)은 `initialize`·`ping`을 없앴습니다. 옛 클라이언트와 새 클라이언트가 함께 쓰이는 동안에는 둘 다 받아야 합니다.
+
+이 가이드는 서버를 직접 구현하면서 이런 함정을 시험으로 고정합니다.
+
+**성공 기준 (테스트·실행기로 확인):**
+
+1. **2026-07-28:** `server/discover`가 `resultType`·`supportedVersions`·`capabilities`·`ttlMs`·`cacheScope`·`_meta`의 serverInfo를 돌려준다. `tools/list`·`tools/call` 결과에 `resultType: "complete"`가 있다.
+2. **2026-07-28 요청 검사:** `_meta`가 없는 요청은 -32602, 모르는 판(1900-01-01)은 -32022(지원 판 목록과 요청한 판 포함)다. 이 개정에서 없어진 `ping`은 -32601이다.
+3. **2025-11-25:** `initialize`에 모르는 판을 보내면 서버가 아는 판(2025-11-25)으로 답한다. `notifications/initialized`·`ping`·`tools/list`·`tools/call`이 이 개정의 모양대로 오간다(`resultType` 없음).
+4. **개정 감지:** 클라이언트가 `server/discover`를 먼저 보내, 새 방식 서버에서는 새 방식으로, 2025-11-25만 아는 서버(`-32601`)에서는 `initialize`로 돌아간다.
+5. **JSON-RPC 규칙:** 알림에는 응답하지 않는다. JSON이 아닌 줄은 -32700(id null), 배열·`jsonrpc` 없음·id null은 -32600, 모르는 메서드는 -32601이다.
+6. **오류 구분:** 모르는 도구는 프로토콜 오류(-32602)이고, 인자 형식 오류·모르는 인자는 도구 실행 오류(`isError: true`)다.
+7. **폴더 밖 읽기 거부:** `..`·절대 경로·`C:` 드라이브 상대 경로·폴더 밖을 가리키는 디렉터리 연결·메모가 아닌 확장자를 모두 거부한다. 검색은 연결 안쪽을 보지 않고, 비밀 파일 내용은 stdout에 한 번도 나가지 않는다.
+8. **stdio:** stdout의 모든 줄이 JSON-RPC 메시지이고 한 줄에 줄바꿈이 하나다. 기록은 stderr로 간다. 표준 입력을 닫으면 2초 안에 스스로 끝난다(이 PC 0.01초).
+9. **인코딩:** UTF-8 모드 없이(cp949 콘솔) 띄워도 stdout·stderr를 UTF-8로 보낸다(📌가 그대로 옴).
+10. **결함 사본 6개가 시험에 잡힌다:**
+    1. 기록을 stdout에 `print`
+    2. 폴더 안 확인 끔
+    3. 알림에도 응답
+    4. `resultType` 빠짐
+    5. stdout을 텍스트 모드 `print`로
+    6. stderr를 콘솔 인코딩으로
+
+**하지 못하는 것:**
+
+- **실제 연결:** Claude Code·Codex에 실제로 연결해 보지 못했습니다(두 CLI 없음).
+- **다른 기능:** 2026-07-28의 `subscriptions/listen`, 여러 번 주고받는 요청(`input_required`), 리소스·프롬프트, HTTP 전송, 인증은 구현하지 않았습니다.
+- **2025-11-25의 일부:** 취소·진행 알림, 이 개정의 `notifications/tools/list_changed`는 구현하지 않았습니다.
+- **JSON Schema:** 인자 검사는 이 서버의 두 스키마에 필요한 부분(타입·필수·길이·범위·모르는 인자)만 직접 구현했습니다. 일반 JSON Schema 검사기가 아닙니다.
+
+## 작업 흐름과 원리
+
+```text
+클라이언트(Claude Code·Codex·이 실습의 mcp_client.py)가 서버를 하위 프로세스로 띄움
+  stdin ← 한 줄에 JSON-RPC 메시지 하나(UTF-8)     stdout → 한 줄에 MCP 메시지 하나     stderr → 기록
+ 1. 개정 감지: server/discover(_meta: protocolVersion 2026-07-28, clientCapabilities)
+      DiscoverResult            → 새 방식: 이후 요청마다 _meta
+      -32022(판이 안 맞음)       → 새 방식 서버, 지원 목록에서 고름(initialize로 돌아가지 않음)
+      그 밖의 오류·시간 초과     → 옛 방식: initialize → notifications/initialized
+ 2. tools/list → 도구 정의(name·title·description·inputSchema·annotations)
+ 3. tools/call(name, arguments) → content(텍스트) + structuredContent, isError
+      모르는 도구 = JSON-RPC 오류 -32602 / 인자 오류·폴더 밖 경로 = isError: true
+ 4. 끝내기: 클라이언트가 stdin을 닫음 → 서버가 반복을 끝내고 종료(안 끝나면 클라이언트가 강제 종료)
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+**2026-07-28 개정의 큰 변화(Key Changes 페이지):**
+
+- **핸드셰이크 없음:** `initialize`/`notifications/initialized` 핸드셰이크를 없애 상태가 없는(stateless) 프로토콜이 됐습니다. 요청이 `_meta`에 판과 능력(capabilities)을 싣고, 판이 안 맞으면 `UnsupportedProtocolVersionError`를 돌려줍니다.
+- **`server/discover` 추가:** 서버는 반드시 구현해야 합니다.
+- **없어진 것:** `ping`, `logging/setLevel`, `notifications/roots/list_changed`.
+- **`resultType`:** 모든 결과에 필수입니다. 보통 결과는 `"complete"`입니다. 클라이언트는 이 필드가 없는 옛 서버의 결과를 `"complete"`로 봐야 합니다.
+- **캐시 힌트:** `server/discover`·`tools/list` 등의 결과에 `ttlMs`·`cacheScope`가 필수가 됐습니다.
+
+**요청마다 싣는 `_meta`(basic/index·Versioning and Compatibility):**
+
+- **필수 키:** `io.modelcontextprotocol/protocolVersion`(문자열)과 `io.modelcontextprotocol/clientCapabilities`입니다. `io.modelcontextprotocol/clientInfo`는 선택이지만 보내는 것이 권장입니다.
+- **필수 키가 빠지면:** 형식이 잘못된 요청이므로 서버는 -32602(Invalid params)로 거부해야 합니다.
+- **판이 안 맞으면:** 서버는 지원하는 판 목록을 담은 오류를 돌려줘야 합니다(코드 -32022, `data.supported`·`data.requested`). 클라이언트는 그 목록에서 고르는 것이 권장입니다.
+- **server/discover의 결과(스키마):** 필수 필드는 `resultType`·`supportedVersions`·`capabilities`·`ttlMs`·`cacheScope`이고, `instructions`는 선택입니다. serverInfo는 결과의 최상위 필드가 아니라 `_meta`의 `io.modelcontextprotocol/serverInfo`에 넣고, 모든 응답에 넣는 것이 권장입니다. `server/discover` 요청 자체에도 `_meta`가 필요합니다.
+- **이 서버의 선택:** `supportedVersions`에는 `_meta`로 받을 수 있는 `2026-07-28`만 넣었습니다. 2025-11-25는 `initialize`로만 받습니다. 명세의 예시 오류는 두 판을 함께 적기도 하므로, 이것은 이 실습의 설계 선택입니다.
+
+**stdio에서 두 개정 함께 쓰기(stdio 페이지의 하위 호환 절):** 두 시대를 모두 지원하는 클라이언트는 다른 요청보다 먼저 `server/discover`로 떠보는 것이 권장입니다.
+
+- **DiscoverResult가 오면:** 새 방식 서버입니다.
+- **-32022 같은 새 방식 오류가 오면:** 새 방식 서버이지만 판이 안 맞는 것입니다. 이때는 `initialize`로 돌아가지 말아야 합니다.
+- **그 밖의 오류나 시간 초과:** 옛 방식으로 보고 `initialize`로 돌아갑니다. 이 판단을 오류 코드 하나에 묶으면 안 됩니다. 옛 서버는 -32601·-32602 같은 구현마다 다른 오류를 내거나 아예 답하지 않기 때문입니다.
+- **이 실습의 구현:** `mcp_client.py`의 `connect()`가 이 규칙을 따르고, `--legacy-only` 서버로 옛 방식 쪽을 시험합니다.
+
+**2025-11-25 개정(Lifecycle·Ping):**
+
+- **핸드셰이크:** 클라이언트가 `initialize`(protocolVersion·capabilities·clientInfo)를 보내면, 서버는 protocolVersion·capabilities·serverInfo·instructions(선택)로 답합니다. 그다음 클라이언트가 `notifications/initialized`를 보내야 합니다.
+- **판 협상:** 서버가 요청받은 판을 지원하지 않으면, 자신이 지원하는 다른 판으로 답해야 합니다.
+- **ping:** 요청은 `{"jsonrpc": "2.0", "id": "123", "method": "ping"}`이고 응답은 빈 결과 `{}`입니다. 받은 쪽은 곧바로 빈 응답을 보내야 합니다.
+
+**stdio 전송 규칙(두 개정 같음):**
+
+- **줄 단위:** 메시지는 줄바꿈으로 나누고, 메시지 안에 줄바꿈이 있으면 안 됩니다. JSON-RPC 메시지는 UTF-8이어야 합니다.
+- **stdout과 stderr:** 서버는 stdout에 유효한 MCP 메시지가 아닌 것을 절대 쓰면 안 됩니다. stderr에는 기록용 UTF-8 문자열을 써도 됩니다. 클라이언트는 stderr를 모으거나 넘기거나 무시할 수 있고, stderr 출력을 오류로 여기지 않는 것이 권장입니다.
+- **종료(2026-07-28 stdio):** 클라이언트는 입력 스트림을 닫고, 서버가 끝나기를 기다리고, 정해진 시간 안에 안 끝나면 강제로 끝냅니다. 서버는 입력이 닫히면 곧바로 끝내는 것이 권장입니다.
+- **이 서버의 구현:** `sys.stdout.buffer`에 `json.dumps(...)`를 UTF-8 바이트로 씁니다. `json.dumps`는 문자열 안의 줄바꿈을 `\n`으로 바꾸므로 메시지 안에 실제 줄바꿈이 없습니다. 기록도 stderr에 UTF-8 바이트로 씁니다. 콘솔 인코딩에 맡기면 UTF-8 모드가 아닌 Windows에서 cp949로 나갑니다(결함 사본 5·6).
+
+**JSON-RPC 2.0과 MCP의 차이:**
+
+- **JSON-RPC 2.0:**
+  - id는 문자열·숫자·null을 허용합니다.
+  - 요청의 id를 알 수 없으면 응답의 id는 null이어야 합니다.
+  - 알림(id 없는 요청)에는 서버가 응답하면 안 됩니다.
+  - 표준 오류 코드는 -32700 Parse error, -32600 Invalid Request, -32601 Method not found, -32602 Invalid params, -32603 Internal error입니다.
+- **MCP(2026-07-28 basic/index):** id는 문자열이나 정수여야 하고, 기본 JSON-RPC와 달리 null이면 안 됩니다. 응답을 아직 못 받은 다른 요청의 id와 겹치면 안 됩니다.
+- **배열(일괄 요청):** 2026-07-28 basic/index에서 일괄 요청에 대한 문장은 찾지 못했습니다. 그래서 이 서버는 배열을 받지 않고 -32600으로 답합니다(설계 선택).
+
+**도구(server/tools, 두 개정):**
+
+- **능력 선언:** 도구를 제공하는 서버는 `tools` 능력을 선언해야 합니다.
+- **도구 이름:** 1~128자, 대소문자 구분, `A-Z a-z 0-9 _ - .`만 쓰는 것이 권장입니다.
+- **`inputSchema`:** null이 아닌 유효한 JSON Schema 객체여야 합니다.
+- **결과:** `content`(텍스트 등)와 `isError`로 돌려줍니다. `structuredContent`를 쓰면 같은 내용을 직렬화한 JSON 텍스트도 함께 넣는 것이 권장입니다.
+- **오류 두 종류:** 모르는 도구는 JSON-RPC 오류입니다(예시 코드 -32602, "Unknown tool"). 명세의 도구 실행 오류 예시("Invalid departure date")처럼 입력 값 문제는 결과의 `isError: true`로 돌려줍니다. 이 서버는 인자 형식 오류도 `isError`로 돌려줘 모델이 고쳐서 다시 부를 수 있게 했습니다.
+- **보안:** 서버는 모든 도구 입력을 검사하고, 접근 제어를 하고, 출력을 정리해야 합니다(명세의 보안 절). `annotations`(이 서버의 `readOnlyHint`)는 클라이언트가 믿을 수 있는 서버가 아니면 믿지 않아야 하는 힌트입니다.
+
+**폴더 밖 읽기 막기:**
+
+- **두 단계 검사:** 이름을 글자로 먼저 검사합니다(`..`·절대 경로·드라이브 문자·확장자). 그다음 경로를 실제로 풀어(`resolve`) 메모 폴더 안인지 다시 봅니다.
+- **두 번째 검사가 필요한 이유:** Windows의 디렉터리 연결(junction)은 관리자 권한 없이 만들 수 있습니다. 폴더 안에서 밖을 가리키는 `outside` 연결이 있으면, `outside/secret.md`라는 이름은 글자 검사를 통과합니다(실습 5단계).
+- **검색:** `os.walk`는 연결로는 내려가므로(AU-011), 검색은 링크·연결 폴더를 건너뜁니다(`os.path.isjunction`, 3.12 추가).
+
+## Windows 환경 구성
+
+```powershell
+python --version
+cd <이 저장소>\docs\practice\AI-012
+python -m unittest -v test_ai012
+```
+
+이 PC 결과: `Python 3.14.7`, `Ran 9 tests … OK`(약 2초).
+
+- 시험은 임시 폴더에 메모 폴더와 그 밖의 비밀 파일을 만들고, `mklink /J`로 폴더 밖을 가리키는 디렉터리 연결을 만듭니다(관리자 권한 불필요). 끝나면 연결만 지우고 임시 폴더를 지웁니다.
+- 내 메모 폴더로 직접 해 보려면 `python mcp_client.py <메모 폴더> --query <검색어>`를 실행합니다. 서버는 읽기만 하고 파일을 바꾸지 않습니다.
+
+## Claude Code 절차
+
+Claude Code MCP 문서(2026-11-26 확인)에 따르면 로컬 stdio 서버는 `claude mcp add [options] <name> -- <command> [args...]`로 추가합니다. `--` 뒤가 서버를 띄우는 명령입니다.
+
+```powershell
+claude mcp add --transport stdio notes -- python <이 저장소>\docs\practice\AI-012\notes_server.py <메모 폴더>
+claude mcp list
+```
+
+1. **연결 확인:** `claude mcp list`는 서버마다 연결 상태를 보여 줍니다(문서 예: Connected, Needs authentication, Failed to connect). 세션 안에서는 `/mcp`로 상태를 봅니다.
+2. **범위:** 기본 범위는 지금 프로젝트에서 나만 쓰는 local입니다. project 범위는 프로젝트 루트의 `.mcp.json`으로 함께 쓰고, user 범위는 모든 프로젝트에서 씁니다. 이 범위 설명은 문서 뒷부분 요약으로만 확인했습니다.
+3. **개정:** 문서는 v2 런타임이 MCP TypeScript SDK 2.0을 쓰고 2026-07-28 개정을 더한다고 적습니다. v2 런타임은 stdio 서버에 새 개정을 지원하는지 물어보고, 지원하는 서버와는 새 개정을 씁니다. 이 실습의 서버는 두 개정을 모두 받습니다.
+4. **종료:** 문서에 따르면 Windows에서는 서버의 stdin을 닫고, 300 ms 뒤 프로세스 트리를 끝냅니다. 이 서버는 stdin이 닫히면 0.01초 만에 끝났습니다(실습 6단계).
+5. **신뢰:** 문서는 연결하기 전에 각 서버를 믿을 수 있는지 확인하라고 적습니다. 외부 내용을 가져오는 서버는 프롬프트 주입 위험이 있다고도 경고합니다. 이 서버는 내 메모 폴더만 읽지만, 메모 내용도 모델에게 그대로 들어간다는 점을 기억하세요.
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] docs/practice/AI-012/notes_server.py 는 메모 폴더 검색·읽기 MCP 서버(stdio, 표준 라이브러리만)다.
+[목표] 도구 list_recent(최근 수정한 메모 N개)를 추가한다.
+[제약]
+- stdout에는 MCP 메시지만 쓴다. 기록은 log()(stderr, UTF-8)로만.
+- 2026-07-28 결과에는 resultType·_meta(serverInfo)를, 2025-11-25 결과에는 넣지 않는다(기존 complete() 사용).
+- 인자 검사는 check_args로, 인자 오류는 isError로 돌려준다. 메모 폴더 밖 파일은 다루지 않는다(Notes.files 사용).
+- 기존 시험을 지우거나 바꾸지 않고, 새 도구의 시험(정상·인자 오류·폴더 밖)을 추가한다.
+[출력 형식] 1) 바꾼 코드 diff 2) 추가한 시험 3) python -m unittest -v test_ai012 결과
+[검증] python run_practice.py 의 마지막 '결과' 줄을 붙인다.
+```
+
+## Codex 절차
+
+1. **연결 설정:** Codex MCP 문서(`learn.chatgpt.com/docs/extend/mcp?surface=cli`)에 따르면 서버마다 `config.toml`의 `[mcp_servers.<서버 이름>]` 표에 `command`·`args` 등을 적습니다. `codex mcp add <서버 이름> -- <stdio 서버 명령>`으로도 추가합니다. 시작 시간 제한(`startup_timeout_sec`, 기본 10초)과 도구 시간 제한(`tool_timeout_sec`, 기본 60초)도 있습니다. 이 내용은 모두 문서 요약으로만 확인해 **검증 필요**입니다.
+
+```toml
+[mcp_servers.notes]
+command = "python"
+args = ["<이 저장소>\\docs\\practice\\AI-012\\notes_server.py", "<메모 폴더>"]
+```
+
+2. **개정:** 문서에서 Codex가 어느 MCP 개정을 쓰는지는 찾지 못했습니다. 이 서버는 두 개정을 모두 받으므로 어느 쪽이든 연결될 것으로 보이지만, 확인하지 못했습니다.
+3. **코드 수정:** 서버 코드를 고칠 때는 계획 단계를 `--sandbox read-only`로 시작합니다.
+
+```powershell
+codex --sandbox read-only --ask-for-approval on-request
+```
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 씁니다. 첫 줄에는 "지금은 read-only 샌드박스다. 추가할 도구의 정의(inputSchema)와 시험 계획만 제시하라"를 넣습니다.
+
+## 단계별 실습
+
+### 입문: 서버와 한 번 주고받기
+
+```powershell
+cd <이 저장소>\docs\practice\AI-012
+mkdir $env:TEMP\notes-demo
+Set-Content -Encoding utf8 $env:TEMP\notes-demo\meeting.md "# 주간 회의`n- 회의 시간 변경: 화요일 10시"
+python mcp_client.py $env:TEMP\notes-demo --query 회의
+python mcp_client.py $env:TEMP\notes-demo --query 회의 --legacy-only
+```
+
+체크리스트:
+
+- [ ] 첫 실행은 `# 감지한 방식: modern`이고, 요청마다 `_meta`가 붙는 것을 확인했다.
+- [ ] `--legacy-only`에서는 `server/discover`가 -32601로 끝나고 `initialize` → `notifications/initialized`로 돌아가는 것을 확인했다.
+- [ ] `# 서버 stderr:` 줄로 서버 기록이 stdout이 아니라 stderr로 온다는 것을 확인했다.
+- [ ] 위 `Set-Content -Encoding utf8`은 Windows PowerShell 5.1에서 파일 앞에 BOM을 붙입니다(이 PC에서 확인). 서버가 `utf-8-sig`로 읽어 첫 줄이 `# 주간 회의` 그대로 나오는 것을 확인했다.
+
+### 중급: 오류와 경계 시험
+
+```powershell
+python -m unittest -v test_ai012
+```
+
+- **오류 시험(`Protocol`·`Modern`):** JSON이 아닌 줄, 배열, `jsonrpc` 없음, id null, 모르는 메서드, `_meta` 없음, 모르는 판, 모르는 도구, 인자 오류가 각각 어떤 응답이 되는지 고정합니다.
+- **경로 시험(`PathSafety`):** 디렉터리 연결을 실제로 만들어 폴더 밖 읽기를 시도합니다.
+
+### 고급 확장: 결함 사본과 인코딩
+
+```powershell
+python run_practice.py --save
+```
+
+- **결함 사본 6종:** 실행기 7단계가 만듭니다. 6종 모두 시험이 실패하는 것을 확인했습니다.
+  - 디버그 `print` 한 줄을 stdout에 넣으면 stdout 순수성 시험이 잡습니다.
+  - stdout·stderr를 텍스트 모드로 쓰면 UTF-8 모드가 아닌 환경 시험이 잡습니다. stdout 쪽은 📌에서 cp949 인코딩이 실패해 응답이 오지 않고, stderr 쪽은 한국어가 깨집니다.
+- **UTF-8 모드 없이:** 8단계는 `PYTHONUTF8` 없이 서버를 띄워도 stdout·stderr가 모두 UTF-8로 오는 것을 확인합니다. 클라이언트 화면(cp949)에서는 📌가 `?`로 보이지만, 받은 메시지 자체에는 그대로 들어 있습니다.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 단위 테스트 9개(2026-07-28 모양·오류·BOM 메모, 2025-11-25 세션·개정 감지, 알림 무응답, JSON-RPC 오류, stdout 순수성·종료, UTF-8 모드 없이, 폴더 밖 읽기) | passed | `docs/practice/AI-012/evidence/run-2026-11-26.txt` 1단계 |
+| 2026-07-28 세션(server/discover → tools/list → tools/call) | passed | 같은 파일 2단계 |
+| 2025-11-25만 아는 서버와 개정 감지(initialize로 돌아감, ping) | passed | 같은 파일 3단계 |
+| 오류 응답 8가지(프로토콜 오류와 도구 실행 오류 구분) | passed | 같은 파일 4단계 |
+| 메모 폴더 밖 읽기 7가지 거부, 비밀 내용 0번 나감 | passed | 같은 파일 5단계 |
+| stdout 순수성·stderr 기록·입력을 닫으면 종료(0.01초) | passed | 같은 파일 6단계 |
+| 결함 사본 6종에서 시험 실패 | passed(여섯 다 검출) | 같은 파일 7단계 |
+| UTF-8 모드 없이(cp949) stdout·stderr UTF-8 | passed | 같은 파일 8단계 |
+| Claude Code에 연결(`claude mcp add`) | not-run | 이 PC에 claude CLI 없음 |
+| Codex에 연결(`config.toml`) | blocked | Codex CLI 미설치, 설정은 문서 요약으로만 확인 |
+
+## 실무 변형과 최적화
+
+1. **SDK로 옮기기:** 프로토콜을 이해했다면 실제 서비스에는 공식 SDK를 쓰는 편이 개정 변화를 따라가기 쉽습니다. 이 가이드의 시험(stdout 순수성, 알림, 경로, 인코딩, 개정 감지)은 SDK로 만든 서버에도 그대로 쓸 수 있습니다. SDK는 이 가이드에서 시험하지 않았습니다.
+2. **읽기 전용부터:** 쓰기·삭제 도구는 사람 확인이 필요합니다. 명세의 보안 절도 클라이언트가 확인을 받는 것을 권장합니다. 처음에는 이 서버처럼 읽기 도구만 두고 `readOnlyHint`를 적으세요.
+3. **출력 크기:** 도구 결과가 크면 모델의 맥락을 많이 씁니다. 이 서버는 줄 200자·결과 20개·파일 100 KiB로 제한합니다. Claude Code 문서의 출력 한도(기본 25,000 토큰, `MAX_MCP_OUTPUT_TOKENS`)는 요약으로만 확인했습니다.
+4. **도구 목록 캐시:** 2026-07-28의 `ttlMs`는 클라이언트가 결과를 캐시해도 되는 시간 힌트입니다. 도구 목록이 자주 바뀌면 값을 줄이세요(이 서버는 1시간).
+5. **AI와 함께 쓰기:** 에이전트에게 새 도구를 맡길 때는 위 요청문처럼 "stdout에는 MCP 메시지만", "폴더 밖 금지", "기존 시험 유지"를 제약으로 고정하세요. 결과는 `run_practice.py`의 결함 사본 단계까지 통과하는지로 확인합니다.
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| 클라이언트가 서버 응답을 못 읽음·연결 실패 | 디버그 `print`가 stdout에 섞임 | 기록은 stderr로만 | 결함 사본 검출 |
+| 서버 응답이 갑자기 끊김(이모지·특수 문자에서) | Windows에서 stdout을 텍스트 모드로 써서 cp949로 인코딩 | `sys.stdout.buffer`에 UTF-8 바이트 | 결함 사본 검출 |
+| 서버 기록의 한국어가 깨짐 | stderr를 콘솔 인코딩으로 씀(규칙은 UTF-8) | `sys.stderr.buffer`에 UTF-8 바이트 | 작성 중 발견, 결함 사본 검출 |
+| 클라이언트가 엉뚱한 응답을 받음 | 알림(id 없음)에 응답함 | 알림에는 응답하지 않기 | 결함 사본 검출 |
+| 새 클라이언트가 결과를 이상하게 봄 | 2026-07-28 결과에 `resultType`이 없음 | 결과마다 `resultType: "complete"` | 결함 사본 검출 |
+| 메모 도구가 폴더 밖 파일을 내보냄 | 글자 검사만 하고 디렉터리 연결을 풀지 않음 | `resolve` 뒤 폴더 안인지 확인, 검색은 연결을 건너뜀 | 재현(5단계), 결함 사본 검출 |
+| 옛 서버에 새 클라이언트가 못 붙음 | `server/discover` 오류 코드 하나로만 판단 | 새 방식 오류(-32022) 말고는 모두 `initialize`로 | 재현(3단계) |
+| 첫 줄 맨 앞에 보이지 않는 문자가 붙음 | Windows PowerShell 5.1의 `Set-Content -Encoding utf8`로 만든 메모에 BOM(이 PC에서 첫 3바이트 EF BB BF 확인) | `utf-8-sig`로 읽기 | 재현(입문 명령), 시험(BOM 메모) |
+| `initialize` 없이 보낸 요청이 거부됨 | 2026-07-28에서는 요청마다 `_meta`가 필수 | `_meta`를 싣거나, 옛 방식이면 `initialize` 먼저 | 재현(4단계) |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 서버 추가 | `claude mcp add [options] <name> -- <command> [args...]` | `config.toml`의 `[mcp_servers.<이름>]` 또는 `codex mcp add`(문서 요약, **검증 필요**) |
+| 상태 확인 | `claude mcp list`, 세션 안 `/mcp` | 이 가이드에서 확인하지 않음 |
+| 문서에 적힌 MCP 개정 | v2 런타임이 2026-07-28을 더하고, stdio 서버에 지원 여부를 물어봄 | 찾지 못함 |
+| Windows 종료 | stdin을 닫고 300 ms 뒤 프로세스 트리 종료 | 이 가이드에서 확인하지 않음 |
+| 실제 연결 시험 | not-run(CLI 없음) | blocked(CLI 미설치) |
+
+## 안전·개인정보·라이선스
+
+- **읽는 범위:** 이 서버는 지정한 메모 폴더 안의 .md·.txt만 읽고, 쓰거나 지우지 않습니다. 메모 내용은 도구 결과로 모델에게 그대로 전달됩니다. 비밀번호·개인정보가 든 메모가 있는 폴더는 지정하지 마세요.
+- **프롬프트 주입:** 메모 안의 문장이 모델에게 지시처럼 읽힐 수 있습니다(Claude Code 문서의 프롬프트 주입 경고). 남이 쓴 문서 폴더를 연결할 때는 특히 조심하세요.
+- **남의 서버:** 다른 사람이 만든 MCP 서버는 내 PC에서 내 권한으로 실행됩니다. 연결 전에 코드나 출처를 확인하세요.
+- **실습 자료:** 메모·비밀 파일은 실습이 임시 폴더에 만든 가상의 내용입니다.
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AI-012/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-26에 직접 열어 해당 섹션을 확인했습니다.
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| MCP 명세 2026-07-28 — Key Changes (`/changelog`) | 핸드셰이크 제거와 `_meta`, `server/discover` 필수, `ping`·`logging/setLevel` 제거, `resultType` 필수(없으면 `"complete"`로 봄), `ttlMs`·`cacheScope` 필수 |
+| MCP 명세 2026-07-28 — basic/index · Versioning and Compatibility(basic/lifecycle) | id는 문자열·정수(null 불가)·진행 중 id와 겹치지 않음, 알림에는 응답 안 함, 결과에 `resultType`, `_meta` 필수 키와 빠지면 -32602, -32022 오류 모양, 오류 코드 범위 |
+| MCP 명세 2026-07-28 — stdio · server/discover · server/tools · schema | 줄 단위·stdout은 MCP 메시지만·stderr UTF-8 기록·종료 순서, 하위 호환(`server/discover`로 떠보기, 오류 코드 하나에 묶지 않기) / DiscoverResult 필드(필수·선택), `_meta`의 serverInfo / 도구 능력·정의 필드·이름 규칙·두 종류 오류·보안 |
+| MCP 명세 2025-11-25 — lifecycle · transports · ping · server/tools | `initialize`와 `notifications/initialized`, 판 협상, 시간 제한, stdio 규칙, ping 모양, tools/list·tools/call 결과(`resultType` 없음), `structuredContent` |
+| JSON-RPC 2.0 Specification | id 규칙, 알림에 응답 금지, result·error 중 하나, 오류 코드 표, id를 알 수 없으면 null |
+| Claude Code Docs — Connect Claude Code to tools via MCP | `claude mcp add … -- …`, `claude mcp list` 상태, 종료(Windows: stdin 닫고 300 ms 뒤 종료), MCP client runtimes(v2 = 2026-07-28), 서버 신뢰·프롬프트 주입 경고. 범위·`.mcp.json`·출력 한도는 요약으로만 확인 |
+| ChatGPT Learn — Codex MCP (`learn.chatgpt.com/docs/extend/mcp?surface=cli`) | `[mcp_servers.<이름>]`·`codex mcp add`·시간 제한 기본값 — 모두 요약으로만 확인(검증 필요), 개정 표기는 찾지 못함 |
+| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / 맨 위 포함 플랜 문장, Pricing options(Free·Go·Plus·API Key 항목의 CLI 언급) — 30초 요약 '비용' 줄의 근거 |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AI-012/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+변경 이력: 2026-11-26 2라운드 두 번째 순환 초안 작성(검토 대기, 관리자 승인 전).

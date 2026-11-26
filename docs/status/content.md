@@ -269,6 +269,7 @@
 | 9 | SW-015 | 버그 재현·자동 테스트 작성 (`bug-reproduction-bisect-tests`) | 전문가 | in_review | passed | not-run | blocked | 9 | `docs/practice/SW-015/evidence/run-2026-11-26.txt` |
 | 10 | AU-007 | 허용된 웹페이지의 데이터 수집 (`polite-web-collection-robots`) | 중급 | in_review | passed | not-run | blocked | 14 | `docs/practice/AU-007/evidence/run-2026-11-26.txt` |
 | 11 | DA-010 | 분류 모델 베이스라인 구축 (`classification-baseline-dummy-cv`) | 고급 | in_review | passed | not-run | blocked | 10 | `docs/practice/DA-010/evidence/run-2026-11-26.txt` |
+| 12 | AI-012 | MCP 서버 기초 구현 (`mcp-server-stdio-basics`) | 고급 | in_review | passed | not-run | blocked | 16 | `docs/practice/AI-012/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -481,6 +482,7 @@
 | CR-005 | `c70e791` | review/step02 `03f81f9` 수정 후 승인(중간 2·낮음 1) → 재확인 **승인 가능**(총괄 전달, 2026-11-26) | 물려받은 색 계산·한쪽만 지정 권고(대비 정의 주석 4)·읽지 못한 색 '확인 불가'·rgba/hsl·알파 합성, 링크 이름(이미지 alt H30·aria-labelledby·aria-hidden, accname 1.2 초안 순서), lang 형식·본문 한글인데 ko 아님(kr = 카누리어, IANA), `edge_cases.html`, 시험 14개 | in_review(승인 대기) |
 | SW-015 | `c0a8bd6` | review/step02 `73158ec` **승인 가능**(낮음 1) → L-1 반영 | 판정 스크립트의 불러오기 단계 예외는 종류를 가리지 않고 125, 재현 단계 예외만 1. 시험에 NameError(125)·재현 중 예외(1), 결함 사본 '일부 예외만 125' 추가(3종 검출), 증거 재생성으로 바뀐 커밋 해시를 본문에 반영 | in_review |
 | AU-007 | `e895ee5` | review/step02 `27a3a30` **승인 가능**(낮음 1) → L-1 반영 | 3.14.7 robotparser가 이름 일부만 겹치는 그룹을 * 보다 먼저 씀(재현: collector 그룹·Crawl-delay 9 사용) → `select_group_lines`로 이름이 같은 그룹만 남김. 자기 점검 12개·시험 9개·결함 사본 5종 | in_review |
+| DA-010 | `1b8f932` | review/step02 `5e635e8` **승인 가능**(낮음 3) → 반영 | L-1 순열 검정도 표와 같은 겹(5겹 × 3회, 원래 점수 = 표의 평균, 기본 순열 100회), L-2 무한대 특성은 입력 오류(2), L-3 NumPy·SciPy의 Python 3.12 요건·SciPy 판·판 고정 설치 명령. 참고 중 순열 횟수 부족 차단·UndefinedMetricWarning만 숨김·± 뜻·ID 열 안내도 반영 | in_review |
 
 - AD-013 실습 첫 실행은 저장 전 실패(임시 폴더 정리 중 Windows 파일 잠금으로 추정, 확인 안 함) → `ignore_cleanup_errors=True`로 바꾸고 다시 실행해 passed.
 - 운영 방식 변경 안내(총괄, 2026-11-26): 관리자 워크플로가 운영에 올라가면 published 전환은 사용자가 `/admin/`에서 승인하고 총괄이 `publish:apply`로 맞춘다. **콘텐츠 담당은 in_review까지만 올린다.**
@@ -519,3 +521,14 @@
 - 도구 지원 분류: 두 도구 `integration`(Python·scikit-learn 실행).
 - 확인 못 한 것: 시간 순서·그룹 구조 데이터의 분할(다루지 않음) / 라이브러리 설치 과정(이 PC에 이미 설치) / 유방암 진단 데이터 자체의 이용 조건 / Claude Code 절차(not-run) / Codex 절차(blocked).
 - 검사: `npm run check:content` 오류 0·경고 0(문서 19개) · `npm run check:render` 19개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과.
+
+### AI-012 기록 (2라운드 두 번째 순환 넷째 글)
+
+- 선정 이유: AI 분야 2라운드 두 번째 글이라 AI-006(중급)·AI-002(입문)와 다른 **고급**(백로그 AI-012 'MCP 서버 기초 구현'). Python 표준 라이브러리만으로 서버·시험용 클라이언트를 만들어 이 PC에서 끝까지 검증 가능. 두 도구 문서가 MCP 연결을 기능으로 설명해 tool_support는 둘 다 `official`.
+- 출처(2026-11-26 직접 확인 16개): MCP 명세 2026-07-28(changelog·basic/index·Versioning and Compatibility·stdio·server/discover·server/tools·schema), 2025-11-25(lifecycle·transports·ping·server/tools), JSON-RPC 2.0, Claude Code MCP 문서, Codex MCP 문서, 비용 문장 근거 2개.
+- 출처 확인 중 발견: 최신 개정 2026-07-28이 initialize 핸드셰이크와 ping을 없앰(요청마다 `_meta`, `server/discover` 필수, 결과마다 `resultType`) → 두 개정을 함께 받는 서버와 stdio 하위 호환 규칙(`server/discover`로 떠보기)을 따르는 클라이언트로 설계. Claude Code 문서는 v2 런타임이 2026-07-28을 더한다고 적음, Codex 문서에서는 개정 표기를 찾지 못함.
+- 요약으로만 확인한 것(본문에 표시): Claude Code의 범위·`.mcp.json`·출력 한도, Codex의 `[mcp_servers.<이름>]`·`codex mcp add`·시간 제한(본문 **검증 필요**).
+- 실습: `python run_practice.py --save` → 단위 테스트 9개 통과, 2026-07-28 세션(discover → tools/list → tools/call, resultType complete), 2025-11-25만 아는 서버에서 server/discover -32601 → initialize로 돌아감·ping, 오류 응답 8가지(-32602·-32022·-32601·-32700·-32600과 isError 구분), 메모 폴더 밖 읽기 7가지 거부(디렉터리 연결 포함)·비밀 내용 0번 나감, stdout은 MCP 메시지만·stderr 기록·입력을 닫으면 0.01초 만에 종료, 결함 사본 6종 검출, UTF-8 모드 없이(cp949)도 stdout·stderr UTF-8.
+- 작성 중 발견·수정: ① stderr 기록을 콘솔 인코딩으로 써서 UTF-8로 읽으면 한국어가 깨짐(규칙은 UTF-8 문자열) → 바이트로 UTF-8, 결함 사본 추가 ② 입문 명령의 PowerShell 5.1 `Set-Content -Encoding utf8`이 BOM(EF BB BF)을 붙이는 것을 이 PC에서 확인 → 서버가 `utf-8-sig`로 읽고 시험 추가 ③ 시험의 ResourceWarning(파이프 미닫힘) → 클라이언트 close가 읽기 스레드를 기다린 뒤 파이프를 닫음.
+- 확인 못 한 것: Claude Code 연결(not-run, CLI 없음) / Codex 연결(blocked, CLI 미설치) / 2026-07-28의 subscriptions/listen·input_required·HTTP 전송 / 공식 SDK.
+- 검사: `npm run check:content` 오류 0·경고 0(문서 20개) · `npm run check:render` 20개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과.
