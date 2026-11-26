@@ -495,6 +495,7 @@
 | EN-007 | `692e520` | 재확인 review/step02 `0f32886` **승인 가능**(총괄 전달) | — | in_review |
 | IN-006 | `2eccdf3` | 재확인 review/step02 `3fa3570` **승인 가능**(새 낮음 1) → R-1 반영 | 기본값 표기 `process.env["X"]`(대괄호)·`default=`·`or` 탐지와 시험 4줄·오탐 시험 4줄, 실행기 8단계 15줄. 참고 반영: Slack `xwfp-`·`xoxe.xapp-`(원문 확인), GitLab은 개인 액세스 토큰 접두어만 바꿀 수 있음(원문 확인) | in_review |
 | AD-009 | `55085ce` | review/step02 `13cef4d` **수정 후 승인**(중간 2·낮음 3) → 반영 | M-1 검토의 우회 후보 32개 중 통과하던 31개를 모두 시험에 넣어 막음(`Remove-Item -Recurse`는 ask) — 앞말·`bash -lc`·파이프와 here-string으로 셸에 넘기기·명령 치환·`find -delete`·`git -C`·`-uf`·`:브랜치`·`--mirror`·Windows 경로, 남는 우회를 본문에 명시. M-2 예시 설정에 `onFailure: "block"`, 실행기가 실패 4종을 흉내(원문: 실패 종류·기본 진행·v2.1.295 이상). L-1 가린 뒤 자름·비밀번호 표기. L-2 Codex 예시 git 루트 경로(원문 예시). L-3 best-effort는 `if` 필터 문장, Codex 'useful guardrail, not a complete enforcement boundary' 원문 인용. 위험 59·안전 26·ask 3, 결함 사본 15종 | in_review |
+| CR-016 | `6655e08` | review/step02 `64ad886` **승인 가능**(낮음 3) → 반영 | L-1 제목의 HTML 엔티티를 풀고 인용·목록 속 `#` 제목도 앵커로, L-2 뾰족 괄호 없이 공백이 든 주소를 `space-in-destination`으로 경고(파일이 있으면 `<…>` 패치), L-3 429(·Retry-After 있는 503) 뒤 같은 호스트는 Retry-After만큼 쉬거나(`--max-retry-wait`, 기본 30초) 남은 주소를 건너뜀·`--exclude-host`·robots.txt 방침 본문에. 참고 반영: NFC·NFD 정규화만 다른 이름 알림. 시험 18개·결함 사본 18종 | in_review |
 
 - AD-013 실습 첫 실행은 저장 전 실패(임시 폴더 정리 중 Windows 파일 잠금으로 추정, 확인 안 함) → `ignore_cleanup_errors=True`로 바꾸고 다시 실행해 passed.
 - 운영 방식 변경 안내(총괄, 2026-11-26): 관리자 워크플로가 운영에 올라가면 published 전환은 사용자가 `/admin/`에서 승인하고 총괄이 `publish:apply`로 맞춘다. **콘텐츠 담당은 in_review까지만 올린다.**
@@ -601,4 +602,6 @@
 - IN-006 R-1(`2eccdf3`)·AD-009(`55085ce`)는 총괄 지시대로 각각 그 글 파일만 담은 별도 커밋, 이 기록은 따로 커밋.
 - AD-009 작성 중 발견: ① 가드를 다시 쓰며 `{`만 있는 낱말에서 앞말 건너뛰기가 끝나지 않는 버그(무한 반복)를 손 시험에서 발견해 고침 ② 감사 기록의 200자 경계 시험이 토큰 앞에 글자를 붙이면 낱말 경계가 없어 엉뚱하게 실패 → 실제 명령처럼 공백을 둠 ③ 결함 사본의 실패 메시지에 가짜 값 조각이 남음 → 실행기가 그 줄을 가림(증거에서 0건) ④ 시험·실행기의 f-문자열 URL(`{pw}` 자리)이 envguard에 걸림 → `envguard: allow` 표시.
 - 검사(두 반영 모두): 실습 재실행 passed · `npm run check:content` 오류 0·경고 0 · `npm run check:render` 24개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과 · envguard 0건.
+- CR-016 검토 반영(`6655e08`)도 CR-016 파일만 담은 별도 커밋. 실습 재실행 passed, `check:content`·`check:render`·build·astro check·lint 통과.
+  - 작성 중 발견: 시험 문서에서 공백 든 주소가 링크가 아니게 되자 대상 문서가 고아로 보임 — 판정은 맞으므로 기대값을 고침. 외부 링크 시험의 429 주소를 목록 맨 뒤로 옮김(뒤의 같은 호스트 주소를 묻지 않게 되었으므로).
 - 다음: 2라운드 세 번째 순환(SW부터, 분야별 세 번째 글).
