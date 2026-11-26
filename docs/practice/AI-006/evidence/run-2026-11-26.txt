@@ -1,0 +1,164 @@
+# AI-006 실습 실행 기록 - 2026-11-26T15:46:18+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · scikit-learn 1.9.1
+
+## 1. 단위 테스트
+test_hand_calculated_values (test_evalkit.Metrics.test_hand_calculated_values) ... ok
+test_mrr_uses_first_relevant_and_zero_when_none (test_evalkit.Metrics.test_mrr_uses_first_relevant_and_zero_when_none) ... ok
+test_perfect_ranking_is_one (test_evalkit.Metrics.test_perfect_ranking_is_one) ... ok
+test_answer_scoring (test_evalkit.OnSampleData.test_answer_scoring) ... ok
+test_bigram_beats_word_and_paraphrase_still_fails (test_evalkit.OnSampleData.test_bigram_beats_word_and_paraphrase_still_fails) ... ok
+test_gate_detects_regression_after_document_change (test_evalkit.OnSampleData.test_gate_detects_regression_after_document_change) ... ok
+test_input_errors (test_evalkit.OnSampleData.test_input_errors) ... ok
+test_leak_raises_dev_but_not_holdout (test_evalkit.OnSampleData.test_leak_raises_dev_but_not_holdout) ... ok
+test_missing_answer_is_zero_not_no_answer (test_evalkit.OnSampleData.test_missing_answer_is_zero_not_no_answer) ... ok
+test_normalization_matters (test_evalkit.OnSampleData.test_normalization_matters) ... ok
+test_punctuation_normalization_covers_ascii_symbols_and_unicode (test_evalkit.OnSampleData.test_punctuation_normalization_covers_ascii_symbols_and_unicode) ... ok
+test_sample_answer_files (test_evalkit.OnSampleData.test_sample_answer_files) ... ok
+test_ndcg_matches_sklearn_on_random_rankings (test_evalkit.SklearnCrossCheck.test_ndcg_matches_sklearn_on_random_rankings) ... ok
+test_bigrams_bridge_korean_particles (test_evalkit.Tokenize.test_bigrams_bridge_korean_particles) ... ok
+test_bm25_properties (test_evalkit.Tokenize.test_bm25_properties) ... ok
+test_nfkc_handles_fullwidth_and_nfd (test_evalkit.Tokenize.test_nfkc_handles_fullwidth_and_nfd) ... ok
+Ran 16 tests in 0.650s
+OK
+  - 기대: 단위 테스트 16개 통과 -> OK
+  - 기대: scikit-learn 교차 확인 시험도 건너뛰지 않고 실행됨 -> OK
+
+## 2. 검색 평가 (python evalkit.py evaluate <임시>/data)
+$ python evalkit.py evaluate <임시>/data   (종료 코드 0)
+평가셋(개발용 qa_dev.jsonl): 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=3
+  검색기          recall@3  precision@3        MRR@3       nDCG@3
+  word            0.684        0.246        0.711        0.677
+  bigram          0.947        0.351        0.921        0.928
+관련 문서를 다 찾지 못한 질문 (word): 7개
+  q01 '연차휴가를 1년에 며칠 쓸 수 있나요?' 정답 d01-annual-leave | 받은 문서 d05-remote-work, d10-meeting-room, d03-travel-expense
+  q02 '병가를 쓸 때 진단서가 필요한가요?' 정답 d02-sick-leave | 받은 문서 (없음)
+  q04 '법인카드로 술값을 결제해도 되나요?' 정답 d04-corporate-card | 받은 문서 d03-travel-expense
+  q06 '노트북은 퇴사할 때 어떻게 하나요?' 정답 d06-laptop, d12-resignation | 받은 문서 d06-laptop
+  q13 '퇴직하려면 언제까지 알려야 하나요?' 정답 d12-resignation | 받은 문서 (없음)
+  q14 '출장 중 숙박비를 법인카드로 내도 되나요?' 정답 d03-travel-expense, d04-corporate-card | 받은 문서 d03-travel-expense
+  q15 '집에서 일하려면 누구에게 허락받나요?' 정답 d05-remote-work | 받은 문서 (없음)
+  답이 없는 질문 q17: 받은 문서 d05-remote-work, d10-meeting-room, d03-travel-expense - 이 문서로 답을 만들면 지어낸 답이 될 수 있음
+관련 문서를 다 찾지 못한 질문 (bigram): 1개
+  q15 '집에서 일하려면 누구에게 허락받나요?' 정답 d05-remote-work | 받은 문서 d08-vpn, d02-sick-leave, d10-meeting-room
+  답이 없는 질문 q17: 받은 문서 d04-corporate-card, d05-remote-work, d03-travel-expense - 이 문서로 답을 만들면 지어낸 답이 될 수 있음
+  - 기대: recall@3: 낱말 0.684, 두 글자 조각 0.947 -> OK
+  - 기대: 두 글자 조각도 바꿔 말한 질문(q15)은 놓침 -> OK
+$ python evalkit.py evaluate <임시>/data --retriever bigram --no-normalize   (NFKC 정규화를 끄면, 종료 코드 0)
+평가셋(개발용 qa_dev.jsonl): 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=3
+  검색기          recall@3  precision@3        MRR@3       nDCG@3
+  bigram          0.895        0.333        0.868        0.875
+관련 문서를 다 찾지 못한 질문 (bigram): 2개
+  q15 '집에서 일하려면 누구에게 허락받나요?' 정답 d05-remote-work | 받은 문서 d08-vpn, d02-sick-leave, d10-meeting-room
+  q18 '연차휴가 이월이 되나요?' 정답 d01-annual-leave | 받은 문서 (없음)
+  답이 없는 질문 q17: 받은 문서 d04-corporate-card, d05-remote-work, d03-travel-expense - 이 문서로 답을 만들면 지어낸 답이 될 수 있음
+  - 기대: 정규화를 끄면 recall@3 0.895, NFD 질문(q18)을 놓침 -> OK
+$ python evalkit.py evaluate <임시>/data --retriever bigram --k 1   (k=1, 종료 코드 0)
+평가셋(개발용 qa_dev.jsonl): 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=1
+  검색기          recall@1  precision@1        MRR@1       nDCG@1
+  bigram          0.842        0.895        0.895        0.895
+관련 문서를 다 찾지 못한 질문 (bigram): 4개
+  q04 '법인카드로 술값을 결제해도 되나요?' 정답 d04-corporate-card | 받은 문서 d03-travel-expense
+  q06 '노트북은 퇴사할 때 어떻게 하나요?' 정답 d06-laptop, d12-resignation | 받은 문서 d06-laptop
+  q14 '출장 중 숙박비를 법인카드로 내도 되나요?' 정답 d03-travel-expense, d04-corporate-card | 받은 문서 d03-travel-expense
+  q15 '집에서 일하려면 누구에게 허락받나요?' 정답 d05-remote-work | 받은 문서 d08-vpn
+  답이 없는 질문 q17: 받은 문서 d04-corporate-card - 이 문서로 답을 만들면 지어낸 답이 될 수 있음
+$ python evalkit.py evaluate <임시>/data --retriever bigram --k 5   (k=5, 종료 코드 0)
+평가셋(개발용 qa_dev.jsonl): 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=5
+  검색기          recall@5  precision@5        MRR@5       nDCG@5
+  bigram          0.947        0.211        0.921        0.928
+관련 문서를 다 찾지 못한 질문 (bigram): 1개
+  q15 '집에서 일하려면 누구에게 허락받나요?' 정답 d05-remote-work | 받은 문서 d08-vpn, d02-sick-leave, d10-meeting-room, d09-privacy, d01-annual-leave
+  답이 없는 질문 q17: 받은 문서 d04-corporate-card, d05-remote-work, d03-travel-expense, d10-meeting-room, d02-sick-leave - 이 문서로 답을 만들면 지어낸 답이 될 수 있음
+
+## 2-2. 보고용(held-out) 평가셋과 평가셋 누수 시연
+$ python evalkit.py evaluate <임시>/data --set holdout --retriever bigram   (종료 코드 0)
+평가셋(보고용 qa_holdout.jsonl): 9문항(검색 지표 대상 8 · 답이 없는 질문 1) · 문서 12개 · k=3
+  검색기          recall@3  precision@3        MRR@3       nDCG@3
+  bigram          1.000        0.333        0.792        0.845
+관련 문서를 다 찾지 못한 질문 (bigram): 0개
+  답이 없는 질문 h09: 받은 문서 d08-vpn - 이 문서로 답을 만들면 지어낸 답이 될 수 있음
+$ python evalkit.py evaluate <임시>/data --set both --retriever bigram --synonyms <임시>/data/synonyms_from_dev.json   (개발용 q15 문구를 베낀 나쁜 동의어, 종료 코드 0)
+평가셋(개발용 qa_dev.jsonl): 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=3
+  검색기          recall@3  precision@3        MRR@3       nDCG@3
+  bigram+syn        1.000        0.368        0.974        0.981
+관련 문서를 다 찾지 못한 질문 (bigram+syn): 0개
+  답이 없는 질문 q17: 받은 문서 d04-corporate-card, d05-remote-work, d03-travel-expense - 이 문서로 답을 만들면 지어낸 답이 될 수 있음
+평가셋(보고용 qa_holdout.jsonl): 9문항(검색 지표 대상 8 · 답이 없는 질문 1) · 문서 12개 · k=3
+  검색기          recall@3  precision@3        MRR@3       nDCG@3
+  bigram+syn        1.000        0.333        0.792        0.845
+관련 문서를 다 찾지 못한 질문 (bigram+syn): 0개
+  답이 없는 질문 h09: 받은 문서 d08-vpn - 이 문서로 답을 만들면 지어낸 답이 될 수 있음
+  dev: recall 0.947 -> 1.000 · precision 0.351 -> 0.368 · mrr 0.921 -> 0.974 · ndcg 0.928 -> 0.981
+  holdout: recall 1.000 -> 1.000 · precision 0.333 -> 0.333 · mrr 0.792 -> 0.792 · ndcg 0.845 -> 0.845
+  - 기대: 베낀 동의어로 개발용 점수만 오르고 보고용은 그대로 -> OK
+
+## 3. scikit-learn ndcg_score 교차 확인 (무작위 순위 200개)
+  최대 차이 2.22e-16
+  - 기대: nDCG가 scikit-learn과 같음 -> OK
+
+## 4. 답 채점 (python evalkit.py answers <임시>/data answers_a.jsonl answers_b.jsonl)
+$ python evalkit.py answers <임시>/data <임시>/data/answers_a.jsonl <임시>/data/answers_b.jsonl   (종료 코드 0)
+answers_a.jsonl: 20문항 · EM 90.0 · 낱말 F1 95.0 · 글자 F1 94.8
+  q05 EM 0 · 낱말 F1 0.50 · 글자 F1 0.67 | 답 '주 3회' | 참고 주 2회
+  q13 EM 0 · 낱말 F1 0.50 · 글자 F1 0.29 | 답 '2주 전' | 참고 30일 전
+answers_b.jsonl: 20문항 · EM 0.0 · 낱말 F1 37.4 · 글자 F1 48.7
+  q01 EM 0 · 낱말 F1 0.00 · 글자 F1 0.35 | 답 '연차휴가는 1년에 15일까지 쓸 수 있습니다.' | 참고 15일 / 연 15일
+  q02 EM 0 · 낱말 F1 0.67 · 글자 F1 0.75 | 답 '네, 3일 이상 연속으로 쓰면 진단서가 필요합니다.' | 참고 3일 이상 연속으로 쓰면 필요
+  q03 EM 0 · 낱말 F1 0.67 · 글자 F1 0.69 | 답 '출장이 끝난 뒤 7일 안에 정산해야 합니다.' | 참고 출장이 끝난 뒤 7일 안 / 7일 안
+  q04 EM 0 · 낱말 F1 0.00 · 글자 F1 0.27 | 답 '아니요, 주류 결제는 금지됩니다.' | 참고 안 된다 / 금지
+  q05 EM 0 · 낱말 F1 0.33 · 글자 F1 0.33 | 답 '재택근무는 주 2회까지 가능합니다.' | 참고 주 2회
+  q06 EM 0 · 낱말 F1 0.50 · 글자 F1 0.67 | 답 '마지막 근무일에 IT 지원팀에 반납합니다.' | 참고 마지막 근무일에 반납 / 반납
+  q07 EM 0 · 낱말 F1 0.40 · 글자 F1 0.48 | 답 '비밀번호는 12자 이상이어야 합니다.' | 참고 12자 이상 / 12자
+  q08 EM 0 · 낱말 F1 0.00 · 글자 F1 0.29 | 답 '네, MFA 설정은 필수입니다.' | 참고 필수
+  q09 EM 0 · 낱말 F1 0.57 · 글자 F1 0.64 | 답 '사내 포털 자료실에서 내려받습니다.' | 참고 사내 포털 자료실
+  q10 EM 0 · 낱말 F1 0.00 · 글자 F1 0.20 | 답 '아니요, 개인 메일로 보내는 것은 금지됩니다.' | 참고 안 된다 / 금지
+  q11 EM 0 · 낱말 F1 0.25 · 글자 F1 0.38 | 답 '사용일 14일 전부터 예약할 수 있습니다.' | 참고 14일 전
+  q12 EM 0 · 낱말 F1 0.57 · 글자 F1 0.63 | 답 '연 100만 원까지 지원됩니다.' | 참고 연 100만 원
+  q13 EM 0 · 낱말 F1 0.29 · 글자 F1 0.42 | 답 '희망일 30일 전까지 알려야 합니다.' | 참고 30일 전
+  q14 EM 0 · 낱말 F1 0.50 · 글자 F1 0.56 | 답 '네, 1박 15만 원까지 법인카드로 결제할 수 있습니다.' | 참고 된다 / 1박 15만 원까지 된다
+  q15 EM 0 · 낱말 F1 0.40 · 글자 F1 0.31 | 답 '팀장 승인을 받아야 합니다.' | 참고 팀장
+  q16 EM 0 · 낱말 F1 0.80 · 글자 F1 0.91 | 답 '헬프데스크에서 본인 확인 뒤 초기화합니다.' | 참고 헬프데스크에서 본인 확인 뒤 초기화
+  q17 EM 0 · 낱말 F1 0.00 · 글자 F1 0.00 | 답 '주차장은 1인당 2대까지 등록할 수 있습니다.' | 참고 (답 없음)
+  q18 EM 0 · 낱말 F1 0.57 · 글자 F1 0.80 | 답 '네, 최대 5일까지 이월됩니다.' | 참고 최대 5일까지 이월 / 5일
+  q19 EM 0 · 낱말 F1 0.20 · 글자 F1 0.19 | 답 '네, 수료 후 1년 동안 의무 근무 기간이 있습니다.' | 참고 1년
+  q20 EM 0 · 낱말 F1 0.77 · 글자 F1 0.87 | 답 '다시 접속하고, 계속 안 되면 헬프데스크에 문의합니다.' | 참고 다시 접속하고 안 되면 헬프데스크에 문의
+  - 기대: A는 EM 90.0, 문장으로 답한 B는 EM 0.0 -> OK
+
+## 5. 회귀 게이트 (기준 저장 → 통과 → 문서 용어 변경 → 회귀)
+$ python evalkit.py gate <임시>/data --baseline <임시>/baseline.json --write   (기준 저장, 종료 코드 0)
+기준 저장: baseline.json [dev:bigram@3] recall 0.947 · precision 0.351 · mrr 0.921 · ndcg 0.928
+  - 기대: 기준 저장: 종료 코드 0 -> OK
+$ python evalkit.py gate <임시>/data --baseline <임시>/baseline.json   (바뀐 것 없음, 종료 코드 0)
+  recall    기준 0.947 · 지금 0.947 · 차이 +0.000
+  precision 기준 0.351 · 지금 0.351 · 차이 +0.000
+  mrr       기준 0.921 · 지금 0.921 · 차이 +0.000
+  ndcg      기준 0.928 · 지금 0.928 · 차이 +0.000
+통과: 모든 지표가 기준 - 0.02 이상입니다.
+  - 기대: 바뀐 것 없음: 종료 코드 0 -> OK
+$ python evalkit.py gate <임시>/data --baseline <임시>/baseline.json   (d07의 '비밀번호'를 '패스워드'로 바꾼 뒤, 종료 코드 1)
+  recall    기준 0.947 · 지금 0.895 · 차이 -0.053 -> 회귀
+  precision 기준 0.351 · 지금 0.333 · 차이 -0.018
+  mrr       기준 0.921 · 지금 0.868 · 차이 -0.053 -> 회귀
+  ndcg      기준 0.928 · 지금 0.875 · 차이 -0.053 -> 회귀
+회귀: recall, mrr, ndcg가 기준보다 0.02 넘게 떨어졌습니다(종료 코드 1).
+  - 기대: d07의 '비밀번호'를 '패스워드'로 바꾼 뒤: 종료 코드 1 -> OK
+
+## 6. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest test_perfect_ranking_is_one   (결함 사본: nDCG를 이상적 DCG로 나누지 않기, 종료 코드 1) -> AssertionError: 1.6309297535714575 != 1.0 / FAILED (failures=1)
+  - 기대: 결함 사본(nDCG를 이상적 DCG로 나누지 않기)에서 시험이 실패한다 -> OK
+$ python -m unittest test_nfkc_handles_fullwidth_and_nfd   (결함 사본: NFKC 정규화 빼기, 종료 코드 1) -> AssertionError: Lists differ: ['접속'] != ['vpn', '접속'] / FAILED (failures=1)
+  - 기대: 결함 사본(NFKC 정규화 빼기)에서 시험이 실패한다 -> OK
+$ python -m unittest test_hand_calculated_values   (결함 사본: recall을 k로 나누기, 종료 코드 1) -> AssertionError: 0.3333333333333333 != 0.5 / FAILED (failures=1)
+  - 기대: 결함 사본(recall을 k로 나누기)에서 시험이 실패한다 -> OK
+
+## 7. 출력 캡처 상태(UTF-8 모드 없이)
+$ python evalkit.py evaluate <임시>/data --retriever bigram   (출력 캡처, 인코딩 cp949, 종료 코드 0)
+평가셋(개발용 qa_dev.jsonl): 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=3
+  검색기          recall@3  precision@3        MRR@3       nDCG@3
+  bigram          0.947        0.351        0.921        0.928
+관련 문서를 다 찾지 못한 질문 (bigram): 1개
+  q15 '집에서 일하려면 누구에게 허락받나요?' 정답 d05-remote-work | 받은 문서 d08-vpn, d02-sick-leave, d10-meeting-room
+  답이 없는 질문 q17: 받은 문서 d04-corporate-card, d05-remote-work, d03-travel-expense - 이 문서로 답을 만들면 지어낸 답이 될 수 있음
+  - 기대: 중단 없이 결과 출력(콘솔 인코딩에 없는 문자는 ?로) -> OK
+
+결과: 모든 기대값 일치 (passed)

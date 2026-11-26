@@ -259,7 +259,10 @@
 | 순번 | ID | 제목 | 난이도 | 상태 | 공통 실습 | Claude Code | Codex | 출처 URL | 증거 |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | SW-006 | REST API 설계·구현·테스트 (`rest-api-design-test`) | 중급 | **published** | passed | not-run | blocked | 12 | `docs/practice/SW-006/evidence/run-2026-11-26.txt` |
-| 2 | AU-011 | 로컬 파일 인덱스와 검색 (`local-file-index-search`) | 고급 | in_review | passed | not-run | blocked | 9 | `docs/practice/AU-011/evidence/run-2026-11-26.txt` |
+| 2 | AU-011 | 로컬 파일 인덱스와 검색 (`local-file-index-search`) | 고급 | **published** | passed | not-run | blocked | 9 | `docs/practice/AU-011/evidence/run-2026-11-26.txt` |
+| 3 | DA-015 | A/B 실험 해석 기초 (`ab-test-interpretation`) | 전문가 | **published** | passed | not-run | blocked | 12 | `docs/practice/DA-015/evidence/run-2026-11-26.txt` |
+| 4 | AI-006 | 검색·답변 품질 평가셋 (`retrieval-answer-eval-set`) | 중급 | in_review | passed | not-run | blocked | 12 | `docs/practice/AI-006/evidence/run-2026-11-26.txt` |
+| 5 | EN-004 | 실험 센서 로그 분석 (`sensor-log-analysis`) | 입문 | in_review | passed | not-run | blocked | 9 | `docs/practice/EN-004/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -317,3 +320,86 @@
 - 커밋: SW-006 파일과 이 기록만 담은 별도 커밋. AU-011 검토 반영은 그 앞의 `09de378`(in_review, 공개 빌드에 안 들어감).
 - 검사: `npm run check:content` 0·0(문서 10개) · `npm run check:render` 10개(`{"published":9,"in_review":1}`) · `npm run build` 통과 — 가이드 페이지 9개·검색 인덱스 9개, `dist/guides/rest-api-design-test/` 생성, AU-011 페이지 없음, 비공개 노출 0건 · `npx astro check` 0 errors · `npm run lint` 통과.
 - 결과: 공개 **9개**(1라운드 8 + SW-006), 검토 중 1개(AU-011).
+
+### 1라운드 8개 본문 변경 이력 덧붙임 (`6f11bfd`, 2026-11-26)
+
+- 지시: 총괄(2026-11-26) — 기존 줄 '2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).'은 그날 기준으로 맞는 이력이므로 지우거나 고치지 않고, 그 뒤 이력을 덧붙임.
+- 반영: 8개 글 본문 끝 줄에 "2026-11-25 검토(`docs/reviews/2026-11-25-round01.md`) 지적 반영. 2026-11-26 관리자 결정 반영(무료 표기와 무료로 되는 범위 안내), 검토 보고서를 근거로 관리자 승인, 라이선스 반영(글 CC BY 4.0, 실습 자료 MIT), 공개."를 이어 적음. DA-001·EN-001은 "검토 재확인('승인 가능') 뒤 관리자 승인"으로 구분(각 글의 frontmatter changelog와 일치). frontmatter changelog에 같은 내용 1건씩 추가, 본문 내용 변경 없음.
+- 커밋: 8개 파일만(`src/content/guides/{SW-001,AU-001,DA-001,AI-002,EN-001,IN-002,AD-003,CR-003}.mdx`). 검사: `check:content` 0·0, `check:render` 10개, `build` 가이드 9개.
+
+### DA-015 기록
+
+- 선정 이유: 2라운드 SW-006(중급)·AU-011(고급)과 섞어 **전문가**(백로그 DA-015 'A/B 실험 해석 기초', 계획 난이도 전문가). Python 표준 라이브러리만으로 끝까지 검증 가능하고, 이 PC의 scipy 1.18.1로 교차 확인 가능.
+- 출처(2026-11-26 직접 확인 12개): NIST/SEMATECH e-Handbook 7.3.3(합동 비율 z 검정, 작은 표본은 Fisher 정확 검정 — 신뢰구간·표본 크기 공식은 이 절에 없음), Python 3.14 statistics(`NormalDist`)·math(`erfc`)·random(재현성 보장 범위, `binomialvariate` 3.12), SciPy v1.18.0 `chi2_contingency`(기본 Yates 보정)·`chisquare`, Fabijan 외 KDD 2019(SRM 정의·영향, 판정 기준값은 초록에 없음), Johari 외 arXiv 1512.04922(제목은 'Always Valid Inference' — 'Peeking at A/B Tests'(KDD 2017)와 다른 글이라 실제 제목으로 인용), Claude Code permission-modes·setup, Codex agent-approvals-security·pricing.
+- 실습: `python run_practice.py --save` → 단위 테스트 17개 통과(scipy 교차 확인 3개 포함, 건너뜀 0), 표본 데이터 4종(정상 0·기록 결함 4·작은 표본 0·배정 누수 4), 표본 크기(14,751·3,841명), 시뮬레이션(A/A 거짓 양성률 1번 5.5% → 20번 24.8%, 검정력 79.5%, 신뢰구간 포함률 94.9%), scipy와 p값 일치(Yates 기본값은 0.0064991로 다름), 결함 사본 3종(단측 p값·SRM 끄기·중복 미합침) 모두 검출, cp949 캡처 중단 없음.
+- 설계 판단: 검정은 합동 비율(NIST), 구간은 그룹별 분산(Wald — 출처 공식이 없어 시뮬레이션 포함률로 확인), p값은 `erfc`(`1 − cdf`는 z≈8.3에서 0.0), SRM 기준 0.001은 이 가이드의 기본값으로 명시, 신뢰 점검 실패는 종료 코드 4로 해석 중단, 표본 데이터는 재현성이 보장되는 `random()`만 사용.
+- 작성 중 발견·수정: 시뮬레이션 출력의 "그중 …"이 실제로는 전체 대비 비율이라 표현 정정, 그룹 이름 뒤 조사 문제("B가") 정정, 본문의 "z≈26에서 0.0"을 실측(8.3)으로 정정, `--expected-ratio`를 본문에 적었는데 시험이 없어 90:10 시험 추가.
+- 눈여겨볼 결과: `small.csv`(진짜 B 12% > A 10%, 그룹당 약 300명, 시드 7은 결과를 보기 전에 정함)가 반대 방향으로 유의(-5.95%p, p=0.025). 같은 규모 시뮬레이션의 검정력 12.6%, 방향이 반대인 유의 판정 0.4% — 드문 경우임을 본문에 그대로 적음.
+- 도구 지원 분류: 두 도구 `integration`(Python 실행).
+- 확인 못 한 것: Claude Code 절차(not-run) / Codex 절차(blocked) / **Codex 샌드박스의 임시 폴더 쓰기 허용 여부**(검증 필요) / scipy 설치 명령(이미 설치돼 실행 안 함) / scipy 없는 환경에서 교차 확인 시험이 건너뛰어지는지(코드상 `skipIf`, 실행 안 함) / 연속형 지표·세 그룹 이상·순차 검정(범위 밖).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 11개) · `npm run check:render` 11개(`{"published":9,"in_review":2}`) · `npm run build` 통과(공개 9개, DA-015는 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.
+
+### AU-011 재확인 반영 (`761fd82`, 보고서 재확인 절 review/step02 `ed8f8d0` — 최종 '승인 가능', 새 낮음 1)
+
+| 항목 | 처리 | 내용 | 확인 |
+|---|---|---|---|
+| R-1 필요한 Python 버전(3.12 이상) 미기재 | **고침(본문+코드)** | `external_dependencies`·`applicability`·30초 요약 '전제'·'Windows 환경 구성'에 "Python 3.12 이상(디렉터리 연결을 알아보는 `os.path.isjunction`이 3.12에서 추가)"과 이유를 적음. `findex.py`는 시작할 때 3.12 미만이면 `입력 오류: Python 3.12 이상이 필요합니다(지금 3.x)…`, 종료 코드 2로 DB를 만들기 전에 멈춤. 흔한 오류 표에 1행 | 단위 테스트 `test_old_python_is_refused_with_reason`(필요 버전을 높여 지금 Python을 '낮은 버전'으로 흉내 → 종료 코드 2, DB 파일 없음). 이 PC에 3.11이 없어 실제 낮은 버전 실행은 못 함 |
+| (스스로 찾음) 실행기의 f-string 안 역슬래시 | **고침** | `run_practice.py`의 `f"{re.sub(r' · [\d.]+ ms', …)}"`는 3.12부터 허용되는 문법이라 3.11에서 구문 오류 → 밖으로 뺌. `findex.py`·`test_findex.py`·`sample_corpus.py`에는 같은 문법 없음(스크립트로 확인) | 실행기 재실행 |
+
+- 재실행: `python run_practice.py --save` → 단위 테스트 **14개** 통과(건너뜀 0), 나머지 기대값 일치 → 증거 갱신. 이번 실행은 PC가 느려 첫 색인 24.9초·같은 파일 새 DB 2.8~3.0초·읽기만 18.2→0.7초. 본문 성능 표·문장을 증거 값으로 다시 맞추고, 검토 재실행 수치(첫 색인 2.1~19.4초 등)도 함께 적음.
+- 검사: `check:content` 0·0(문서 11개), `check:render` 11개, `build` 가이드 9개. 상태 `in_review` 유지. 커밋은 AU-011 파일만.
+
+### AI-006 기록
+
+- 선정 이유: 2라운드 SW 중급·AU 고급·DA 전문가와 섞어 **중급**(백로그 AI-006 '검색·답변 품질 평가셋'). LLM API 없이 이 PC에서 끝까지 검증할 수 있음(가상 답 파일로 채점), scikit-learn 1.9.1로 교차 확인 가능.
+- 출처(2026-11-26 직접 확인 12개): Anthropic 'Define success criteria and build evaluations'(예외적인 경우 포함, 자동 채점), Elasticsearch Ranking evaluation API(P@k·R@k·MRR·DCG), scikit-learn 1.9.1 `ndcg_score`, SQLite FTS5 5.1.1 `bm25()`(k1·b — IDF 식은 그림이라 미확인), Hugging Face evaluate `squad/compute_score.py`(SQuAD v1.1 공식 평가 스크립트), SQuAD arXiv 초록, Python unicodedata·locale(`getencoding` 3.11), Claude Code·Codex 문서 4개. **접속 실패:** IR 교과서(nlp.stanford.edu, 연결 거부), TREC-8 QA 보고서 PDF(글자 추출 불가) → 위 문서로 대체.
+- 실습: `python run_practice.py --save` → 단위 테스트 13개 통과(건너뜀 0), recall@3 낱말 0.684·두 글자 조각 0.947(정규화 끄면 0.895), q15(바꿔 말하기)는 두 검색기 모두 놓침, nDCG가 scikit-learn과 일치(무작위 200개, 최대 차이 2.2e-16), 답 채점 A EM 90.0·B EM 0.0(낱말 F1 37.4, 글자 F1 48.7), 회귀 게이트(문서 d07 '비밀번호→패스워드' 뒤 recall·MRR·nDCG −0.053 → 종료 코드 1), 결함 사본 3종 검출, cp949 캡처 중단 없음.
+- 눈여겨볼 결과: 낱말 겹침 F1이 **틀린 짧은 답**(A q05 '주 3회', 0.50)을 **맞는 긴 답**(B q05, 0.33)보다 높게 줌 → 본문에 지표 한계로 적음. 정규화를 꺼도 전각 ＶＰＮ 질문(q09)은 '프로그램' 조각으로 우연히 찾음 → 그대로 적음.
+- 작성 중 발견·수정: 시험의 틀린 가정 3개(q09 놓침 예상, BM25 짧은 문서 우선, '연차휴가' 변경이 회귀를 낼 것)를 실행으로 바로잡음.
+- 도구 지원 분류: 두 도구 `integration`(Python 실행).
+- 확인 못 한 것: Claude Code 절차(not-run) / Codex 절차(blocked) / **Codex 샌드박스의 임시 폴더 쓰기 허용 여부**(검증 필요) / Python 3.11 이하 실행 / scikit-learn 없는 환경에서 교차 확인 시험이 건너뛰어지는지(코드상 `skipIf`) / 임베딩 검색·LLM 채점(범위 밖).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 12개) · `npm run check:render` 12개(`{"published":9,"in_review":3}`) · `npm run build` 통과(공개 9개, AI-006은 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.
+
+### DA-015 검토 반영 (`412fc8f`, 보고서 `docs/reviews/2026-11-26-round02-DA-015.md`, review/step02 `ef89b95` — '승인 가능', 낮음 5)
+
+| 항목 | 처리 | 내용 | 확인 |
+|---|---|---|---|
+| L-1 "시드 7은 결과를 보기 전에 정한 값" | **고침(본문+실행기)** | 저장소로 확인할 수 없는 주장이라 "드문 경우를 보여 주는 예"로 읽게 바꾸고, 작성 순서는 확인 불가라고 명시. 실행기가 시드 1~3,000 전수 조사 | 반대 방향 유의 7개(0.23%): 7, 20, 212, 772, 957, 1366, 1792 — 검토 결과와 같음 |
+| L-2 체크리스트의 신뢰구간 "최소·최대" | **고침** | "데이터와 잘 맞는 범위, 되풀이하면 95%의 경우 진짜 차이를 담음(하한·상한 보장 아님), 아래 끝의 사업상 의미는 따로 판단" | 렌더 |
+| L-3 시뮬레이션 몬테카를로 오차 | **고침(코드+본문)** | `simulate`가 95% 오차(±)를 함께 출력(`mc_error`), 실행기를 20,000회로. 대표 수치 10번 엿보기 17.2% → 18.8% ±0.5%p(2,000회면 17.2% ±1.7%p도 함께 보임) | 시험 추가. **새로 보인 것:** Wald 구간 포함률 94.6% ±0.3%p로 95%보다 조금 낮음 → 본문에 그대로 |
+| L-4 검정·구간 판정 경계 사례 | **고침(코드+본문)** | 판정이 엇갈리면 '주의' 출력, 어느 쪽으로도 단정하지 않는 해석 | 검토 재현 사례(25:75, A 80/1,000·B 300/3,000)를 시험으로 |
+| L-5 Codex 요금 문장 | **고침(DA-015만)** | 요금 안내 원문 확인(2026-11-26): 맨 위 "Free, Go, Plus, Pro, Business, Edu, or Enterprise plan"에 Codex 포함, Free·Go 항목은 데스크톱 앱만, CLI는 Plus 항목("on the web, in the CLI, in the IDE extension, and on iOS")부터, API 키는 API 요금 → 그대로 적음 | — |
+
+- 재실행: 단위 테스트 19개 통과, 기대값 모두 일치(passed). 총괄이 diff 대조·재실행 확인(2026-11-26, passed). 상태 `in_review`.
+- **남은 공통 문제:** 예전 Codex 요금 문장("Codex CLI는 요금 안내에서 Plus($20/월) 이상 항목")이 SW-006·AU-011(공개·검토 중)과 1라운드 공개 글에 남아 있음. 한꺼번에 고칠지 총괄 결정 필요.
+
+### AI-006 검토 반영 (`1356ae4`, 보고서 `docs/reviews/2026-11-26-round02-AI-006.md`, review/step02 `69ca1ca` — '수정 후 승인', 중간 1·낮음 3)
+
+| 항목 | 처리 | 내용 | 확인 |
+|---|---|---|---|
+| M-1 평가셋 누수 | **고침(코드+데이터+본문)** | 평가셋을 `qa_dev.jsonl`(개발용 20)·`qa_holdout.jsonl`(보고용 9, 검색 결과를 보기 전에 작성하고 이후 바꾸지 않음)로 분리, `evaluate/answers/gate --set`. `--synonyms`와 일부러 만든 나쁜 예 `synonyms_from_dev.json`(q15 문구 그대로)으로 누수 시연. 요청문을 "평가 문항 문구를 규칙으로 옮기지 않음, 개발용·보고용 결과를 따로, 보고용은 마지막에 한 번"으로 바꾸고, "점수를 평가셋에 맞추면 개선이 아니다"와 보고용 게이트 운영 규칙을 적음 | 개발용 recall 0.947→1.000·MRR 0.921→0.974, 보고용은 recall 1.000·MRR 0.792 그대로. 보고용은 원래 recall 1.000이라 '나빠지지 않음'만 보인다는 한계도 본문에 적음 |
+| L-1 정규화 범위 | **고침(코드+설명)** | 공식 스크립트의 `string.punctuation`(ASCII 문장부호·기호)과 유니코드 문장부호(P 범주)를 함께 지움, 설명도 실제대로 | 시험: `$100`→`100`, `1+1`→`11`, `「주 2회」…`→`주 2회`. 표본 점수는 그대로(A EM 90.0, B EM 0.0) |
+| L-2 빠진 답이 정답으로 채점 | **고침** | 답 파일에 없는 문항은 0점, 출력에 "0점으로 채점: q17" | 시험(q17 줄 삭제 → EM 0) |
+| L-3 Codex 요금 문장 | **고침(AI-006만)** | DA-015 L-5와 같은 문장 | — |
+
+- 재실행: 단위 테스트 16개 통과(건너뜀 0), 기대값 모두 일치(passed). `check:content` 0·0, `check:render` 12개, `build` 공개 9개. 상태 `in_review`.
+
+### EN-004 기록
+
+- 선정 이유: 2라운드 SW 중급·AU 고급·DA 전문가·AI 중급과 섞어 **입문**(백로그 EN-004 '실험 센서 로그 분석'). 하드웨어 없이 만들어 낸 로그로 이 PC에서 끝까지 검증 가능, 표준 라이브러리만.
+- 출처(2026-11-26 직접 확인 9개): NIST/SEMATECH e-Handbook 1.3.5.17(수정 Z 점수 0.6745·MAD, Iglewicz·Hoaglin 3.5), Python 3.14 datetime(`fromisoformat` 3.11 확장, 시간대 섞임 `TypeError`)·statistics·locale, SciPy v1.18.0 `median_abs_deviation`(scale=1.0, "normal"), Claude Code·Codex 문서 4개. Codex 요금 문장은 DA-015 L-5와 같은 새 문장.
+- 실습: `python run_practice.py --save` → 단위 테스트 8개 통과(건너뜀 0), 넣은 문제(거꾸로 1·중복 2·빠진 구간 1곳 5개·포화 4·튀는 값 3) 모두 찾고 넣지 않은 것은 안 잡음, `--strict` 종료 코드 1, 창 크기 비교(11→14개, 21→4개, 31·61→3개), 결함 사본 3종(0.6745 빼기·포화 끄기·기준 간격 평균) 검출, cp949 캡처 중단 없음.
+- 작성 중 발견·수정: 처음 기본 창 11에서 헛경보 11개 → 창을 비교해 기본값 31로. 이 값은 실습 표본으로 고른 것이라 본문에 "내 데이터에서는 다시 확인"과 판정 기준을 한 데이터에 맞추는 위험을 적음(AI-006 평가셋 누수와 같은 원리).
+- 도구 지원 분류: 두 도구 `integration`(Python 실행).
+- 확인 못 한 것: 실제 센서·보드(하드웨어 없음, not-run) / Claude Code 절차(not-run) / Codex 절차(blocked) / Codex 샌드박스의 임시 폴더 쓰기(검증 필요) / Python 3.10 이하 / 큰 창에서 튀는 값을 놓치는 경우(시험 안 함).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 13개) · `npm run check:render` 13개 · `npm run build` 통과(공개 9개, EN-004는 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.
+
+### AU-011·DA-015 승인·공개 전환 (2026-11-26)
+
+- 근거: 사용자 승인 "둘 다 공개"(2026-11-26, 총괄 전달).
+  - AU-011: 검토 재확인 review/step02 `ed8f8d0` '승인 가능' + R-1 반영 `761fd82`(총괄 확인).
+  - DA-015: 검토 review/step02 `ef89b95` '승인 가능' + 낮음 5건 반영 `412fc8f`(총괄이 diff 대조·재실행 passed).
+  - 두 글 모두 그 커밋 이후 글·실습 자료 변경 없음(`git diff` 확인).
+- 반영: `editorial_status: 'published'`, `approved_by: '관리자'`, `approved_at: 2026-11-26`, 변경 이력 '관리자 승인(…) - 근거: …'·'공개 빌드 대상(미리보기 배포, noindex)', 본문 끝 변경 이력 줄은 기존 문장을 두고 '관리자 승인·공개'를 덧붙임(검토 대기 표시만 뗌). 날짜는 바꾸지 않음.
+- 커밋: 두 글과 이 기록만. AI-006(`1356ae4`)·EN-004(`0130e8b`)는 그 앞 커밋이며 in_review라 공개 빌드에 안 들어감.
+- 참고: AU-011 본문의 Codex 요금 문장은 아직 예전 문장(DA-015 L-5 이전 형식) — 공통 정정은 총괄 결정 대기.

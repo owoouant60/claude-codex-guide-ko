@@ -21,7 +21,9 @@ Python 표준 라이브러리(sqlite3·os)만 쓴다. SQLite FTS5의 trigram 토
 
 범위 약속: 색인 폴더 밖의 파일은 읽지 않고, 어떤 파일도 고치지 않는다. 읽지 못한 파일은 건너뛰고 이유를 보여 준다.
 
-종료 코드: 0 정상(검색 결과 0건 포함), 2 인수·입력 오류, 3 실행 오류.
+필요한 Python: 3.12 이상(디렉터리 연결을 알아보는 os.path.isjunction이 3.12에서 추가됨). 더 낮으면 안내 후 종료 코드 2.
+
+종료 코드: 0 정상(검색 결과 0건 포함), 2 인수·입력 오류(낮은 Python 포함), 3 실행 오류.
 색인 DB에는 문서 본문 사본이 들어간다. 원본만큼 민감한 파일로 다뤄라.
 """
 from __future__ import annotations
@@ -42,6 +44,16 @@ SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "$recycle.b
 EXIT_OK, EXIT_INPUT, EXIT_RUN = 0, 2, 3
 MIN_MATCH_CHARS = 3  # trigram: 3글자 미만은 MATCH로 찾을 수 없음
 SHOW_SKIPPED = 10  # 색인 결과에 이유와 함께 보여 줄 '건너뜀' 항목 수
+MIN_PYTHON = (3, 12)  # os.path.isjunction(3.12에서 추가) — 없으면 연결을 못 알아봐 폴더 밖으로 나갈 수 있다
+
+
+def python_problem(version=sys.version_info) -> str | None:
+    """이 Python으로 범위 약속을 지킬 수 없으면 안내 문구, 괜찮으면 None."""
+    if tuple(version[:2]) < MIN_PYTHON:
+        need = ".".join(map(str, MIN_PYTHON))
+        return (f"Python {need} 이상이 필요합니다(지금 {version[0]}.{version[1]}). 디렉터리 연결(junction)을 알아보는 "
+                f"os.path.isjunction이 {need}에서 추가됐기 때문입니다.")
+    return None
 
 # docs(FTS5)의 rowid = files.id. 갱신·삭제는 rowid로 한다.
 # (처음 버전은 'delete from docs where path = ?'를 썼는데, path가 색인되지 않은 열이라 파일마다 표 전체를 훑어
@@ -276,6 +288,10 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--limit", type=int, default=20)
     sub.add_parser("stats", help="색인 현황")
     a = ap.parse_args(argv)
+    problem = python_problem()
+    if problem:
+        print(f"입력 오류: {problem}", file=sys.stderr)
+        return EXIT_INPUT
     con = None
     try:
         con = connect(a.db)

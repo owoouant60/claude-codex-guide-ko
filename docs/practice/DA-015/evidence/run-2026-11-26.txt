@@ -1,0 +1,148 @@
+# DA-015 실습 실행 기록 - 2026-11-26T15:30:35+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · scipy 1.18.1
+
+## 1. 단위 테스트
+test_bad_inputs_are_input_errors (test_abtest.CsvAndExitCodes.test_bad_inputs_are_input_errors) ... ok
+test_duplicate_rows_are_merged_per_user (test_abtest.CsvAndExitCodes.test_duplicate_rows_are_merged_per_user) ... ok
+test_exit_codes (test_abtest.CsvAndExitCodes.test_exit_codes) ... ok
+test_expected_ratio_for_unequal_design (test_abtest.CsvAndExitCodes.test_expected_ratio_for_unequal_design) ... ok
+test_sample_data_is_reproducible (test_abtest.CsvAndExitCodes.test_sample_data_is_reproducible) ... ok
+test_simulation_reports_monte_carlo_error (test_abtest.CsvAndExitCodes.test_simulation_reports_monte_carlo_error) ... ok
+test_small_counts_warn_about_normal_approximation (test_abtest.CsvAndExitCodes.test_small_counts_warn_about_normal_approximation) ... ok
+test_test_and_interval_disagreement_is_flagged (test_abtest.CsvAndExitCodes.test_test_and_interval_disagreement_is_flagged) ... ok
+test_normal_quantile_equals_scipy (test_abtest.ScipyCrossCheck.test_normal_quantile_equals_scipy) ... ok
+test_srm_equals_scipy_chisquare (test_abtest.ScipyCrossCheck.test_srm_equals_scipy_chisquare) ... ok
+test_z_test_equals_uncorrected_chi2_contingency (test_abtest.ScipyCrossCheck.test_z_test_equals_uncorrected_chi2_contingency) ... ok
+test_confidence_interval_coverage (test_abtest.Simulation.test_confidence_interval_coverage) ... ok
+test_peeking_inflates_false_positive_rate (test_abtest.Simulation.test_peeking_inflates_false_positive_rate) ... ok
+test_power_at_planned_size (test_abtest.Simulation.test_power_at_planned_size) ... ok
+test_degenerate_input_is_input_error (test_abtest.Statistics.test_degenerate_input_is_input_error) ... ok
+test_sample_size_regression (test_abtest.Statistics.test_sample_size_regression) ... ok
+test_srm_is_chi_square_with_one_df (test_abtest.Statistics.test_srm_is_chi_square_with_one_df) ... ok
+test_tiny_p_value_is_not_rounded_to_zero (test_abtest.Statistics.test_tiny_p_value_is_not_rounded_to_zero) ... ok
+test_two_proportion_matches_hand_calculation (test_abtest.Statistics.test_two_proportion_matches_hand_calculation) ... ok
+Ran 19 tests in 1.372s
+OK
+  - 기대: 단위 테스트 19개 통과 -> OK
+  - 기대: scipy 교차 확인 시험도 건너뛰지 않고 실행됨 -> OK
+
+## 2. 표본 데이터 4종 분석 (python abtest.py analyze <임시>/data/<이름>.csv)
+$ python abtest.py analyze <임시>/data/normal.csv   (종료 코드 0)
+데이터: 40,389행 · 사용자 40,000명 (중복 행 389개는 사용자 단위로 합침)
+신뢰 점검
+  표본 비율(SRM): A 20,103 · B 19,897 (기대 50:50) · 카이제곱 1.06 · p=0.303 -> 통과
+  배정 누수(두 그룹 모두에 있는 사용자): 0명 -> 통과
+결과 (B - A)
+  전환율: A 10.04% (2,018/20,103) · B 10.88% (2,164/19,897)
+  차이: +0.84%p · 95% 신뢰구간 [+0.24%p, +1.44%p] · 상대 변화 +8.3%
+  검정: z=2.74 · p=0.006185 (양측, α=0.05) -> 유의
+해석
+  처리 그룹(B)이 대조 그룹(A)보다 높다고 볼 근거가 있습니다(유의수준 0.05). 효과 크기는 신뢰구간으로 말하세요: +0.24%p ~ +1.44%p.
+  이 p값은 미리 정한 표본 크기에서 한 번만 본다는 가정의 값입니다. 중간에 여러 번 보고 멈췄다면 맞지 않습니다.
+  - 기대: normal: 종료 코드 0, p=0.3 · -> 유의 · +0.84%p 포함 -> OK
+$ python abtest.py analyze <임시>/data/srm.csv   (종료 코드 4)
+데이터: 39,910행 · 사용자 39,522명 (중복 행 388개는 사용자 단위로 합침)
+신뢰 점검
+  표본 비율(SRM): A 20,103 · B 19,419 (기대 50:50) · 카이제곱 11.84 · p=0.0005804 -> 실패(p < 0.001)
+  배정 누수(두 그룹 모두에 있는 사용자): 0명 -> 통과
+결과 (B - A) - 참고용, 해석하지 마세요
+  전환율: A 10.04% (2,018/20,103) · B 11.14% (2,164/19,419)
+  차이: +1.11%p · 95% 신뢰구간 [+0.50%p, +1.71%p] · 상대 변화 +11.0%
+  검정: z=3.57 · p=0.0003548 (양측, α=0.05) -> 유의
+해석
+  신뢰 점검에 실패했습니다. 배정·기록 과정의 결함을 먼저 찾으세요. 이 상태의 p값과 신뢰구간은 믿을 수 없습니다.
+  - 기대: srm: 종료 코드 4, 실패(p < 0.001) · 해석하지 마세요 포함 -> OK
+$ python abtest.py analyze <임시>/data/small.csv   (종료 코드 0)
+데이터: 600행 · 사용자 600명
+신뢰 점검
+  표본 비율(SRM): A 309 · B 291 (기대 50:50) · 카이제곱 0.54 · p=0.4624 -> 통과
+  배정 누수(두 그룹 모두에 있는 사용자): 0명 -> 통과
+결과 (B - A)
+  전환율: A 14.89% (46/309) · B 8.93% (26/291)
+  차이: -5.95%p · 95% 신뢰구간 [-11.10%p, -0.80%p] · 상대 변화 -40.0%
+  검정: z=-2.24 · p=0.02495 (양측, α=0.05) -> 유의
+해석
+  처리 그룹(B)이 대조 그룹(A)보다 낮다고 볼 근거가 있습니다(유의수준 0.05). 효과 크기는 신뢰구간으로 말하세요: -11.10%p ~ -0.80%p.
+  이 p값은 미리 정한 표본 크기에서 한 번만 본다는 가정의 값입니다. 중간에 여러 번 보고 멈췄다면 맞지 않습니다.
+  - 기대: small: 종료 코드 0, -5.95%p · -> 유의 포함 -> OK
+$ python abtest.py analyze <임시>/data/leak.csv   (종료 코드 4)
+데이터: 4,040행 · 사용자 4,000명
+신뢰 점검
+  표본 비율(SRM): A 2,020 · B 1,940 (기대 50:50) · 카이제곱 1.62 · p=0.2036 -> 통과
+  배정 누수(두 그룹 모두에 있는 사용자): 40명 -> 실패(그 사용자는 분석에서 뺌)
+결과 (B - A) - 참고용, 해석하지 마세요
+  전환율: A 9.95% (201/2,020) · B 10.05% (195/1,940)
+  차이: +0.10%p · 95% 신뢰구간 [-1.77%p, +1.97%p] · 상대 변화 +1.0%
+  검정: z=0.11 · p=0.9156 (양측, α=0.05) -> 유의하지 않음
+해석
+  신뢰 점검에 실패했습니다. 배정·기록 과정의 결함을 먼저 찾으세요. 이 상태의 p값과 신뢰구간은 믿을 수 없습니다.
+  - 기대: leak: 종료 코드 4, 40명 -> 실패 포함 -> OK
+
+## 3. 표본 크기 (python abtest.py size)
+$ python abtest.py size --base 0.10 --mde 0.01   (종료 코드 0)
+그룹당 14,751명 (두 그룹 합계 29,502명) · 기준 전환율 10.00% · 최소 차이 +1.00%p · α=0.05 · 검정력 0.8
+  - 기대: 그룹당 14,751명 -> OK
+$ python abtest.py size --base 0.10 --mde 0.02   (종료 코드 0)
+그룹당 3,841명 (두 그룹 합계 7,682명) · 기준 전환율 10.00% · 최소 차이 +2.00%p · α=0.05 · 검정력 0.8
+  - 기대: 그룹당 3,841명 -> OK
+
+## 4. 시뮬레이션 (시드 고정, 20,000회씩 · ±는 시뮬레이션 횟수에서 오는 95% 오차)
+### 4-1. A/A에서 결과를 몇 번 보느냐에 따른 거짓 양성률 (전환율 10%, 그룹당 10,000명)
+   1번 보기: 유의 판정   5.0% ±0.3%p
+   2번 보기: 유의 판정   7.9% ±0.4%p (마지막 전에 멈춘 실행이 전체의 4.7%)
+   5번 보기: 유의 판정  14.0% ±0.5%p (마지막 전에 멈춘 실행이 전체의 12.4%)
+  10번 보기: 유의 판정  18.8% ±0.5%p (마지막 전에 멈춘 실행이 전체의 17.9%)
+  20번 보기: 유의 판정  24.3% ±0.6%p (마지막 전에 멈춘 실행이 전체의 23.9%)
+  - 기대: 한 번만 보면 명목 5% 근처 (실제 5.0%) -> OK
+  - 기대: 보는 횟수가 늘수록 거짓 양성률이 커짐 -> OK
+$ python abtest.py simulate --mode peeking --runs 2000   (종료 코드 0)
+A/A 2,000회 (진짜 차이 없음, 전환율 10.00%, 그룹당 10,000명, 1,000명마다 10번 보고 처음 유의하면 멈춤): 유의 판정 17.2% ±1.7%p (= 거짓 양성률, 명목 α 5%; ±는 시뮬레이션 횟수에서 오는 95% 오차)
+$ python abtest.py simulate --mode peeking --runs 20000   (종료 코드 0)
+A/A 20,000회 (진짜 차이 없음, 전환율 10.00%, 그룹당 10,000명, 1,000명마다 10번 보고 처음 유의하면 멈춤): 유의 판정 18.8% ±0.5%p (= 거짓 양성률, 명목 α 5%; ±는 시뮬레이션 횟수에서 오는 95% 오차)
+### 4-2. 검정력: 계획한 표본 크기와 작은 표본
+$ python abtest.py simulate --mode fixed --p 0.10 --p-treat 0.12 --n 3841 --seed 2 --runs 20000   (size 결과(그룹당 3,841명), 종료 코드 0)
+A/B 20,000회 (진짜 전환율 A 10.00% · B 12.00%, 그룹당 3,841명, 끝에서 한 번만 검정): 유의 판정 79.8% ±0.6%p (= 검정력) · 방향까지 반대로 유의 판정 0.0%(유의 판정의 0.0%)
+  - 기대: 계획한 크기에서 검정력 80% 근처 (실제 79.8%) -> OK
+$ python abtest.py simulate --mode fixed --p 0.10 --p-treat 0.12 --n 300 --seed 2 --runs 20000   (small.csv와 같은 규모(그룹당 300명), 종료 코드 0)
+A/B 20,000회 (진짜 전환율 A 10.00% · B 12.00%, 그룹당 300명, 끝에서 한 번만 검정): 유의 판정 12.4% ±0.5%p (= 검정력) · 방향까지 반대로 유의 판정 0.4%(유의 판정의 2.9%)
+  - 기대: 그룹당 300명이면 검정력이 낮음 (실제 12.4%) -> OK
+### 4-3. 95% 신뢰구간 포함률 (진짜 차이 +3%p, 그룹당 2,000명, 20,000회)
+  진짜 차이를 담은 구간: 18,915/20,000 = 94.6% ±0.3%p
+  - 기대: 포함률 95% 근처 -> OK
+### 4-4. small.csv를 시드 1~3,000으로 만들면 '반대 방향으로 유의'가 몇 번 나오는가
+  진짜는 B가 +2%p 높은데 'B가 유의하게 낮다'가 나온 시드: 7개/3,000 (0.23%) · 7, 20, 212, 772, 957, 1366, 1792
+  - 기대: 드문 경우(1% 미만)이고 small.csv의 시드 7이 그중 하나 -> OK
+
+## 5. scipy 교차 확인 (normal.csv 집계값)
+  abtest z 검정 p           = 0.0061848278
+  chi2_contingency(correction=False) p = 0.0061848278
+  chi2_contingency(기본값, Yates 보정) p = 0.0064990999
+  - 기대: 보정 없는 카이제곱과 z 검정 p값이 같음 -> OK
+  - 기대: 기본값(Yates 보정)은 p값이 더 큼 - 같은 데이터인데 다른 값이 나오는 함정 -> OK
+  SRM(srm.csv): abtest p = 0.0005803841 · scipy chisquare p = 0.0005803841
+  - 기대: SRM p값이 scipy chisquare와 같음 -> OK
+
+## 6. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest test_two_proportion_matches_hand_calculation   (결함 사본: p값을 단측으로(2배 빠뜨림), 종료 코드 1) -> AssertionError: 0.021622464021510898 != 0.0432449280430216 within 12 places (0.021622464021510704 difference) / FAILED (failures=1)
+  - 기대: 결함 사본(p값을 단측으로(2배 빠뜨림))에서 시험이 실패한다 -> OK
+$ python -m unittest test_exit_codes   (결함 사본: SRM 판정 끄기, 종료 코드 1) -> AssertionError: 0 != 4 / FAILED (failures=1)
+  - 기대: 결함 사본(SRM 판정 끄기)에서 시험이 실패한다 -> OK
+$ python -m unittest test_duplicate_rows_are_merged_per_user   (결함 사본: 중복 행을 사용자로 합치지 않기, 종료 코드 1) -> AssertionError: Tuples differ: (4, 2, 0, 0) != (4, 2, 1, 0) / FAILED (failures=1)
+  - 기대: 결함 사본(중복 행을 사용자로 합치지 않기)에서 시험이 실패한다 -> OK
+
+## 7. 출력 캡처 상태(UTF-8 모드 없이)
+$ python abtest.py analyze <임시>/data/normal.csv   (출력 캡처, 인코딩 cp949, 종료 코드 0)
+데이터: 40,389행 · 사용자 40,000명 (중복 행 389개는 사용자 단위로 합침)
+신뢰 점검
+  표본 비율(SRM): A 20,103 · B 19,897 (기대 50:50) · 카이제곱 1.06 · p=0.303 -> 통과
+  배정 누수(두 그룹 모두에 있는 사용자): 0명 -> 통과
+결과 (B - A)
+  전환율: A 10.04% (2,018/20,103) · B 10.88% (2,164/19,897)
+  차이: +0.84%p · 95% 신뢰구간 [+0.24%p, +1.44%p] · 상대 변화 +8.3%
+  검정: z=2.74 · p=0.006185 (양측, α=0.05) -> 유의
+해석
+  처리 그룹(B)이 대조 그룹(A)보다 높다고 볼 근거가 있습니다(유의수준 0.05). 효과 크기는 신뢰구간으로 말하세요: +0.24%p ~ +1.44%p.
+  이 p값은 미리 정한 표본 크기에서 한 번만 본다는 가정의 값입니다. 중간에 여러 번 보고 멈췄다면 맞지 않습니다.
+  - 기대: 중단 없이 결과 출력(콘솔 인코딩에 없는 문자는 ?로) -> OK
+
+결과: 모든 기대값 일치 (passed)
