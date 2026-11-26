@@ -262,12 +262,12 @@
 | 2 | AU-011 | 로컬 파일 인덱스와 검색 (`local-file-index-search`) | 고급 | **published** | passed | not-run | blocked | 9 | `docs/practice/AU-011/evidence/run-2026-11-26.txt` |
 | 3 | DA-015 | A/B 실험 해석 기초 (`ab-test-interpretation`) | 전문가 | **published** | passed | not-run | blocked | 12 | `docs/practice/DA-015/evidence/run-2026-11-26.txt` |
 | 4 | AI-006 | 검색·답변 품질 평가셋 (`retrieval-answer-eval-set`) | 중급 | **published** | passed | not-run | blocked | 12 | `docs/practice/AI-006/evidence/run-2026-11-26.txt` |
-| 5 | EN-004 | 실험 센서 로그 분석 (`sensor-log-analysis`) | 입문 | in_review | passed | not-run | blocked | 9 | `docs/practice/EN-004/evidence/run-2026-11-26.txt` |
-| 6 | IN-012 | DB 스키마·마이그레이션 (`sqlite-schema-migrations`) | 고급 | in_review | passed | not-run | blocked | 8 | `docs/practice/IN-012/evidence/run-2026-11-26.txt` |
-| 7 | AD-013 | Git worktree 병렬 작업 (`git-worktree-parallel-agents`) | 전문가 | in_review | passed | not-run | blocked | 8 | `docs/practice/AD-013/evidence/run-2026-11-26.txt` |
-| 8 | CR-005 | 접근성 높은 문서 템플릿 (`accessible-document-template`) | 중급 | in_review | passed | not-run | blocked | 7 | `docs/practice/CR-005/evidence/run-2026-11-26.txt` |
-| 9 | SW-015 | 버그 재현·자동 테스트 작성 (`bug-reproduction-bisect-tests`) | 전문가 | in_review | passed | not-run | blocked | 9 | `docs/practice/SW-015/evidence/run-2026-11-26.txt` |
-| 10 | AU-007 | 허용된 웹페이지의 데이터 수집 (`polite-web-collection-robots`) | 중급 | in_review | passed | not-run | blocked | 14 | `docs/practice/AU-007/evidence/run-2026-11-26.txt` |
+| 5 | EN-004 | 실험 센서 로그 분석 (`sensor-log-analysis`) | 입문 | **published**(통합 `ffd9f5c`) | passed | not-run | blocked | 9 | `docs/practice/EN-004/evidence/run-2026-11-26.txt` |
+| 6 | IN-012 | DB 스키마·마이그레이션 (`sqlite-schema-migrations`) | 고급 | **published**(통합 `ffd9f5c`) | passed | not-run | blocked | 8 | `docs/practice/IN-012/evidence/run-2026-11-26.txt` |
+| 7 | AD-013 | Git worktree 병렬 작업 (`git-worktree-parallel-agents`) | 전문가 | **published**(통합 `ffd9f5c`) | passed | not-run | blocked | 8 | `docs/practice/AD-013/evidence/run-2026-11-26.txt` |
+| 8 | CR-005 | 접근성 높은 문서 템플릿 (`accessible-document-template`) | 중급 | **published**(통합 `ffd9f5c`) | passed | not-run | blocked | 7 | `docs/practice/CR-005/evidence/run-2026-11-26.txt` |
+| 9 | SW-015 | 버그 재현·자동 테스트 작성 (`bug-reproduction-bisect-tests`) | 전문가 | **published**(통합 `ffd9f5c`) | passed | not-run | blocked | 9 | `docs/practice/SW-015/evidence/run-2026-11-26.txt` |
+| 10 | AU-007 | 허용된 웹페이지의 데이터 수집 (`polite-web-collection-robots`) | 중급 | **published**(통합 `ffd9f5c`) | passed | not-run | blocked | 14 | `docs/practice/AU-007/evidence/run-2026-11-26.txt` |
 | 11 | DA-010 | 분류 모델 베이스라인 구축 (`classification-baseline-dummy-cv`) | 고급 | in_review | passed | not-run | blocked | 10 | `docs/practice/DA-010/evidence/run-2026-11-26.txt` |
 | 12 | AI-012 | MCP 서버 기초 구현 (`mcp-server-stdio-basics`) | 고급 | in_review | passed | not-run | blocked | 16 | `docs/practice/AI-012/evidence/run-2026-11-26.txt` |
 | 13 | EN-007 | STL 메시 유효성 검사 (`stl-mesh-validity-check`) | 중급 | in_review | passed | not-run | blocked | 9 | `docs/practice/EN-007/evidence/run-2026-11-26.txt` |
@@ -489,6 +489,7 @@
 | AI-012 | `f551c5d` | review/step02 `ed92ff4` **수정 후 승인**(중간 1·낮음 2) → 반영 | M-1 처리하지 못한 예외에서 서버가 죽음(읽을 수 없는 메모·서로게이트·깊은 중첩) → 도구 실패는 isError, CallToolRequest 형식 오류·모르는 도구 -32602, 예상 못 한 예외 -32603, 깊은 중첩 -32700, 서버는 계속(시험 3개·결함 사본 2개). L-1 8.3 짧은 이름·대체 데이터 스트림·하드 링크 차단(시험·결함 사본 3개). L-2 보안 MUST 4개·Streamable HTTP 규칙 안내. 본문에 도구 오류와 프로토콜 오류 구분을 명세(server/tools 오류 처리·schema) 근거로 정리 | in_review |
 | AI-012 | `b0d431e` | 재확인 review/step02 `b6f7224` **승인 가능**(새 낮음 1) → R-1 반영 | 4,300자리를 넘는 정수가 든 줄(파이썬 정수 문자열 변환 한도의 ValueError)에서 서버가 죽음 → 읽기 단계에서 ValueError 전체를 -32700으로, 시험 2줄·결함 사본 1개(12종) | in_review |
 | EN-007 | `692e520` | review/step02 `d6c9dd3` **수정 후 승인**(중간 2·낮음 3) → 반영 | M-1 빈 메시 실패, M-2 덩어리별 포함 깊이(반직선 홀짝)로 안팎 판정·수정(속 빈 정육면체 7000 유지), L-1 원본·기존 파일 보호(--force), L-2 --weld 검사·쓰기 실패 종료 코드 2, L-3 endsolid 뒤 내용 입력 오류·비다양체 꼭짓점·32비트 퇴화 기준. 메시 7종·시험 4개·결함 사본 5개 추가(11종) | in_review |
+| IN-006 | `fc4f33d` | review/step02 `aa528a9`·`314360f` **수정 후 승인**(중간 2·낮음 5) → 반영 | M-1 JSON·딕셔너리 따옴표 이름·getenv·environ.get·process.env 기본값·Anthropic 접두어, M-2 값의 글자를 보이지 않음(공개 접두어만, 그 밖은 실행마다 새 키의 HMAC 표시), L-1 Slack·Stripe·GitLab·JWT·PGP·_PASS·PWD·URL 비밀번호·Bearer, L-2 UTF-16(BOM)·건너뛴 파일 알림, L-3 다른 pre-commit 훅 보호(--force면 .bak), L-4 공백 다음 #만 주석, L-5 먼저 폐기·회전 순서. 시험 10개·결함 사본 11종·실행기 8·9단계 추가, 재실행 passed. 공식 문서에서 접두어를 확인하지 못한 OpenAI·npm·PyPI·Google은 '하지 못하는 것' 표에 적음 | in_review |
 
 - AD-013 실습 첫 실행은 저장 전 실패(임시 폴더 정리 중 Windows 파일 잠금으로 추정, 확인 안 함) → `ignore_cleanup_errors=True`로 바꾸고 다시 실행해 passed.
 - 운영 방식 변경 안내(총괄, 2026-11-26): 관리자 워크플로가 운영에 올라가면 published 전환은 사용자가 `/admin/`에서 승인하고 총괄이 `publish:apply`로 맞춘다. **콘텐츠 담당은 in_review까지만 올린다.**
@@ -569,4 +570,12 @@
 - 도구 지원 분류: 두 도구 `official`(훅 기능).
 - 확인 못 한 것: Claude Code·Codex 실제 연결(not-run·blocked) / onFailure 세부 / Codex의 Windows 셸·상대 경로 동작 / 변수·스크립트 파일 속 명령 우회(하지 못하는 것에 표시).
 - 검사: `npm run check:content` 오류 0·경고 0(문서 23개) · `npm run check:render` 23개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과.
-- 총괄 지시(2026-11-26): 사용자의 /admin/ 승인 대기 글이 쌓여, 이 글 뒤로는 새 글을 쓰지 않고 총괄의 다음 연락을 기다림.
+- 총괄 지시(2026-11-26): 사용자의 /admin/ 승인 대기 글이 쌓여, 이 글 뒤로는 새 글을 쓰지 않고 총괄의 다음 연락을 기다림. → 같은 날 6개 승인·공개로 대기 해제(아래).
+
+### 6개 승인·공개 전환과 대기 해제 (총괄 전달, 2026-11-26)
+
+- 사용자가 `/admin/`에서 EN-004·IN-012·AD-013·CR-005·SW-015·AU-007을 승인, 공개 배포 버전 `f0e46891`.
+- 총괄이 `publish:apply`로 각 파일의 세 줄을 바꿔 통합 `ffd9f5c`에 커밋. 공개 글 18개.
+- 이 브랜치의 여섯 파일은 아직 in_review 그대로(통합에서만 바뀜). 여섯 파일을 고칠 일이 생기면 통합 `ffd9f5c`를 먼저 받아 와 충돌을 피함.
+- 대기 해제: 두 번째 순환을 CR부터 이어 감(CR → SW → …).
+- IN-006 검토 반영은 총괄 지시대로 IN-006 파일만 담은 별도 커밋(`fc4f33d`), 이 기록은 따로 커밋.
