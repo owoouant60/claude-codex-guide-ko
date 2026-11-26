@@ -263,6 +263,7 @@
 | 3 | DA-015 | A/B 실험 해석 기초 (`ab-test-interpretation`) | 전문가 | **published** | passed | not-run | blocked | 12 | `docs/practice/DA-015/evidence/run-2026-11-26.txt` |
 | 4 | AI-006 | 검색·답변 품질 평가셋 (`retrieval-answer-eval-set`) | 중급 | in_review | passed | not-run | blocked | 12 | `docs/practice/AI-006/evidence/run-2026-11-26.txt` |
 | 5 | EN-004 | 실험 센서 로그 분석 (`sensor-log-analysis`) | 입문 | in_review | passed | not-run | blocked | 9 | `docs/practice/EN-004/evidence/run-2026-11-26.txt` |
+| 6 | IN-012 | DB 스키마·마이그레이션 (`sqlite-schema-migrations`) | 고급 | in_review | passed | not-run | blocked | 8 | `docs/practice/IN-012/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -403,3 +404,13 @@
 - 반영: `editorial_status: 'published'`, `approved_by: '관리자'`, `approved_at: 2026-11-26`, 변경 이력 '관리자 승인(…) - 근거: …'·'공개 빌드 대상(미리보기 배포, noindex)', 본문 끝 변경 이력 줄은 기존 문장을 두고 '관리자 승인·공개'를 덧붙임(검토 대기 표시만 뗌). 날짜는 바꾸지 않음.
 - 커밋: 두 글과 이 기록만. AI-006(`1356ae4`)·EN-004(`0130e8b`)는 그 앞 커밋이며 in_review라 공개 빌드에 안 들어감.
 - 참고: AU-011 본문의 Codex 요금 문장은 아직 예전 문장(DA-015 L-5 이전 형식) — 공통 정정은 총괄 결정 대기.
+
+### IN-012 기록
+
+- 선정 이유: 2라운드 중급·고급·전문가·중급·입문 다음이라 **고급**(백로그 IN-012 'DB 스키마·마이그레이션'). Python 표준 라이브러리와 내장 SQLite 3.50.4만으로 이 PC에서 끝까지 검증 가능.
+- 출처(2026-11-26 직접 확인 8개): SQLite ALTER TABLE(ADD COLUMN 제약, 8절 다시 만들기 절차와 순서 경고)·PRAGMA(user_version)·Transaction, Python 3.14 sqlite3(executescript의 LEGACY 암묵 COMMIT, isolation_level, autocommit 3.12, backup), Claude Code·Codex 문서 4개. **문서에서 못 찾은 것:** 스키마 변경을 되돌릴 수 있다는 명시 문장, RENAME/DROP COLUMN 도입 버전 → 앞의 것은 실행으로 확인, 뒤의 것은 본문에 쓰지 않음.
+- 실습: `python run_practice.py --save` → 단위 테스트 8개 통과, 시연(상태·드라이런·--to 2·나머지·다시 실행·중간 실패 되돌림·외래 키 위반 되돌림·적용한 파일 변경 거부) 기대값 일치, 결함 사본 3종 검출, cp949 캡처 중단 없음.
+- 눈여겨볼 결과: 연결을 기본(LEGACY)으로 연 결함 사본을 직접 돌리니, 실패한 파일의 `audit_log` 표와 1행이 남고 버전은 4 그대로, ROLLBACK은 `cannot rollback - no transaction is active`(종료 코드 3) → 본문 '함정'과 흔한 오류 표에 그대로. `PRAGMA foreign_keys`는 트랜잭션 안에서 바꿔도 그대로(실행 확인), 행이 있는 표에 기본값 없는 NOT NULL 열 추가는 `Cannot add a NOT NULL column with default value NULL`, 빈 표는 오류 없음(실행 확인).
+- 도구 지원 분류: 두 도구 `integration`(Python 실행).
+- 확인 못 한 것: Python 3.11 이하 안내(낮은 버전 없음, not-run) / Claude Code 절차(not-run) / Codex 절차(blocked) / Codex 샌드박스의 임시 폴더 쓰기(검증 필요) / 큰 표 다시 만들기 시간·동시 적용 잠금·다른 DB(범위 밖).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 14개) · `npm run check:render` 14개 · `npm run build` 통과(공개 11개, IN-012는 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.
