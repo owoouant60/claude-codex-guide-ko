@@ -133,6 +133,7 @@ Remove-Item Env:SITE_URL
 |---|---|
 | `/api/health` | `{"ok":true,"server":true,"db":true,"login":true,"turnstile":null,"signingKey":"secret"}`, `cache-control: no-store` |
 | 서명 키 출처 | `/api/health`의 `signingKey`가 `secret`(§B-7의 Secret이 쓰임). `d1`이면 Secret이 없는 것, `invalid`면 32자 미만이거나 이전 키만 있는 것 — 이때 가입·로그인은 503으로 멈춘다(조용히 D1 키로 바꾸지 않음). 값은 응답에 나오지 않는다 |
+| 첫 요청 CPU | `npx wrangler tail --format json`(사용자·총괄 작업)의 `cpuTime`: 새 격리의 첫 `/api/health`·`/api/me`가 무료 한도 10 ms 안팎. 가입·로그인의 그 격리 첫 요청은 패스키 모듈 평가로 넘을 수 있다(격리마다 한 번, `docs/status/dev.md` (11)). `outcome`이 `exceededCpu`(오류 1102)면 알린다 |
 | 버전 URL | Worker 화면 Deployments의 버전 주소가 열리지 않음(`preview_urls: false`) |
 | 다른 호스트 | 사용자 도메인을 붙였다면 그 주소의 `/api/auth/login/options` → 400 `wrong-host`(사이트 주소를 그 도메인으로 바꾸기 전까지) |
 | IP 헤더 | `CF-Connecting-IP`를 직접 붙여 보낸 가입이 실제 IP와 같은 가명으로 세어지는지(Cloudflare가 덮어쓰는지) — 공식 문서에 명시가 없어 배포 후 확인 |

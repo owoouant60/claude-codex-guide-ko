@@ -3,6 +3,60 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-26 (11) — 첫 서버 배포의 첫 API 요청 CPU 초과(무료 한도 10 ms) 줄이기
+
+배정: 총괄 측정(버전 d5c48e76, `wrangler tail`) — 새 격리 첫 요청 `/api/health` CPU 47 ms, `/api/me` 58 ms, 두 번째부터 2~3 ms, 시작 시간 20 ms, 아직 1102 없음.
+이 세션은 배포·원격 wrangler 명령을 하지 않았다. 측정은 모두 로컬(wrangler dev = 로컬 workerd + 빈 로컬 D1). 푸시 없음.
+
+### 원인(근거)
+- **번들**: 배포 Worker의 `/api/*`는 Astro 주입 경로(`route.ts`)였고, Astro는 첫 요청 때 그 경로 모듈을 동적 import한다. 그 덩어리(`chunks/route_*.mjs`)가 **676 KB** — `@simplewebauthn/server` 200 KB, `asn1js` 111 KB, `@peculiar/x509` 98 KB, 그 밖의 `@peculiar/asn1-*`·`tsyringe` 등. API 코드 자체는 약 25 KB.
+- **프로파일**(새 스크립트 `scripts/profile-api-cpu.mjs --detail`, DevTools 프로파일러): 바꾸기 전 첫 `/api/health`에서 Astro `loadComponentInstance → _page1`(경로 모듈 import·평가)이 약 40 ms. 대부분 ASN.1·인증서 라이브러리가 모듈을 불러올 때 실행하는 데코레이터·스키마 직렬화(`__decorate`·`serialize`·`toASN`). 나머지는 Astro의 첫 요청 처리(경로 일치·미들웨어)와 첫 D1 호출.
+- `@simplewebauthn/server`는 함수별로 나눠 불러올 수 없다: 옵션 생성 함수만 써도 묶음 index와 helpers 때문에 인증서·ASN.1 라이브러리 전부가 따라온다(모듈 의존 추적으로 확인. `exports`는 `.`와 `./helpers`뿐, `sideEffects` 표시 없음).
+
+### 바꾼 것
+| 파일 | 내용 |
+|---|---|
+| `src/server/worker.ts` | `/api`·`/api/*`는 Astro를 거치지 않고 바로 `handleApi`로(정적 import → 최상위 평가는 시작 단계에서 끝남). 그 밖의 주소(정적 자산에 없는 주소)는 그대로 Astro 처리기 |
+| `src/server/api.ts` | 패스키 모듈(`passkey.ts`)을 가입·로그인 4개 경로에서만 동적 import. health·me·동기화·로그아웃·내보내기·삭제·관리자 경로는 패스키 라이브러리를 평가하지 않음 |
+| `src/server/route.ts` | 동작은 그대로(주석만): 배포 Worker에서는 쓰이지 않지만 Astro가 `/api/*`를 자기 경로로 알게 두고, worker.ts를 거치지 않는 실행에서도 같은 API |
+| `tests/unit/api-lazy.test.ts`(새) | health·me·sync·logout·없는 경로는 패스키 모듈을 불러오지 않고, 로그인 옵션에서 처음 불러오며 응답(챌린지·서명 쿠키)은 그대로. `api.ts`에 정적 import를 다시 넣으면 2건 실패하는 것을 직접 확인 |
+| `scripts/profile-api-cpu.mjs`(새) | 로컬 측정 도구: 경로마다 새 격리로 첫·두 번째 요청 CPU(`--detail` 함수별, `--case N`), `--startup` 시작 단계 CPU(로컬 Miniflare, `wrangler check startup`과 같은 방식 — 그 명령은 이 프로젝트의 Astro 가상 모듈을 다시 묶지 못해 실패해서 직접 구현). `--remote` 거절, 로컬 D1 모드 확인 |
+| `docs/DEPLOY_CLOUDFLARE.md` §B-3 | '첫 요청 CPU' 확인 줄(`wrangler tail`의 `cpuTime`·`outcome`) |
+
+권한·보안 검사 경로는 그대로다(같은 `handleApi`, 같은 순서: 경로 → DB → 사이트 주소 → 서명 키 → 같은 출처). Worker E2E 29건이 모두 새 진입(worker.ts → handleApi)을 지난다.
+
+### 측정(로컬, 프로파일러 켠 상태 — 절대값은 운영보다 크고 흔들림. 전후 비교용)
+같은 실제 콘텐츠로 바꾸기 전 코드(HEAD `dea9e22`)와 바꾼 코드를 각각 빌드해, 경로마다 새 격리 3번의 중앙값.
+
+| 요청(새 격리 첫 요청) | 바꾸기 전 | 바꾼 뒤 | 남은 주요 비용 |
+|---|---|---|---|
+| `GET /api/health` | 83 ms | **27 ms** | 첫 D1 호출(런타임의 D1 래퍼 첫 실행) |
+| `GET /api/me`(비로그인) | 70 ms | **10 ms** | 첫 `URL` 생성 |
+| `POST /api/auth/login/options` | 79 ms | 62 ms | 패스키 모듈 평가(격리마다 한 번) |
+| `POST /api/auth/register/options` | 101 ms | 100 ms | 패스키 모듈 평가 + D1·HMAC |
+| 시작 단계(최상위 코드) | 51~53 ms | 52~55 ms | Astro 런타임(전과 같음, api·session 약 30 KB 늘어남) |
+
+운영 측정과 비교하면 바꾸기 전 `/api/me`가 로컬 70 ms·운영 58 ms라, 운영에서는 `/api/me` 첫 요청이 10 ms 안팎, `/api/health`는 첫 D1 호출 몫이 남아 10~20 ms로 예상(추정, 운영 재측정 필요).
+
+### 공식 문서 확인(2026-11-26, 날짜는 각 페이지 메타데이터의 수정일 — 화면에 '마지막 갱신' 줄이 없음)
+- Workers 한도(https://developers.cloudflare.com/workers/platform/limits/, 2026-11-25): 무료 플랜 HTTP 요청당 CPU 10 ms. 시작 시간(최상위 코드 해석·실행)은 별도 한도 1초. 네트워크·DB 대기는 CPU 시간에 들지 않는다. 격리마다 가끔 한도를 넘는 경우를 위한 여유가 있지만, 꾸준히 넘으면 그 한도로 중단된다(숫자·평균 규칙은 없음). 넘으면 오류 1102. 시작 시간을 줄이려면 최상위의 무거운 초기화를 처리기 안이나 빌드 때로 옮기라고 안내.
+- 오류(https://developers.cloudflare.com/workers/observability/errors/, 2026-11-25): 1102 = CPU 한도 초과. 시작 한도 초과는 배포 때 10021로 거절.
+- 요금(https://developers.cloudflare.com/workers/platform/pricing/, 2026-11-18): 무료는 호출당 CPU 10 ms.
+- CPU 프로파일링(https://developers.cloudflare.com/workers/observability/dev-tools/cpu-usage/, 2026-10-08): wrangler dev의 DevTools 프로파일러. 운영에서는 타이머가 I/O 때만 움직여 안에서 재기 어렵다.
+- **문서에 없는 것**: 시작 단계 CPU가 첫 요청의 10 ms에 함께 세어지는지, 동적 import 같은 첫 요청의 지연 초기화가 어떻게 세어지는지. 이번 변경은 어느 쪽이든 health·me가 가벼워지게(무거운 모듈을 그 경로에서 아예 평가하지 않게) 했다.
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| `node scripts/profile-api-cpu.mjs --out <빌드> --runs 3`(전·후), `--startup`, `--detail --case 0·2` | 위 표 |
+| `npx vitest run tests/unit/api-lazy.test.ts`(+ server-api·server-security·ip) | 38/38. `api.ts`에 정적 import를 넣은 상태에서는 2건 실패(회귀 검출 확인) 뒤 되돌림 |
+| `npm run test:all` | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 19파일 **204/204**(새 api-lazy 3건), 렌더 검사 8/8, 운영 빌드 검사 통과, 정적 E2E **140/140**, Worker E2E **29/29**(로컬 D1 `3f20151b-…`), Worker 설정 검사 통과 |
+
+### 확인 못 한 것·남은 위험
+- 운영 수치: 배포 후 총괄이 `wrangler tail`로 다시 잰다.
+- 가입·로그인 경로는 격리마다 첫 번째 요청에서 패스키 모듈 평가로 10 ms를 넘을 수 있다(로컬 60~100 ms). 격리마다 한 번이라 문서의 '가끔 넘는 경우'에 해당할 것으로 보지만 기준 숫자는 공개되지 않았다. `exceededCpu`가 보이면 다음 선택지: ① 패스키 모듈을 최상위에서 불러와 시작 단계(별도 1초 한도)로 옮기기 — 시작 CPU가 첫 요청에 세어지지 않을 때만 효과, 배포 후 측정으로 판단 ② 옵션 생성은 라이브러리 없이 직접(검증은 라이브러리 유지) — 프로토콜 코드라 보안 검토 필요 ③ 유료 플랜(요청당 기본 30초).
+- 첫 D1 호출 비용(health·로그인 사용자의 me·sync)은 런타임 쪽이라 줄이지 못함. health에서 D1 확인을 빼면 더 줄지만 `db` 값의 뜻이 바뀌어 하지 않음.
+
 ## 2026-11-26 (10) — 운영 D1 ID 반영(`docs/DEPLOY_CLOUDFLARE.md` §B-1 ②)
 
 총괄이 `npx wrangler d1 create claude-codex-guide`로 만든 D1(지역 APAC)의 ID를 받아 반영했다. 이 세션은 wrangler 원격 명령·원격 마이그레이션·배포를 하지 않았다. 푸시 없음.
