@@ -268,6 +268,7 @@
 | 8 | CR-005 | 접근성 높은 문서 템플릿 (`accessible-document-template`) | 중급 | in_review | passed | not-run | blocked | 7 | `docs/practice/CR-005/evidence/run-2026-11-26.txt` |
 | 9 | SW-015 | 버그 재현·자동 테스트 작성 (`bug-reproduction-bisect-tests`) | 전문가 | in_review | passed | not-run | blocked | 9 | `docs/practice/SW-015/evidence/run-2026-11-26.txt` |
 | 10 | AU-007 | 허용된 웹페이지의 데이터 수집 (`polite-web-collection-robots`) | 중급 | in_review | passed | not-run | blocked | 14 | `docs/practice/AU-007/evidence/run-2026-11-26.txt` |
+| 11 | DA-010 | 분류 모델 베이스라인 구축 (`classification-baseline-dummy-cv`) | 고급 | in_review | passed | not-run | blocked | 10 | `docs/practice/DA-010/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -478,9 +479,13 @@
 | IN-012 | `0c7a0b8` | review/step02 `989b6f8` 수정 후 승인 → 재확인 `137a197` **승인 가능** | 읽기 전용 status·드라이런, 12단계와 인덱스·트리거·뷰, 트랜잭션 문 거부, 자체 되돌림, restore | in_review(승인 대기) |
 | AD-013 | `2ebcf2c` | review/step02 `cd83aec` 수정 후 승인(중간 2·낮음 1) → 재확인 **승인 가능**(총괄 전달, 2026-11-26) | remove가 무시된 파일을 지움(재현)·`status --ignored`, detached 커밋은 지운 뒤 reflog에 없고 `fsck --lost-found`로만 되살림(재현)·브랜치 먼저, 잠긴 worktree는 unlock 뒤 remove(재현), `wtplan.py --cleanup` 추가, 시험 11개 | in_review(승인 대기) |
 | CR-005 | `c70e791` | review/step02 `03f81f9` 수정 후 승인(중간 2·낮음 1) → 재확인 **승인 가능**(총괄 전달, 2026-11-26) | 물려받은 색 계산·한쪽만 지정 권고(대비 정의 주석 4)·읽지 못한 색 '확인 불가'·rgba/hsl·알파 합성, 링크 이름(이미지 alt H30·aria-labelledby·aria-hidden, accname 1.2 초안 순서), lang 형식·본문 한글인데 ko 아님(kr = 카누리어, IANA), `edge_cases.html`, 시험 14개 | in_review(승인 대기) |
+| SW-015 | `c0a8bd6` | review/step02 `73158ec` **승인 가능**(낮음 1) → L-1 반영 | 판정 스크립트의 불러오기 단계 예외는 종류를 가리지 않고 125, 재현 단계 예외만 1. 시험에 NameError(125)·재현 중 예외(1), 결함 사본 '일부 예외만 125' 추가(3종 검출), 증거 재생성으로 바뀐 커밋 해시를 본문에 반영 | in_review |
+| AU-007 | `e895ee5` | review/step02 `27a3a30` **승인 가능**(낮음 1) → L-1 반영 | 3.14.7 robotparser가 이름 일부만 겹치는 그룹을 * 보다 먼저 씀(재현: collector 그룹·Crawl-delay 9 사용) → `select_group_lines`로 이름이 같은 그룹만 남김. 자기 점검 12개·시험 9개·결함 사본 5종 | in_review |
 
 - AD-013 실습 첫 실행은 저장 전 실패(임시 폴더 정리 중 Windows 파일 잠금으로 추정, 확인 안 함) → `ignore_cleanup_errors=True`로 바꾸고 다시 실행해 passed.
 - 운영 방식 변경 안내(총괄, 2026-11-26): 관리자 워크플로가 운영에 올라가면 published 전환은 사용자가 `/admin/`에서 승인하고 총괄이 `publish:apply`로 맞춘다. **콘텐츠 담당은 in_review까지만 올린다.**
+- 관리자 워크플로 운영 시작(총괄 전달, 2026-11-26, 버전 c5820f31). 이후 콘텐츠 담당 커밋은 모두 in_review까지.
+- SW-015·AU-007 검토 반영은 총괄 지시대로 각각 그 글 파일만 담은 별도 커밋(`c0a8bd6`·`e895ee5`), 이 기록은 DA-010 커밋에 함께 넣음.
 
 ### SW-015 기록 (2라운드 두 번째 순환 첫 글)
 
@@ -504,3 +509,13 @@
 - 검사: `npm run check:content` 오류 0·경고 0(문서 18개) · `npm run check:render` 18개 · `npm run build` 통과(공개 12개, AU-007은 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.
 - 처음 `check:content`에서 증거 문장의 `Python-urllib/3.14`가 파일 경로로 읽혀 `ref-missing-file` 오류 → 문장을 "Python 기본값(Python-urllib, 판 3.14)"으로 바꿔 통과(검사 규칙은 그대로).
 - 재확인 반영: AD-013·CR-005 재확인 '승인 가능'(총괄 전달) — 위 '검토 반영·재확인 기록' 표 갱신. published 전환은 하지 않음(관리자 워크플로 대기).
+
+### DA-010 기록 (2라운드 두 번째 순환 셋째 글)
+
+- 선정 이유: DA 분야 2라운드 두 번째 글이라 DA-015(전문가)·DA-001(입문)과 다른 **고급**(백로그 DA-010 '분류 모델 베이스라인 구축'). scikit-learn 내장 데이터와 난수 데이터만으로 이 PC에서 끝까지 검증 가능(인터넷·내려받기 없음).
+- 출처(2026-11-26 직접 확인 10개): scikit-learn 1.9.1 문서(DummyClassifier, Metrics and scoring, Cross-validation, Common pitfalls, Toy datasets, SelectKBest), Claude Code·Codex 문서 4개. 문서 페이지가 길어 요약으로만 열린 부분(DummyClassifier 전략·기본값, balanced accuracy 정의, pos_label 기본값, StratifiedKFold shuffle 기본값, permutation_test_score p 값 식)은 **설치된 1.9.1 docstring**으로 원문 확인. 교차 검증 문서 §3.1.3의 시간 순서·섞기 내용은 요약으로만 확인 → 본문 **검증 필요**. 내장 데이터의 숫자 매핑(0 = malignant)은 문서에 없어 이 PC에서 `target_names`·개수로 확인.
+- 실습: `python run_practice.py --save` → 단위 테스트 7개 통과, 유방암 진단(로지스틱 회귀 balanced_accuracy 0.971 vs 가장 강한 기준 0.537, 순열 200회 p = 1/201) 통과, 관심 클래스를 benign으로 바꾸면 기준 f1 0 → 0.771, 관심 클래스 5% 난수(정확도 0.950 = 늘 no인 기준) 통과 못 함, 특성 선택 누수 0.760 vs Pipeline 안 0.522(도구 통과 못 함, p = 0.2376), 한 번 나누기 시드 20개(난수 데이터 최대 0.687), 섞지 않은 KFold의 겹별 malignant 0%·0%·0%·86.8%·100% vs 층화 36.8~37.7%, 결함 사본 4종(누수·섞지 않는 KFold·관심 클래스 반대·무작위 추측과 비교) 검출, cp949 캡처 중단 없음.
+- 작성 중 발견·수정: positive class를 '양성 클래스'로 옮기면 이 데이터에서 의학 용어 '양성(benign)'과 정반대 뜻이 됨 → 도구 출력·시험·실행기·본문을 '관심 클래스(positive)'로 바꾸고 실습 재실행. 처음 `check:content`에서 분야 값 `data-analysis`가 백로그(`data`)와 달라 오류 → `data`로 고침.
+- 도구 지원 분류: 두 도구 `integration`(Python·scikit-learn 실행).
+- 확인 못 한 것: 시간 순서·그룹 구조 데이터의 분할(다루지 않음) / 라이브러리 설치 과정(이 PC에 이미 설치) / 유방암 진단 데이터 자체의 이용 조건 / Claude Code 절차(not-run) / Codex 절차(blocked).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 19개) · `npm run check:render` 19개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과.
