@@ -1,0 +1,307 @@
+---
+id: EN-004
+slug: sensor-log-analysis
+category: engineering
+level: beginner
+project_title: '실험 센서 로그 분석'
+summary: '실험에서 1초마다 기록한 온도 센서 로그(ADC 원시값)를 물리값으로 바꾸고, 그래프를 그리기 전에 꼭 확인해야 할 것들을 점검하는 Python 도구를 만듭니다. 점검 대상은 거꾸로 가는 시각, 중복 기록, 빠진 구간, ADC 포화, 튀는 값(NIST 수정 Z 점수)입니다. 문제 표본을 뺀 통계와 표시를 붙인 CSV를 남기고, 판정 창 크기를 잘못 잡으면 헛경보가 쏟아진다는 것도 직접 확인합니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: integration
+  codex: integration
+supported_os: ['windows']
+prerequisites: ['Python 설치', 'CSV가 무엇인지 아는 정도', '평균·중앙값']
+duration_estimate: '약 60~90분 (작성자 추정, 실측 아님)'
+paid_requirements: false
+external_dependencies: ['Python 3.11 이상 (표준 라이브러리만 사용, 실행기가 3.11에서 추가된 locale.getencoding을 쓰고 fromisoformat도 3.11부터 대부분의 ISO 8601 형식을 받음 — 이 가이드는 3.14.7로만 실행)', '선택: scipy (MAD 교차 확인용, 이 가이드는 1.18.1로 실행)']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7(실행 확인, 문서는 3.14.10 판) · scipy 1.18.1(교차 확인, 문서는 v1.18.0 판) · NIST/SEMATECH e-Handbook 1.3.5.17 · Claude Code·Codex 공식 문서 2026-11-26 확인(두 CLI는 이 PC에 없어 도구 버전 미고정)'
+source_urls:
+  - 'https://www.itl.nist.gov/div898/handbook/eda/section3/eda35h.htm'
+  - 'https://docs.python.org/3.14/library/datetime.html'
+  - 'https://docs.python.org/3.14/library/statistics.html'
+  - 'https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html'
+  - 'https://docs.python.org/3.14/library/locale.html'
+  - 'https://code.claude.com/docs/en/permission-modes'
+  - 'https://code.claude.com/docs/en/setup'
+  - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+  - 'https://learn.chatgpt.com/docs/pricing'
+source_checked_at: 2026-11-26
+content_updated_at: 2026-11-26
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · scipy 1.18.1 · python docs/practice/EN-004/run_practice.py --save → 단위 테스트 8개 통과(scipy 교차 확인 포함, 건너뜀 0), 표본 로그에 넣은 문제(거꾸로 1, 중복 2, 빠진 구간 1곳·5개, 포화 4, 튀는 값 3)를 모두 찾음, --strict 종료 코드 1, 이동 창 크기 비교(11은 14개로 헛경보, 31·61은 3개), 결함 사본 3종 모두 시험 실패로 검출, 출력 캡처(cp949)에서도 중단 없음 · 기록: docs/practice/EN-004/evidence/run-2026-11-26.txt'
+  - '[작성 중 발견·수정] 처음 기본 창 크기 11로 돌리니 넣은 튀는 값 3개 외에 헛경보 11개(합계 14개)가 나옴 → 11·21·31·61을 비교해 기본값을 31로 바꿈. 이 값은 실습 표본으로 고른 것이라 본문에 "내 데이터에서는 다시 확인"이라고 적음'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
+  - '[Codex 절차 blocked] Codex CLI 미설치'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-26
+    summary: '2라운드 초안 — NIST e-Handbook 1.3.5.17·Python datetime/statistics/locale·SciPy median_abs_deviation·두 도구 문서 확인, 센서 로그 점검 도구·창 크기 비교·교차 확인·결함 검출 시험 실행(passed)'
+license_notes:
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/EN-004/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
+related_guides: ['EN-001', 'DA-001']
+search_aliases: ['센서 로그', 'sensor log', '데이터 로거', 'ADC', '포화', 'saturation', '이상값', 'outlier', '수정 Z 점수', 'modified z-score', 'MAD', '타임스탬프', '빠진 구간', '보정', 'calibration']
+---
+
+## 30초 요약
+
+- **만드는 것:** `sensorlog.py`, 센서 로그 CSV(`time`, `raw`)를 읽어 다음을 처리하는 명령줄 도구입니다.
+  - ADC 원시값을 두 점 보정으로 물리값(°C)으로 바꿉니다.
+  - 그래프나 평균을 내기 전에 **시각과 값의 문제**를 점검합니다: 거꾸로 가는 시각, 중복, 빠진 구간, ADC 포화, 튀는 값.
+  - 문제 표본을 뺀 통계와, 표본마다 표시(`flag`)를 붙인 CSV를 남깁니다.
+- **대상:** 실험·시험에서 데이터 로거나 마이크로컨트롤러로 기록한 로그를 엑셀로 바로 그래프 그리던 사람. EN-001(단위 변환) 다음 단계입니다.
+- **도구 지원:** Claude Code·Codex 모두 `integration` — 두 도구는 코드 작성·실행을 공식 지원하고, 계산은 Python이 합니다.
+- **전제:** Python 3.11 이상(표준 라이브러리만). 실제 센서·보드는 필요 없습니다. 실습은 만들어 낸 로그로 합니다.
+- **비용(무료 범위):** 이 가이드의 실습은 무료입니다(Python 표준 라이브러리, 선택으로 오픈 소스 scipy). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex는 요금 안내 맨 위 문장에 따르면 ChatGPT Free·Go·Plus·Pro·Business·Edu·Enterprise 플랜에 포함됩니다. 다만 플랜별 항목에서 **CLI**가 적힌 것은 Plus($20/월)부터이고, Free($0/월)·Go($8/월) 항목에는 데스크톱 앱만 적혀 있어 두 플랜에서 CLI를 쓸 수 있는지는 문서로 확인하지 못했습니다. API 키로 쓰면 API 요금이 따로 듭니다(2026-11-26 확인).
+
+## 완성 결과물
+
+이 PC에서 실제로 실행한 출력입니다(임시 폴더 경로는 `<임시>`로 가림). 로그는 실습용으로 만들어 낸 것입니다: 1초마다 10분, 12비트 ADC, 보정 raw 409 = 0°C·3686 = 100°C(가상).
+
+```text
+$ python sensorlog.py <임시>/data/sensor.csv --out <임시>/clean.csv
+표본 598개 · 2026-11-26T09:00:00+09:00 ~ 2026-11-26T09:09:59+09:00 · 기준 간격 1초(이웃 차이의 중앙값)
+점검
+  거꾸로 가는 시각: 1개 [400행 2026-11-26T09:06:39+09:00]
+  같은 시각 중복: 2개 [298행] [299행]
+  빠진 구간(간격 > 기준 × 1.5): 1곳 [09:03:19 ~ 09:03:25, 6초, 약 5개 빠짐]
+  ADC 포화(0 또는 최댓값): 4개 [560행 raw=4095] [561행 raw=4095] [562행 raw=4095] [563행 raw=4095]
+  튀는 값(이동 창 수정 Z 점수): 3개 [122행 33.51°C, M=+58.7] [450행 35.40°C, M=+45.0] [520행 35.40°C, M=+43.2]
+깨끗한 표본 588개: 최소 24.84°C · 중앙값 26.52°C · 평균 26.50°C · 최대 28.14°C
+결과: 문제 11건 -> 깨끗한 표본만으로 통계를 냈습니다
+저장: clean.csv (flag 열: ok·duplicate·backwards·saturated·spike)
+```
+
+표본 생성기가 일부러 넣은 문제는 다음과 같고, 도구가 모두 찾았습니다.
+
+- 빠진 구간 5초
+- 같은 시각 중복 2개
+- 시계가 1초 되돌아간 기록 1개
+- 튀는 값 3개(+8°C)
+- ADC 포화 4개(raw 4095)
+
+포화값 4개를 그대로 두었다면 최댓값이 112.5°C(raw 4095를 보정한 값)로 나왔을 것입니다.
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** 센서 로그를 바로 그래프·평균으로 만들면 다음이 숨은 채로 결과에 섞입니다.
+
+- 기록 장치가 멈춘 구간
+- 시계를 맞추며 되돌아간 시각
+- 같은 표본이 두 번 들어간 기록
+- 센서 범위를 넘어 ADC가 최댓값에 붙은 값
+- 전기 잡음으로 한 번 튄 값
+
+이 도구는 그것들을 먼저 찾아 **어느 행이 왜 문제인지** 보여 주고, 깨끗한 표본으로만 통계를 냅니다. 값을 몰래 고치거나 채우지 않습니다.
+
+**성공 기준 (테스트·실행기로 확인):**
+
+1. 수정 Z 점수가 NIST 공식대로 계산된다(예: `[1, 2, 3, 4, 100]`에서 MAD 1, 100의 M = 0.6745 × 97). MAD는 scipy `median_abs_deviation`과 같다.
+2. 두 점 보정으로 raw 409 → 0°C, 3686 → 100°C가 된다.
+3. 표본 로그에 넣은 문제를 빠짐없이, 넣지 않은 것은 잡지 않고 찾는다: 거꾸로 1, 중복 2, 빠진 구간 1곳(6초, 약 5개 빠짐), 포화 4, 튀는 값 3(120·450·520초).
+4. 표시를 붙인 CSV의 `flag`가 ok 588 · spike 3 · saturated 4 · duplicate 2 · backwards 1이다.
+5. 이동 창이 너무 작으면(11) 헛경보가 생기는 것을 실행으로 보인다.
+6. 종료 코드: 0 점검 완료(문제를 찾아도 0), 1 `--strict`에서 문제 발견, 2 입력 오류(시간대가 있는 시각·없는 시각 섞임, ISO 8601이 아닌 시각, 정수가 아닌 raw, 머리글, 표본 3개 미만, 짝수 창), 3 실행 오류.
+
+**하지 못하는 것:**
+
+- 빠진 구간을 채우거나(보간) 튀는 값을 고치지 않습니다. 표시만 합니다.
+- 센서 하나(한 열)만 다룹니다. 표본 간격이 일정하지 않은 로그(이벤트 기록)나 주파수 분석, 필터 설계는 다루지 않습니다.
+- 실제 센서·보드에서 읽는 부분은 시험하지 않았습니다. 이 PC에 하드웨어가 없습니다.
+
+## 작업 흐름과 원리
+
+```text
+sensor.csv (time, raw)
+  1. 읽기: time은 ISO 8601(datetime.fromisoformat), raw는 정수. 시간대가 있는 시각과 없는 시각이 섞이면 입력 오류
+  2. 보정: 물리값 = 기울기 × raw + 절편 (두 점 --cal 409:0 3686:100)
+  3. 시각 점검: 기준 간격 = 이웃 차이(양수)의 중앙값
+       차이 < 0 → backwards, 차이 = 0 → duplicate, 차이 > 기준 × 1.5 → 빠진 구간(약 몇 개 빠졌는지)
+  4. 값 점검: raw가 0 또는 2^비트 - 1 → saturated
+       남은 표본마다 앞뒤 창(기본 31개)의 중앙값·MAD로 수정 Z 점수 M, |M| > 3.5 → spike
+  5. 출력: 문제 목록(행 번호), 깨끗한 표본 통계, --out이면 flag 붙인 CSV
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+**튀는 값 — 수정 Z 점수:** NIST/SEMATECH e-Handbook 1.3.5.17(Detection of Outliers)은 평균·표준편차로 만든 Z 점수 대신 **수정 Z 점수** M = 0.6745(x − 중앙값)/MAD를 소개합니다.
+
+- **MAD:** 중앙값에서 떨어진 거리들의 중앙값입니다.
+- **판정 기준:** Iglewicz와 Hoaglin의 권장대로 |M| > 3.5인 값을 이상값 후보로 봅니다.
+- **평균·표준편차 대신 쓰는 까닭:** 튀는 값 자체가 평균·표준편차를 끌어당기지만, 중앙값과 MAD는 몇 개쯤 튀어도 거의 흔들리지 않습니다.
+- **이동 창:** 온도처럼 시간에 따라 천천히 변하는 값은 전체를 한 번에 보면 변화 자체가 이상값처럼 보입니다. 그래서 이 도구는 **표본 앞뒤의 창** 안에서 계산합니다. 이것은 이 가이드의 응용이고, NIST 절은 한 묶음의 데이터를 기준으로 설명합니다.
+- **0.6745의 뜻:** scipy 문서에 따르면 `median_abs_deviation(scale="normal")`은 MAD를 약 0.67449(표준정규분포 0.75 분위수)로 나눕니다. 수정 Z 점수의 0.6745와 같은 크기의 값입니다(시험으로 확인).
+
+**창 크기의 함정:** 처음 기본값 11로 돌렸더니 넣은 튀는 값 3개 외에 헛경보가 11개 나왔습니다(합계 14개). 표본이 11개뿐이면 MAD가 우연히 아주 작게 나오는 창이 생기고, 그러면 평범한 잡음도 |M| > 3.5가 됩니다. 이 표본에서 창 21은 4개, 31과 61은 정확히 3개였습니다. 기본값 31은 **이 실습 표본으로 비교해 고른 값**이므로, 내 데이터에서는 창을 바꿔 가며 다시 확인하세요.
+
+**시각 점검:**
+
+- **기준 간격:** 이웃 시각 차이의 **중앙값**입니다. 평균을 쓰면 빠진 구간 하나 때문에 기준이 1.0101초처럼 바뀝니다(결함 사본으로 확인).
+- **시간대 섞임:** Python datetime 문서에 따르면 시간대가 있는 시각과 없는 시각은 빼거나 크기를 비교하면 `TypeError`가 납니다(같은지 비교만 오류 없이 False). 그래서 섞인 로그는 입력 오류로 어느 행인지 알려 줍니다.
+- **시각 형식:** `fromisoformat`은 Python 3.11부터 대부분의 ISO 8601 형식을 받습니다.
+
+## Windows 환경 구성
+
+```powershell
+python --version
+cd <이 저장소>\docs\practice\EN-004
+python -m unittest -v test_sensorlog
+```
+
+이 PC 결과: `Python 3.14.7`, `Ran 8 tests … OK`.
+
+- **Python 3.11 이상**을 쓰세요. 실행기가 Python UTF-8 모드와 관계없이 시스템 인코딩을 알아내려고 `locale.getencoding()`(3.11에서 추가)을 씁니다. 이 가이드는 3.14.7에서만 실행했고, 더 낮은 버전은 시험하지 않았습니다.
+- scipy가 없으면 MAD 교차 확인 시험 1개만 `skipped`로 건너뜁니다. 이 PC에는 이미 설치돼 있어 설치 명령은 실행하지 않았습니다.
+- 엑셀에서 CSV를 저장하면 시각이 `2026-11-26 9:00` 같은 형식으로 바뀌어 입력 오류가 날 수 있습니다. 로거가 쓴 원본 파일을 쓰세요.
+
+## Claude Code 절차
+
+1. **로그 형식부터 확인:** `claude --permission-mode plan`으로 시작해 내 로그의 처음 몇 줄(시각 형식, 열 이름, 단위)과 보정값을 알려 주고, 바꿀 부분의 계획을 먼저 받습니다(권한 모드 문서: plan은 승인 전 편집하지 않음).
+2. **원본은 그대로:** "원본 로그 파일을 고치거나 덮어쓰지 않는다, 결과는 새 파일로"를 요청문에 넣습니다.
+3. **실행 결과로 확인:** 바꾼 뒤 `python run_practice.py`의 마지막 '결과' 줄을 붙이게 합니다.
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] docs/practice/EN-004/sensorlog.py 는 센서 로그(time, raw)를 보정하고 시각·포화·튀는 값을 점검한다. 센서 한 열만 다룬다.
+[목표] 열 여러 개(raw_1, raw_2 …)를 받고, 열마다 --cal 보정값을 따로 줄 수 있게 한다. 점검 결과도 열마다 낸다.
+[제약]
+- 원본 로그를 고치거나 덮어쓰지 않는다. 표준 라이브러리만 쓴다. 기존 테스트를 지우거나 건너뛰지 않는다.
+- 새 동작의 테스트를 먼저 추가하고 실패를 확인한 뒤 구현한다. 수정 Z 점수 공식(0.6745, 3.5)은 바꾸지 않는다.
+- 기존 한 열짜리 사용법(time,raw)은 그대로 동작해야 한다.
+[출력 형식] 1) 추가한 테스트 이름 2) 바꾼 코드 diff 3) python -m unittest 결과 요약
+[검증] python run_practice.py 의 마지막 '결과' 줄과, 열 2개짜리 표본으로 돌린 출력을 붙인다.
+```
+
+## Codex 절차
+
+1. 보안 문서에 따르면 CLI 기본값은 네트워크 없음, **쓰기는 작업 폴더 안으로 제한**이고, 작업 폴더 밖 편집에는 승인을 요청합니다. 이 실습은 작업 폴더 안의 파일만 바꾸고, 실행기는 임시 폴더에 로그를 만듭니다.
+2. 샌드박스가 임시 폴더(`%TEMP%` 아래) 쓰기를 허용하는지는 이 가이드에서 확인하지 못했습니다(**검증 필요**). 막히면 승인 요청 내용을 확인하세요.
+3. 계획 단계는 `--sandbox read-only`로 시작합니다.
+
+```powershell
+codex --sandbox read-only --ask-for-approval on-request
+```
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 쓰고, 첫 줄에 "지금은 read-only 샌드박스다. 테스트 계획과 바꿀 함수 목록만 제시하라"를 넣습니다.
+
+## 단계별 실습
+
+### 입문: 표본 로그 점검
+
+```powershell
+cd <이 저장소>\docs\practice\EN-004
+python sample_data.py $env:TEMP\sensor-data
+python sensorlog.py $env:TEMP\sensor-data\sensor.csv --out $env:TEMP\clean.csv
+```
+
+체크리스트:
+
+- [ ] 기준 간격이 왜 평균이 아니라 중앙값인지 설명할 수 있다(빠진 구간 하나가 평균을 바꿈).
+- [ ] "빠진 구간 6초, 약 5개 빠짐"에서 6과 5의 관계를 설명할 수 있다.
+- [ ] 포화값(raw 4095)을 통계에서 빼지 않으면 최댓값이 어떻게 되는지 말할 수 있다.
+- [ ] `clean.csv`의 `flag` 열로 엑셀에서 `ok`만 걸러 그래프를 그릴 수 있다.
+
+### 중급: 내 로그에 적용
+
+```powershell
+python sensorlog.py D:\test\run-01.csv --cal 512:0 3500:150 --adc-bits 12 --strict
+python sensorlog.py D:\test\run-01.csv --window 61 --out D:\test\run-01-flagged.csv
+```
+
+- **보정값(`--cal`)은 내 센서의 값으로:** 두 기준점(예: 얼음물 0°C, 끓는 물 100°C)에서 읽은 raw를 씁니다. 실습의 409·3686은 만들어 낸 값입니다.
+- **ADC 비트 수(`--adc-bits`):** 포화 판정에 씁니다. 10비트면 최댓값 1023입니다.
+- **창 크기(`--window`)는 직접 확인:** 11·31·61 등으로 바꿔 보며 잡히는 개수가 안정되는 값을 고르세요. 너무 작으면 헛경보, 너무 크면 천천히 변하는 구간의 튀는 값을 놓칠 수 있습니다(큰 창의 놓침은 이 가이드에서 시험하지 않음).
+- **`--strict`:** 문제가 하나라도 있으면 종료 코드 1이라, 여러 로그를 한꺼번에 처리하는 스크립트에서 걸러 내기 좋습니다.
+
+### 고급·전문가 확장: 판정 규칙 자체를 검증
+
+```powershell
+python run_practice.py --save
+```
+
+이 PC의 창 크기 비교(`evidence` 3단계, 넣은 튀는 값 3개):
+
+| `--window` | 잡힌 튀는 값 | 비고 |
+|---|---|---|
+| 11 | 14개 | 헛경보 11개 |
+| 21 | 4개 | 100행(25.60°C, M=+4.7) 헛경보 1개 |
+| 31 | 3개 | 넣은 것만 |
+| 61 | 3개 | 넣은 것만 |
+
+- **결함 사본:** 실행기는 `sensorlog.py` 사본을 일부러 틀리게 고친 뒤 시험이 잡는지 봅니다. 고친 내용은 0.6745 빼기, 포화 검사 끄기, 기준 간격을 평균으로 바꾸기 3가지이고, 세 사본 모두 시험이 실패했습니다.
+- **기준을 데이터로 정할 때의 주의:** 창 31을 이 표본으로 골랐듯, 판정 기준을 한 데이터에 맞추면 그 데이터에서는 완벽해 보입니다. 다른 날 다른 조건의 로그로도 확인하세요.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 단위 테스트 8개(수정 Z 점수 손 계산·MAD 0, 두 점 보정, scipy MAD 교차 확인, 넣은 문제 모두 찾기, 작은 창 헛경보, flag CSV·종료 코드, 표본 재현성, 입력 오류) | passed(건너뜀 0) | `docs/practice/EN-004/evidence/run-2026-11-26.txt` 1단계 |
+| 표본 로그 점검(넣은 문제 모두, `--strict` 종료 코드 1) | passed | 같은 파일 2단계 |
+| 이동 창 크기 비교(11·21·31·61) | passed | 같은 파일 3단계 |
+| 결함 사본 3종에서 시험 실패 | passed(셋 다 검출) | 같은 파일 4단계 |
+| 출력 캡처(cp949)에서 중단 없음 | passed | 같은 파일 5단계 |
+| 실제 센서·보드에서 읽기 | not-run | 이 PC에 하드웨어 없음 |
+| Claude Code 요청문(여러 열) | not-run | 이 PC에 claude CLI 없음 |
+| Codex 샌드박스에서 임시 폴더 쓰기 | blocked | Codex CLI 미설치 — 허용 여부 검증 필요 |
+
+## 실무 변형과 최적화
+
+1. **여러 번의 실험을 한꺼번에:** 로그 폴더를 돌며 `--strict`로 문제가 있는 파일만 골라 사람이 확인하게 하세요.
+2. **채울지 말지는 사람이:** 빠진 구간을 보간할지, 튀는 값을 지울지는 실험 목적에 따라 다릅니다. 도구는 표시만 하고, 결정과 그 근거는 보고서에 적으세요.
+3. **보정 기록:** 보정값(`--cal`)과 날짜를 로그와 함께 남기세요. 같은 raw라도 보정이 바뀌면 물리값이 달라집니다.
+4. **AI와 함께 쓰기:** 점검 결과(문제 목록·통계)만 AI 도구에 보여 주고 보고서 문장을 다듬게 할 수 있습니다. 판정 기준(창·3.5)은 사람이 정하세요.
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| 튀는 값이 수십 개 잡힘 | 이동 창이 너무 작아 MAD가 흔들림 | 창을 키우고(31·61 등) 개수가 안정되는지 확인 | 재현(창 11에서 14개) |
+| 최댓값이 센서 범위 끝에 붙음 | ADC 포화 | 포화 표본을 빼고, 측정 범위·증폭을 다시 정함 | 재현(raw 4095 네 개) |
+| 기준 간격이 1초가 아니라 1.01초로 나옴 | 기준을 평균으로 계산 | 이웃 차이의 중앙값 | 결함 사본으로 재현(1.0101) |
+| `입력 오류: 시간대가 있는 시각과 없는 시각이 섞여 있습니다` | 로거 설정을 바꾸는 중 형식이 바뀜 | 한 형식으로 다시 내보내기(시간대 포함 권장) | 테스트로 재현 |
+| `입력 오류: …행: ISO 8601 시각이 아닙니다` | 엑셀 등에서 다시 저장해 시각 형식이 바뀜 | 로거의 원본 CSV 사용 | 테스트로 재현(`어제`) |
+| 같은 시각이 여러 번 | 로거가 버퍼를 다시 씀 | 첫 기록만 쓰고 나머지는 duplicate 표시(이 도구 방식) | 재현(2개) |
+| 시각이 1초 되돌아감 | 시계를 맞추는 동기화 | backwards 표시, 앞뒤 구간을 따로 확인 | 재현(1개) |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 계획만 먼저 받기 | `--permission-mode plan` | `--sandbox read-only` |
+| 작업 폴더 안 코드 수정 | 권한 모드에 따라 확인 | 작업 폴더 안은 자동(`Auto` 프리셋) |
+| 임시 폴더 쓰기(실행기) | 권한 설정에 따름 — 이 가이드에서 확인하지 않음 | 샌드박스 허용 여부 **검증 필요** |
+| 판정 결과 | 도구와 무관 — 점검 규칙과 기준값이 결정 | 같음 |
+
+## 안전·개인정보·라이선스
+
+- 도구는 입력 로그를 **읽기만** 하고 고치지 않습니다. `--out`은 새 파일만 씁니다. 실행기는 임시 폴더에 로그를 만들고 끝나면 지웁니다.
+- 실험 데이터가 기밀이면 원본 로그를 AI 도구에 넘기지 말고, 점검 결과 요약만 보여 주세요. 도구가 읽은 내용은 서비스 제공자에게 전송됩니다.
+- **이 도구의 판정은 후보입니다.** 튀는 값처럼 보여도 실제 현상(순간 가열 등)일 수 있습니다. 지우기 전에 실험 기록과 대조하세요.
+- 실습 로그·보정값은 모두 만들어 낸 것입니다. 실제 센서를 다룰 때는 전기 안전 수칙을 따르세요(이 가이드는 하드웨어를 다루지 않음).
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/EN-004/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-26에 직접 열어 해당 섹션을 확인했습니다.
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| NIST/SEMATECH e-Handbook of Statistical Methods 1.3.5.17 Detection of Outliers | Z-Scores and Modified Z-Scores(M = 0.6745(x − 중앙값)/MAD, Iglewicz·Hoaglin 권장, 절댓값이 3.5를 넘으면 이상값 후보) |
+| Python 3.14 — datetime (3.14.10 판) | `fromisoformat`(대부분의 ISO 8601, 3.11에서 확장), 시간대가 있는/없는 값의 빼기·크기 비교는 `TypeError` |
+| Python 3.14 — statistics (3.14.10 판) | `median`, `fmean` |
+| SciPy v1.18.0 — `scipy.stats.median_abs_deviation` | 정의, 기본 `scale=1.0`, `scale="normal"`(약 0.67449로 나눔) |
+| Python 3.14 — locale (3.14.10 판) | `getencoding`(3.11에서 추가, Python UTF-8 모드를 무시) |
+| Claude Code Docs — Choose a permission mode | Available modes(`plan`) |
+| ChatGPT Learn — Agent approvals & security (`learn.chatgpt.com/docs/agent-approvals-security`) | Sandbox and approvals(작업 폴더 쓰기 제한, 기본 네트워크 없음, `Auto` 프리셋) |
+| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / 맨 위 포함 플랜 문장, Pricing options(Free·Go·Plus·API Key 항목의 CLI 언급) — 30초 요약 '비용' 줄의 근거 |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/EN-004/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+변경 이력: 2026-11-26 2라운드 초안 작성(검토 대기, 관리자 승인 전).

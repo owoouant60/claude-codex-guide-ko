@@ -262,6 +262,7 @@
 | 2 | AU-011 | 로컬 파일 인덱스와 검색 (`local-file-index-search`) | 고급 | in_review | passed | not-run | blocked | 9 | `docs/practice/AU-011/evidence/run-2026-11-26.txt` |
 | 3 | DA-015 | A/B 실험 해석 기초 (`ab-test-interpretation`) | 전문가 | in_review | passed | not-run | blocked | 12 | `docs/practice/DA-015/evidence/run-2026-11-26.txt` |
 | 4 | AI-006 | 검색·답변 품질 평가셋 (`retrieval-answer-eval-set`) | 중급 | in_review | passed | not-run | blocked | 12 | `docs/practice/AI-006/evidence/run-2026-11-26.txt` |
+| 5 | EN-004 | 실험 센서 로그 분석 (`sensor-log-analysis`) | 입문 | in_review | passed | not-run | blocked | 9 | `docs/practice/EN-004/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -382,3 +383,13 @@
 | L-3 Codex 요금 문장 | **고침(AI-006만)** | DA-015 L-5와 같은 문장 | — |
 
 - 재실행: 단위 테스트 16개 통과(건너뜀 0), 기대값 모두 일치(passed). `check:content` 0·0, `check:render` 12개, `build` 공개 9개. 상태 `in_review`.
+
+### EN-004 기록
+
+- 선정 이유: 2라운드 SW 중급·AU 고급·DA 전문가·AI 중급과 섞어 **입문**(백로그 EN-004 '실험 센서 로그 분석'). 하드웨어 없이 만들어 낸 로그로 이 PC에서 끝까지 검증 가능, 표준 라이브러리만.
+- 출처(2026-11-26 직접 확인 9개): NIST/SEMATECH e-Handbook 1.3.5.17(수정 Z 점수 0.6745·MAD, Iglewicz·Hoaglin 3.5), Python 3.14 datetime(`fromisoformat` 3.11 확장, 시간대 섞임 `TypeError`)·statistics·locale, SciPy v1.18.0 `median_abs_deviation`(scale=1.0, "normal"), Claude Code·Codex 문서 4개. Codex 요금 문장은 DA-015 L-5와 같은 새 문장.
+- 실습: `python run_practice.py --save` → 단위 테스트 8개 통과(건너뜀 0), 넣은 문제(거꾸로 1·중복 2·빠진 구간 1곳 5개·포화 4·튀는 값 3) 모두 찾고 넣지 않은 것은 안 잡음, `--strict` 종료 코드 1, 창 크기 비교(11→14개, 21→4개, 31·61→3개), 결함 사본 3종(0.6745 빼기·포화 끄기·기준 간격 평균) 검출, cp949 캡처 중단 없음.
+- 작성 중 발견·수정: 처음 기본 창 11에서 헛경보 11개 → 창을 비교해 기본값 31로. 이 값은 실습 표본으로 고른 것이라 본문에 "내 데이터에서는 다시 확인"과 판정 기준을 한 데이터에 맞추는 위험을 적음(AI-006 평가셋 누수와 같은 원리).
+- 도구 지원 분류: 두 도구 `integration`(Python 실행).
+- 확인 못 한 것: 실제 센서·보드(하드웨어 없음, not-run) / Claude Code 절차(not-run) / Codex 절차(blocked) / Codex 샌드박스의 임시 폴더 쓰기(검증 필요) / Python 3.10 이하 / 큰 창에서 튀는 값을 놓치는 경우(시험 안 함).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 13개) · `npm run check:render` 13개 · `npm run build` 통과(공개 9개, EN-004는 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.

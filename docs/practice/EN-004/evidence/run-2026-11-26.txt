@@ -1,0 +1,63 @@
+# EN-004 실습 실행 기록 - 2026-11-26T15:52:29+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · scipy 1.18.1
+
+## 1. 단위 테스트
+test_mad_matches_scipy (test_sensorlog.Formulas.test_mad_matches_scipy) ... ok
+test_modified_z_hand_calculation (test_sensorlog.Formulas.test_modified_z_hand_calculation) ... ok
+test_two_point_calibration (test_sensorlog.Formulas.test_two_point_calibration) ... ok
+test_clean_output_and_exit_codes (test_sensorlog.OnSampleLog.test_clean_output_and_exit_codes) ... ok
+test_finds_every_injected_problem (test_sensorlog.OnSampleLog.test_finds_every_injected_problem) ... ok
+test_input_errors (test_sensorlog.OnSampleLog.test_input_errors) ... ok
+test_sample_is_reproducible (test_sensorlog.OnSampleLog.test_sample_is_reproducible) ... ok
+test_small_window_gives_false_alarms (test_sensorlog.OnSampleLog.test_small_window_gives_false_alarms) ... ok
+Ran 8 tests in 0.150s
+OK
+  - 기대: 단위 테스트 8개 통과 -> OK
+  - 기대: scipy 교차 확인 시험도 건너뛰지 않고 실행됨 -> OK
+
+## 2. 표본 로그 점검 (python sensorlog.py <임시>/data/sensor.csv --out <임시>/clean.csv)
+$ python sensorlog.py <임시>/data/sensor.csv --out <임시>/clean.csv   (종료 코드 0)
+표본 598개 · 2026-11-26T09:00:00+09:00 ~ 2026-11-26T09:09:59+09:00 · 기준 간격 1초(이웃 차이의 중앙값)
+점검
+  거꾸로 가는 시각: 1개 [400행 2026-11-26T09:06:39+09:00]
+  같은 시각 중복: 2개 [298행] [299행]
+  빠진 구간(간격 > 기준 × 1.5): 1곳 [09:03:19 ~ 09:03:25, 6초, 약 5개 빠짐]
+  ADC 포화(0 또는 최댓값): 4개 [560행 raw=4095] [561행 raw=4095] [562행 raw=4095] [563행 raw=4095]
+  튀는 값(이동 창 수정 Z 점수): 3개 [122행 33.51°C, M=+58.7] [450행 35.40°C, M=+45.0] [520행 35.40°C, M=+43.2]
+깨끗한 표본 588개: 최소 24.84°C · 중앙값 26.52°C · 평균 26.50°C · 최대 28.14°C
+결과: 문제 11건 -> 깨끗한 표본만으로 통계를 냈습니다
+저장: clean.csv (flag 열: ok·duplicate·backwards·saturated·spike)
+  - 기대: 넣은 문제(거꾸로 1, 중복 2, 빠진 구간 1곳·5개, 포화 4, 튀는 값 3)를 모두 찾음 -> OK
+clean.csv 처음 3줄: time,raw,value,flag / 2026-11-26T09:00:00+09:00,1225,24.901,ok / 2026-11-26T09:00:01+09:00,1223,24.840,ok
+$ python sensorlog.py <임시>/data/sensor.csv --strict   (종료 코드 1)
+  - 기대: --strict에서 문제가 있으면 종료 코드 1 -> OK
+
+## 3. 이동 창 크기 비교 (넣은 튀는 값은 3개)
+  --window 11: 튀는 값 14개
+  --window 21: 튀는 값 4개 · [100행 25.60°C, M=+4.7] [122행 33.51°C, M=+43.8] [450행 35.40°C, M=+59.6] [520행 35.40°C, M=+43.2]
+  --window 31: 튀는 값 3개 · [122행 33.51°C, M=+58.7] [450행 35.40°C, M=+45.0] [520행 35.40°C, M=+43.2]
+  --window 61: 튀는 값 3개 · [122행 33.51°C, M=+35.1] [450행 35.40°C, M=+59.8] [520행 35.40°C, M=+34.5]
+  - 기대: 창 31·61은 3개, 창 11은 헛경보가 생김 -> OK
+
+## 4. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest test_modified_z_hand_calculation   (결함 사본: 수정 Z 점수의 0.6745 빼기, 종료 코드 1) -> AssertionError: 97.0 != 65.4265 within 7 places (31.573499999999996 difference) / FAILED (failures=1)
+  - 기대: 결함 사본(수정 Z 점수의 0.6745 빼기)에서 시험이 실패한다 -> OK
+$ python -m unittest test_finds_every_injected_problem   (결함 사본: 포화 검사 끄기, 종료 코드 1) -> AssertionError: Tuples differ: (1, 2, 0) != (1, 2, 4) / FAILED (failures=1)
+  - 기대: 결함 사본(포화 검사 끄기)에서 시험이 실패한다 -> OK
+$ python -m unittest test_finds_every_injected_problem   (결함 사본: 기준 간격을 중앙값 대신 평균으로, 종료 코드 1) -> AssertionError: 1.0101010101010102 != 1.0 / FAILED (failures=1)
+  - 기대: 결함 사본(기준 간격을 중앙값 대신 평균으로)에서 시험이 실패한다 -> OK
+
+## 5. 출력 캡처 상태(UTF-8 모드 없이)
+$ python sensorlog.py <임시>/data/sensor.csv   (출력 캡처, 인코딩 cp949, 종료 코드 0)
+표본 598개 · 2026-11-26T09:00:00+09:00 ~ 2026-11-26T09:09:59+09:00 · 기준 간격 1초(이웃 차이의 중앙값)
+점검
+  거꾸로 가는 시각: 1개 [400행 2026-11-26T09:06:39+09:00]
+  같은 시각 중복: 2개 [298행] [299행]
+  빠진 구간(간격 > 기준 × 1.5): 1곳 [09:03:19 ~ 09:03:25, 6초, 약 5개 빠짐]
+  ADC 포화(0 또는 최댓값): 4개 [560행 raw=4095] [561행 raw=4095] [562행 raw=4095] [563행 raw=4095]
+  튀는 값(이동 창 수정 Z 점수): 3개 [122행 33.51°C, M=+58.7] [450행 35.40°C, M=+45.0] [520행 35.40°C, M=+43.2]
+깨끗한 표본 588개: 최소 24.84°C · 중앙값 26.52°C · 평균 26.50°C · 최대 28.14°C
+결과: 문제 11건 -> 깨끗한 표본만으로 통계를 냈습니다
+  - 기대: 중단 없이 결과 출력(콘솔 인코딩에 없는 문자는 ?로) -> OK
+
+결과: 모든 기대값 일치 (passed)
