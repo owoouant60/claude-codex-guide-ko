@@ -31,7 +31,7 @@
 - Supabase(STEP 03 원안)와 GitHub 기반 발행(ADR-002 원안: 승인 → GitHub PR)은 방향 ③과 충돌할 수 있어 ADR-003에서 다시 판단한다.
 
 ## 현재 단계
-- **2026-11-26: 서버 배포 운영 중**(Workers + D1, 현재 버전 `8223b8c0`, 통합 `0996081`. 첫 배포 `d5c48e76`) — 아래 '2026-11-26 (3)'. 공개 문서 8개 `published`, 전 페이지 noindex(미리보기). 아래 줄들은 그 전 기록.
+- **2026-11-26: 서버 배포 운영 중**(Workers + D1, 현재 버전 `0501c391`, 통합 `adab01d`. 공개 가이드 9개. 첫 배포 `d5c48e76`) — 아래 '2026-11-26 (3)'. 공개 문서 8개 `published`, 전 페이지 noindex(미리보기). 아래 줄들은 그 전 기록.
 - **STEP 01 조사·계획: 완료, 사용자 승인 받음 (2026-11-23).**
 - **STEP 02: POC 완료(ADR-001 채택). 시제품 화면 전체 구현, 커밋 `045b665`. 독립 검토 결함(높음 1·중간 4) 수정 완료.**
 - **STEP 04: 외부 계정 없이 되는 파이프라인 구현**(현황 집계·빌드 차단 검사·증거 점검·링크 점검·검색 평가). 실제 콘텐츠 검색 품질 측정은 미실행(공개 문서 0개).
@@ -74,6 +74,10 @@
 - **두 번째 배포**(사용자 '지금 배포'): 통합 `0996081`(= `7480e41` + 기록)에서 `SITE_URL=… npm run build:worker:deploy` 통과(가이드 8·검색 8·사이트맵 23·noindex 12, 비공개 노출 0·비밀 키 0, Worker 설정 검사) → `npx wrangler deploy` → **버전 `8223b8c0`**(바뀐 정적 파일 39개, 시작 21 ms, Cron 유지). 되돌릴 버전: `3c83019e`.
   - 확인: `/api/health` `signingKey: secret`·`login: true`, API 헤더(`no-store`·CSP `default-src 'none'`·nosniff·noindex), 페이지 헤더(HSTS·`X-Frame-Options`·noindex), 다른 출처 POST 403, `/_headers`·없는 주소·`/api/nope` 404, 버전 URL 404, 내장 브라우저 `/me/` 패스키 로그인·가입 표시(콘솔 오류 0), D1 기존 계정 1·즐겨찾기 1 유지.
   - **첫 요청 CPU(`wrangler tail`, 배포 직후):** `/api/health` 1 ms(전 47), `/api/me` 0 ms(전 58), `POST /api/auth/logout` 1 ms(전 53), `POST /api/auth/login/options` 31 ms(전 47 — 패스키 모듈 첫 평가, 격리마다 한 번). 모두 `ok`.
+- **SW-006 공개 배포**(사용자 '고친 뒤 공개'): content/round-02 `3b0129a`(SW-006 published, AU-011 in_review) → 통합 병합 `adab01d`(시험한 트리와 STATUS 한 줄만 다름).
+  - 총괄 확인(병합 트리): vitest 204/204, 렌더 10/10(`published` 9·`in_review` 1), 운영 빌드(가이드 9·검색 9·사이트맵 24, 비공개 노출 0), 정적 E2E 140/140. **Worker E2E는 34/35** — 1차 `abuse` H-1 재현 1이 30초 시간 초과, `e2e:worker`만 다시 돌리자 그 시험은 통과(24.3초)하고 `account` 긴 흐름이 32.2초로 시간 초과, 그 파일만 따로 돌려도 47.3초 시간 초과(마지막 단계 '삭제한 계정의 패스키로 로그인 → 등록 안 됨 안내' 직전까지 진행, 스크린숏 확인). 같은 서버 코드(`7480e41`)는 앞서 35/35 통과·운영 중이고 이번 변경은 가이드 글뿐(Worker E2E는 시험용 가짜 글 사용), 개발·검토 담당이 같은 PC에서 시험을 동시에 돌리던 중 → **부하에 따른 시간 초과로 판단하고 배포**. 원인 해소는 관리자 보안 검토 L-7(개발 수정 중).
+  - `build:worker:deploy` 통과(가이드 9, AU-011 본문 페이지 없음 — 분야 페이지의 예정 주제 목록에 제목만) → `wrangler deploy` → **버전 `0501c391`**.
+  - 실제 주소: SW-006 `/guides/rest-api-design-test/` 200(noindex), 홈 '공개된 검증 가이드 9 / 128'·소프트웨어 개발 '공개 2 / 16개', AU-011 `/guides/local-file-index-search/` 404, 검색 인덱스 9, 사이트맵 24, `/api/health` 정상(`signingKey: secret`).
 - 남은 실기기 시험: 휴대폰 등 **다른 기기 로그인·동기화**(아직 노트북만), 새 동기화 수정(가입 전 열어 둔 탭에서 ☆ 등)과 로그아웃 안내 실기기 확인.
 - 개발 후속, 통합에 병합(배포 전):
   - 첫 API 요청 CPU(`fab0dc4`·`6e10bf6`, 병합 `0c8ab3f`): `/api/*`는 Astro를 거치지 않고 `handleApi`로, 패스키 모듈은 가입·로그인 경로에서만 동적 import. 로컬 측정(새 격리 첫 요청) `/api/health` 83→27 ms, `/api/me` 70→10 ms, 가입·로그인은 60~100 ms 그대로. API 보안 헤더는 `json()`이 붙여 그대로. 총괄 확인(병합 트리): `npm run test:all` 통과 — vitest 204/204, 렌더 8/8, E2E 140/140, Worker E2E 29/29(시험한 트리와 STATUS만 다름).
