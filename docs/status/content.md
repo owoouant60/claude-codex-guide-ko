@@ -259,7 +259,7 @@
 | 순번 | ID | 제목 | 난이도 | 상태 | 공통 실습 | Claude Code | Codex | 출처 URL | 증거 |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | SW-006 | REST API 설계·구현·테스트 (`rest-api-design-test`) | 중급 | in_review | passed | not-run | blocked | 12 | `docs/practice/SW-006/evidence/run-2026-11-26.txt` |
-| 2 | AU-011 | 로컬 파일 인덱스와 검색 (`local-file-index-search`) | 고급 | in_review | passed | not-run | blocked | 7 | `docs/practice/AU-011/evidence/run-2026-11-26.txt` |
+| 2 | AU-011 | 로컬 파일 인덱스와 검색 (`local-file-index-search`) | 고급 | in_review | passed | not-run | blocked | 9 | `docs/practice/AU-011/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -293,3 +293,19 @@
 
 - 재실행: `node run_practice.mjs --save` → 테스트 18개 통과(실패 0), 시연 9개 요청, 결함 사본 2종 모두 검출 → `docs/practice/SW-006/evidence/run-2026-11-26.txt` 갱신(개인 경로 0건). `npx eslint docs/practice/SW-006` 오류 0.
 - 검사: `npm run check:content` 0·0, `npm run check:render` 10개, `npm run build` 통과(공개 8개), `npx astro check` 0 errors, `npm run lint` 통과. 상태는 `in_review` 유지.
+
+### AU-011 검토 반영 (보고서 `docs/reviews/2026-11-26-round02-AU-011.md`, 검토 `c7dbd1b` — '수정 후 승인', 중간 2·낮음 3)
+
+| 항목 | 처리 | 내용 | 확인 |
+|---|---|---|---|
+| M-1 디렉터리 연결(junction)을 따라가 폴더 밖 파일 색인 | **고침** | 이 PC에서 `os.walk`가 심볼릭 링크와 달리 연결로는 내려감을 재확인. 폴더마다 `os.lstat`으로 심볼릭 링크·연결(`os.path.isjunction`)이면 가지치기(안쪽을 가리켜도 고리 때문에 따라가지 않음), 그 밖의 재분석 지점은 `realpath`가 루트 안일 때만. 파일도 `lstat`으로 링크면 건너뜀. '건너뜀(링크·연결 N)'과 경로 표시 | 시험 `test_junctions_are_not_followed`(밖을 가리키는 연결 + 자기 자신 연결 → 밖 내용 0건, 파일 5개 1번씩). 결함 사본(링크 검사 제거)에서 실패 `0 != 2`. 시연 출력에 `docs/바로가기 \| 링크·연결 폴더라 따라가지 않음`, `search 외부비밀토큰` 0건 |
+| M-2 파일 하나의 읽기 오류로 전체 실패 | **고침** | 파일마다 `OSError`를 잡아 건너뛰고 상대 경로·이유를 남김, 폴더 읽기 오류는 `os.walk(onerror=…)`로 받음. 끝에 '건너뜀 N개'(크기·바이너리·링크·읽기 오류 내역)와 처음 10개 목록, 종료 코드 0. 이미 색인된 파일이 읽기 오류면 예전 색인 유지(본문 성공 기준 7에 명시) | 시험 `test_locked_file_is_skipped_and_reported`(`msvcrt.locking` 잠금 → 종료 코드 0·'건너뜀 3개'·경로와 `PermissionError`, 풀리면 1개만 추가, 갱신 중 잠기면 예전 색인 유지). 결함 사본(처리 제거)에서 실패 |
+| L-1 '숨김'이 점 폴더만 | **고침(코드+본문)** | Windows 숨김 속성(`st_file_attributes & FILE_ATTRIBUTE_HIDDEN`) 폴더도 제외. 본문은 "점(.)으로 시작하는 폴더·Windows 숨김 속성 폴더"로 구분해 적음 | 시험 `test_hidden_attribute_folder_is_skipped`(`attrib +h`) |
+| L-2 단일 트랜잭션·진행 표시 없음 | **고침(코드+본문)** | `--commit-every`(기본 500)마다 저장·진행 알림(표준 오류). 본문 '고급'에 끊긴 직후는 일부만 색인된 상태이고 삭제 반영은 마지막에 한다는 점, 다시 실행하면 남은 파일만 읽는다는 점을 적음 | 시험 `test_interrupted_index_keeps_committed_part`(두 번째 저장 직후 끊김 → 4개 남음 → 다시 실행 1개 추가). 3,000개 실행에서 진행 알림 6줄 |
+| L-3 성능 수치 편차 | **고침(본문+실행기)** | 실행기가 첫 색인 3회(새 DB)·재색인 3회·검색 5회를 범위·중앙값으로 기록. 본문 표에 이번 값과 이전 값(작성 29.9초·검토 36.6초/47.2 ms)을 함께 적음. **새로 확인:** 파일을 만든 직후 첫 색인 11.8초, 같은 파일로 새 DB 색인 1.2초, SQLite 없이 새 파일을 읽기만 해도 처음 11.0초·다시 0.5초 → 이 PC에서는 '새 파일 첫 접근 비용'이 첫 색인 시간의 대부분(원인은 확인 안 함, 본문에 그대로 적음) | 증거 파일 4단계 |
+
+- 본문 안전 약속: '안전' 절을 "지정한 폴더 안의 파일을 읽기만 하고 고치지 않음, 링크·연결은 따라가지 않음(디렉터리 연결로 시험), 하드 링크는 구별 못 함, 파일·폴더 심볼릭 링크는 권한 문제로 시험 못 함"으로 바꿈. 30초 요약·성공 기준(6·7·8 추가, 1·5 수정)·작업 흐름·원리('폴더 범위', '읽기 오류')·중급·흔한 오류 표 2행·실행 결과 검증 표·출처 표(os 항목 보강, os.path·mklink 추가 → 출처 9개) 갱신. changelog·증거 메모 추가.
+- 실행기 결함도 고침: 하위 프로세스 출력의 `\r\n`이 증거 파일에서 `\r\r\n`이 되던 문제(이전 커밋에도 있었음) → 줄끝 정리 후 LF로 저장.
+- 재실행: `python run_practice.py --save` → 단위 테스트 13개 통과(건너뜀 0), 시연(연결·잠긴 파일 포함) 기대값 일치, 결함 사본 2종 검출, 3,000개 반복 측정, cp949 캡처 중단 없음 → `docs/practice/AU-011/evidence/run-2026-11-26.txt` 갱신(개인 경로 0건, CR 0).
+- 확인 못 한 것: 파일·폴더 심볼릭 링크(`os.symlink`가 WinError 1314, 권한 없음 — not-run) / 하드 링크(구별 불가, 한계로 본문 명시) / 260자 넘는 경로·네트워크 드라이브·수만 개 파일 / 첫 접근 비용의 원인.
+- 검사: `npm run check:content` 0·0(문서 10개), `npm run check:render` 10개, `npm run build` 통과(공개 8개), `npx astro check` 0 errors, `npm run lint` 통과. 상태는 `in_review` 유지.
