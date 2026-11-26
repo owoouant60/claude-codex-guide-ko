@@ -1,4 +1,4 @@
-# AI-012 실습 실행 기록 - 2026-11-26T19:11:24+09:00
+# AI-012 실습 실행 기록 - 2026-11-26T19:44:20+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7
 
 ## 1. 단위 테스트
@@ -84,6 +84,7 @@ OK
   query에 짝 없는 서로게이트(\ud800) → isError=True · 입력 오류: 'query'에 짝 없는 서로게이트(유효하지 않은 유니코드)
   method에 서로게이트 → 오류 -32601
   '['를 10만 번 중첩한 줄 → 오류 -32700 Parse error
+  id에 숫자 5,000자리(파이썬 정수 문자열 변환 한도 4300자리 초과) → 오류 -32700 Parse error
   arguments가 배열 → 오류 -32602 Invalid params: name은 문자열, arguments는 객체여야 함
   그 뒤 tools/list → 도구 2개 · 서버 실행 중 True
   - 기대: 읽을 수 없는 메모는 건너뛰거나 isError, 서로게이트·깊은 중첩·형식 오류는 그 요청의 오류로, 서버는 끝까지 살아 있음 -> OK
@@ -111,6 +112,8 @@ $ python -m unittest PathSafety.test_cannot_read_outside   (결함 사본: 이�
   - 기대: 결함 사본(이름의 ':' 거부 끔(대체 데이터 스트림))에서 시험이 실패한다 -> OK
 $ python -m unittest PathSafety.test_cannot_read_outside   (결함 사본: 푼 이름의 확장자 다시 보기 끔(8.3 짧은 이름), 종료 코드 1) -> AssertionError: False is not true : KEYS~1.TXT / FAILED (failures=1)
   - 기대: 결함 사본(푼 이름의 확장자 다시 보기 끔(8.3 짧은 이름))에서 시험이 실패한다 -> OK
+$ python -m unittest Robustness.test_bad_inputs_do_not_kill_server   (결함 사본: 큰 정수 문자열의 ValueError를 잡지 않음, 종료 코드 1) -> FAILED (errors=1)
+  - 기대: 결함 사본(큰 정수 문자열의 ValueError를 잡지 않음)에서 시험이 실패한다 -> OK
 
 ## 9. UTF-8 모드 없이(콘솔 인코딩 그대로) 서버·클라이언트 실행
 $ python mcp_client.py <임시>/b/notes --query 다음   (출력 캡처, 인코딩 cp949, 종료 코드 0)

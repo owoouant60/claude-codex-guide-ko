@@ -200,6 +200,9 @@ def main() -> int:
                 c.send_raw(b"[" * 100000 + b"\n")
                 deep = c.receive()
                 log(f"  '['를 10만 번 중첩한 줄 → 오류 {deep['error']['code']} {deep['error']['message']}")
+                c.send_raw(b'{"jsonrpc": "2.0", "id": ' + b"9" * 5000 + b', "method": "ping"}\n')
+                big = c.receive()
+                log(f"  id에 숫자 5,000자리(파이썬 정수 문자열 변환 한도 {sys.get_int_max_str_digits()}자리 초과) → 오류 {big['error']['code']} {big['error']['message']}")
                 ba = c.request("tools/call", {"name": "search_notes", "arguments": ["회의"], "_meta": meta()})
                 log(f"  arguments가 배열 → 오류 {ba['error']['code']} {ba['error']['message']}")
                 alive = c.request("tools/list", {"_meta": meta()})
@@ -209,7 +212,8 @@ def main() -> int:
             finally:
                 subprocess.run(["icacls", str(locked), "/remove:d", user], capture_output=True)
             expect(not s["isError"] and s["structuredContent"]["skipped"] >= 1 and r["isError"] and sur["result"]["isError"]
-                   and me["error"]["code"] == -32601 and deep["error"]["code"] == -32700 and ba["error"]["code"] == -32602
+                   and me["error"]["code"] == -32601 and deep["error"]["code"] == -32700 and big["error"]["code"] == -32700
+                   and ba["error"]["code"] == -32602
                    and running and code == 0 and not c.bad,
                    "읽을 수 없는 메모는 건너뛰거나 isError, 서로게이트·깊은 중첩·형식 오류는 그 요청의 오류로, 서버는 끝까지 살아 있음")
         finally:
@@ -250,6 +254,10 @@ def main() -> int:
             ("푼 이름의 확장자 다시 보기 끔(8.3 짧은 이름)",
              '        if full.resolve().suffix.lower() not in (".md", ".txt"):  # 8.3 짧은 이름(KEYS~1.TXT → keys.txtbak)',
              "        if False:  # (결함)", "test_ai012.PathSafety.test_cannot_read_outside"),
+            ("큰 정수 문자열의 ValueError를 잡지 않음",
+             "        except (ValueError, RecursionError):  # JSONDecodeError·UnicodeDecodeError는 ValueError의 하위 클래스. 4,300자리를",
+             "        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):  # (결함)",
+             "test_ai012.Robustness.test_bad_inputs_do_not_kill_server"),
         ]
         for label, old, new, test in mutants:
             m = base / "결함사본"

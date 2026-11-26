@@ -231,6 +231,11 @@ class Robustness(Base):
         self.assertEqual(c.receive()["error"]["code"], -32601)
         c.send_raw(b"[" * 100000 + b"\n")  # 아주 깊게 중첩된 배열
         self.assertEqual(c.receive()["error"]["code"], -32700)
+        c.send_raw(b'{"jsonrpc": "2.0", "id": ' + b"9" * 5000 + b', "method": "ping"}\n')  # 4,300자리를 넘는 정수
+        self.assertEqual(c.receive()["error"]["code"], -32700)
+        c.send_raw(b'{"jsonrpc": "2.0", "id": "n1", "method": "tools/call", "params": {"name": "search_notes", '
+                   b'"arguments": {"query": "a", "limit": ' + b"1" * 5000 + b'}}}\n')
+        self.assertEqual(c.receive()["error"]["code"], -32700)
         bad_args = c.request("tools/call", {"name": "search_notes", "arguments": ["회의"], "_meta": meta()})
         self.assertEqual(bad_args["error"]["code"], -32602)  # CallToolRequest 형식이 아님 = 프로토콜 오류
         bad_name = c.request("tools/call", {"name": 7, "arguments": {}, "_meta": meta()})

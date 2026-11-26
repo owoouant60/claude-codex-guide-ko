@@ -297,7 +297,8 @@ def main(argv: list[str] | None = None) -> int:
             continue
         try:
             msg = json.loads(line.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):  # RecursionError: 아주 깊게 중첩된 배열·객체
+        except (ValueError, RecursionError):  # JSONDecodeError·UnicodeDecodeError는 ValueError의 하위 클래스. 4,300자리를
+            # 넘는 정수 문자열(파이썬의 정수 문자열 변환 한도)도 ValueError, 아주 깊게 중첩된 배열·객체는 RecursionError
             send(error(None, -32700, "Parse error"))
             continue
         try:
