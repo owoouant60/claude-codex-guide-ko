@@ -43,9 +43,18 @@ class Slug(unittest.TestCase):
             "설치 & 실행": "설치--실행",
             "snake_case 이름": "snake_case-이름",
             "C# 입문!": "c-입문",
+            "설치 &amp; 실행": "설치--실행",
+            "&lt;b&gt; 태그": "b-태그",
+            "&#35;1 항목": "1-항목",
         }
         for heading, want in cases.items():
             self.assertEqual(da.slug(heading), want, heading)
+
+    def test_headings_in_quotes_and_lists(self):
+        text = "> ## 인용 제목\n- ## 목록 제목\n> - ## 둘 다\n1. # 번호 목록\n- 목록일 뿐\n> 인용일 뿐\n"
+        self.assertEqual([h for _, h in da.headings(text)], ["인용 제목", "목록 제목", "둘 다", "번호 목록"])
+        _, issues = audit_files(self, {"README.md": text + "[a](#인용-제목) [b](#목록-제목) [c](#둘-다) [d](#번호-목록) [e](#목록일-뿐)\n"})
+        self.assertEqual([(i.rule, i.message.split(" ")[0]) for i in issues], [("missing-anchor", "#목록일-뿐")])
 
     def test_duplicates_get_numbers(self):
         heads = [(1, "설치"), (3, "설치"), (5, "설치"), (7, "설치 1")]
@@ -100,6 +109,18 @@ class Links(unittest.TestCase):
         got = sorted(rules(issues, "README.md"))
         self.assertEqual(got, ["duplicate-definition", "undefined-reference", "undefined-reference", "unused-definition"])
 
+    def test_space_in_destination(self):
+        files = {"README.md": ("[1](guide/설치 안내.md) [2](guide/설치 안내.md \"제목\") [3](없는 파일.md) [4](<guide/설치 안내.md>) "
+                               "`[5](코드 안 공백.md)` [6](a.md) (괄호 속 글)\n"),
+                 "guide/설치 안내.md": "# 설치\n", "a.md": "# a\n"}
+        a, issues = audit_files(self, files)
+        got = [(i.rule, i.suggestion) for i in issues if i.file == "README.md"]
+        self.assertEqual(got, [("space-in-destination", "<guide/설치 안내.md>"), ("space-in-destination", "<guide/설치 안내.md>"),
+                               ("space-in-destination", "<없는 파일.md>")])
+        text, n = a.patch()
+        self.assertEqual(n, 2)  # 파일이 있는 두 곳만 패치에 넣음
+        self.assertIn("[1](<guide/설치 안내.md>)", text)
+
     def test_autolink_html_bare(self):
         text = ('<https://a.example/x> <mail@example.com> <a href="b.md">b</a> <img src="c.png" alt="c"> '
                 'https://bare.example/path). [d](https://d.example/) `https://code.example/`')
@@ -141,6 +162,14 @@ class Files(unittest.TestCase):
         self.assertEqual([i.message.split("'")[1] for i in issues if i.rule == "term-variant"], ["Github", "Github", "claude code", "ClaudeCode"])
         self.assertIn("image-no-alt", rules(issues, "README.md"))
 
+    def test_unicode_normalization_hint(self):
+        import unicodedata
+        nfd = unicodedata.normalize("NFD", "설치.md")
+        _, issues = audit_files(self, {"README.md": "[a](설치.md)\n", nfd: "# 설치\n"})
+        miss = [i for i in issues if i.rule == "missing-file"]
+        self.assertEqual(len(miss), 1)
+        self.assertIn("정규화(NFC·NFD)만 다름", miss[0].message)
+
     def test_bom_and_non_utf8(self):
         files = {"README.md": "\ufeff# 처음\n[b](b.md)\n".encode("utf-8"), "b.md": "# 비\n".encode("cp949")}
         a, issues = audit_files(self, files)
@@ -171,6 +200,26 @@ class External(unittest.TestCase):
         gaps = [b[0] - a_[0] for a_, b in zip(log, log[1:])]
         self.assertGreaterEqual(min(gaps), 0.15)  # 같은 호스트는 delay(0.2초)만큼 띄움(서버 쪽 시각이라 조금 여유)
         self.assertLess(elapsed, 10)
+
+    def test_backoff_after_429_and_exclude_host(self):
+        with scenario.Site() as site:
+            doc = f"[a]({site.url('/limited')}) [b]({site.url('/ok')}) [c]({site.url('/gone')})\n"
+            _, issues = audit_files(self, {"README.md": doc}, external=True, delay=0, max_retry_wait=5)
+            asked = [p for _, _, p, _ in site.log]
+        self.assertEqual(asked, ["/limited"])  # Retry-After 120초 > 5초 → 같은 호스트의 나머지는 묻지 않음
+        self.assertEqual([i.rule for i in issues], ["external-unchecked"] * 3)
+        self.assertIn("묻지 않음", issues[1].message)
+        with scenario.Site() as site:
+            doc = f"[a]({site.url('/limited-1')}) [b]({site.url('/ok')})\n"
+            _, issues = audit_files(self, {"README.md": doc}, external=True, delay=0, max_retry_wait=5)
+            log = list(site.log)
+        self.assertEqual([p for _, _, p, _ in log], ["/limited-1", "/ok"])
+        self.assertGreaterEqual(log[1][0] - log[0][0], 0.9)  # Retry-After 1초를 기다린 뒤 다음 주소
+        self.assertEqual([i.rule for i in issues], ["external-unchecked"])
+        with scenario.Site() as site:
+            _, issues = audit_files(self, {"README.md": f"[a]({site.url('/ok')})\n"}, external=True, exclude_hosts=["127.0.0.1"])
+            self.assertEqual(site.log, [])
+        self.assertEqual([i.rule for i in issues], ["external-skipped"])
 
     def test_no_network_by_default(self):
         with scenario.Site() as site:

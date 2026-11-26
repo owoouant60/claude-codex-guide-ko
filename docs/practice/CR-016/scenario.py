@@ -119,6 +119,7 @@ ROUTES = {  # 경로 → (HEAD 상태, GET 상태, 머리글)
     "/gone": (404, 404, {}),
     "/nohead": (405, 200, {"Allow": "GET"}),
     "/limited": (429, 429, {"Retry-After": "120"}),
+    "/limited-1": (429, 429, {"Retry-After": "1"}),
     "/private": (403, 403, {}),
 }
 
@@ -175,7 +176,7 @@ class Site:
 
 def links_doc(site: Site) -> str:
     rows = ["# 외부 링크 모음", ""]
-    for path in ("/ok", "/moved", "/perm308", "/temp", "/gone", "/nohead", "/limited", "/private", "/slow"):
+    for path in ("/ok", "/moved", "/perm308", "/temp", "/gone", "/nohead", "/private", "/slow", "/limited"):  # 429는 맨 뒤(그 뒤 같은 호스트는 묻지 않음)
         rows.append(f"- [{path}]({site.url(path)})")
     rows += ["", f"같은 주소를 또 씀: <{site.url('/gone')}> · 맨 주소 {site.url('/ok')}.", ""]
     return "\n".join(rows)

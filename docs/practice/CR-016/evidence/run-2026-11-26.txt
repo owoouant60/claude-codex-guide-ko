@@ -1,24 +1,28 @@
-# CR-016 실습 실행 기록 - 2026-11-26T21:09:09+09:00
+# CR-016 실습 실행 기록 - 2026-11-26T21:54:50+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · git version 2.56.0.windows.4
 
 ## 1. 단위 테스트
 test_exit_codes_json_and_diff (test_cr016.Cli.test_exit_codes_json_and_diff) ... ok
+test_backoff_after_429_and_exclude_host (test_cr016.External.test_backoff_after_429_and_exclude_host) ... ok
 test_no_network_by_default (test_cr016.External.test_no_network_by_default) ... ok
 test_statuses_with_local_server (test_cr016.External.test_statuses_with_local_server) ... ok
 test_anchors_cross_file (test_cr016.Files.test_anchors_cross_file) ... ok
 test_bom_and_non_utf8 (test_cr016.Files.test_bom_and_non_utf8) ... ok
 test_case_backslash_absolute_outside_percent (test_cr016.Files.test_case_backslash_absolute_outside_percent) ... ok
 test_orphan_terms_and_alt (test_cr016.Files.test_orphan_terms_and_alt) ... ok
+test_unicode_normalization_hint (test_cr016.Files.test_unicode_normalization_hint) ... ok
 test_autolink_html_bare (test_cr016.Links.test_autolink_html_bare) ... ok
 test_inline_forms (test_cr016.Links.test_inline_forms) ... ok
 test_references (test_cr016.Links.test_references) ... ok
+test_space_in_destination (test_cr016.Links.test_space_in_destination) ... ok
 test_fences_spans_and_unclosed (test_cr016.Masking.test_fences_spans_and_unclosed) ... ok
 test_front_matter_and_setext (test_cr016.Masking.test_front_matter_and_setext) ... ok
 test_duplicates_get_numbers (test_cr016.Slug.test_duplicates_get_numbers) ... ok
 test_github_rules (test_cr016.Slug.test_github_rules) ... ok
-Ran 14 tests in <시간>s
+test_headings_in_quotes_and_lists (test_cr016.Slug.test_headings_in_quotes_and_lists) ... ok
+Ran 18 tests in <시간>s
 OK
-  - 기대: 단위 테스트 14개 통과 -> OK
+  - 기대: 단위 테스트 18개 통과 -> OK
 
 ## 2. 예제 문서 묶음(일부러 문제를 넣음)
   guide/faq.md  (131 바이트)
@@ -72,6 +76,22 @@ orphan.md:1:1  경고  orphan  다른 문서에서 링크하지 않는 문서(�
   guide/usage.md에서 찾은 링크: ref:설치, ref:setup guide, ref:없음, ref:logo, image:../img/logo.png, image:../img/logo.png, html-img:../img/banner.png, html-img:../img/logo.png, definition:./설치.md, definition:설치.md#설치-방법, definition:./설치.md, definition:../img/logo.png
   - 기대: 코드 블록·코드 스팬(백틱 두 겹 포함) 안의 [..](..)는 링크로 세지 않음 -> OK
   - 기대: [SETUP  GUIDE]는 대소문자·공백을 접어 [setup guide]와 맞고, 같은 이름의 정의는 먼저 나온 것이 쓰임(뒤의 없는 파일은 검사하지 않음) -> OK
+$ python docaudit.py extra --diff extra.patch   (엔티티·인용·목록 속 제목, 공백 든 주소, NFD로 저장한 이름, 종료 코드 1)
+README.md:9:57  경고  space-in-destination  guide/설치 안내.md — 공백이 든 주소는 <…>로 감싸거나 %20으로 써야 함(지금은 링크가 아니라 글자로 보임)  → 제안: <guide/설치 안내.md>
+README.md:9:80  오류  missing-file  메모.md — 파일 없음: 이름의 유니코드 정규화(NFC·NFD)만 다름(실제 이름 메모.md) — 파일 이름을 NFC로 맞출 것
+guide/설치 안내.md:1:1  경고  orphan  다른 문서에서 링크하지 않는 문서(찾아 들어올 길이 없음)
+메모.md:1:1  경고  orphan  다른 문서에서 링크하지 않는 문서(찾아 들어올 길이 없음)
+문서 3개 · 링크 5개 · 외부 0개는 확인하지 않음(--external로 확인) · 오류 1 · 경고 3 · 정보 0
+패치: 1곳 → <임시>\extra.patch(문서는 고치지 않음)
+--- a/README.md
++++ b/README.md
+@@ -6,4 +6,4 @@
+ 
+ - ## 목록 속 제목
+ 
+-[엔티티](#설치--실행) · [인용](#인용-속-제목) · [목록](#목록-속-제목) · [공백](guide/설치 안내.md) · [메모](메모.md)
++[엔티티](#설치--실행) · [인용](#인용-속-제목) · [목록](#목록-속-제목) · [공백](<guide/설치 안내.md>) · [메모](메모.md)
+  - 기대: &amp; 제목·인용·목록 속 제목의 앵커는 맞다고 보고, 공백 든 주소는 경고와 <…> 패치, NFD 이름은 정규화 차이로 알림(두 링크가 지금은 링크가 아니라 두 문서는 고아로 보임) -> OK
 
 ## 7. 외부 링크 - 127.0.0.1의 시험용 서버로만
 $ python docaudit.py ext   (기본: 요청하지 않음, 종료 코드 0)
@@ -81,17 +101,24 @@ README.md:4:12  경고  external-moved  http://127.0.0.1:<포트>/moved — 영�
 README.md:5:14  경고  external-moved  http://127.0.0.1:<포트>/perm308 — 영구 이동(308)  → 제안: http://127.0.0.1:<포트>/new-home
 README.md:6:11  정보  external-redirect  http://127.0.0.1:<포트>/temp — 임시 이동(302), 주소는 그대로 둠
 README.md:7:11  오류  external-broken  http://127.0.0.1:<포트>/gone — 응답 404
-README.md:9:14  경고  external-unchecked  http://127.0.0.1:<포트>/limited — 요청 제한(429, Retry-After 120): 깨졌다고 단정하지 않음
-README.md:10:14  경고  external-unchecked  http://127.0.0.1:<포트>/private — 접근 거부(봇 차단일 수 있음)(403): 깨졌다고 단정하지 않음
-README.md:11:11  경고  external-unchecked  http://127.0.0.1:<포트>/slow — 연결하지 못함(TimeoutError): 링크가 깨졌다는 뜻은 아님, 나중에 다시
+README.md:9:14  경고  external-unchecked  http://127.0.0.1:<포트>/private — 접근 거부(봇 차단일 수 있음)(403): 깨졌다고 단정하지 않음
+README.md:10:11  경고  external-unchecked  http://127.0.0.1:<포트>/slow — 연결하지 못함(TimeoutError): 링크가 깨졌다는 뜻은 아님, 나중에 다시
+README.md:11:14  경고  external-unchecked  http://127.0.0.1:<포트>/limited — 요청 제한(429, Retry-After 120): 깨졌다고 단정하지 않음
 README.md:13:14  오류  external-broken  http://127.0.0.1:<포트>/gone — 응답 404
 문서 1개 · 링크 11개 · 외부 11개 중 9개 주소 확인 · 오류 2 · 경고 5 · 정보 1
-  시험 서버가 받은 요청(순서대로): HEAD /ok, HEAD /moved, HEAD /perm308, HEAD /temp, HEAD /gone, HEAD /nohead, GET /nohead, HEAD /limited, HEAD /private, HEAD /slow
+  시험 서버가 받은 요청(순서대로): HEAD /ok, HEAD /moved, HEAD /perm308, HEAD /temp, HEAD /gone, HEAD /nohead, GET /nohead, HEAD /private, HEAD /slow, HEAD /limited
   같은 호스트 요청 간격: 최소 0.28초 · User-Agent: ['docaudit/1.0 (link check)']
   - 기대: --external이 없으면 네트워크 요청 0건 -> OK
   - 기대: 404는 오류(두 곳), 301·308은 영구 이동 경고, 302는 정보, 403·429·시간 초과는 '확인 못 함' 경고 -> OK
   - 기대: HEAD에 405면 GET으로 다시 묻고, 같은 주소는 한 번만 요청 -> OK
   - 기대: 같은 호스트에는 --delay(0.3초) 간격을 둠 -> OK
+$ python docaudit.py ext2 --external --max-retry-wait 5   (첫 주소가 429·Retry-After 120, 종료 코드 0)
+README.md:1:5  경고  external-unchecked  http://127.0.0.1:<포트>/limited — 요청 제한(429, Retry-After 120): 깨졌다고 단정하지 않음
+README.md:1:43  경고  external-unchecked  http://127.0.0.1:<포트>/ok — 같은 호스트가 요청 제한(429)을 알려 이번 실행에서는 묻지 않음(남은 대기 120초 > --max-retry-wait)
+README.md:1:76  경고  external-unchecked  http://127.0.0.1:<포트>/gone — 같은 호스트가 요청 제한(429)을 알려 이번 실행에서는 묻지 않음(남은 대기 120초 > --max-retry-wait)
+문서 1개 · 링크 3개 · 외부 3개 중 1개 주소 확인 · 오류 0 · 경고 3 · 정보 0
+  시험 서버가 받은 요청: HEAD /limited
+  - 기대: 429를 받은 호스트의 남은 주소는 Retry-After(120초)가 --max-retry-wait(5초)를 넘어 묻지 않고 '확인 못 함'으로 -> OK
 
 ## 8. 확실한 고침만 패치로 - git apply로 적용
 $ python docaudit.py docs --terms terms.json --diff fix.patch   (종료 코드 1, 마지막 두 줄)
@@ -151,11 +178,19 @@ $ python -m unittest External.test_statuses_with_local_server   (결함 사본: 
   - 기대: 결함 사본(HEAD 405에서 GET으로 다시 묻지 않음)에서 시험이 실패한다 -> OK
 $ python -m unittest External.test_statuses_with_local_server   (결함 사본: 리디렉션을 따라감, 종료 코드 1) -> AssertionError: {'/perm308': ('error', 'external-broken'), '[170 chars]ed')} != {'/moved': ('warning', 'external-moved') …(생략) / FAILED (failures=1)
   - 기대: 결함 사본(리디렉션을 따라감)에서 시험이 실패한다 -> OK
-$ python -m unittest External.test_statuses_with_local_server   (결함 사본: 429를 깨진 링크로 봄, 종료 코드 1) -> AssertionError: {'/mo[168 chars]': ('error', 'external-broken'), '/private': ([72 chars]ed')} != {'/mo[168 chars]': ('wa …(생략) / FAILED (failures=1)
+$ python -m unittest External.test_statuses_with_local_server   (결함 사본: 429를 깨진 링크로 봄, 종료 코드 1) -> AssertionError: {'/mo[156 chars]), '/private': ('warning', 'external-unchecked[84 chars]en')} != {'/mo[156 chars]), '/li …(생략) / FAILED (failures=1)
   - 기대: 결함 사본(429를 깨진 링크로 봄)에서 시험이 실패한다 -> OK
 $ python -m unittest Files.test_orphan_terms_and_alt   (결함 사본: 빈 대체 텍스트를 넘어감, 종료 코드 1) -> AssertionError: 'image-no-alt' not found in ['term-variant', 'term-variant'] / FAILED (failures=1)
   - 기대: 결함 사본(빈 대체 텍스트를 넘어감)에서 시험이 실패한다 -> OK
-$ python -m unittest External.test_no_network_by_default   (결함 사본: 기본으로 외부 링크를 요청함, 종료 코드 1) -> AssertionError: Lists differ: [(1043642.7859734, 'HEAD', '/ok', 'docaudi[612 chars]k)')] != [] / FAILED (failures=1)
+$ python -m unittest Slug.test_github_rules   (결함 사본: 제목의 HTML 엔티티를 풀지 않음, 종료 코드 1) -> AssertionError: '설치-amp-실행' != '설치--실행' / FAILED (failures=1)
+  - 기대: 결함 사본(제목의 HTML 엔티티를 풀지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Slug.test_headings_in_quotes_and_lists   (결함 사본: 인용·목록 안의 제목을 보지 않음, 종료 코드 1) -> AssertionError: Lists differ: [] != ['인용 제목', '목록 제목', '둘 다', '번호 목록'] / FAILED (failures=1)
+  - 기대: 결함 사본(인용·목록 안의 제목을 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Links.test_space_in_destination   (결함 사본: 공백 든 주소를 알리지 않음, 종료 코드 1) -> AssertionError: Lists differ: [] != [('space-in-destination', '<guide/설치 안내.md[85 chars]d>')] / FAILED (failures=1)
+  - 기대: 결함 사본(공백 든 주소를 알리지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest External.test_backoff_after_429_and_exclude_host   (결함 사본: 429 뒤에도 같은 호스트를 계속 요청, 종료 코드 1) -> AssertionError: Lists differ: ['/limited', '/ok', '/gone'] != ['/limited'] / FAILED (failures=1)
+  - 기대: 결함 사본(429 뒤에도 같은 호스트를 계속 요청)에서 시험이 실패한다 -> OK
+$ python -m unittest External.test_no_network_by_default   (결함 사본: 기본으로 외부 링크를 요청함, 종료 코드 1) -> AssertionError: Lists differ: [(1046391.6494425, 'HEAD', '/ok', 'docaudi[612 chars]k)')] != [] / FAILED (failures=1)
   - 기대: 결함 사본(기본으로 외부 링크를 요청함)에서 시험이 실패한다 -> OK
 
 ## 11. 출력 캡처 상태(UTF-8 모드 없이)
