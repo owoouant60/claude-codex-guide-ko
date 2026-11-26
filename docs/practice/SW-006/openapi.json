@@ -1,0 +1,138 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "할 일 API (SW-006 실습)",
+    "version": "1.0.0",
+    "description": "가이드 SW-006의 설계 문서. 오류는 RFC 9457 Problem Details(application/problem+json)로 응답한다.",
+    "license": { "name": "MIT", "identifier": "MIT" }
+  },
+  "paths": {
+    "/tasks": {
+      "get": {
+        "summary": "할 일 목록",
+        "parameters": [
+          { "name": "done", "in": "query", "required": false, "schema": { "type": "string", "enum": ["true", "false"] } }
+        ],
+        "responses": {
+          "200": { "description": "목록", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskList" } } } },
+          "400": { "$ref": "#/components/responses/Problem" }
+        }
+      },
+      "head": {
+        "summary": "할 일 목록의 헤더만 (본문 없음, RFC 9110 9.3.2)",
+        "responses": {
+          "200": { "description": "GET과 같은 헤더, 본문 없음" },
+          "400": { "description": "잘못된 done 값(본문 없음)" }
+        }
+      },
+      "post": {
+        "summary": "할 일 만들기",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NewTask" }, "example": { "title": "보고서 초안 쓰기" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "만들어짐. Location 헤더에 새 주소",
+            "headers": { "Location": { "description": "/tasks/{id}", "schema": { "type": "string" } } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } }
+          },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "413": { "$ref": "#/components/responses/Problem" },
+          "415": { "$ref": "#/components/responses/Problem" },
+          "422": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/tasks/{id}": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "get": {
+        "summary": "할 일 하나",
+        "responses": {
+          "200": { "description": "할 일", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      },
+      "head": {
+        "summary": "할 일 하나의 헤더만 (본문 없음)",
+        "responses": {
+          "200": { "description": "GET과 같은 헤더, 본문 없음" },
+          "404": { "description": "없음(본문 없음)" }
+        }
+      },
+      "patch": {
+        "summary": "할 일 부분 수정 (JSON Merge Patch, RFC 7396)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/merge-patch+json": { "schema": { "$ref": "#/components/schemas/TaskPatch" }, "example": { "done": true } } }
+        },
+        "responses": {
+          "200": { "description": "수정됨", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" },
+          "413": { "$ref": "#/components/responses/Problem" },
+          "415": {
+            "description": "지원하지 않는 패치 형식 (RFC 5789: Accept-Patch 헤더 포함)",
+            "headers": { "Accept-Patch": { "description": "받는 패치 형식", "schema": { "type": "string", "const": "application/merge-patch+json" } } },
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          },
+          "422": { "$ref": "#/components/responses/Problem" }
+        }
+      },
+      "delete": {
+        "summary": "할 일 지우기",
+        "responses": {
+          "204": { "description": "지워짐(본문 없음)" },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Task": {
+        "type": "object",
+        "required": ["id", "title", "done", "createdAt", "updatedAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "done": { "type": "boolean" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "NewTask": {
+        "type": "object",
+        "required": ["title"],
+        "properties": { "title": { "type": "string", "minLength": 1, "maxLength": 200 } }
+      },
+      "TaskPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": { "title": { "type": "string", "minLength": 1, "maxLength": 200 }, "done": { "type": "boolean" } }
+      },
+      "TaskList": {
+        "type": "object",
+        "required": ["items", "total"],
+        "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Task" } }, "total": { "type": "integer" } }
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string" },
+          "title": { "type": "string" },
+          "status": { "type": "integer" },
+          "detail": { "type": "string" },
+          "instance": { "type": "string" },
+          "errors": { "type": "array", "items": { "type": "object", "properties": { "field": { "type": "string" }, "message": { "type": "string" } } } }
+        }
+      }
+    },
+    "responses": {
+      "Problem": {
+        "description": "오류 (RFC 9457 Problem Details)",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      }
+    }
+  }
+}

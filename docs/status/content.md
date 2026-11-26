@@ -249,3 +249,71 @@
 | `npm run build` | **날짜 검사에서 차단**(위와 같은 8건). 개발 담당이 한국 시간 기준으로 고치는 중(총괄 안내) — 날짜는 바꾸지 않고 기록만 함 |
 | `npm run build`와 같은 단계(`check-content --today 2026-11-26` → `astro build` → `build-search-index` → `write-deploy-files` → `verify-build --allow-local-site`) | 통과. **가이드 페이지 8개, 검색 인덱스 페이지 8개**, 사이트맵 주소 23개, noindex 페이지 12개, 색인 정책 "공개 전(모든 페이지 noindex)", 비공개 노출 0건, 비밀 키 0건, dist 파일 93개 |
 | `npx astro check` | 109 files · 0 errors · 0 warnings |
+
+## 14. 2라운드 진행 (브랜치 `content/round-02`, 2026-11-26 시작)
+
+- 배정: 총괄(사용자 지시 2026-11-26) — 남은 120개를 한 건씩 작성·공개. 분야 순서 SW → AU → DA → AI → EN → IN → AD → CR, 2라운드는 분야별 3건·난이도 혼합, 이 PC 무료 환경에서 실습 검증 가능한 주제 우선.
+- 브랜치: 통합 `feature/step02-prototype` `984dae8`(1라운드 `99300a0`까지 포함 확인)에서 `content/round-02` 생성, `npm install` 정상.
+- 개발 요청 7(날짜 기준 시간대)은 해결됨: `check:content`가 "기준일 2026-11-26 (Asia/Seoul)"로 표시.
+
+| 순번 | ID | 제목 | 난이도 | 상태 | 공통 실습 | Claude Code | Codex | 출처 URL | 증거 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | SW-006 | REST API 설계·구현·테스트 (`rest-api-design-test`) | 중급 | **published** | passed | not-run | blocked | 12 | `docs/practice/SW-006/evidence/run-2026-11-26.txt` |
+| 2 | AU-011 | 로컬 파일 인덱스와 검색 (`local-file-index-search`) | 고급 | in_review | passed | not-run | blocked | 9 | `docs/practice/AU-011/evidence/run-2026-11-26.txt` |
+
+### SW-006 기록
+
+- 선정 이유: 1라운드 SW-001이 입문이라 중급으로 섞음. Node.js 26 내장 모듈(`node:http`, `node:test`, 전역 `fetch`)만으로 이 PC에서 끝까지 검증 가능, 외부 패키지·계정 불필요.
+- 출처(2026-11-26 직접 확인 12개): Node v26.13.1 Test runner·Globals·Net, RFC 9110·5789·7396·9457, OpenAPI 3.1.1, Claude Code permission-modes·setup, Codex agent-approvals-security·pricing.
+- 실습: `node run_practice.mjs --save` → 테스트 17개 통과(실패 0), 시연 8개 요청(201·422·200·415·200·405+Allow·204·404), **의도적 결함 사본**(405의 Allow 헤더 제거)에서 테스트 1개 실패로 검출. `npx eslint docs/practice/SW-006` 오류 0.
+- 설계 판단: 오류는 RFC 9457 problem+json, 404·405·415 등은 `about:blank`(title = 상태 문구), 필드별 `errors`가 붙는 검증 오류만 `/problems/validation-error` 유형(서버가 그 주소에 HTML 설명 제공). PATCH는 RFC 5789에 맞춰 `application/merge-patch+json`(RFC 7396)만 받음.
+- 도구 지원 분류: 두 도구 `integration`(서버·테스트 실행은 별도 설치한 Node.js — 1라운드 §3-1 기준과 같음).
+- 확인 못 한 것: Claude Code 절차(not-run, CLI 없음) / Codex 절차(blocked, 미설치) / **Codex 샌드박스가 127.0.0.1 루프백 연결을 허용하는지**(검증 필요로 본문 표시) / `--allowedTools "Bash(node --test)"` 패턴 적용 예는 실행 안 함 / 응답 본문의 JSON Schema 검사는 외부 패키지가 필요해 다루지 않음.
+- 검사: `npm run check:content` 오류 0·경고 0(문서 9개) · `npm run check:render` 9개 렌더 · `npm run build` 통과(공개 8개만 빌드, SW-006은 in_review라 제외) · `npx astro check` 149 files 0 errors · `npm run lint` 통과.
+
+### AU-011 기록
+
+- 선정 이유: SW-006(중급)·1라운드 AU-001(입문)과 난이도를 섞어 **고급**. Python 표준 라이브러리 `sqlite3`(SQLite 3.50.4, FTS5 trigram 포함)만으로 이 PC에서 끝까지 검증 가능.
+- 출처(2026-11-26 직접 확인 7개): SQLite FTS5(trigram·unicode61·문자열 규칙·rank·snippet), Python 3.14 sqlite3(자리표시자)·os(walk 가지치기·st_mtime_ns), Claude Code permission-modes·setup, Codex agent-approvals-security·pricing.
+- 핵심 발견(실행으로 확인): FTS5 기본 토크나이저는 `예산`으로 "예산안을"을 못 찾음, trigram도 **3글자 미만은 MATCH 불가**(문서 문구와 일치) → 2글자 이하 검색어는 LIKE 전체 훑기로 보완하는 설계.
+- 실습: `python run_practice.py --save` → 단위 테스트 8개 통과, 표본 시연 7단계, 3,000개 파일(첫 색인 29.9초, 변경 없는 재색인 0.6초, 3글자 검색 평균 3.1 ms·2글자 25.6 ms — 이 PC 참고 수치), 출력 캡처(cp949) 중단 없음.
+- 작성 중 발견·수정: ① SQLite 연결 미종료로 Windows에서 DB 파일 잠김(WinError 32, 실패 경로 포함) ② 색인되지 않는 `path` 열로 FTS 행 삭제 → 3,000개 첫 색인 79초, `rowid`로 바꿔 29.9초. 따옴표 없는 검색어의 FTS5 오류 3종(`fts5: syntax error near ""`, `no such column: body`, `unterminated string`)도 재현해 본문에 실음. PowerShell 5.1 확인 명령은 실제 실행으로 따옴표 문제를 확인해 고침.
+- 도구 지원 분류: 두 도구 `integration`(Python 실행).
+- 확인 못 한 것: Claude Code 절차(not-run) / Codex 절차(blocked) / **Codex 샌드박스에서 작업 폴더 밖 문서 폴더 읽기 허용 여부**(검증 필요) / FTS5·trigram이 없는 Python 환경의 오류 문구 / 2글자 검색용 bigram 색인(미구현) / 예약 작업 등록(시스템 설정 변경이라 미실행).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 10개) · `npm run check:render` 10개 렌더 · `npm run build` 통과(공개 8개만 빌드) · `npx astro check` 149 files 0 errors · `npm run lint` 통과.
+
+### SW-006 검토 반영 (보고서 `docs/reviews/2026-11-26-round02-SW-006.md`, 검토 `a40ad23` — '승인 가능', 낮음 4)
+
+| 항목 | 처리 | 내용 | 확인 |
+|---|---|---|---|
+| L-1 PATCH 415에 `Accept-Patch` 없음 | **고침** | RFC 5789 재확인("Such a response SHOULD include an Accept-Patch response header"). PATCH 415에 `Accept-Patch: application/merge-patch+json`, 테스트에 헤더 검사 추가, `openapi.json` PATCH 415에 헤더 문서화, 결함 사본 대상에 추가(2종), 본문 근거 행·흔한 오류 표·체크리스트 반영 | 테스트 통과, 결함 사본(Accept-Patch 제거)에서 `ℹ fail 1` |
+| L-2 문제 유형 상대 URI | **고침(본문)** | RFC 9457 재확인(상대 URI는 혼란 가능, 절대 URI RECOMMENDED). '문제 유형 설계'에 "로컬 실습이라 상대 URI, 실제 서비스는 `https://<도메인>/problems/validation-error`" 추가. 코드는 그대로 | 렌더 |
+| L-3 완성 결과물 일부 생략 | **고침** | 시연 출력 전체(9개 요청, 본문 줄 포함)를 증거 파일에서 그대로 옮김 — "시각 값만 `…`로 줄임"으로 명시 | 증거와 대조(스크립트로 옮김) |
+| L-4 HEAD 미지원·성공 기준 6 | **고침(구현)** | RFC 9110 9.1(GET·HEAD 지원 MUST)·9.3.2(HEAD 본문 금지) 재확인. GET 경로에서 HEAD를 받아 같은 헤더(`Content-Length` 포함)만 보냄, `Allow`를 `GET, HEAD, POST`·`GET, HEAD, PATCH, DELETE`로. HEAD 테스트 추가, `openapi.json`에 head 작업 2개(계약 시험 7개 작업). 성공 기준 6을 "작업마다 문서 예시 요청이 문서에 적힌 상태 코드 중 하나로 응답(모든 경우를 검사하지는 않음)"으로 정정. `OPTIONS`는 다루지 않음을 '하지 못하는 것'에 명시 | HEAD 테스트 통과, 시연에서 `HEAD` 200 `content-length: 156`·본문 없음 |
+
+- 재실행: `node run_practice.mjs --save` → 테스트 18개 통과(실패 0), 시연 9개 요청, 결함 사본 2종 모두 검출 → `docs/practice/SW-006/evidence/run-2026-11-26.txt` 갱신(개인 경로 0건). `npx eslint docs/practice/SW-006` 오류 0.
+- 검사: `npm run check:content` 0·0, `npm run check:render` 10개, `npm run build` 통과(공개 8개), `npx astro check` 0 errors, `npm run lint` 통과. 상태는 `in_review` 유지.
+
+### AU-011 검토 반영 (보고서 `docs/reviews/2026-11-26-round02-AU-011.md`, 검토 `c7dbd1b` — '수정 후 승인', 중간 2·낮음 3)
+
+| 항목 | 처리 | 내용 | 확인 |
+|---|---|---|---|
+| M-1 디렉터리 연결(junction)을 따라가 폴더 밖 파일 색인 | **고침** | 이 PC에서 `os.walk`가 심볼릭 링크와 달리 연결로는 내려감을 재확인. 폴더마다 `os.lstat`으로 심볼릭 링크·연결(`os.path.isjunction`)이면 가지치기(안쪽을 가리켜도 고리 때문에 따라가지 않음), 그 밖의 재분석 지점은 `realpath`가 루트 안일 때만. 파일도 `lstat`으로 링크면 건너뜀. '건너뜀(링크·연결 N)'과 경로 표시 | 시험 `test_junctions_are_not_followed`(밖을 가리키는 연결 + 자기 자신 연결 → 밖 내용 0건, 파일 5개 1번씩). 결함 사본(링크 검사 제거)에서 실패 `0 != 2`. 시연 출력에 `docs/바로가기 \| 링크·연결 폴더라 따라가지 않음`, `search 외부비밀토큰` 0건 |
+| M-2 파일 하나의 읽기 오류로 전체 실패 | **고침** | 파일마다 `OSError`를 잡아 건너뛰고 상대 경로·이유를 남김, 폴더 읽기 오류는 `os.walk(onerror=…)`로 받음. 끝에 '건너뜀 N개'(크기·바이너리·링크·읽기 오류 내역)와 처음 10개 목록, 종료 코드 0. 이미 색인된 파일이 읽기 오류면 예전 색인 유지(본문 성공 기준 7에 명시) | 시험 `test_locked_file_is_skipped_and_reported`(`msvcrt.locking` 잠금 → 종료 코드 0·'건너뜀 3개'·경로와 `PermissionError`, 풀리면 1개만 추가, 갱신 중 잠기면 예전 색인 유지). 결함 사본(처리 제거)에서 실패 |
+| L-1 '숨김'이 점 폴더만 | **고침(코드+본문)** | Windows 숨김 속성(`st_file_attributes & FILE_ATTRIBUTE_HIDDEN`) 폴더도 제외. 본문은 "점(.)으로 시작하는 폴더·Windows 숨김 속성 폴더"로 구분해 적음 | 시험 `test_hidden_attribute_folder_is_skipped`(`attrib +h`) |
+| L-2 단일 트랜잭션·진행 표시 없음 | **고침(코드+본문)** | `--commit-every`(기본 500)마다 저장·진행 알림(표준 오류). 본문 '고급'에 끊긴 직후는 일부만 색인된 상태이고 삭제 반영은 마지막에 한다는 점, 다시 실행하면 남은 파일만 읽는다는 점을 적음 | 시험 `test_interrupted_index_keeps_committed_part`(두 번째 저장 직후 끊김 → 4개 남음 → 다시 실행 1개 추가). 3,000개 실행에서 진행 알림 6줄 |
+| L-3 성능 수치 편차 | **고침(본문+실행기)** | 실행기가 첫 색인 3회(새 DB)·재색인 3회·검색 5회를 범위·중앙값으로 기록. 본문 표에 이번 값과 이전 값(작성 29.9초·검토 36.6초/47.2 ms)을 함께 적음. **새로 확인:** 파일을 만든 직후 첫 색인 11.8초, 같은 파일로 새 DB 색인 1.2초, SQLite 없이 새 파일을 읽기만 해도 처음 11.0초·다시 0.5초 → 이 PC에서는 '새 파일 첫 접근 비용'이 첫 색인 시간의 대부분(원인은 확인 안 함, 본문에 그대로 적음) | 증거 파일 4단계 |
+
+- 본문 안전 약속: '안전' 절을 "지정한 폴더 안의 파일을 읽기만 하고 고치지 않음, 링크·연결은 따라가지 않음(디렉터리 연결로 시험), 하드 링크는 구별 못 함, 파일·폴더 심볼릭 링크는 권한 문제로 시험 못 함"으로 바꿈. 30초 요약·성공 기준(6·7·8 추가, 1·5 수정)·작업 흐름·원리('폴더 범위', '읽기 오류')·중급·흔한 오류 표 2행·실행 결과 검증 표·출처 표(os 항목 보강, os.path·mklink 추가 → 출처 9개) 갱신. changelog·증거 메모 추가.
+- 실행기 결함도 고침: 하위 프로세스 출력의 `\r\n`이 증거 파일에서 `\r\r\n`이 되던 문제(이전 커밋에도 있었음) → 줄끝 정리 후 LF로 저장.
+- 재실행: `python run_practice.py --save` → 단위 테스트 13개 통과(건너뜀 0), 시연(연결·잠긴 파일 포함) 기대값 일치, 결함 사본 2종 검출, 3,000개 반복 측정, cp949 캡처 중단 없음 → `docs/practice/AU-011/evidence/run-2026-11-26.txt` 갱신(개인 경로 0건, CR 0).
+- 확인 못 한 것: 파일·폴더 심볼릭 링크(`os.symlink`가 WinError 1314, 권한 없음 — not-run) / 하드 링크(구별 불가, 한계로 본문 명시) / 260자 넘는 경로·네트워크 드라이브·수만 개 파일 / 첫 접근 비용의 원인.
+- 검사: `npm run check:content` 0·0(문서 10개), `npm run check:render` 10개, `npm run build` 통과(공개 8개), `npx astro check` 0 errors, `npm run lint` 통과. 상태는 `in_review` 유지.
+
+### SW-006 승인·공개 전환 (2026-11-26)
+
+- 근거: 사용자 승인 "고친 뒤 공개"(2026-11-26, 총괄 전달) · 검토 재확인 `docs/reviews/2026-11-26-round02-SW-006.md` '재확인' 절(review/step02 `78864e8`, `16eb793` 대상) — 낮음 4건 해결, 새 결함 없음, 최종 권고 '승인 가능'. `16eb793` 이후 SW-006 글·실습 자료 변경 없음(`git diff 16eb793 HEAD` 확인).
+- 반영: `editorial_status: 'published'`, `approved_by: '관리자'`, `approved_at: 2026-11-26`, 변경 이력 '관리자 승인(…) - 근거: 검토 재확인(…)'·'공개 빌드 대상(미리보기 배포, noindex)', 본문 끝 변경 이력 줄을 '관리자 승인·공개'로 갱신. 날짜는 바꾸지 않음. 1라운드(§13)와 같은 방식.
+- 커밋: SW-006 파일과 이 기록만 담은 별도 커밋. AU-011 검토 반영은 그 앞의 `09de378`(in_review, 공개 빌드에 안 들어감).
+- 검사: `npm run check:content` 0·0(문서 10개) · `npm run check:render` 10개(`{"published":9,"in_review":1}`) · `npm run build` 통과 — 가이드 페이지 9개·검색 인덱스 9개, `dist/guides/rest-api-design-test/` 생성, AU-011 페이지 없음, 비공개 노출 0건 · `npx astro check` 0 errors · `npm run lint` 통과.
+- 결과: 공개 **9개**(1라운드 8 + SW-006), 검토 중 1개(AU-011).

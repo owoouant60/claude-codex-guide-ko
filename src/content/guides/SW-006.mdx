@@ -1,0 +1,298 @@
+---
+id: SW-006
+slug: rest-api-design-test
+category: software
+level: intermediate
+project_title: 'REST API 설계·구현·테스트'
+summary: '할 일 API를 설계 문서(OpenAPI)부터 쓰고, Node.js 내장 모듈만으로 구현한 뒤, 상태 코드·오류 형식(RFC 9457)·부분 수정(JSON Merge Patch)까지 node:test로 검증합니다. 문서와 구현이 맞는지 보는 계약 시험과, 일부러 결함을 넣어 테스트가 잡는지 보는 시험도 함께 합니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: integration
+  codex: integration
+supported_os: ['windows']
+prerequisites: ['JavaScript 기초(async/await)', 'HTTP 메서드·상태 코드 기초', 'Node.js 설치']
+duration_estimate: '약 90~120분 (작성자 추정, 실측 아님)'
+paid_requirements: false
+external_dependencies: ['Node.js 26 (내장 모듈만 사용, 이 가이드는 v26.13.1로 실행)']
+applicability: 'Windows 11 Pro 10.0.26200 · Node.js v26.13.1(실행 확인, Node 문서도 v26.13.1 판) · RFC 9110·5789·7396·9457 · OpenAPI 3.1.1 · Claude Code·Codex 공식 문서 2026-11-26 확인(두 CLI는 이 PC에 없어 도구 버전 미고정)'
+source_urls:
+  - 'https://nodejs.org/docs/latest-v26.x/api/test.html'
+  - 'https://nodejs.org/docs/latest-v26.x/api/globals.html'
+  - 'https://nodejs.org/docs/latest-v26.x/api/net.html'
+  - 'https://www.rfc-editor.org/rfc/rfc9110.html'
+  - 'https://www.rfc-editor.org/rfc/rfc5789.html'
+  - 'https://www.rfc-editor.org/rfc/rfc7396.html'
+  - 'https://www.rfc-editor.org/rfc/rfc9457.html'
+  - 'https://spec.openapis.org/oas/v3.1.1.html'
+  - 'https://code.claude.com/docs/en/permission-modes'
+  - 'https://code.claude.com/docs/en/setup'
+  - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+  - 'https://learn.chatgpt.com/docs/pricing'
+source_checked_at: 2026-11-26
+content_updated_at: 2026-11-26
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Node.js v26.13.1 · node docs/practice/SW-006/run_practice.mjs --save → 테스트 18개 통과(실패 0), 시연 9개 요청 기대 응답, 의도적 결함 사본 2종(Allow·Accept-Patch 제거) 모두 테스트 실패로 검출 · 기록: docs/practice/SW-006/evidence/run-2026-11-26.txt'
+  - '[린트] npx eslint docs/practice/SW-006 → 오류 0 (저장소 ESLint 설정)'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
+  - '[Codex 절차 blocked] Codex CLI 미설치'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
+editorial_status: 'published'
+approved_by: '관리자'
+approved_at: 2026-11-26
+changelog:
+  - date: 2026-11-26
+    summary: '공개 빌드 대상(미리보기 배포, noindex)'
+  - date: 2026-11-26
+    summary: '관리자 승인(사용자 승인 "고친 뒤 공개", 총괄 전달) - 근거: 검토 재확인(2026-11-26, `docs/reviews/2026-11-26-round02-SW-006.md` 재확인 절, 검토 78864e8, 승인 가능)'
+  - date: 2026-11-26
+    summary: '검토(2026-11-26-round02-SW-006) 낮음 4건 반영 - PATCH 415에 Accept-Patch, HEAD 지원과 Allow 갱신, 문제 유형 절대 URI 권장 안내, 완성 결과물에 시연 9개 요청 전체, 성공 기준 6 표현 정정, 테스트 18개·결함 사본 2종으로 재실행'
+  - date: 2026-11-26
+    summary: '2라운드 초안 — Node 26 문서·RFC 9110/5789/7396/9457·OpenAPI 3.1.1·두 도구 문서 확인, 할 일 API 구현·테스트·계약 시험·결함 검출 시험 실행(passed)'
+license_notes:
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/SW-006/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
+related_guides: ['SW-001', 'DA-001', 'IN-002']
+search_aliases: ['REST API', 'HTTP API', 'node:test', 'OpenAPI', 'Problem Details', 'RFC 9457', 'JSON Merge Patch', 'PATCH', '상태 코드', '계약 테스트', 'contract test']
+---
+
+## 30초 요약
+
+- **만드는 것:** 할 일(tasks) API — `GET/HEAD/POST /tasks`, `GET/HEAD/PATCH/DELETE /tasks/{id}`. 외부 패키지 없이 Node.js 내장 `node:http`로 구현하고, 설계는 `openapi.json`(OpenAPI 3.1.1)에, 검증은 `node:test` 테스트 18개에 고정합니다.
+- **대상:** "일단 돌아가는 API"는 만들어 봤지만 상태 코드·오류 응답·부분 수정을 어떻게 정해야 하는지, 그리고 AI 에이전트가 만든 API를 어떻게 검증할지 궁금한 중급자.
+- **도구 지원:** Claude Code·Codex 모두 `integration` — 두 도구는 코드 작성·명령 실행을 공식 지원하고, 서버 실행과 테스트는 별도로 설치한 Node.js가 합니다.
+- **전제:** Node.js 26(이 가이드는 v26.13.1). `npm install`이 필요 없습니다.
+- **비용(무료 범위):** 이 가이드의 실습(API 구현·테스트·시연)은 무료입니다(Node.js 내장 모듈만 사용). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex CLI는 요금 안내에서 Plus($20/월) 이상 항목에 들어 있습니다(2026-11-26 확인).
+
+## 완성 결과물
+
+`node demo.mjs`가 이 PC에서 실제로 출력한 요청·응답 9개 전부입니다(시각 값만 `…`로 줄임).
+
+```text
+> POST /tasks (application/json) {"title":"보고서 초안 쓰기"}
+< 201 | content-type: application/json; charset=utf-8 | location: /tasks/1
+  {"id":"1","title":"보고서 초안 쓰기","done":false,"createdAt":"…","updatedAt":"…"}
+> POST /tasks (application/json) {"title":""}
+< 422 | content-type: application/problem+json
+  {"type":"/problems/validation-error","title":"Validation failed","status":422,"detail":"입력값 검증에 실패했습니다.","instance":"/tasks","errors":[{"field":"title","message":"비어 있지 않은 문자열이어야 합니다."}]}
+> PATCH /tasks/1 (application/merge-patch+json) {"done":true}
+< 200 | content-type: application/json; charset=utf-8
+  {"id":"1","title":"보고서 초안 쓰기","done":true,"createdAt":"…","updatedAt":"…"}
+> PATCH /tasks/1 (application/json) {"done":true}
+< 415 | content-type: application/problem+json | accept-patch: application/merge-patch+json
+  {"type":"about:blank","title":"Unsupported Media Type","status":415,"detail":"Content-Type은 application/merge-patch+json 이어야 합니다.","instance":"/tasks/1"}
+> GET /tasks?done=true
+< 200 | content-type: application/json; charset=utf-8
+  {"items":[{"id":"1","title":"보고서 초안 쓰기","done":true,"createdAt":"…","updatedAt":"…"}],"total":1}
+> HEAD /tasks?done=true
+< 200 | content-type: application/json; charset=utf-8 | content-length: 156
+> PUT /tasks (application/json) {"title":"x"}
+< 405 | content-type: application/problem+json | allow: GET, HEAD, POST
+  {"type":"about:blank","title":"Method Not Allowed","status":405,"detail":"PUT 메서드는 /tasks에서 지원하지 않습니다.","instance":"/tasks"}
+> DELETE /tasks/1
+< 204
+> GET /tasks/1
+< 404 | content-type: application/problem+json
+  {"type":"about:blank","title":"Not Found","status":404,"detail":"할 일(id=1)을 찾지 못했습니다.","instance":"/tasks/1"}
+```
+
+테스트 결과 요약(실제 출력): `ℹ tests 18 · ℹ suites 5 · ℹ pass 18 · ℹ fail 0`. 실습 자료는 `docs/practice/SW-006/`에 있습니다(`tasks-api.mjs`, `server.mjs`, `openapi.json`, `tasks-api.test.mjs`, `demo.mjs`, `run_practice.mjs`).
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** API가 "200 아니면 500"만 돌려주거나 오류 본문 모양이 엔드포인트마다 다르면, 이를 쓰는 화면·다른 서비스가 오류를 제대로 처리할 수 없습니다. AI 에이전트에게 API를 맡겼을 때도 "돌아간다"만으로는 이런 약속이 지켜졌는지 알 수 없습니다. 이 가이드는 약속을 표준(RFC)과 설계 문서로 정하고, 테스트로 고정합니다.
+
+**성공 기준 (모두 테스트로 확인):**
+
+1. 만들기는 `201` + `Location` 헤더, 지우기는 `204`(본문 없음), 없는 대상은 `404`.
+2. 지원하지 않는 메서드는 `405`와 **`Allow` 헤더**(RFC 9110이 MUST로 요구). GET을 받는 경로는 `HEAD`도 받아 같은 헤더를 본문 없이 보낸다(RFC 9110 9.1·9.3.2).
+3. 입력 오류를 원인별로 구분: 형식이 틀린 JSON `400`, 미디어 타입이 틀림 `415`, 너무 큰 본문 `413`, 뜻이 틀린 값 `422`.
+4. 모든 오류 본문은 `application/problem+json`이고 `type`·`title`·`status`·`detail`을 가지며, `status` 값은 실제 상태 코드와 같다(RFC 9457).
+5. 부분 수정은 `PATCH` + `application/merge-patch+json`(RFC 7396)만 받고, 다른 형식이면 `415`와 `Accept-Patch` 헤더로 받는 형식을 알린다(RFC 5789).
+6. `openapi.json`에 적힌 7개 작업이 모두 구현되어 있고, 작업마다 문서의 예시 요청이 문서에 적힌 상태 코드 중 하나로 응답한다(계약 시험 — 모든 경우의 응답 코드를 검사하지는 않음).
+7. 일부러 결함(405의 `Allow` 헤더 제거, PATCH 415의 `Accept-Patch` 헤더 제거)을 넣은 사본에서는 테스트가 실패한다.
+
+**하지 못하는 것:** `OPTIONS` 메서드는 다루지 않습니다(405로 응답). 데이터는 메모리에만 있어 서버를 끄면 사라집니다(저장은 DA-014 예정). 로그인·권한은 없습니다(SW-005 예정). 인터넷에 공개하는 배포는 다루지 않습니다.
+
+## 작업 흐름과 원리
+
+```text
+1) 설계: 자원·작업·상태 코드 표 → openapi.json (OpenAPI 3.1.1)
+2) 테스트 먼저: tasks-api.test.mjs (node:test + 전역 fetch, 서버는 빈 포트에 잠깐 띄움)
+3) 구현: tasks-api.mjs (node:http, 메모리 저장, 오류는 HttpProblem 한 곳에서 problem+json으로)
+4) 검증: node --test → 계약 시험(문서 ↔ 구현) → 결함 사본(테스트가 실제로 잡는지)
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+이 API가 따르는 약속과 근거:
+
+| 상황 | 응답 | 근거(2026-11-26 확인) |
+|---|---|---|
+| 만들기 성공 | `201`, `Location: /tasks/{id}` | RFC 9110 15.3.2 — 새 자원은 Location 헤더 또는 대상 URI로 식별 |
+| 지우기 성공 | `204`, 본문 없음 | RFC 9110 15.3.5 |
+| 형식이 깨진 JSON | `400` | RFC 9110 15.5.1 |
+| 없는 할 일·경로 | `404` | RFC 9110 15.5.5 |
+| 지원 안 하는 메서드 | `405` + `Allow`(예: `GET, HEAD, POST`) | RFC 9110 15.5.6 — "MUST generate an Allow header field" |
+| HEAD | GET과 같은 상태·헤더(`Content-Length` 포함), 본문 없음 | RFC 9110 9.1 — "All general-purpose servers MUST support the methods GET and HEAD", 9.3.2 — 응답에 내용을 보내면 안 됨(MUST NOT) |
+| 본문 10 KiB 초과 | `413` | RFC 9110 15.5.14 Content Too Large |
+| Content-Type 틀림 | `415` | RFC 9110 15.5.16 |
+| 형식은 맞지만 값이 틀림 | `422` | RFC 9110 15.5.21 — 내용 형식·문법은 맞지만 처리할 수 없음 |
+| 부분 수정 | `PATCH` + `application/merge-patch+json`, 다른 형식이면 `415` + `Accept-Patch: application/merge-patch+json` | RFC 5789(변경 내용은 미디어 타입으로 식별되는 패치 문서, 지원하지 않는 패치 형식의 415 응답에는 Accept-Patch를 넣어야 함 — SHOULD), RFC 7396(JSON Merge Patch, `null`은 필드 제거) |
+| 오류 본문 | `application/problem+json` | RFC 9457 — `type`, `title`, `status`(실제 상태 코드와 같아야 함), `detail`, 확장 멤버 |
+
+**문제 유형(type) 설계:** RFC 9457은 `about:blank`를 "HTTP 상태 코드 이상의 의미가 없는 문제"에 쓰고 그때 `title`은 상태 문구(예: `Not Found`)로 하라고 권합니다. 그래서 404·405·415 등은 `about:blank`, **필드별 `errors` 목록이 붙는 검증 오류만** 별도 유형 `/problems/validation-error`로 두었습니다. 또 RFC 9457은 type URI가 주소라면 그 주소에서 사람이 읽을 설명을 주는 것이 좋다고(SHOULD) 하므로, 서버가 `GET /problems/validation-error`에 짧은 HTML 설명을 돌려줍니다. 단, RFC 9457은 상대 URI가 혼란을 줄 수 있다며 `type`에는 **가능하면 절대 URI를 쓰라고 권장(RECOMMENDED)**합니다. 이 실습은 주소가 정해지지 않은 로컬 서버라 상대 URI를 썼고, 실제 서비스라면 `https://<서비스 도메인>/problems/validation-error`처럼 절대 URI로 쓰세요.
+
+`PATCH`에 `null`을 보내면 RFC 7396 의미로는 "그 필드를 지워라"입니다. `title`·`done`은 지울 수 없는 필드라서 `422`로 거절합니다.
+
+## Windows 환경 구성
+
+```powershell
+node --version          # v26.13.1 에서 실행함
+cd <이 저장소>\docs\practice\SW-006
+node --test             # 테스트 18개
+node demo.mjs           # 요청·응답 시연
+node server.mjs         # 직접 띄워 보기: http://127.0.0.1:3000/tasks (Ctrl+C로 종료)
+```
+
+- `node --test`는 인수가 없으면 현재 폴더 아래에서 `*.test.mjs` 등 정해진 이름 패턴의 파일을 찾아 실행합니다(Node 26 문서 "Running tests from the command line"). `node:test` 모듈은 Stability 2(Stable)입니다.
+- 테스트와 시연은 서버를 포트 `0`으로 엽니다. Node 문서(net)에 따르면 포트가 0이면 운영체제가 쓰지 않는 포트를 골라 주고, `server.address().port`로 알 수 있습니다. 그래서 다른 프로그램이 3000번을 쓰고 있어도 테스트가 부딪히지 않습니다.
+- 요청은 Node 내장 `fetch`(전역 함수, undici 기반)로 보냅니다. 별도 HTTP 클라이언트 설치가 필요 없습니다.
+- 서버는 `127.0.0.1`(내 PC)에만 엽니다. 같은 네트워크의 다른 기기에서는 접속되지 않습니다.
+
+## Claude Code 절차
+
+1. **설계부터 승인받기:** `claude --permission-mode plan`으로 시작해 자원·작업·상태 코드 표와 `openapi.json` 초안을 먼저 받습니다. 권한 모드 문서에 따르면 plan 모드는 계획을 승인하기 전에는 편집하지 않습니다.
+2. **테스트 → 구현 순서:** 표를 승인한 뒤 테스트를 먼저 쓰게 하고(실패 확인), 그다음 구현을 맡깁니다.
+3. **반복 실행만 자동 허용(선택):** 권한 모드 문서의 CI 예시는 `claude -p "run the test suite" --permission-mode dontAsk --allowedTools "Bash(npm test)" "Read"`입니다. 이 프로젝트에 맞추면 허용 도구를 `Bash(node --test)`로 바꾸는 식이 됩니다(이 적용 예는 실행하지 않음 — 패턴 문법은 실제 환경에서 확인 필요).
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] docs/practice/SW-006 에 할 일 API(tasks-api.mjs), 설계 문서(openapi.json), 테스트(tasks-api.test.mjs)가 있다. Node.js 내장 모듈만 쓴다.
+[목표] 할 일에 마감일 dueDate(선택, "YYYY-MM-DD" 형식 문자열)를 추가한다.
+[제약]
+- 순서: ① openapi.json의 Task·NewTask·TaskPatch 스키마 수정안을 먼저 보여 주고 내 승인을 받는다 ② 테스트를 먼저 추가하고 실패하는 것을 확인한다 ③ 구현한다.
+- 잘못된 날짜(예: 2026-13-01)는 422 + /problems/validation-error, errors에 field "dueDate".
+- PATCH에서 dueDate: null 은 "마감일 제거"(RFC 7396 의미)로 처리한다.
+- 외부 npm 패키지를 추가하지 않는다. 기존 테스트를 지우거나 건너뛰지 않는다.
+[출력 형식] 1) openapi.json diff 2) 추가한 테스트 이름 목록 3) 구현 diff 4) node --test 요약 줄(tests·pass·fail)
+[검증] node --test 실패 0, node run_practice.mjs 의 '결과' 줄이 passed 인지 붙인다.
+```
+
+## Codex 절차
+
+1. 보안 문서에 따르면 CLI 기본값은 **네트워크 없음, 작업 폴더 안 쓰기만 허용**이고, `Auto` 프리셋(`--sandbox workspace-write --ask-for-approval on-request`)에서는 작업 폴더 안 편집·명령 실행을 자동으로 하고 네트워크가 필요한 명령은 승인을 요청합니다.
+2. 이 실습의 테스트는 인터넷이 아니라 **내 PC 안(127.0.0.1)에 서버를 열고 접속**합니다. Codex 샌드박스가 이 루프백 연결을 "네트워크"로 보고 막는지는 이 가이드에서 확인하지 못했습니다(**검증 필요**). 막히면 승인 요청 내용을 읽고 판단하거나, 사람이 직접 `node --test`를 실행해 결과를 붙여 주세요.
+3. 설계 단계는 `--sandbox read-only`로 시작해 표와 `openapi.json` 초안만 받습니다.
+
+```powershell
+codex --sandbox read-only --ask-for-approval on-request
+```
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 쓰고, 첫 줄에 "지금은 read-only 샌드박스다. ① 단계(스키마 수정안)만 제시하라"를 넣습니다. 승인 후 `/permissions`로 작업 폴더 쓰기를 허용하고 ②·③을 요청합니다.
+
+## 단계별 실습
+
+### 입문: 실행해 보고 응답 읽기
+
+```powershell
+cd <이 저장소>\docs\practice\SW-006
+node demo.mjs
+node --test
+```
+
+체크리스트:
+
+- [ ] 시연 출력에서 `201` 응답의 `location` 헤더와 `405` 응답의 `allow` 헤더를 찾았다.
+- [ ] `422`와 `400`의 차이(값이 틀림 vs JSON 문법이 틀림)를 설명할 수 있다.
+- [ ] `PATCH`를 `application/json`으로 보내면 왜 `415`이고, `accept-patch` 헤더가 무엇을 알려 주는지 설명할 수 있다.
+- [ ] `HEAD /tasks` 응답에 본문은 없지만 `content-length`가 GET과 같은 이유를 설명할 수 있다.
+
+### 중급: 설계 → 테스트 → 구현 순서로 기능 추가
+
+위 요청문의 `dueDate` 추가를 손으로 해 봅니다.
+
+1. `openapi.json`의 `Task`·`NewTask`·`TaskPatch`에 `dueDate`를 추가합니다.
+2. `tasks-api.test.mjs`에 "잘못된 날짜 → 422", "PATCH null → 마감일 제거" 테스트를 먼저 쓰고 `node --test`로 **실패**를 확인합니다.
+3. `tasks-api.mjs`를 고쳐 통과시킵니다. 계약 시험은 `openapi.json`의 예시(`example`)로 요청하므로, 새 필드를 예시에 넣으면 그 경로도 자동으로 검사됩니다.
+
+### 고급·전문가 확장: 계약 시험과 결함 검출 시험
+
+```powershell
+node run_practice.mjs --save
+```
+
+- **계약 시험:** `openapi.json`의 모든 작업(7개)을 문서의 예시 본문으로 호출해, 405(미구현)가 아니고 **문서에 적힌 상태 코드 중 하나**로 응답하는지 확인합니다. 구현에 새 상태 코드가 생기면 문서도 고치게 만드는 장치입니다. 응답 본문의 스키마까지 검사하려면 JSON Schema 검사기가 필요합니다(이 가이드는 외부 패키지를 쓰지 않아 다루지 않음).
+- **결함 검출 시험:** 실행기는 `tasks-api.mjs` 사본을 두 개 만들어 각각 405 응답의 `Allow` 헤더, PATCH 415 응답의 `Accept-Patch` 헤더를 지운 뒤 같은 테스트를 돌립니다. 이 PC에서는 두 사본 모두 `ℹ fail 1`로 결함을 잡았습니다. 테스트가 "통과"만 하고 실제로 아무것도 검사하지 않는 상황을 막는 확인입니다. AI가 만든 테스트를 받았을 때 같은 방식으로 한두 군데 결함을 넣어 보면 테스트의 질을 빠르게 가늠할 수 있습니다.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 테스트 18개(만들기·읽기 3, 입력 오류 6, 수정·삭제 4, 라우팅 3, 계약 2) | passed | `docs/practice/SW-006/evidence/run-2026-11-26.txt` 1단계 |
+| 시연 9개 요청의 상태 코드·헤더(HEAD·Accept-Patch 포함) | passed | 같은 파일 2단계 |
+| 결함 사본 2종에서 테스트 실패(검출) | passed | 같은 파일 3단계 |
+| 저장소 ESLint 규칙 | passed (오류 0) | `npx eslint docs/practice/SW-006` |
+| Claude Code 요청문으로 dueDate 추가 | not-run | 이 PC에 claude CLI 없음 |
+| Codex 샌드박스에서 루프백 테스트 실행 | blocked | Codex CLI 미설치 — 루프백 허용 여부도 검증 필요 |
+
+테스트 환경: Windows 11 Pro 10.0.26200, Node.js v26.13.1, 2026-11-26.
+
+## 실무 변형과 최적화
+
+1. **저장소 바꾸기:** 지금은 `Map`(메모리)입니다. 파일이나 SQLite로 바꾸더라도 테스트는 HTTP 수준에서 검사하므로 그대로 재사용할 수 있습니다. 테스트가 구현 세부에 묶이지 않게 한 것이 이 구조의 장점입니다.
+2. **프레임워크 도입:** 엔드포인트가 많아지면 라우팅·검증을 도와주는 웹 프레임워크를 검토할 수 있습니다. 이 가이드에서는 외부 패키지를 쓰지 않아 특정 프레임워크의 기능을 주장하지 않습니다. 어떤 것을 쓰든 위 상태 코드 표와 테스트를 그대로 기준으로 삼으면 됩니다.
+3. **목록이 커질 때:** `GET /tasks`는 지금 전체를 돌려줍니다. 항목이 많아지면 `limit`·`cursor` 같은 페이지 나누기를 설계 문서에 먼저 넣고 테스트를 추가하세요.
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| POST가 `415` | `Content-Type: application/json`을 안 보냄 | 헤더 지정 | 테스트로 재현(passed) |
+| PATCH가 `415` | `application/json`으로 보냄 | 응답의 `Accept-Patch` 헤더에 적힌 `application/merge-patch+json`으로 보냄 | 테스트·시연으로 재현(passed) |
+| 415인데 클라이언트가 어떤 패치 형식을 써야 할지 모름 | `Accept-Patch` 헤더 누락 | PATCH 415에 `Accept-Patch`(RFC 5789 SHOULD) | 결함 사본으로 재현(검출됨) |
+| `405`인데 클라이언트가 무엇을 써야 할지 모름 | `Allow` 헤더 누락 | 405에는 `Allow` 필수 | 결함 사본으로 재현(검출됨) |
+| 오류 본문의 `status`가 실제 상태와 다름 | 본문과 상태 코드를 따로 정함 | 한 곳(`HttpProblem`)에서 둘 다 만듦 | 모든 오류 테스트에서 일치 확인(passed) |
+| 테스트가 끝나지 않고 멈춤 | `after`에서 서버를 닫지 않음 | `server.close()` | 미재현(정상 코드만 실행) |
+| 테스트마다 포트 충돌 | 고정 포트 사용 | `listen(0)` 후 `server.address().port` | 미재현(포트 0만 사용) |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 설계만 먼저 받기 | `--permission-mode plan` | `--sandbox read-only` |
+| 테스트 반복 실행 자동화 | `-p` + `--permission-mode dontAsk --allowedTools`(문서 CI 예시) | `Auto` 프리셋(작업 폴더 안 명령 자동) |
+| 내 PC(127.0.0.1) 서버에 접속하는 테스트 | 네이티브 Windows는 Claude Code 샌드박스 미지원이라 샌드박스 제약 없음(AU-001 참고) | 기본 네트워크 꺼짐 — 루프백 허용 여부 **검증 필요** |
+| API 설계 품질 | 도구와 무관 — 상태 코드 표·설계 문서·테스트가 결정 | 같음 |
+
+## 안전·개인정보·라이선스
+
+- 서버는 `127.0.0.1`에만 엽니다. 인증이 없는 API를 `0.0.0.0` 등으로 열어 다른 기기에서 접속되게 하지 마세요.
+- 본문 크기 한도(10 KiB)는 너무 큰 요청으로 메모리를 소모시키는 일을 줄이기 위한 장치입니다. 실제 서비스에서는 요청 수 제한 등도 함께 검토하세요.
+- 예상하지 못한 내부 오류는 서버 로그에만 남기고, 응답에는 "서버 내부 오류"만 보냅니다. 오류 본문에 내부 경로·스택 정보를 넣지 마세요(RFC 9457도 `detail`은 디버깅 정보가 아니라 클라이언트가 문제를 고치는 데 도움이 되는 설명에 집중하라고 권함).
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/SW-006/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-26에 직접 열어 해당 섹션을 확인했습니다.
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| Node.js v26.13.1 — Test runner | Stability 2, Running tests from the command line(기본 파일 패턴), Test runner execution model |
+| Node.js v26.13.1 — Global objects | `fetch`(undici 기반) |
+| Node.js v26.13.1 — Net | `server.listen()`의 포트 0(운영체제가 빈 포트 지정, `server.address().port`) |
+| RFC 9110 HTTP Semantics | 9.1(GET·HEAD 지원 MUST), 9.3.2 HEAD, 15.3.2 201, 15.3.5 204, 15.5.1 400, 15.5.5 404, 15.5.6 405(Allow MUST), 15.5.14 413, 15.5.16 415, 15.5.21 422 |
+| RFC 5789 PATCH Method for HTTP | PATCH 정의(패치 문서와 미디어 타입), Error Handling의 Unsupported patch document(415 + Accept-Patch SHOULD), Accept-Patch 헤더 |
+| RFC 7396 JSON Merge Patch | 개요, `application/merge-patch+json` 예시(`null`은 제거) |
+| RFC 9457 Problem Details for HTTP APIs | `application/problem+json`, 3.1.1 type(상대 URI는 혼란 가능, 절대 URI RECOMMENDED), 3.1.2 status, 3.1.3 title, 3.1.4 detail, 3.2 확장 멤버, 4.2.1 about:blank |
+| OpenAPI Specification v3.1.1 | `openapi`·`info` 필수 필드, Info의 `title` 필수, Response의 `description` 필수, path 매개변수 |
+| Claude Code Docs — Choose a permission mode | Available modes(`plan`), Common setups(`dontAsk` + `--allowedTools` CI 예시) |
+| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / Pricing options(Free·Plus) — 30초 요약 '비용' 줄의 근거 |
+| ChatGPT Learn — Agent approvals & security (`learn.chatgpt.com/docs/agent-approvals-security`) | Sandbox and approvals(기본 네트워크 없음, `Auto` 프리셋) |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/SW-006/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+변경 이력: 2026-11-26 2라운드 초안 작성 → 같은 날 검토 낮음 4건 반영, 검토 재확인 '승인 가능', 관리자 승인·공개.

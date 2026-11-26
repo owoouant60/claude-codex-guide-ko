@@ -1,0 +1,109 @@
+# AU-011 실습 실행 기록 - 2026-11-26T14:07:11+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · SQLite 3.50.4
+
+## 1. 단위 테스트
+test_case_insensitive_english_and_and (test_findex.FindexTest.test_case_insensitive_english_and_and) ... ok
+test_exit_codes (test_findex.FindexTest.test_exit_codes) ... ok
+test_first_index_counts_and_pruning (test_findex.FindexTest.test_first_index_counts_and_pruning) ... ok
+test_hidden_attribute_folder_is_skipped (test_findex.FindexTest.test_hidden_attribute_folder_is_skipped) ... ok
+test_interrupted_index_keeps_committed_part (test_findex.FindexTest.test_interrupted_index_keeps_committed_part) ... ok
+test_junctions_are_not_followed (test_findex.FindexTest.test_junctions_are_not_followed) ... ok
+test_locked_file_is_skipped_and_reported (test_findex.FindexTest.test_locked_file_is_skipped_and_reported) ... ok
+test_query_syntax_is_not_injected (test_findex.FindexTest.test_query_syntax_is_not_injected) ... ok
+test_reindex_reads_only_changed (test_findex.FindexTest.test_reindex_reads_only_changed) ... ok
+test_skipped_items_have_reasons (test_findex.FindexTest.test_skipped_items_have_reasons) ... ok
+test_three_char_korean_uses_index (test_findex.FindexTest.test_three_char_korean_uses_index) ... ok
+test_two_char_korean_falls_back_to_like (test_findex.FindexTest.test_two_char_korean_falls_back_to_like) ... ok
+test_fts5_trigram_available (test_findex.SqliteBuild.test_fts5_trigram_available) ... ok
+Ran 13 tests in 0.748s
+OK
+  - 기대: 단위 테스트 13개 통과 -> OK
+  - 기대: Windows 전용 시험(연결·잠금·숨김)도 건너뛰지 않고 실행됨 -> OK
+
+## 2. 작은 표본 시연
+$ python findex.py index <임시>\표본 --max-kb 8   (종료 코드 0)
+색인: 추가 5 · 갱신 0 · 그대로 0 · 삭제 0 · <시간> ms
+건너뜀 2개: 크기 초과 1 · 바이너리/해석 불가 1 · 링크·연결 0 · 읽기 오류 0
+  건너뜀: data/blob.txt  |  바이너리이거나 UTF-8·CP949로 해석 불가
+  건너뜀: data/huge.log  |  크기 14,000 bytes > 한도 8,192 bytes
+  - 기대: index <임시>\표본 -> '추가 5' 포함 -> OK
+(준비) docs/바로가기 -> <임시>/밖 디렉터리 연결 만들기(mklink /J): 종료 코드 0
+(준비) docs/잠김.txt 를 다른 프로그램이 잠근 상태로 만들기(msvcrt.locking)
+$ python findex.py --db <임시>/small.sqlite index <임시>/표본 --max-kb 8   (종료 코드 0)
+색인: 추가 0 · 갱신 0 · 그대로 5 · 삭제 0 · <시간> ms
+건너뜀 4개: 크기 초과 1 · 바이너리/해석 불가 1 · 링크·연결 1 · 읽기 오류 1
+  건너뜀: data/blob.txt  |  바이너리이거나 UTF-8·CP949로 해석 불가
+  건너뜀: data/huge.log  |  크기 14,000 bytes > 한도 8,192 bytes
+  건너뜀: docs/바로가기  |  링크·연결 폴더라 따라가지 않음
+  건너뜀: docs/잠김.txt  |  읽지 못함(PermissionError: Permission denied)
+  - 기대: 연결·잠긴 파일을 건너뛰고 이유와 함께 '건너뜀 4개' 표시, 종료 코드 0 -> OK
+$ python findex.py --db <임시>/small.sqlite search 외부비밀토큰   (종료 코드 0)
+0건 · 방식: 색인(trigram MATCH) · <시간> ms
+  - 기대: 색인 폴더 밖 파일의 내용은 DB에 없음 -> OK
+(정리) 연결과 잠김.txt 지움
+$ python findex.py search 예산안   (종료 코드 0)
+1건 · 방식: 색인(trigram MATCH) · <시간> ms
+  docs/회의록-2026-11.md  |  ## 11월 회의록 [예산안]…
+  - 기대: search 예산안 -> '색인(trigram MATCH)' 포함 -> OK
+$ python findex.py search 예산   (종료 코드 0)
+3건 · 방식: 전체 훑기(LIKE, 3글자 미만 검색어) · <시간> ms
+  docs/legacy-cp949.txt  |  [예산] 집행 현황 보고(옛 Windows 한글 인…
+  docs/sub/plan.md  |  프로젝트 일정과 [예산] 계획
+  docs/회의록-2026-11.md  |  ## 11월 회의록 [예산]안을 검토했다. 다음 회의는 12월이다.
+  - 기대: search 예산 -> '전체 훑기(LIKE' 포함 -> OK
+$ python findex.py search budget   (종료 코드 0)
+1건 · 방식: 색인(trigram MATCH) · <시간> ms
+  docs/budget-notes.txt  |  …the [BUDGET] dra…
+  - 기대: search budget -> 'docs/budget-notes.txt' 포함 -> OK
+$ python findex.py search 예산 계획   (종료 코드 0)
+1건 · 방식: 전체 훑기(LIKE, 3글자 미만 검색어) · <시간> ms
+  docs/sub/plan.md  |  프로젝트 일정과 [예산] 계획
+  - 기대: search 예산 계획 -> 'docs/sub/plan.md' 포함 -> OK
+$ python findex.py index <임시>\표본 --max-kb 8   (종료 코드 0)
+색인: 추가 0 · 갱신 0 · 그대로 5 · 삭제 0 · <시간> ms
+건너뜀 2개: 크기 초과 1 · 바이너리/해석 불가 1 · 링크·연결 0 · 읽기 오류 0
+  건너뜀: data/blob.txt  |  바이너리이거나 UTF-8·CP949로 해석 불가
+  건너뜀: data/huge.log  |  크기 14,000 bytes > 한도 8,192 bytes
+  - 기대: index <임시>\표본 -> '그대로 5' 포함 -> OK
+$ python findex.py stats   (종료 코드 0)
+파일 5개 · 마지막 색인 2026-11-26T14:07:13+09:00 · DB 40,960 bytes
+  - 기대: stats  -> '파일 5개' 포함 -> OK
+
+## 3. 결함 사본 - 고친 부분을 되돌리면 시험이 잡는가
+$ python -m unittest test_junctions_are_not_followed   (결함 사본: 링크·연결 검사 제거(고치기 전 동작), 종료 코드 1) -> AssertionError: 0 != 2 / FAILED (failures=1)
+  - 기대: 결함 사본(링크·연결 검사 제거(고치기 전 동작))에서 시험이 실패한다 -> OK
+$ python -m unittest test_locked_file_is_skipped_and_reported   (결함 사본: 읽기 오류 처리 제거(고치기 전 동작), 종료 코드 1) -> AssertionError: 3 != 0 / FAILED (failures=1)
+  - 기대: 결함 사본(읽기 오류 처리 제거(고치기 전 동작))에서 시험이 실패한다 -> OK
+
+## 4. 3,000개 파일 성능 관찰 (이 PC 기준, 참고용 - 같은 PC에서도 실행마다 달라 반복 측정)
+첫 색인 1회(파일을 만든 직후, 새 DB) 출력 전체(진행 알림은 표준 오류로 나가 이 기록에서는 뒤에 붙음):
+  색인: 추가 3000 · 갱신 0 · 그대로 0 · 삭제 0 · 11807 ms
+  건너뜀 0개: 크기 초과 0 · 바이너리/해석 불가 0 · 링크·연결 0 · 읽기 오류 0
+  진행: 500개 확인 · 500개 반영(저장됨)
+  진행: 1000개 확인 · 1000개 반영(저장됨)
+  진행: 1500개 확인 · 1500개 반영(저장됨)
+  진행: 2000개 확인 · 2000개 반영(저장됨)
+  진행: 2500개 확인 · 2500개 반영(저장됨)
+  진행: 3000개 확인 · 3000개 반영(저장됨)
+첫 색인 2회(같은 파일, 새 DB): 색인: 추가 3000 · 갱신 0 · 그대로 0 · 삭제 0 · 1239 ms
+첫 색인 3회(같은 파일, 새 DB): 색인: 추가 3000 · 갱신 0 · 그대로 0 · 삭제 0 · 1230 ms
+파일만 처음 읽기(SQLite 없음, 새로 만든 다른 표본): 3000개 · 5,233,334 bytes · 11.0초
+파일만 다시 읽기(SQLite 없음, 새로 만든 다른 표본): 3000개 · 5,233,334 bytes · 0.5초
+바뀐 것 없이 다시 색인 1회: 색인: 추가 0 · 갱신 0 · 그대로 3000 · 삭제 0 · 414 ms
+바뀐 것 없이 다시 색인 2회: 색인: 추가 0 · 갱신 0 · 그대로 3000 · 삭제 0 · 252 ms
+바뀐 것 없이 다시 색인 3회: 색인: 추가 0 · 갱신 0 · 그대로 3000 · 삭제 0 · 232 ms
+요약: 첫 색인 3회 1.2~11.8초, 다시 색인 3회 0.2~0.4초
+  - 기대: 색인된 파일 3000개 (실제 3000) -> OK
+search '예산안을': 5건 · 방식: 색인(trigram MATCH) · 5회 1.1~1.3 ms (중앙값 1.3)
+search '예산': 5건 · 방식: 전체 훑기(LIKE, 3글자 미만 검색어) · 5회 13.2~14.2 ms (중앙값 13.8)
+  - 기대: '예산안을'은 6개 파일(500개마다 1개)에서만 찾음 -> OK
+  - 기대: 3글자 이상(색인)이 2글자(전체 훑기)보다 5회 모두 빠름 -> OK
+관찰: 수치는 PC와 실행마다 다르다. 같은 실행 안에서의 상대 크기로만 비교한다.
+
+## 5. 출력 캡처 상태(UTF-8 모드 없이)
+$ python findex.py --db <임시>/small.sqlite search 예산안   (출력 캡처, 인코딩 cp949, 종료 코드 0)
+1건 · 방식: 색인(trigram MATCH) · <시간> ms
+  docs/회의록-2026-11.md  |  ## 11월 회의록 [예산안]…
+  - 기대: 중단 없이 결과·강조 출력 -> OK
+
+결과: 모든 기대값 일치 (passed)

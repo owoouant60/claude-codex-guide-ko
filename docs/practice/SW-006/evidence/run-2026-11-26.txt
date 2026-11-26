@@ -1,0 +1,72 @@
+# SW-006 실습 실행 기록 - 2026-11-26T04:48:27.986Z
+환경: Windows 10.0.26200 · Node.js v26.13.1
+
+## 1. 테스트 (node --test)
+$ node --test   (종료 코드 0)
+  ✔ POST /tasks → 201, Location, 앞뒤 공백 제거
+  ✔ GET /tasks/{id} → 200, 없는 id → 404 problem
+  ✔ GET /tasks?done= 필터, 잘못된 값 → 400
+✔ 만들기·읽기 (POST·GET)
+  ✔ Content-Type이 JSON이 아니면 415
+  ✔ JSON 문법 오류 → 400
+  ✔ 빈 제목 → 422, 검증 문제 유형과 errors 목록
+  ✔ 201자 제목 → 422
+  ✔ 10 KiB 넘는 본문 → 413
+  ✔ 검증 문제 유형 주소를 열면 사람이 읽을 설명(HTML)
+✔ 입력 오류 (400·413·415·422)
+  ✔ PATCH merge-patch {done:true} → 200, updatedAt 갱신
+  ✔ PATCH를 application/json으로 보내면 415와 Accept-Patch 헤더(RFC 5789 SHOULD)
+  ✔ PATCH null·모르는 필드 → 422
+  ✔ DELETE → 204 본문 없음, 다시 GET → 404
+✔ 부분 수정·삭제 (PATCH·DELETE)
+  ✔ 지원하지 않는 메서드 → 405와 Allow 헤더(RFC 9110 MUST)
+  ✔ HEAD는 GET과 같은 상태·헤더, 본문 없음(RFC 9110 9.3.2)
+  ✔ 없는 경로 → 404 problem
+✔ 라우팅 (405·404)
+  ✔ 필수 필드(openapi·info.title·info.version)와 응답 description
+  ✔ 문서에 있는 모든 작업이 구현되어 있고, 문서에 적힌 상태 코드로 응답
+✔ 설계 문서와 구현 일치 (openapi.json 계약 시험)
+ℹ tests 18
+ℹ suites 5
+ℹ pass 18
+ℹ fail 0
+  - 기대: 테스트 18개 모두 통과, 실패 0 -> OK
+
+## 2. 시연 (node demo.mjs)
+$ node demo.mjs   (종료 코드 0)
+> POST /tasks (application/json) {"title":"보고서 초안 쓰기"}
+< 201 | content-type: application/json; charset=utf-8 | location: /tasks/1
+  {"id":"1","title":"보고서 초안 쓰기","done":false,"createdAt":"…","updatedAt":"…"}
+> POST /tasks (application/json) {"title":""}
+< 422 | content-type: application/problem+json
+  {"type":"/problems/validation-error","title":"Validation failed","status":422,"detail":"입력값 검증에 실패했습니다.","instance":"/tasks","errors":[{"field":"title","message":"비어 있지 않은 문자열이어야 합니다."}]}
+> PATCH /tasks/1 (application/merge-patch+json) {"done":true}
+< 200 | content-type: application/json; charset=utf-8
+  {"id":"1","title":"보고서 초안 쓰기","done":true,"createdAt":"…","updatedAt":"…"}
+> PATCH /tasks/1 (application/json) {"done":true}
+< 415 | content-type: application/problem+json | accept-patch: application/merge-patch+json
+  {"type":"about:blank","title":"Unsupported Media Type","status":415,"detail":"Content-Type은 application/merge-patch+json 이어야 합니다.","instance":"/tasks/1"}
+> GET /tasks?done=true
+< 200 | content-type: application/json; charset=utf-8
+  {"items":[{"id":"1","title":"보고서 초안 쓰기","done":true,"createdAt":"…","updatedAt":"…"}],"total":1}
+> HEAD /tasks?done=true
+< 200 | content-type: application/json; charset=utf-8 | content-length: 156
+> PUT /tasks (application/json) {"title":"x"}
+< 405 | content-type: application/problem+json | allow: GET, HEAD, POST
+  {"type":"about:blank","title":"Method Not Allowed","status":405,"detail":"PUT 메서드는 /tasks에서 지원하지 않습니다.","instance":"/tasks"}
+> DELETE /tasks/1
+< 204
+> GET /tasks/1
+< 404 | content-type: application/problem+json
+  {"type":"about:blank","title":"Not Found","status":404,"detail":"할 일(id=1)을 찾지 못했습니다.","instance":"/tasks/1"}
+  - 기대: 201·422·200·415(Accept-Patch)·200·HEAD 200(본문 없음)·405(Allow)·204·404 순서대로 응답 -> OK
+
+## 3. 의도적 결함 사본 — 헤더를 하나씩 빼면 테스트가 잡는가
+$ node --test   (결함 사본: 405 응답의 Allow 헤더 제거, 종료 코드 1) -> ℹ fail 1
+  ✖ 지원하지 않는 메서드 → 405와 Allow 헤더(RFC 9110 MUST)
+  - 기대: 결함 사본(405 응답의 Allow 헤더 제거)에서 테스트가 실패한다 -> OK
+$ node --test   (결함 사본: PATCH 415 응답의 Accept-Patch 헤더 제거, 종료 코드 1) -> ℹ fail 1
+  ✖ PATCH를 application/json으로 보내면 415와 Accept-Patch 헤더(RFC 5789 SHOULD)
+  - 기대: 결함 사본(PATCH 415 응답의 Accept-Patch 헤더 제거)에서 테스트가 실패한다 -> OK
+
+결과: 모든 기대값 일치 (passed)
