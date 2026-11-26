@@ -15,6 +15,7 @@
 | 공개 게이트만 | `npm run publish:gate -- --remote`(긴급 따로 빌드할 때만 `--record`, §3) | 운영(읽기) |
 | D1 백업 | `npm run backup -- --remote` | 운영(읽기, **내보내는 동안 다른 요청 막힘**) + 이 PC |
 | 백업 파일 복원 확인 | `npm run backup:verify -- --file <파일.sql>` | 이 PC(임시 로컬 D1) |
+| 지난 백업 정리만(주 1회) | `npm run backup -- --prune-only` | 이 PC(백업 폴더만) |
 | 실시간 로그 | `npx wrangler tail --format json` | 운영(읽기) |
 | 사용량 | `/admin/` → '사용량'(관리자 로그인) | 운영(읽기) |
 
@@ -28,7 +29,7 @@
 ## 2. 가이드 한 개 공개 (관리자 워크플로)
 원천: 글 **내용** = 저장소 MDX, **승인 결정** = 운영 D1 `publications`(관리자 화면에서만). MDX의 `published`·`approved_by: '관리자'`·`approved_at`은 복사본이고 `publish:apply`가 맞춘다(다르면 게이트가 막음). 승인은 **그때 본 내용 판(해시)**에 묶인다 — 승인 뒤 글을 고치면 다시 승인해야 공개된다.
 
-**내용 판에 드는 것**(관리자 보안 검토 M-1, `src/lib/pipeline/publish.ts` `hashedFiles`): ① MDX 원문(상태·승인자·승인일 세 줄만 뺌) ② 본문이 쓰는 로컬 이미지(`media`에 없는 모식도 포함)·링크한 파일·MDX `import` 대상 — 가이드 옆 상대 경로와 `public/`(`/…`) 경로 모두 ③ `media[].src` ④ 실습 증거에 적은 파일 ⑤ **`docs/practice/<글 ID>/` 아래 모든 파일**(본문이 코드 표기로만 가리켜도). 이 중 하나라도 바뀌면 판이 바뀌어 다시 승인해야 한다. 검토 중 이상 글이 가리키는 파일이 없거나 저장소 밖이면 목록 만들기가 오류로 멈춘다(콘텐츠 검사도 막음). 관리자 화면의 '검토용 원문·결정 이력'에 이 파일 목록이 보인다 — 그림·실습 파일은 저장소에서 확인하고 승인한다. 미리보기가 잘린 글은 카드와 승인 확인에 '미리보기 n%'가 나온다.
+**내용 판에 드는 것**(관리자 보안 검토 M-1, `src/lib/pipeline/publish.ts` `hashedFiles`): ① MDX 원문(상태·승인자·승인일 세 줄만 뺌) ② 본문이 쓰는 로컬 이미지(`media`에 없는 모식도 포함)·링크한 파일·MDX `import` 대상 — 가이드 옆 상대 경로와 `public/`(`/…`) 경로 모두 ③ `media[].src` ④ 실습 증거에 적은 파일 ⑤ **`docs/practice/<글 ID>/` 아래 파일**(본문이 코드 표기로만 가리켜도). **git이 추적하는 파일만** 넣는다(관리자 보안 재확인 R-1) — 실습을 돌려 생긴 `__pycache__` 같은 무시·미추적 파일은 판을 바꾸지 않고 게이트·배포 출력에 경고로만 나온다. 링크·디렉터리 연결은 따라가지 않는다. 이 중 하나라도 바뀌면 판이 바뀌어 다시 승인해야 한다. 검토 중 이상 글이 가리키는 파일이 없거나 저장소 밖이면 목록 만들기가 오류로 멈춘다(콘텐츠 검사도 막음). 관리자 화면의 '검토용 원문·결정 이력'에 이 파일 목록이 보인다 — 그림·실습 파일은 저장소에서 확인하고 승인한다. 미리보기가 잘린 글은 카드와 승인 확인에 '미리보기 n%'가 나온다.
 
 1. 콘텐츠 담당이 글을 `in_review`로 올리고 검토 담당이 확인 → 총괄이 통합 브랜치에 병합.
 2. `npm run deploy -- --sync-only` → 관리자 화면에 그 글과 **검토용 원문**이 올라온다.
@@ -36,7 +37,7 @@
 4. `npm run publish:apply -- --remote` → `git diff`로 그 글의 세 줄(상태·승인자·승인일)만 바뀌었는지 확인 → 커밋 → `npm run deploy`.
 5. 공개 내리기: `/admin/`에서 **승인 취소**(사유 필수) → `npm run publish:apply -- --remote`(그 글을 `in_review`로) → 커밋 → `npm run deploy`. 급하면 §3의 코드 되돌리기를 먼저(그 글이 없던 버전으로).
 
-**처음 한 번(관리자 워크플로를 운영에 처음 올릴 때):** 이 방식 전에 공개한 **9개(1라운드 8개 + SW-006)**에는 D1 승인 기록이 없어 첫 `npm run deploy`가 게이트에서 멈춘다. 순서: 마이그레이션 `0003` 적용(`npx wrangler d1 migrations apply DB --remote`) → `npm run deploy -- --sync-only` → 관리자가 `/admin/`에서 '배포 막힘' 9개를 확인하고 각각 승인 → `npm run publish:apply -- --remote`(그 글들의 승인일이 승인한 날로 바뀜) → 커밋 → `npm run deploy`.
+**처음 한 번(관리자 워크플로를 운영에 처음 올릴 때):** 이 방식 전에 공개한 글 — **그때 `published`인 글 전부**(2026-11-26 기준 11개: 1라운드 8 + SW-006 + AU-011 + DA-015, 그 뒤에도 예전 방식으로 공개하면 늘어남) — 에는 D1 승인 기록이 없어 첫 `npm run deploy`가 게이트에서 멈춘다. 순서: 마이그레이션 `0003` 적용(`npx wrangler d1 migrations apply DB --remote`) → `npm run deploy -- --sync-only` → 관리자가 `/admin/`에서 '배포 막힘'으로 나오는 글 전부를 확인하고 각각 승인 → `npm run publish:apply -- --remote`(그 글들의 승인일이 승인한 날로 바뀜) → 커밋 → `npm run deploy`.
 
 **공개 전 원문이 운영 D1에 올라가는 것은 의도된 동작이다.** `--sync-only`·배포의 목록 올리기는 `in_review`·`approved` 글의 MDX 원문(60 KB까지)을 운영 D1 `guide_manifest.body`에 넣는다. 관리자가 사이트에서 검토하고 승인할 내용 판을 보게 하려는 것이다.
 - 나가는 길은 관리자 API(`/api/admin/guides/detail`, 서버가 관리자 역할 확인)뿐이다. 정적 페이지·검색 색인·사이트맵·Worker 번들에는 넣지 않는다(빌드 검사가 Worker 번들까지 비공개 문장을 찾아 막는다).
@@ -69,7 +70,7 @@ npm run backup -- --remote
 - `wrangler d1 export`로 운영 D1 전체(표 구조 + 데이터)를 내보내고 → **빈 임시 로컬 D1에 넣어 보는 복원 확인** → 표별 행 수·sha256을 적은 설명 파일(`.json`) → 보관 기간이 지난 백업 삭제.
 - 저장 위치: 기본 `사용자 폴더\claude-codex-guide-backups\d1-remote-YYYYMMDD-HHmmss.sql`(**저장소 밖**). 바꾸려면 `--dir <폴더>` 또는 환경 변수 `CXG_BACKUP_DIR`. 저장소 안 폴더는 `.gitignore`에 있을 때만 허용(`/backups/`는 무시 목록에 있음).
 - **개인 데이터가 들어 있다**(표시 이름, 패스키 공개키, 즐겨찾기·진도·내 프롬프트, 감사 기록, 관리자 승인 기록, 공개 전 글 원문). 메일·메신저·클라우드 공유 폴더로 옮기지 않는다.
-- 보관: **30일(2026-11-26 사용자 확정)**. 그보다 오래된 이 도구의 백업은 다음 백업 때 지운다(`--keep-days`로 바꿈). 계정을 삭제한 사용자의 데이터도 백업에는 최대 이 기간 남는다(`docs/SECURITY_DATA_MODEL.md` §6, `/privacy/`).
+- 보관: **30일(2026-11-26 사용자 확정)**. 그보다 오래된 이 도구의 백업은 **백업할 때와 주 1회 점검(§8)의 `npm run backup -- --prune-only`**로 지운다(`--keep-days`로 바꿈). 정리 사이에는 30일을 며칠 넘겨 남을 수 있다(주 1회면 최대 약 37일). 계정을 삭제한 사용자의 데이터도 백업에는 최대 이 기간 남는다(`docs/SECURITY_DATA_MODEL.md` §6, `/privacy/`).
 - **내보내는 동안 운영 D1의 다른 요청이 막힌다**(공식: https://developers.cloudflare.com/d1/best-practices/import-export-data/ 11-20). 사용이 적은 시각(한국 새벽, 정리 Cron 03:17은 피해서)에.
 - 읽기 한도: 내보내기는 모든 행을 읽는다(무료 하루 500만 행 중). 지금 규모에서는 작다.
 
@@ -96,6 +97,7 @@ npm run backup:verify -- --file "$env:USERPROFILE\claude-codex-guide-backups\d1-
 schtasks /Create /TN "claude-codex-guide D1 backup" /SC WEEKLY /D SUN /ST 04:30 /TR "powershell -NoProfile -Command \"Set-Location '<저장소 폴더>'; npm run backup -- --remote *> '$env:USERPROFILE\claude-codex-guide-backups\last-run.log'\""
 ```
 - 그 시각에 PC가 켜져 있고 `wrangler login`이 유효해야 한다(로그인이 풀리면 실패 — `last-run.log` 확인).
+- 백업을 매주 돌리면 그때 지난 것도 지워진다. 백업 작업 대신 정리만 걸려면 같은 형식으로 `npm run backup -- --prune-only`(내보내기 없음, D1에 닿지 않음).
 - 30일 보관이면 백업 4~5개가 남는다. Time Travel(7일)과 겹쳐 최근 일주일은 두 겹.
 
 ## 7. 한도 초과·장애 대응
@@ -124,7 +126,7 @@ schtasks /Create /TN "claude-codex-guide D1 backup" /SC WEEKLY /D SUN /ST 04:30 
 - 데이터가 이상하면 먼저 **쓰기를 멈추고**(필요하면 §3 코드 되돌리기) Time Travel 시각을 정한다 — 늦을수록 잃는 데이터가 늘어난다.
 
 ## 8. 정기 점검(주 1회 제안)
-1. 백업(§6) — 설명 파일의 `verified: true`와 행 수가 지난주와 비슷한지.
+1. 백업(§6) — 설명 파일의 `verified: true`와 행 수가 지난주와 비슷한지. 이번 주에 백업하지 않으면 **`npm run backup -- --prune-only`**로 30일 지난 백업만 지운다(보관 약속).
 2. `/admin/` 사용량: 80% 경보 없음, 최근 7일 추세.
 3. `/admin/` 감사 기록: 모르는 관리자 결정·몰린 가입이 없는지.
 4. 대시보드: Workers 요청 수, D1 읽기·쓰기 행(앱이 세지 못하는 값).

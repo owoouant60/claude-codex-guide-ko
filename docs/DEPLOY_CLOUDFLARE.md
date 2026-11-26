@@ -199,7 +199,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 4. 총괄: `npm run publish:apply -- --remote`(그 글의 MDX를 `published`·`관리자`·승인일로) → `git diff` 확인 → 커밋 → `npm run deploy`(게이트 통과 → 공개).
 5. 공개 내리기: 관리자가 `/admin/`에서 **승인 취소**(사유 필수) → `npm run publish:apply -- --remote`(그 글을 `in_review`로) → 커밋 → `npm run deploy`.
 - 승인 뒤 글을 고치면 내용 판이 바뀌어 게이트가 막는다 → 2부터 다시(다시 승인).
-- **처음 한 번(이 방식 전에 공개한 9개 — 1라운드 8개 + SW-006):** 이 글들에는 D1 승인 기록이 없어 첫 `npm run deploy`가 게이트에서 멈춘다. 그 전에 마이그레이션 `0003` 적용 → `npm run deploy -- --sync-only` → 관리자가 `/admin/`에서 '배포 막힘' 9개를 확인하고 승인 → `npm run publish:apply -- --remote`(승인일이 승인한 날로 바뀜) → 커밋 → `npm run deploy`. 운영 절차 전체는 `docs/RUNBOOK.md` §2.
+- **처음 한 번(이 방식 전에 공개한 글 — 그때 `published`인 글 전부, 2026-11-26 기준 11개):** 이 글들에는 D1 승인 기록이 없어 첫 `npm run deploy`가 게이트에서 멈춘다. 그 전에 마이그레이션 `0003` 적용 → `npm run deploy -- --sync-only` → 관리자가 `/admin/`에서 '배포 막힘'으로 나오는 글 전부를 확인하고 승인 → `npm run publish:apply -- --remote`(승인일이 승인한 날로 바뀜) → 커밋 → `npm run deploy`. 운영 절차 전체는 `docs/RUNBOOK.md` §2.
 - 목록 올리기는 공개 전(`in_review`·`approved`) 글의 원문을 운영 D1에 넣는다 — 관리자 검토용으로 의도한 동작(`docs/RUNBOOK.md` §2 끝).
 - `npm run publish:gate -- --remote`: 게이트만 따로 확인(읽기만).
 
