@@ -1,5 +1,5 @@
 // 정기 정리(Cron Trigger, 하루 1번 — wrangler.jsonc triggers.crons). 무료 플랜: 계정당 Cron 5개 중 1개, 실행당 CPU 10 ms
-// (DB 대기는 CPU 시간이 아님). 보관 기간(제안값 — 사용자 확인 필요, docs/SECURITY_DATA_MODEL.md §6):
+// (DB 대기는 CPU 시간이 아님). 보관 기간(2026-11-26 사용자 확정, docs/SECURITY_DATA_MODEL.md §6):
 //   만료 세션 즉시 · 사용한 챌린지 해시 10분 · 일별 사용량 7일 · 감사 기록 1년(AUDIT_RETENTION_DAYS)
 import type { D1Database } from './d1';
 import { utcDay } from './limits';

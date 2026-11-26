@@ -20,6 +20,22 @@ export const E2E_WORKER = {
     // 시험용 챌린지 서명 키(Workers Secret 경로 시험, 재확인 R-4). 운영 키는 wrangler secret put CHALLENGE_KEY(사용자 작업)
     CHALLENGE_KEY: 'e2e-only-challenge-key-not-a-secret-0123456789',
   },
-  /** wrangler 인자: 시험 빌드가 만든 설정 + 시험 전용 로컬 상태 폴더(실제 .wrangler/state와 분리) */
-  wranglerArgs: (...args) => [WRANGLER, ...args, '--config', join(out, 'server', 'wrangler.json'), '--persist-to', state],
+  /**
+   * wrangler 인자: 시험 빌드가 만든 설정 + 시험 전용 로컬 상태 폴더(실제 .wrangler/state와 분리).
+   * wrangler.jsonc의 database_id가 실제 운영 D1이므로(2026-11-26) 시험이 원격에 닿을 인자는 거절한다.
+   */
+  wranglerArgs: (...args) => {
+    const remote = args.find((a) => /^--(remote|experimental-remote)(=|$)/.test(String(a)));
+    if (remote) throw new Error(`Worker E2E는 로컬 전용 — ${remote} 금지(운영 D1에 닿음)`);
+    return [WRANGLER, ...args, '--config', join(out, 'server', 'wrangler.json'), '--persist-to', state];
+  },
 };
+
+/** 시험 빌드의 설정에 원격 바인딩(remote: true)이 있으면 실패 — wrangler dev가 로컬에서도 운영 자원에 닿게 되므로 */
+export function assertLocalOnly(generated) {
+  const remote = Object.entries(generated)
+    .flatMap(([kind, v]) => (Array.isArray(v) ? v.map((b) => [kind, b]) : []))
+    .filter(([, b]) => b && typeof b === 'object' && (b.remote === true || b.experimental_remote === true))
+    .map(([kind, b]) => `${kind}:${b.binding ?? b.name ?? '?'}`);
+  if (remote.length) throw new Error(`Worker E2E 설정에 원격 바인딩이 있음(${remote.join(', ')}) — 운영 자원에 닿으므로 금지`);
+}

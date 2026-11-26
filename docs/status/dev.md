@@ -3,6 +3,45 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-26 (10) — 운영 D1 ID 반영(`docs/DEPLOY_CLOUDFLARE.md` §B-1 ②)
+
+총괄이 `npx wrangler d1 create claude-codex-guide`로 만든 D1(지역 APAC)의 ID를 받아 반영했다. 이 세션은 wrangler 원격 명령·원격 마이그레이션·배포를 하지 않았다. 푸시 없음.
+
+| 파일 | 바꾼 것 |
+|---|---|
+| `wrangler.jsonc` | `database_id` 자리 표시값 `00000000-…` → `3f20151b-f8ff-4e31-9d15-4ac83561d88d`. 바인딩 이름 `DB`·`database_name` 그대로. 머리 주석을 현재 상태(운영 D1 ID, 비밀 값 아님, 로컬 명령은 로컬 상태 폴더 이름으로만 씀)로 |
+| `scripts/lib/e2e-worker.mjs` | `wranglerArgs`가 `--remote`(·`--experimental-remote`) 인자를 거절. `assertLocalOnly`: 시험 빌드 설정에 원격 바인딩(`remote: true`)이 있으면 실패 |
+| `scripts/e2e-worker-server.mjs` | 서버를 띄우기 전에 `assertLocalOnly` 검사 |
+| `docs/DEPLOY_CLOUDFLARE.md` §B-1 ② | "완료(2026-11-26): D1 생성됨(APAC), ID는 `wrangler.jsonc`, 바인딩 `DB`, 로컬 시험은 로컬 D1만" 한 줄 |
+
+원격에 닿지 않는지 확인:
+- 자리 표시값을 전제하던 시험·스크립트는 없음(검색). `experiments/cloudflare-poc/wrangler.jsonc`의 자리값은 POC 전용이라 그대로.
+- 시험의 wrangler 호출은 셋뿐: `d1 migrations apply DB --local`, `d1 execute DB --local`, `dev`(기본이 로컬, `--remote` 없음). 이제 `--remote`를 넘기면 시험 도우미가 바로 실패한다(직접 실행해 확인: `--remote`·`--remote=true`·원격 바인딩 → 오류, `--local` → 통과).
+- Worker E2E 로그: `Resource location: local`, `Executing on local database DB (3f20151b-…) from .wrangler\e2e-state\v3\d1`, 바인딩 표 `env.DB (claude-codex-guide) D1 Database local`.
+
+| 명령 | 결과 |
+|---|---|
+| `npm run test:all` | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 18파일 **201/201**, 렌더 검사 8/8, 운영 빌드 검사 통과, 정적 E2E **140/140**, Worker E2E **29/29**(위 로컬 D1 로그 포함), Worker 설정 검사 통과 |
+
+남은 것(총괄·사용자): 원격 마이그레이션(§B-1 ③), Secret 등록(§B-7), 배포(§B-2).
+
+## 2026-11-26 (9) — 보관 기간 확정 표시(사용자 확정 2026-11-26 '제안값대로 진행')
+
+값은 그대로 두고 '제안값' 표시만 확정으로 바꿨다. 배포·wrangler 명령 없음, 푸시 없음.
+
+| 파일 | 바꾼 것 |
+|---|---|
+| `src/pages/privacy.astro` | 보관 기간 제목 꼬리표 "(제안값 — 운영자 확인 전)" → "(2026-11-26 확정)" |
+| `src/server/maintenance.ts` | 주석 "제안값 — 사용자 확인 필요" → "2026-11-26 사용자 확정" |
+| `docs/SECURITY_DATA_MODEL.md` §6 | 표 머리 "(제안값 — 사용자 확인 필요)" → "(2026-11-26 사용자 확정)" |
+| `docs/DEPLOY_CLOUDFLARE.md` §5-2 | 남은 것 목록에서 "보관 기간 확정(제안: 감사 기록 1년)" 삭제 |
+
+그대로 둔 것: 지난 기록(이 파일 (6), `docs/reviews/2026-11-26-auth-security.md`)은 당시 상태라 고치지 않음. `docs/STATUS.md` 65행의 "제안값 — 사용자 확인 필요"는 총괄 파일이라 손대지 않음. 이 문구를 확인하는 시험은 없었음(검색으로 확인).
+
+| 명령 | 결과 |
+|---|---|
+| `npm run test:all` | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 18파일 **201/201**, 렌더 검사 8/8, 운영 빌드 검사 통과, 정적 E2E **140/140**, Worker E2E **29/29** |
+
 ## 2026-11-26 (8) — 보안 재확인 2의 낮음 3건(R-2a·R-4a·R-4b, 다음 버전용 — 첫 배포를 막지 않음)
 
 시작: `git merge --ff-only feature/step02-prototype` → `ce484a7..2b06f11` 빨리 감기 성공. 배포·Cloudflare 로그인·푸시 없음.

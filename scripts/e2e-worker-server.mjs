@@ -2,9 +2,9 @@
 // Cloudflare 계정·네트워크를 쓰지 않는다(--local). 실제 빌드(dist·dist-worker)와 로컬 상태(.wrangler/state)는 건드리지 않는다.
 // E2E_SKIP_BUILD=1 이면 빌드를 건너뛴다. 포트: E2E_WORKER_PORT(기본 4399).
 import { spawn, spawnSync } from 'node:child_process';
-import { rmSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { E2E_WORKER } from './lib/e2e-worker.mjs';
+import { readFileSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { assertLocalOnly, E2E_WORKER } from './lib/e2e-worker.mjs';
 
 const { out, port, wranglerArgs } = E2E_WORKER;
 const env = { ...process.env, WRANGLER_SEND_METRICS: 'false' };
@@ -21,6 +21,9 @@ if (!process.env.E2E_SKIP_BUILD) {
   env.ASTRO_CACHE_DIR = './node_modules/.astro-e2e-worker';
   run(['scripts/build-worker.mjs', '--out', out, '--guides', './tests/fixtures/guides'], 'Worker 빌드');
 }
+
+// 원격 바인딩이 없는지 확인(database_id가 실제 운영 D1이므로 — 시험은 로컬 D1만 쓴다)
+assertLocalOnly(JSON.parse(readFileSync(join(out, 'server', 'wrangler.json'), 'utf8')));
 
 // 매번 빈 D1에서 시작(이전 실행의 계정이 남지 않게)
 rmSync(resolve(E2E_WORKER.state), { recursive: true, force: true });
