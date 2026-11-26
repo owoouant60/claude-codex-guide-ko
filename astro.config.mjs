@@ -75,6 +75,8 @@ export default defineConfig({
   ],
   vite: {
     plugins: [tailwindcss()],
+    // 서버 기능(/api/*)이 든 빌드인가 — 화면 문구(바닥글·로드맵 저장 안내)를 빌드 대상에 맞춘다(정적 배포에는 서버가 없음)
+    define: { 'import.meta.env.HAS_SERVER': JSON.stringify(TARGET === 'worker') },
   },
   markdown: {
     shikiConfig: {
