@@ -16,6 +16,7 @@
     "deploy": "node scripts/deploy.mjs",
     "publish:gate": "node scripts/publish-gate.mjs",
     "publish:apply": "node scripts/publish-apply.mjs",
+    "publish:bootstrap": "node scripts/publish-bootstrap.mjs",
     "backup": "node scripts/backup.mjs",
     "backup:verify": "node scripts/backup-verify.mjs",
     "build:site": "astro build",
