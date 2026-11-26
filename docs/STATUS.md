@@ -54,7 +54,7 @@
 | 항목 | 결과 |
 |---|---|
 | `/api/health` | 200 `{"ok":true,"server":true,"db":true,"login":true,"turnstile":null,"signingKey":"d1"}`, `Cache-Control: no-store`, API CSP `default-src 'none'`, `x-robots-tag: noindex` |
-| 서명 키 출처 | **`d1` — 기대(`secret`)와 다름.** 배포 버전에 `CHALLENGE_KEY` 바인딩은 있음(`wrangler versions view`) → 코드상 값이 빈 문자열일 때만 `d1`(32자 미만이면 `invalid`). `app_config`는 비어 있음(D1 대체 키 아직 안 만들어짐). 사용자가 다시 등록해야 함 |
+| 서명 키 출처 | **`d1` — 기대(`secret`)와 다름.** 배포 버전에 `CHALLENGE_KEY` 바인딩은 있음(`wrangler versions view`) → 코드상 값이 빈 문자열일 때만 `d1`(32자 미만이면 `invalid`). `app_config`는 비어 있음(D1 대체 키 아직 안 만들어짐). → 사용자가 다시 등록(버전 `3c83019e`, 'Secret Change', `d5c48e76` 코드 그대로) 후 **`signingKey: "secret"` 확인** |
 | 버전 URL | `https://d5c48e76-claude-codex-guide-ko…workers.dev/api/health` → 404(꺼짐) |
 | 페이지 헤더 | `/`: HSTS·CSP·COOP·Permissions-Policy·Referrer-Policy·nosniff·`X-Frame-Options: DENY`·noindex. `/_headers` 404, 없는 주소 404 + 사이트 404 페이지 |
 | 다른 출처 요청 | `POST /api/sync/merge` + `Origin: https://evil.example` → 403 `bad-origin` |
@@ -64,7 +64,7 @@
 | IP 헤더 | 미확인 — 가입 성공 때만 세므로 실제 가입이 필요 |
 
 ### 남은 것
-- 사용자: `CHALLENGE_KEY` 다시 등록 → 총괄이 `signingKey: secret` 확인.
+- ~~사용자: `CHALLENGE_KEY` 다시 등록~~ → 완료, `signingKey: secret`(현재 버전 `3c83019e`). 되돌릴 때도 Secret이 있는 버전을 고른다.
 - 사용자: 실제 기기 패스키 가입 → 다른 기기 로그인 → 동기화 → 로그아웃 → 계정 삭제(B-3 `/me/`).
 - 개발 후속(제안): 새 격리 첫 요청 CPU 46~58 ms 원인(모듈 초기화 추정) 확인·줄이기. 지금은 실패 없음.
 - 널리 알리기 전: Turnstile·WAF 속도 제한(B-6, 사용자 대시보드).
