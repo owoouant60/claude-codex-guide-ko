@@ -1,0 +1,198 @@
+# AU-007 실습 실행 기록 - 2026-11-26T17:43:08+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7
+
+## 1. 단위 테스트
+test_disallowed_never_requested (test_au007.Crawl.test_disallowed_never_requested) ... ok
+test_polite_gap_and_retry_after (test_au007.Crawl.test_polite_gap_and_retry_after) ... ok
+test_second_run_uses_304 (test_au007.Crawl.test_second_run_uses_304) ... ok
+test_parse_limit_500kib (test_au007.RobotsStatus.test_parse_limit_500kib) ... ok
+test_status_codes (test_au007.RobotsStatus.test_status_codes) ... ok
+test_bad_user_agent_is_input_error (test_au007.Rules.test_bad_user_agent_is_input_error) ... ok
+test_retry_after_forms (test_au007.Rules.test_retry_after_forms) ... ok
+test_selfcheck_passes_on_this_python (test_au007.Rules.test_selfcheck_passes_on_this_python) ... ok
+Ran 8 tests in <시간>s
+OK
+  - 기대: 단위 테스트 8개 통과 -> OK
+
+## 2. robots.txt 규칙과 판정
+$ 가상 사이트의 /robots.txt
+# 실습용 가상 사이트의 robots.txt
+User-agent: *
+Disallow: /notices/drafts/
+Allow: /notices/drafts/public-
+Disallow: /*?sort=
+Disallow: /*.pdf$
+Disallow: /admin/
+
+User-agent: slow-bot
+Crawl-delay: 5
+Disallow:
+
+User-agent: greedy-bot
+Disallow: /
+
+Sitemap: <사이트>/sitemap.xml
+$ 자기 점검(이 Python의 urllib.robotparser가 RFC 9309 사례 10개를 기대대로 판정하는가): 모두 일치
+  - 기대: 자기 점검 통과 -> OK
+$ python collect.py <사이트>/notices/ --user-agent "notice-collector/1.0" --robots-only --check ...   (종료 코드 0)
+robots.txt: 규칙 적용 · 그룹 이름 notice-collector · 요청 간격 0초 (--delay 0, Crawl-delay 없음, Request-rate 없음)
+  허용  /notices/
+  금지  /notices/drafts/7
+  허용  /notices/drafts/public-8
+  금지  /notices/?sort=date
+  허용  /notices/?page=2
+  금지  /notices/attach/rules.pdf
+  허용  /notices/attach/rules.pdf?v=2
+  허용  /Notices/drafts/7
+  허용  /robots.txt
+  - 기대: notice-collector/1.0: 판정 허용 금지 허용 금지 허용 금지 허용 허용 허용 -> OK
+$ python collect.py <사이트>/notices/ --user-agent "slow-bot/2.0" --robots-only --check ...   (종료 코드 0)
+robots.txt: 규칙 적용 · 그룹 이름 slow-bot · 요청 간격 5초 (--delay 0, Crawl-delay 5, Request-rate 없음)
+  허용  /notices/
+  허용  /notices/drafts/7
+  허용  /notices/drafts/public-8
+  허용  /notices/?sort=date
+  허용  /notices/?page=2
+  허용  /notices/attach/rules.pdf
+  허용  /notices/attach/rules.pdf?v=2
+  허용  /Notices/drafts/7
+  허용  /robots.txt
+  - 기대: slow-bot/2.0: 판정 허용 허용 허용 허용 허용 허용 허용 허용 허용 -> OK
+$ python collect.py <사이트>/notices/ --user-agent "greedy-bot/1.0" --robots-only --check ...   (종료 코드 0)
+robots.txt: 규칙 적용 · 그룹 이름 greedy-bot · 요청 간격 0초 (--delay 0, Crawl-delay 없음, Request-rate 없음)
+  금지  /notices/
+  금지  /notices/drafts/7
+  금지  /notices/drafts/public-8
+  금지  /notices/?sort=date
+  금지  /notices/?page=2
+  금지  /notices/attach/rules.pdf
+  금지  /notices/attach/rules.pdf?v=2
+  금지  /Notices/drafts/7
+  허용  /robots.txt
+  - 기대: greedy-bot/1.0: 판정 금지 금지 금지 금지 금지 금지 금지 금지 허용 -> OK
+
+## 3. robots.txt 응답 상태별 처리
+$ (robots.txt가 404) python collect.py <사이트>/notices/ --robots-only --check <사이트>/notices/1   (종료 코드 0)
+robots.txt: 없음(4xx) → 전부 허용 · 그룹 이름 notice-collector · 요청 간격 0초 (--delay 0, Crawl-delay 없음, Request-rate 없음)
+  허용  /notices/
+  허용  /notices/1
+  - 기대: robots.txt 404: 종료 코드 0, '전부 허용' -> OK
+$ (robots.txt가 403) python collect.py <사이트>/notices/ --robots-only --check <사이트>/notices/1   (종료 코드 0)
+robots.txt: 401·403 → 전부 금지(보수적) · 그룹 이름 notice-collector · 요청 간격 0초 (--delay 0, Crawl-delay 없음, Request-rate 없음)
+  금지  /notices/
+  금지  /notices/1
+  - 기대: robots.txt 403: 종료 코드 0, '전부 금지' -> OK
+$ (robots.txt가 503) python collect.py <사이트>/notices/ --robots-only --check <사이트>/notices/1   (종료 코드 3)
+robots.txt: undefined:HTTP 503 → 확인할 수 없어 수집하지 않음(RFC 9309 §2.3.1.4: 서버·네트워크 오류면 전부 금지로 봄)
+  - 기대: robots.txt 503: 종료 코드 3, 'HTTP 503' -> OK
+$ (아무 서버도 없는 포트) python collect.py http://127.0.0.1:<빈 포트>/notices/ --user-agent "notice-collector/1.0"   (종료 코드 3)
+robots.txt: undefined:URLError → 확인할 수 없어 수집하지 않음(RFC 9309 §2.3.1.4: 서버·네트워크 오류면 전부 금지로 봄)
+  - 기대: 연결 거부: 종료 코드 3(수집하지 않음) -> OK
+$ 비교: 표준 라이브러리 RobotFileParser.read()를 그대로 쓰면
+  연결 거부 → 예외 URLError (잡지 않으면 프로그램이 멈춤)
+  robots.txt 404 → can_fetch('*', /notices/1) = True · 요청 User-Agent: Python-urllib/3.14
+  robots.txt 403 → can_fetch('*', /notices/1) = False
+  robots.txt 503 → can_fetch('*', /notices/1) = False
+  - 기대: read()는 연결 거부에 예외를 내고, 기본 User-Agent는 Python-urllib/<판> -> OK
+
+## 4. 첫 수집(요청 간격 0.3초, Retry-After, 리다이렉트, 범위)
+$ python collect.py <사이트>/notices/ --user-agent "notice-collector/1.0" --from ops@example.com --delay 0.3 --state <임시>/state.json --out <임시>/notices.csv   (종료 코드 0)
+robots.txt: 규칙 적용 · 그룹 이름 notice-collector · 요청 간격 0.3초 (--delay 0.3, Crawl-delay 없음, Request-rate 없음)
+  200 /notices/
+    건너뜀(robots 금지) /notices/drafts/7
+    건너뜀(robots 금지) /notices/?sort=date
+    건너뜀(robots 금지) /notices/attach/rules.pdf
+    건너뜀(범위 밖) /admin/
+    건너뜀(범위 밖) https://example.com/partner
+  200 /notices/1  시스템 점검 안내
+  200 /notices/2  휴무일 변경
+  503 /notices/3: Retry-After 1 → 1초 뒤 다시 시도 (1/2)
+  200 /notices/3  요금표 개정
+  301 /notices/old-7 → /notices/drafts/7 (robots 금지, 요청하지 않음)
+  200 /notices/drafts/public-8  공개 초안: 의견 수렴
+  200 /notices/?page=2
+  200 /notices/4  교육 일정 & 장소
+  200 /notices/5  📢 신규 서비스 오픈
+  404 /notices/9 (없음)
+수집 결과: 새로 받음 8 · 변경 없음 0 · 리다이렉트 1 · 없음 1 · robots 금지 3 · 범위 밖 2 · 실패 0 · 요청 12회(robots.txt 포함)
+$ 서버가 받은 요청(첫 요청부터 걸린 시간 · 상태 · 경로)
+   0.00s 200 /robots.txt
+   0.32s 200 /notices/
+   0.65s 200 /notices/1
+   0.97s 200 /notices/2
+   1.29s 503 /notices/3
+   2.31s 200 /notices/3
+   2.63s 301 /notices/old-7
+   2.94s 200 /notices/drafts/public-8
+   3.25s 200 /notices/?page=2
+   3.55s 200 /notices/4
+   3.87s 200 /notices/5
+   4.17s 404 /notices/9
+  요청 사이 가장 짧은 간격 0.30초 · 429 응답 0건 · User-Agent ['notice-collector/1.0'] · From ['ops@example.com']
+  - 기대: 수집 결과 새로 받음 8 · 리다이렉트 1 · 없음 1 · robots 금지 3 · 범위 밖 2 · 실패 0 -> OK
+  - 기대: 간격 0.3초를 지켜 429 없음 -> OK
+  - 기대: robots 금지·범위 밖 경로는 한 번도 요청하지 않음 -> OK
+$ <임시>/notices.csv
+url,title,date,status
+<사이트>/notices/1,시스템 점검 안내,2026-11-02,새로 받음
+<사이트>/notices/2,휴무일 변경,2026-11-09,새로 받음
+<사이트>/notices/3,요금표 개정,2026-11-16,새로 받음
+<사이트>/notices/drafts/public-8,공개 초안: 의견 수렴,2026-11-25,새로 받음
+<사이트>/notices/4,교육 일정 & 장소,2026-11-20,새로 받음
+<사이트>/notices/5,📢 신규 서비스 오픈,2026-11-24,새로 받음
+
+## 5. 두 번째 수집(공지 2만 바뀜 → 나머지는 If-None-Match로 304)
+$ python collect.py <사이트>/notices/ --user-agent "notice-collector/1.0" --delay 0.3 --state <임시>/state.json --out <임시>/notices.csv   (종료 코드 0)
+robots.txt: 규칙 적용 · 그룹 이름 notice-collector · 요청 간격 0.3초 (--delay 0.3, Crawl-delay 없음, Request-rate 없음)
+  304 /notices/
+    건너뜀(robots 금지) /notices/drafts/7
+    건너뜀(robots 금지) /notices/?sort=date
+    건너뜀(robots 금지) /notices/attach/rules.pdf
+    건너뜀(범위 밖) /admin/
+    건너뜀(범위 밖) https://example.com/partner
+  304 /notices/1  시스템 점검 안내
+  200 /notices/2  휴무일 변경(수정)
+  304 /notices/3  요금표 개정
+  301 /notices/old-7 → /notices/drafts/7 (robots 금지, 요청하지 않음)
+  304 /notices/drafts/public-8  공개 초안: 의견 수렴
+  304 /notices/?page=2
+  304 /notices/4  교육 일정 & 장소
+  304 /notices/5  📢 신규 서비스 오픈
+  404 /notices/9 (없음)
+수집 결과: 새로 받음 1 · 변경 없음 7 · 리다이렉트 1 · 없음 1 · robots 금지 3 · 범위 밖 2 · 실패 0 · 요청 11회(robots.txt 포함)
+  서버 쪽: 304 7건 · 200 2건(robots.txt 포함) · If-None-Match를 보낸 요청 8건
+  - 기대: 두 번째 수집: 새로 받음 1(공지 2) · 변경 없음 7 -> OK
+
+## 6. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest Crawl.test_disallowed_never_requested   (결함 사본: robots.txt 무시, 종료 코드 1) -> AssertionError: '/notices/drafts/7' unexpectedly found in ['/robots.txt', '/notices/', '/notices/1', '/notices/2', '/not …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(robots.txt 무시)에서 시험이 실패한다 -> OK
+$ python -m unittest Crawl.test_polite_gap_and_retry_after   (결함 사본: 요청 간격 무시, 종료 코드 1) -> AssertionError: 0.0015628000255674124 not greater than or equal to 0.27 / FAILED (failures=1)
+  - 기대: 결함 사본(요청 간격 무시)에서 시험이 실패한다 -> OK
+$ python -m unittest Crawl.test_second_run_uses_304   (결함 사본: 조건부 요청(If-None-Match) 안 보냄, 종료 코드 1) -> AssertionError: 0 != 7 / FAILED (failures=1)
+  - 기대: 결함 사본(조건부 요청(If-None-Match) 안 보냄)에서 시험이 실패한다 -> OK
+$ python -m unittest RobotsStatus.test_status_codes   (결함 사본: robots.txt 5xx를 전부 허용으로, 종료 코드 1) -> AssertionError: False is not true : allow-all / FAILED (failures=1)
+  - 기대: 결함 사본(robots.txt 5xx를 전부 허용으로)에서 시험이 실패한다 -> OK
+
+## 7. 출력 캡처 상태(UTF-8 모드 없이)
+$ python collect.py <사이트>/notices/ --user-agent "notice-collector/1.0" --delay 0.3 --out <임시>/cap.csv   (출력 캡처, 인코딩 cp949, 종료 코드 0)
+robots.txt: 규칙 적용 · 그룹 이름 notice-collector · 요청 간격 0.3초 (--delay 0.3, Crawl-delay 없음, Request-rate 없음)
+  200 /notices/
+    건너뜀(robots 금지) /notices/drafts/7
+    건너뜀(robots 금지) /notices/?sort=date
+    건너뜀(robots 금지) /notices/attach/rules.pdf
+    건너뜀(범위 밖) /admin/
+    건너뜀(범위 밖) https://example.com/partner
+  200 /notices/1  시스템 점검 안내
+  200 /notices/2  휴무일 변경
+  503 /notices/3: Retry-After 1 → 1초 뒤 다시 시도 (1/2)
+  200 /notices/3  요금표 개정
+  301 /notices/old-7 → /notices/drafts/7 (robots 금지, 요청하지 않음)
+  200 /notices/drafts/public-8  공개 초안: 의견 수렴
+  200 /notices/?page=2
+  200 /notices/4  교육 일정 & 장소
+  200 /notices/5  ? 신규 서비스 오픈
+  404 /notices/9 (없음)
+수집 결과: 새로 받음 8 · 변경 없음 0 · 리다이렉트 1 · 없음 1 · robots 금지 3 · 범위 밖 2 · 실패 0 · 요청 12회(robots.txt 포함)
+  - 기대: 중단 없이 결과 출력, CSV에는 원래 문자(📢) 그대로 -> OK
+
+결과: 모든 기대값 일치 (passed)

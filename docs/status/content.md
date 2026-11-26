@@ -267,6 +267,7 @@
 | 7 | AD-013 | Git worktree 병렬 작업 (`git-worktree-parallel-agents`) | 전문가 | in_review | passed | not-run | blocked | 8 | `docs/practice/AD-013/evidence/run-2026-11-26.txt` |
 | 8 | CR-005 | 접근성 높은 문서 템플릿 (`accessible-document-template`) | 중급 | in_review | passed | not-run | blocked | 7 | `docs/practice/CR-005/evidence/run-2026-11-26.txt` |
 | 9 | SW-015 | 버그 재현·자동 테스트 작성 (`bug-reproduction-bisect-tests`) | 전문가 | in_review | passed | not-run | blocked | 9 | `docs/practice/SW-015/evidence/run-2026-11-26.txt` |
+| 10 | AU-007 | 허용된 웹페이지의 데이터 수집 (`polite-web-collection-robots`) | 중급 | in_review | passed | not-run | blocked | 14 | `docs/practice/AU-007/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -475,8 +476,8 @@
 |---|---|---|---|---|
 | EN-004 | `89e32f1` | review/step02 `0ff375c` 수정 후 승인 → 재확인 `b0d84a9` **승인 가능** | 두 점 보정의 선형 조건·`--check` 기준점 확인·끓는점 기압 조건 | in_review(승인 대기) |
 | IN-012 | `0c7a0b8` | review/step02 `989b6f8` 수정 후 승인 → 재확인 `137a197` **승인 가능** | 읽기 전용 status·드라이런, 12단계와 인덱스·트리거·뷰, 트랜잭션 문 거부, 자체 되돌림, restore | in_review(승인 대기) |
-| AD-013 | `2ebcf2c` | review/step02 `cd83aec` 수정 후 승인(중간 2·낮음 1) → 재확인 대기 | remove가 무시된 파일을 지움(재현)·`status --ignored`, detached 커밋은 지운 뒤 reflog에 없고 `fsck --lost-found`로만 되살림(재현)·브랜치 먼저, 잠긴 worktree는 unlock 뒤 remove(재현), `wtplan.py --cleanup` 추가, 시험 11개 | in_review |
-| CR-005 | `c70e791` | review/step02 `03f81f9` 수정 후 승인(중간 2·낮음 1) → 재확인 대기 | 물려받은 색 계산·한쪽만 지정 권고(대비 정의 주석 4)·읽지 못한 색 '확인 불가'·rgba/hsl·알파 합성, 링크 이름(이미지 alt H30·aria-labelledby·aria-hidden, accname 1.2 초안 순서), lang 형식·본문 한글인데 ko 아님(kr = 카누리어, IANA), `edge_cases.html`, 시험 14개 | in_review |
+| AD-013 | `2ebcf2c` | review/step02 `cd83aec` 수정 후 승인(중간 2·낮음 1) → 재확인 **승인 가능**(총괄 전달, 2026-11-26) | remove가 무시된 파일을 지움(재현)·`status --ignored`, detached 커밋은 지운 뒤 reflog에 없고 `fsck --lost-found`로만 되살림(재현)·브랜치 먼저, 잠긴 worktree는 unlock 뒤 remove(재현), `wtplan.py --cleanup` 추가, 시험 11개 | in_review(승인 대기) |
+| CR-005 | `c70e791` | review/step02 `03f81f9` 수정 후 승인(중간 2·낮음 1) → 재확인 **승인 가능**(총괄 전달, 2026-11-26) | 물려받은 색 계산·한쪽만 지정 권고(대비 정의 주석 4)·읽지 못한 색 '확인 불가'·rgba/hsl·알파 합성, 링크 이름(이미지 alt H30·aria-labelledby·aria-hidden, accname 1.2 초안 순서), lang 형식·본문 한글인데 ko 아님(kr = 카누리어, IANA), `edge_cases.html`, 시험 14개 | in_review(승인 대기) |
 
 - AD-013 실습 첫 실행은 저장 전 실패(임시 폴더 정리 중 Windows 파일 잠금으로 추정, 확인 안 함) → `ignore_cleanup_errors=True`로 바꾸고 다시 실행해 passed.
 - 운영 방식 변경 안내(총괄, 2026-11-26): 관리자 워크플로가 운영에 올라가면 published 전환은 사용자가 `/admin/`에서 승인하고 총괄이 `publish:apply`로 맞춘다. **콘텐츠 담당은 in_review까지만 올린다.**
@@ -490,3 +491,16 @@
 - 도구 지원 분류: 두 도구 `integration`(Git·Python 실행).
 - 확인 못 한 것: Claude Code 절차(not-run) / Codex 절차(blocked, 저장소 밖 쓰기 승인 검증 필요) / 건너뛴 커밋이 경계인 bisect / pathspec으로 좁히는 bisect.
 - 검사: `npm run check:content` 오류 0·경고 0(문서 17개) · `npm run check:render` 17개 · `npm run build` 통과(공개 12개, SW-015는 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.
+
+### AU-007 기록 (2라운드 두 번째 순환 둘째 글)
+
+- 선정 이유: AU 분야 2라운드 두 번째 글이라 AU-011(고급)·AU-001(입문)과 다른 **중급**(백로그 AU-007 '허용된 웹페이지의 데이터 수집'). 실제 인터넷 사이트 없이 127.0.0.1의 가상 사이트(Python `http.server`)로 끝까지 검증 가능.
+- 출처(2026-11-26 직접 확인 14개): RFC 9309(§1 접근 권한 아님, §2.2.1~§2.2.4, §2.3.1.2~§2.3.1.4, §2.4 24시간, §2.5 500 KiB, §3), Python urllib.robotparser(문서는 최장 일치·상태 코드 처리를 설명하지 않음 → 이 PC 3.14.7 소스로 확인), RFC 9110(§8.8.3 ETag, §13.2.2 304, §10.1.2 From), RFC 6585 §4(429), MDN Retry-After·From, Python urllib.request·html.parser·email.utils·http.server, Claude Code 권한·설정 문서, Codex 보안·요금 문서.
+- 원문을 끝까지 열지 못한 것: RFC 9110은 페이지가 커서 §10.2.3(Retry-After)·§15.6.4(503)가 요약으로만 와 MDN으로 대신 확인(본문 출처 표에 명시). Codex `allow_local_binding`(로컬 주소 차단)은 페이지 뒷부분 요약에서만 확인 → 본문 **검증 필요**.
+- 실습: `python run_practice.py --save` → 단위 테스트 8개 통과, robotparser 자기 점검(RFC 사례 10개) 일치, 사용자 에이전트 3종 판정 일치, robots.txt 404(전부 허용)·403(전부 금지, 보수적 선택)·503·연결 거부(둘 다 종료 코드 3, 본문 페이지 요청 0), 첫 수집(새로 받음 8·리다이렉트 1·없음 1·robots 금지 3·범위 밖 2·실패 0, 서버 기록으로 금지 경로 요청 0건·최소 간격 0.30초·429 0건·503은 Retry-After 1초 뒤 재시도), 두 번째 수집(304 7건·새로 받음 1), 결함 사본 4종(robots 무시·간격 무시·If-None-Match 안 보냄·5xx를 전부 허용) 검출, cp949 캡처 중단 없음.
+- 작성 중 확인: 표준 `RobotFileParser.read()`는 연결 거부에 `URLError`를 내고 User-Agent가 Python 기본값으로 나감 → 도구는 robots.txt를 직접 받아 `parse()`에 넘김. 리다이렉트 자동 추적을 끄고 대상 판정 뒤에만 따라감(`/notices/old-7` → 금지 경로).
+- 도구 지원 분류: 두 도구 `integration`(Python 실행).
+- 확인 못 한 것: 실제 인터넷 사이트 수집(not-run, 의도적으로 하지 않음) / 실제 응답의 HTTP 날짜형 Retry-After(해석만 단위 테스트) / 다른 Python 판의 robotparser 판정(자기 점검으로 막음) / Claude Code 절차(not-run) / Codex 절차(blocked, 샌드박스의 127.0.0.1 허용 여부 검증 필요).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 18개) · `npm run check:render` 18개 · `npm run build` 통과(공개 12개, AU-007은 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.
+- 처음 `check:content`에서 증거 문장의 `Python-urllib/3.14`가 파일 경로로 읽혀 `ref-missing-file` 오류 → 문장을 "Python 기본값(Python-urllib, 판 3.14)"으로 바꿔 통과(검사 규칙은 그대로).
+- 재확인 반영: AD-013·CR-005 재확인 '승인 가능'(총괄 전달) — 위 '검토 반영·재확인 기록' 표 갱신. published 전환은 하지 않음(관리자 워크플로 대기).
