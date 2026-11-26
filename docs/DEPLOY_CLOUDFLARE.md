@@ -208,7 +208,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 - [ ] 승인된 공개 가이드 128개 — 현재 0개 (8개 `in_review`)
 - [ ] Lighthouse 접근성 ≥ 90·성능 ≥ 85 측정 — 미측정
 - [ ] 화면 낭독기·200% 확대 수동 접근성 검사, Firefox·Safari 검사 — 안 함(Chromium 자동 검사만)
-- [ ] 회원 로그인·동기화 — 로컬 구현·권한 시험 8종·보안 검토 재현 시험 통과(`npm run e2e:worker`), 남용 방지 상한(§B·`docs/SECURITY_DATA_MODEL.md` §2-1). 남은 것: 경로 B 배포 승인, 실제 기기 패스키 확인, 보관 기간 확정(제안: 감사 기록 1년), 선택 장치(WAF 규칙·Turnstile, §B-6). 관리자 콘텐츠 기능은 아직 없음(화면은 DEMO)
+- [ ] 회원 로그인·동기화 — 로컬 구현·권한 시험 8종·보안 검토 재현 시험 통과(`npm run e2e:worker`), 남용 방지 상한(§B·`docs/SECURITY_DATA_MODEL.md` §2-1). 남은 것: 경로 B 배포 승인, 실제 기기 패스키 확인, 선택 장치(WAF 규칙·Turnstile, §B-6). 관리자 콘텐츠 기능은 아직 없음(화면은 DEMO)
 - [ ] 주간 업데이트 감지 — STEP 06
 - [ ] 저장소·실습 파일 라이선스 결정 — 미정
 - [ ] CSP 해시 기반 강화 — 후속(`unsafe-inline` 허용 중)
