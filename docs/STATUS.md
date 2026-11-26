@@ -13,6 +13,7 @@
 
 | 2026-11-26 | **ADR-003 추천안** (`docs/ADR-003-cloudflare-full-stack.md`, 개발 `6154803`): Cloudflare Workers(정적 자산 + `/api/*`) + D1 + 패스키 로그인(관리자 역할은 DB, 선택으로 Access) + Workers AI(무료 한도 안, 초과 시 검색 기반 전환) + Cron(주간 출처 확인), 배포는 이 PC에서 `wrangler deploy`, 콘텐츠 원본은 저장소 MDX. 이행 계획 §8 단계 1(로컬 본구현) 시작 | 사용자 채팅 '추천안대로 진행' | §8 단계 2 이후의 `wrangler login`·D1 생성·첫 `wrangler deploy`·AI 사용·Access 설정은 그때 확인. 결제 수단 등록 안 함 |
 | 2026-11-26 | DA-001·EN-001 승인 — 검토 담당 재확인(`docs/reviews/2026-11-25-round01.md` '재확인(2026-11-26)', `1390148`)에서 '승인 가능'. 관리자 결정 ④('검토 담당 권고를 따른다')에 따름 | 사용자 결정 ④ 적용 | — |
+| 2026-11-26 | **보관 기간 확정 + 첫 서버 배포** — `docs/SECURITY_DATA_MODEL.md` §6 제안값 그대로(계정 데이터 삭제 시까지·세션 30일·챌린지 5분(쿠키)·사용한 챌린지 해시 10분·감사 기록 1년·IP 가명 가입 수 7일·일별 사용량 7일·D1 Time Travel 7일). ADR-003 §8 단계 2: D1 `claude-codex-guide` 생성, 원격 마이그레이션 적용, 같은 Worker(`claude-codex-guide-ko`)에 `wrangler deploy`. `wrangler login`·`CHALLENGE_KEY` 등록은 사용자가 직접 | 사용자 채팅 '제안값대로 진행' | 정식 공개(색인 허용), Turnstile·WAF 설정, AI 사용, Access, 결제 수단 등록 |
 
 ## 2026-11-26 — 방향에 따른 우선순위 (총괄)
 | 순위 | 내용 | 방향 | 담당 | 게이트 |
