@@ -1,4 +1,4 @@
-# AU-007 실습 실행 기록 - 2026-11-26T17:43:08+09:00
+# AU-007 실습 실행 기록 - 2026-11-26T18:04:05+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7
 
 ## 1. 단위 테스트
@@ -6,13 +6,14 @@ test_disallowed_never_requested (test_au007.Crawl.test_disallowed_never_requeste
 test_polite_gap_and_retry_after (test_au007.Crawl.test_polite_gap_and_retry_after) ... ok
 test_second_run_uses_304 (test_au007.Crawl.test_second_run_uses_304) ... ok
 test_parse_limit_500kib (test_au007.RobotsStatus.test_parse_limit_500kib) ... ok
+test_partial_name_group_not_used (test_au007.RobotsStatus.test_partial_name_group_not_used) ... ok
 test_status_codes (test_au007.RobotsStatus.test_status_codes) ... ok
 test_bad_user_agent_is_input_error (test_au007.Rules.test_bad_user_agent_is_input_error) ... ok
 test_retry_after_forms (test_au007.Rules.test_retry_after_forms) ... ok
 test_selfcheck_passes_on_this_python (test_au007.Rules.test_selfcheck_passes_on_this_python) ... ok
-Ran 8 tests in <시간>s
+Ran 9 tests in <시간>s
 OK
-  - 기대: 단위 테스트 8개 통과 -> OK
+  - 기대: 단위 테스트 9개 통과 -> OK
 
 ## 2. robots.txt 규칙과 판정
 $ 가상 사이트의 /robots.txt
@@ -32,7 +33,7 @@ User-agent: greedy-bot
 Disallow: /
 
 Sitemap: <사이트>/sitemap.xml
-$ 자기 점검(이 Python의 urllib.robotparser가 RFC 9309 사례 10개를 기대대로 판정하는가): 모두 일치
+$ 자기 점검(이 Python의 urllib.robotparser가 RFC 9309 사례 12개를 기대대로 판정하는가): 모두 일치
   - 기대: 자기 점검 통과 -> OK
 $ python collect.py <사이트>/notices/ --user-agent "notice-collector/1.0" --robots-only --check ...   (종료 코드 0)
 robots.txt: 규칙 적용 · 그룹 이름 notice-collector · 요청 간격 0초 (--delay 0, Crawl-delay 없음, Request-rate 없음)
@@ -70,6 +71,16 @@ robots.txt: 규칙 적용 · 그룹 이름 greedy-bot · 요청 간격 0초 (--d
   금지  /Notices/drafts/7
   허용  /robots.txt
   - 기대: greedy-bot/1.0: 판정 금지 금지 금지 금지 금지 금지 금지 금지 허용 -> OK
+$ 이름 일부만 겹치는 그룹이 있는 robots.txt(가상 사이트 'partial' 모드)
+User-agent: collector
+Allow: /
+Crawl-delay: 9
+
+User-agent: *
+Disallow: /notices/drafts/
+  parse()만: can_fetch('notice-collector', /notices/drafts/7) = True, crawl_delay = 9  (이 Python은 이름 일부가 겹치는 collector 그룹을 씀)
+  도구(select_group_lines 뒤 parse): can_fetch = False, crawl_delay = None  (* 그룹을 따름)
+  - 기대: 도구는 이름이 같은 그룹이 없으면 * 그룹을 따른다 -> OK
 
 ## 3. robots.txt 응답 상태별 처리
 $ (robots.txt가 404) python collect.py <사이트>/notices/ --robots-only --check <사이트>/notices/1   (종료 코드 0)
@@ -117,17 +128,17 @@ robots.txt: 규칙 적용 · 그룹 이름 notice-collector · 요청 간격 0.3
 수집 결과: 새로 받음 8 · 변경 없음 0 · 리다이렉트 1 · 없음 1 · robots 금지 3 · 범위 밖 2 · 실패 0 · 요청 12회(robots.txt 포함)
 $ 서버가 받은 요청(첫 요청부터 걸린 시간 · 상태 · 경로)
    0.00s 200 /robots.txt
-   0.32s 200 /notices/
-   0.65s 200 /notices/1
-   0.97s 200 /notices/2
-   1.29s 503 /notices/3
-   2.31s 200 /notices/3
-   2.63s 301 /notices/old-7
-   2.94s 200 /notices/drafts/public-8
-   3.25s 200 /notices/?page=2
-   3.55s 200 /notices/4
-   3.87s 200 /notices/5
-   4.17s 404 /notices/9
+   0.30s 200 /notices/
+   0.61s 200 /notices/1
+   0.91s 200 /notices/2
+   1.21s 503 /notices/3
+   2.21s 200 /notices/3
+   2.51s 301 /notices/old-7
+   2.84s 200 /notices/drafts/public-8
+   3.14s 200 /notices/?page=2
+   3.44s 200 /notices/4
+   3.76s 200 /notices/5
+   4.06s 404 /notices/9
   요청 사이 가장 짧은 간격 0.30초 · 429 응답 0건 · User-Agent ['notice-collector/1.0'] · From ['ops@example.com']
   - 기대: 수집 결과 새로 받음 8 · 리다이렉트 1 · 없음 1 · robots 금지 3 · 범위 밖 2 · 실패 0 -> OK
   - 기대: 간격 0.3초를 지켜 429 없음 -> OK
@@ -166,12 +177,14 @@ robots.txt: 규칙 적용 · 그룹 이름 notice-collector · 요청 간격 0.3
 ## 6. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
 $ python -m unittest Crawl.test_disallowed_never_requested   (결함 사본: robots.txt 무시, 종료 코드 1) -> AssertionError: '/notices/drafts/7' unexpectedly found in ['/robots.txt', '/notices/', '/notices/1', '/notices/2', '/not …(생략) / FAILED (failures=1)
   - 기대: 결함 사본(robots.txt 무시)에서 시험이 실패한다 -> OK
-$ python -m unittest Crawl.test_polite_gap_and_retry_after   (결함 사본: 요청 간격 무시, 종료 코드 1) -> AssertionError: 0.0015628000255674124 not greater than or equal to 0.27 / FAILED (failures=1)
+$ python -m unittest Crawl.test_polite_gap_and_retry_after   (결함 사본: 요청 간격 무시, 종료 코드 1) -> AssertionError: 0.001562700024805963 not greater than or equal to 0.27 / FAILED (failures=1)
   - 기대: 결함 사본(요청 간격 무시)에서 시험이 실패한다 -> OK
 $ python -m unittest Crawl.test_second_run_uses_304   (결함 사본: 조건부 요청(If-None-Match) 안 보냄, 종료 코드 1) -> AssertionError: 0 != 7 / FAILED (failures=1)
   - 기대: 결함 사본(조건부 요청(If-None-Match) 안 보냄)에서 시험이 실패한다 -> OK
 $ python -m unittest RobotsStatus.test_status_codes   (결함 사본: robots.txt 5xx를 전부 허용으로, 종료 코드 1) -> AssertionError: False is not true : allow-all / FAILED (failures=1)
   - 기대: 결함 사본(robots.txt 5xx를 전부 허용으로)에서 시험이 실패한다 -> OK
+$ python -m unittest RobotsStatus.test_partial_name_group_not_used   (결함 사본: 그룹 직접 고르기 끔(parse에 그대로 넘김), 종료 코드 1) -> AssertionError: True is not false / FAILED (failures=1)
+  - 기대: 결함 사본(그룹 직접 고르기 끔(parse에 그대로 넘김))에서 시험이 실패한다 -> OK
 
 ## 7. 출력 캡처 상태(UTF-8 모드 없이)
 $ python collect.py <사이트>/notices/ --user-agent "notice-collector/1.0" --delay 0.3 --out <임시>/cap.csv   (출력 캡처, 인코딩 cp949, 종료 코드 0)

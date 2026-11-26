@@ -7,7 +7,8 @@
         ...
         site.log                  # [Hit(t, path, status, user_agent, sender, if_none_match), ...]
 
-robots 모드: "ok"(규칙 있음) · "404" · "403" · "503" · "big"(600 KiB가 넘는 robots.txt).
+robots 모드: "ok"(규칙 있음) · "404" · "403" · "503" · "big"(600 KiB가 넘는 robots.txt) ·
+"partial"(이름 일부만 겹치는 collector 그룹과 * 그룹).
 가상 사이트의 내용(공지 제목·날짜)은 모두 만들어 낸 것이다.
 """
 from __future__ import annotations
@@ -37,6 +38,15 @@ User-agent: greedy-bot
 Disallow: /
 
 Sitemap: {base}/sitemap.xml
+"""
+
+PARTIAL_ROBOTS = """\
+User-agent: collector
+Allow: /
+Crawl-delay: 9
+
+User-agent: *
+Disallow: /notices/drafts/
 """
 
 NOTICES = {
@@ -128,6 +138,8 @@ class TestSite:
             if self.robots in ("404", "403", "503"):
                 return int(self.robots), {"Content-Type": "text/plain; charset=utf-8"}, b"no robots"
             text = ROBOTS.format(base=self.base)
+            if self.robots == "partial":  # 이름 일부만 겹치는 그룹(collector)과 * 그룹
+                text = PARTIAL_ROBOTS
             if self.robots == "big":  # 앞쪽 규칙 + 600 KiB 넘는 주석 + 뒤쪽 규칙
                 text = "User-agent: *\nDisallow: /notices/early\n" + ("#" + "x" * 99 + "\n") * 6200 \
                        + "Disallow: /notices/late\n"

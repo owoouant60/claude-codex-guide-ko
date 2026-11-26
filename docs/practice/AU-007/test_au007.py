@@ -65,6 +65,14 @@ class RobotsStatus(unittest.TestCase):
             self.assertEqual(code, 3, out)
             self.assertEqual([h.path for h in s.log], ["/robots.txt"])  # 본문 페이지는 하나도 요청하지 않음
 
+    def test_partial_name_group_not_used(self):
+        with testsite.TestSite(robots="partial") as s:
+            c = collect.Collector(s.base + "/notices/", UA, delay=0, log=lambda *_: None)
+            self.assertEqual(c.load_robots(), "ok")
+            self.assertFalse(c.allowed(s.base + "/notices/drafts/7"))  # collector 그룹이 아니라 * 그룹을 따름
+            self.assertTrue(c.allowed(s.base + "/notices/1"))
+            self.assertIsNone(c.robots_delay()[1])  # collector 그룹의 Crawl-delay 9도 쓰지 않음
+
     def test_parse_limit_500kib(self):
         with testsite.TestSite(robots="big") as s:
             c = collect.Collector(s.base + "/notices/", UA, delay=0, log=lambda *_: None)

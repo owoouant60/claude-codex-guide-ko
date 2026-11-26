@@ -34,8 +34,9 @@ source_checked_at: 2026-11-26
 content_updated_at: 2026-11-26
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
-  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · python docs/practice/AU-007/run_practice.py --save → 단위 테스트 8개 통과, robotparser 자기 점검 10개 일치, 사용자 에이전트 3종의 robots 판정 일치, robots.txt 404·403·503·연결 거부 처리(종료 코드 0·0·3·3), 첫 수집(새로 받음 8·리다이렉트 1·없음 1·robots 금지 3·범위 밖 2·실패 0, 가장 짧은 요청 간격 0.30초, 429 없음, 503은 Retry-After 1초 뒤 재시도), 두 번째 수집(304 7건·새로 받음 1), 결함 사본 4종 검출, 출력 캡처(cp949) 중단 없음 · 기록: docs/practice/AU-007/evidence/run-2026-11-26.txt'
+  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · python docs/practice/AU-007/run_practice.py --save → 단위 테스트 9개 통과, robotparser 자기 점검 12개 일치, 사용자 에이전트 3종의 robots 판정 일치, 이름 일부만 겹치는 그룹 대신 * 그룹을 따름, robots.txt 404·403·503·연결 거부 처리(종료 코드 0·0·3·3), 첫 수집(새로 받음 8·리다이렉트 1·없음 1·robots 금지 3·범위 밖 2·실패 0, 가장 짧은 요청 간격 0.30초, 429 없음, 503은 Retry-After 1초 뒤 재시도), 두 번째 수집(304 7건·새로 받음 1), 결함 사본 5종 검출, 출력 캡처(cp949) 중단 없음 · 기록: docs/practice/AU-007/evidence/run-2026-11-26.txt'
   - '[작성 중 확인] 표준 라이브러리 RobotFileParser.read()는 연결 거부에 URLError를 내고(잡지 않으면 멈춤), 요청 User-Agent가 내 수집기 이름이 아닌 Python 기본값(Python-urllib, 판 3.14)으로 나감 → 도구는 robots.txt를 직접 받아 parse()에 넘김'
+  - '[검토 반영] review/step02 27a3a30 L-1: 이 Python(3.14.7)의 robotparser는 이름이 정확히 같은 그룹이 없으면 이름 일부가 겹치는 그룹(collector)을 * 그룹보다 먼저 씀 → 도구가 parse() 전에 그룹을 직접 고름(select_group_lines), 자기 점검 2개·시험 1개·결함 사본 1개 추가, 실습 재실행(passed)'
   - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
   - '[Codex 절차 blocked] Codex CLI 미설치'
 hands_on_by_tool:
@@ -48,6 +49,8 @@ approved_at: null
 changelog:
   - date: 2026-11-26
     summary: '2라운드 두 번째 순환 초안 — RFC 9309·RFC 9110·RFC 6585·MDN·Python urllib.robotparser/urllib.request/html.parser/email.utils/http.server·두 도구 문서 확인, 가상 사이트·수집기·robots 판정·상태 코드 처리·간격·Retry-After·ETag·결함 검출 시험 실행(passed)'
+  - date: 2026-11-26
+    summary: '검토(review/step02 27a3a30) L-1 반영 — robots.txt 그룹을 도구가 직접 고름(이름이 같은 그룹만, 없으면 * 그룹). 자기 점검·시험·결함 사본 추가, 실습 재실행(passed)'
 license_notes:
   - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/AU-007/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
 related_guides: ['AU-001', 'DA-001', 'SW-006']
@@ -107,12 +110,12 @@ AI 도구에 수집 코드를 맡길 때도 같습니다. 이 가이드는 이�
 
 **성공 기준 (테스트·실행기로 확인):**
 
-1. 도구가 시작할 때 이 Python의 `urllib.robotparser`가 RFC 9309 사례 10개를 기대대로 판정하는지 스스로 점검한다(최장 일치, 동점이면 Allow, `*`·`$`, `/robots.txt`는 늘 허용, 맞는 그룹이 없으면 규칙 없음).
+1. 도구가 시작할 때 이 Python의 `urllib.robotparser`와 도구의 그룹 고르기가 RFC 9309 사례 12개를 기대대로 판정하는지 스스로 점검한다(최장 일치, 동점이면 Allow, `*`·`$`, `/robots.txt`는 늘 허용, 맞는 그룹이 없으면 규칙 없음, 이름 일부만 겹치는 그룹은 맞는 그룹이 아님).
 2. robots.txt 응답이 404면 전부 허용, 401·403이면 전부 금지, 5xx나 연결 거부면 **수집하지 않고 종료 코드 3**으로 끝난다. 5xx면 본문 페이지는 하나도 요청하지 않는다.
 3. 첫 수집에서 금지 경로·범위 밖 경로를 한 번도 요청하지 않는다. 리다이렉트 대상이 금지 경로면 따라가지 않는다. 요청 간격 0.3초를 지켜 429가 0건이고, 503은 Retry-After(1초) 뒤에 다시 시도해 받는다.
 4. 두 번째 수집은 저장한 ETag로 `If-None-Match`를 보내, 바뀐 공지 1개만 새로 받고 나머지 7개는 304로 건너뛴다.
 5. 500 KiB를 넘는 robots.txt에서는 앞의 500 KiB만 읽는다.
-6. 일부러 틀리게 고친 사본 4개가 시험에 잡힌다. 고친 내용은 robots.txt 무시, 요청 간격 무시, 조건부 요청 안 보냄, robots.txt 5xx를 전부 허용으로 보기다.
+6. 일부러 틀리게 고친 사본 5개가 시험에 잡힌다. 고친 내용은 robots.txt 무시, 요청 간격 무시, 조건부 요청 안 보냄, robots.txt 5xx를 전부 허용으로 보기, 그룹을 직접 고르지 않고 `parse()`에 그대로 넘기기다.
 
 **하지 못하는 것:**
 
@@ -125,8 +128,9 @@ AI 도구에 수집 코드를 맡길 때도 같습니다. 이 가이드는 이�
 
 ```text
 시작 URL(예: https://<사이트>/notices/), --user-agent "notice-collector/1.0", --delay 1
- 0. 자기 점검: 이 Python의 robotparser가 RFC 9309 사례 10개를 기대대로 판정? 아니면 종료 코드 3
+ 0. 자기 점검: 이 Python의 robotparser + 그룹 고르기가 RFC 9309 사례 12개를 기대대로 판정? 아니면 종료 코드 3
  1. GET /robots.txt (User-Agent·From 포함, 시간 제한, 500 KiB까지)
+      그룹 고르기: 이름이 내 제품 토큰과 같은 그룹만 남김(없으면 * 그룹) → parse()
       2xx → 규칙 적용 / 401·403 → 전부 금지 / 그 밖 4xx → 전부 허용 / 5xx·연결 오류 → 종료 코드 3
       요청 간격 = max(--delay, Crawl-delay, Request-rate)
  2. 대기열: 시작 URL → 페이지마다 링크 추출 → 판정(범위 밖 / robots 금지 / 받기)
@@ -140,7 +144,7 @@ AI 도구에 수집 코드를 맡길 때도 같습니다. 이 가이드는 이�
 
 **robots.txt 규칙(RFC 9309, 2022-09):**
 
-- **그룹 고르기:** 수집기는 robots.txt에서 자기 제품 토큰(이 도구는 `--user-agent`의 `/` 앞부분)과 맞는 그룹을 **대소문자 구분 없이** 찾습니다. 맞는 그룹이 없으면 `*` 그룹을 쓰고, 그것도 없으면 적용할 규칙이 없습니다(§2.2.1). 제품 토큰에는 영문자·밑줄·하이픈만 씁니다.
+- **그룹 고르기:** 수집기는 robots.txt에서 자기 제품 토큰(이 도구는 `--user-agent`의 `/` 앞부분)과 맞는 그룹을 **대소문자 구분 없이** 찾습니다. 맞는 그룹이 없으면 `*` 그룹을 쓰고, 그것도 없으면 적용할 규칙이 없습니다(§2.2.1). 제품 토큰에는 영문자·밑줄·하이픈만 씁니다. 이름의 일부만 겹치는 그룹(예: `notice-collector`에 대한 `collector`)을 맞는 그룹으로 보는 규칙은 RFC에 없습니다.
 - **가장 구체적인 규칙:** 경로에 맞는 규칙이 여러 개면 **가장 긴(바이트가 많은) 규칙**을 씁니다. Allow와 Disallow의 길이가 같으면 Allow를 쓰는 것이 권장입니다(SHOULD). 경로 비교는 대소문자를 구분하는 것이 권장입니다(§2.2.2).
 - **특수 문자:** `*`는 0개 이상의 아무 문자, `$`는 패턴의 끝, `#`은 주석입니다(§2.2.3). `/robots.txt` 자체는 늘 허용됩니다(§2.2.2).
 - **응답 상태별 처리:**
@@ -157,12 +161,13 @@ AI 도구에 수집 코드를 맡길 때도 같습니다. 이 가이드는 이�
 - **이 PC의 3.14.7 소스(`Lib/urllib/robotparser.py`)를 직접 읽어 확인한 것:**
   - 규칙은 최장 일치로 고르고, 길이가 같으면 Allow입니다. `*`와 `$`를 처리합니다.
   - `read()`는 401·403을 전부 금지, 그 밖의 4xx를 전부 허용, 5xx를 전부 금지로 처리합니다.
+  - 그룹은 이름이 정확히 같은 것을 먼저 찾고, 없으면 **그룹 이름이 내 토큰의 일부인 그룹**을 `*` 그룹보다 먼저 씁니다(`_find_entry`의 부분 문자열 비교, 검토에서 재현). 그러면 `collector` 그룹이 있는 사이트에서 `notice-collector`는 `*` 그룹이 막은 경로를 요청하고, 그 그룹의 Crawl-delay를 씁니다(실습 2단계).
   - 판마다 다를 수 있으므로, 도구는 시작할 때마다 RFC 사례로 자기 점검을 합니다.
 - **`read()`를 그대로 쓰지 않는 이유(실습 3단계에서 확인):**
   - 연결 거부에 `URLError`를 내서, 잡지 않으면 프로그램이 멈춥니다.
   - 요청의 User-Agent가 내 수집기 이름이 아니라 `Python-urllib/3.14`로 나갑니다. 사이트 운영자가 누가 요청했는지 알 수 없습니다.
   - `read()`에는 시간 제한 인자가 없습니다.
-- **그래서 이 도구는:** robots.txt를 직접 받아(User-Agent·시간 제한·500 KiB 한도) `parse()`에 넘기고, 응답 상태는 위 규칙대로 처리합니다. 401·403에서는 RFC가 접근을 허용하지만(MAY), 이 도구는 Python `read()`처럼 보수적으로 전부 금지로 봅니다.
+- **그래서 이 도구는:** robots.txt를 직접 받아(User-Agent·시간 제한·500 KiB 한도) `parse()`에 넘기고, 응답 상태는 위 규칙대로 처리합니다. 넘기기 전에 그룹을 직접 고릅니다(`select_group_lines`). 이름이 내 제품 토큰과 (대소문자 무시로) 같은 그룹만 남기고, 다른 그룹의 이름은 맞을 수 없는 이름으로 바꿉니다. 그룹 이름에 `/판`이 붙어 있으면 `/` 앞만 비교합니다. 401·403에서는 RFC가 접근을 허용하지만(MAY), 이 도구는 Python `read()`처럼 보수적으로 전부 금지로 봅니다.
 
 **HTTP 쪽 예의:**
 
@@ -187,7 +192,7 @@ cd <이 저장소>\docs\practice\AU-007
 python -m unittest -v test_au007
 ```
 
-이 PC 결과: `Python 3.14.7`, `Ran 8 tests … OK`(약 13초 — 요청 간격과 Retry-After 대기 때문).
+이 PC 결과: `Python 3.14.7`, `Ran 9 tests … OK`(약 13초 — 요청 간격과 Retry-After 대기 때문).
 
 - 가상 사이트(`testsite.py`)는 `127.0.0.1`의 빈 포트에서만 열리고 외부 네트워크를 쓰지 않습니다. 공지 제목·날짜는 모두 만들어 낸 것입니다.
 - Python 문서는 `http.server`가 운영용으로 권장되지 않고 기본 보안 검사만 한다고 경고합니다. 가상 사이트는 시험용으로만 쓰세요.
@@ -268,19 +273,19 @@ python run_practice.py --save
 ```
 
 - **서버 쪽에서 확인:** 시험은 수집기의 출력이 아니라 가상 사이트가 **받은 요청 기록**으로 판정합니다. 금지 경로가 기록에 없는지, 요청 간격, 429 여부, `If-None-Match` 여부를 봅니다. 수집기가 "건너뜀"이라고 출력만 하고 실제로 요청하는 실수를 잡기 위해서입니다.
-- **결함 사본:** 실행기는 robots.txt 무시, 요청 간격 무시, 조건부 요청 안 보냄, robots.txt 5xx를 전부 허용으로 보기의 네 가지 사본을 만듭니다. 네 사본 모두 시험이 실패하는 것을 확인했습니다(6단계).
+- **결함 사본:** 실행기는 robots.txt 무시, 요청 간격 무시, 조건부 요청 안 보냄, robots.txt 5xx를 전부 허용으로 보기, 그룹을 직접 고르지 않기의 다섯 가지 사본을 만듭니다. 다섯 사본 모두 시험이 실패하는 것을 확인했습니다(6단계).
 - **500 KiB 한도:** 시험 `test_parse_limit_500kib`는 600 KiB가 넘는 robots.txt에서 500 KiB 뒤에 적힌 규칙이 적용되지 않는 것을 확인합니다.
 
 ## 실행 결과 검증
 
 | 검증 항목 | 상태 | 증거 |
 |---|---|---|
-| 단위 테스트 8개(자기 점검, Retry-After 두 형식, 잘못된 User-Agent 입력 오류, robots 상태 404·403·503·연결 거부, 500 KiB 한도, 금지 경로 미요청, 간격·Retry-After, 두 번째 수집 304) | passed | `docs/practice/AU-007/evidence/run-2026-11-26.txt` 1단계 |
-| robotparser 자기 점검 10개, 사용자 에이전트 3종(notice-collector·slow-bot·greedy-bot) 판정 | passed | 같은 파일 2단계 |
+| 단위 테스트 9개(자기 점검, Retry-After 두 형식, 잘못된 User-Agent 입력 오류, robots 상태 404·403·503·연결 거부, 이름 일부만 겹치는 그룹 대신 * 그룹, 500 KiB 한도, 금지 경로 미요청, 간격·Retry-After, 두 번째 수집 304) | passed | `docs/practice/AU-007/evidence/run-2026-11-26.txt` 1단계 |
+| robotparser·그룹 고르기 자기 점검 12개, 사용자 에이전트 3종(notice-collector·slow-bot·greedy-bot) 판정, 이름 일부만 겹치는 그룹(`parse()`만 쓰면 collector 그룹 사용 → 도구는 * 그룹) | passed | 같은 파일 2단계 |
 | robots.txt 404(전부 허용)·403(전부 금지)·503(종료 코드 3)·연결 거부(종료 코드 3), 표준 `read()` 비교 | passed | 같은 파일 3단계 |
 | 첫 수집: 금지·범위 밖 미요청, 리다이렉트 대상 판정, 최소 간격 0.30초, 429 없음, 503 재시도 | passed | 같은 파일 4단계 |
 | 두 번째 수집: 304 7건·새로 받음 1 | passed | 같은 파일 5단계 |
-| 결함 사본 4종에서 시험 실패 | passed(넷 다 검출) | 같은 파일 6단계 |
+| 결함 사본 5종에서 시험 실패 | passed(다섯 다 검출) | 같은 파일 6단계 |
 | 출력 캡처(cp949)에서 중단 없음(📢는 `?`로, CSV에는 그대로) | passed | 같은 파일 7단계 |
 | 실제 인터넷 사이트 수집 | not-run | 이 가이드는 가상 사이트로만 시험 |
 | Retry-After의 HTTP 날짜 형식(실제 응답) | not-run | 단위 테스트에서 해석만 확인, 가상 사이트는 초 형식만 보냄 |
@@ -306,6 +311,7 @@ python run_practice.py --save
 | `RobotFileParser.read()`에서 프로그램이 멈춤 | 연결 거부에 `URLError` | robots.txt를 직접 받아 예외를 잡고 `parse()`에 넘김 | 재현(3단계) |
 | 사이트 기록에 `Python-urllib/3.14`만 남음 | User-Agent를 정하지 않음 | `--user-agent`로 수집기 이름(필요하면 `--from` 연락처) | 재현(3단계 `read()`의 요청) |
 | Windows 콘솔·캡처에서 출력 중 `UnicodeEncodeError` | cp949에 없는 문자(📢) | 출력은 `errors="replace"`, 저장은 UTF-8 | 재현 방지 확인(7단계, 화면은 `?`) |
+| `*` 그룹이 막은 경로를 요청함(사이트에 `collector` 같은 그룹이 있음) | 이 Python의 robotparser가 이름 일부만 겹치는 그룹을 씀 | `parse()` 전에 이름이 같은 그룹만 남김(`select_group_lines`) | 재현(2단계 비교), 결함 사본 검출 |
 | `/Notices/...`처럼 대소문자만 다른 경로가 robots에서 허용됨 | 경로 비교는 대소문자 구분(RFC 권장) | 수집 범위를 시작 경로로 제한, 서버가 대소문자를 무시하는지 확인 | 판정 재현(2단계) |
 
 ## Claude Code와 Codex 차이
@@ -333,7 +339,7 @@ python run_practice.py --save
 | 문서 | 확인한 섹션 |
 |---|---|
 | RFC 9309 Robots Exclusion Protocol (2022-09) | §1(접근 권한 아님), §2.2.1(그룹 대소문자 무시·`*` 그룹·제품 토큰 문자), §2.2.2(최장 일치·동점 Allow·대소문자 구분 권장·`/robots.txt` 허용), §2.2.3(`*`·`$`·`#`), §2.2.4(다른 레코드 — Crawl-delay 정의 없음), §2.3.1.2~§2.3.1.4(리다이렉트 5회·4xx·5xx), §2.4(24시간), §2.5(500 KiB), §3(보안) |
-| Python 3.14 — urllib.robotparser (3.14.10 판) | 메서드 목록, `crawl_delay`·`request_rate`(3.6 추가)·`site_maps`(3.8 추가), RFC 9309 참조. 최장 일치·상태 코드 처리는 문서에 없어 이 PC의 3.14.7 소스로 확인 |
+| Python 3.14 — urllib.robotparser (3.14.10 판) | 메서드 목록, `crawl_delay`·`request_rate`(3.6 추가)·`site_maps`(3.8 추가), RFC 9309 참조. 최장 일치·상태 코드 처리·그룹 고르기(부분 문자열 비교)는 문서에 없어 이 PC의 3.14.7 소스로 확인 |
 | RFC 9110 HTTP Semantics (2022-06) | §8.8.3(ETag), §13.2.2(If-None-Match가 거짓이면 304), §10.1.2(자동 수집기의 From 권장, 사용자 설정 없이는 보내지 않음). 페이지가 커서 §10.2.3(Retry-After)·§15.6.4(503)는 원문 끝까지 열지 못함 → MDN으로 확인 |
 | RFC 6585 (2012-04) | §4(429 뜻, Retry-After MAY, 캐시 저장 금지) |
 | MDN — Retry-After (2025-11-21 수정) / From (2025-07-04 수정) | 두 값 형식(HTTP 날짜·초), 503·429·리다이렉트에서의 뜻 / 자동 수집기 관리자의 메일 주소, 접근 제어에 쓰지 말 것 |
@@ -344,4 +350,4 @@ python run_practice.py --save
 
 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AU-007/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
-변경 이력: 2026-11-26 2라운드 두 번째 순환 초안 작성(검토 대기, 관리자 승인 전).
+변경 이력: 2026-11-26 2라운드 두 번째 순환 초안 작성. 같은 날 검토(review/step02 `27a3a30`) 낮음 1건 반영 — robots.txt 그룹을 도구가 직접 고름(검토 대기, 관리자 승인 전).

@@ -81,7 +81,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "8", "단위 테스트 8개 통과")
+    expect(code == 0 and ran is not None and ran.group(1) == "9", "단위 테스트 9개 통과")
 
     with tempfile.TemporaryDirectory(prefix="au007-", ignore_cleanup_errors=True) as tmp:
         t = Path(tmp)
@@ -108,6 +108,19 @@ def main() -> int:
                 got = " ".join(ln.split()[0] for ln in text.splitlines()[1:])
                 expect(code == 0 and got == expected, f"{ua}: 판정 {expected}")
             site.log.clear()
+            log("$ 이름 일부만 겹치는 그룹이 있는 robots.txt(가상 사이트 'partial' 모드)")
+            log(testsite.PARTIAL_ROBOTS.rstrip())
+            bare = urllib.robotparser.RobotFileParser()
+            bare.parse(testsite.PARTIAL_ROBOTS.splitlines())
+            tool = urllib.robotparser.RobotFileParser()
+            tool.parse(collect.select_group_lines(testsite.PARTIAL_ROBOTS.splitlines(), "notice-collector"))
+            u = "http://example.invalid/notices/drafts/7"
+            b_ok, b_cd = bare.can_fetch("notice-collector", u), bare.crawl_delay("notice-collector")
+            t_ok, t_cd = tool.can_fetch("notice-collector", u), tool.crawl_delay("notice-collector")
+            log(f"  parse()만: can_fetch('notice-collector', /notices/drafts/7) = {b_ok}, crawl_delay = {b_cd}"
+                "  (이 Python은 이름 일부가 겹치는 collector 그룹을 씀)")
+            log(f"  도구(select_group_lines 뒤 parse): can_fetch = {t_ok}, crawl_delay = {t_cd}  (* 그룹을 따름)")
+            expect(t_ok is False and t_cd is None, "도구는 이름이 같은 그룹이 없으면 * 그룹을 따른다")
 
             log("")
             log("## 3. robots.txt 응답 상태별 처리")
@@ -193,6 +206,9 @@ def main() -> int:
              "        extra = {}", "test_au007.Crawl.test_second_run_uses_304"),
             ("robots.txt 5xx를 전부 허용으로", '            self.robots_mode = f"undefined:HTTP {code}"',
              '            self.robots_mode = "allow-all"', "test_au007.RobotsStatus.test_status_codes"),
+            ("그룹 직접 고르기 끔(parse에 그대로 넘김)",
+             "            self.rp.parse(select_group_lines(text.splitlines(), self.token))",
+             "            self.rp.parse(text.splitlines())", "test_au007.RobotsStatus.test_partial_name_group_not_used"),
         ]
         for label, old, new, test in mutants:
             m = t / "결함사본"

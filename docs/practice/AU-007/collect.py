@@ -53,26 +53,57 @@ Disallow: /*?sort=
 User-agent: blockall
 Disallow: /
 """
-SELF_EXPECT = [  # (제품 토큰, 경로, 허용?, 근거)
-    ("selftestbot", "/a/b/c", True, "더 긴(구체적인) Allow가 이김 §2.2.2"),
-    ("selftestbot", "/a/c", False, "Disallow: /a/"),
-    ("SELFTESTBOT", "/x/y/z", False, "더 긴 Disallow가 이김, 그룹 이름은 대소문자 무시 §2.2.1"),
-    ("selftestbot", "/x/z", True, "Allow: /x/"),
-    ("selftestbot", "/tie", True, "길이가 같으면 Allow §2.2.2"),
-    ("selftestbot", "/f.pdf", False, "$ = 패턴 끝 §2.2.3"),
-    ("selftestbot", "/f.pdf?v=1", True, "$ 뒤에 더 있으면 일치 안 함"),
-    ("selftestbot", "/list?sort=date", False, "* = 0개 이상의 아무 문자 §2.2.3"),
-    ("blockall", "/robots.txt", True, "/robots.txt는 늘 허용 §2.2.2"),
-    ("otherbot", "/a/c", True, "맞는 그룹도 * 그룹도 없으면 규칙 없음 §2.2.1"),
+SELF_TEST_PARTIAL = """\
+User-agent: collector
+Allow: /
+
+User-agent: *
+Disallow: /
+"""
+SELF_EXPECT = [  # (robots.txt, 제품 토큰, 경로, 허용?, 근거)
+    (SELF_TEST, "selftestbot", "/a/b/c", True, "더 긴(구체적인) Allow가 이김 §2.2.2"),
+    (SELF_TEST, "selftestbot", "/a/c", False, "Disallow: /a/"),
+    (SELF_TEST, "SELFTESTBOT", "/x/y/z", False, "더 긴 Disallow가 이김, 그룹 이름은 대소문자 무시 §2.2.1"),
+    (SELF_TEST, "selftestbot", "/x/z", True, "Allow: /x/"),
+    (SELF_TEST, "selftestbot", "/tie", True, "길이가 같으면 Allow §2.2.2"),
+    (SELF_TEST, "selftestbot", "/f.pdf", False, "$ = 패턴 끝 §2.2.3"),
+    (SELF_TEST, "selftestbot", "/f.pdf?v=1", True, "$ 뒤에 더 있으면 일치 안 함"),
+    (SELF_TEST, "selftestbot", "/list?sort=date", False, "* = 0개 이상의 아무 문자 §2.2.3"),
+    (SELF_TEST, "blockall", "/robots.txt", True, "/robots.txt는 늘 허용 §2.2.2"),
+    (SELF_TEST, "otherbot", "/a/c", True, "맞는 그룹도 * 그룹도 없으면 규칙 없음 §2.2.1"),
+    (SELF_TEST_PARTIAL, "notice-collector", "/x", False, "이름 일부만 겹치는 그룹(collector)은 맞는 그룹이 아님 → * 그룹 §2.2.1"),
+    (SELF_TEST_PARTIAL, "collector", "/x", True, "이름이 같은 그룹"),
 ]
 
 
+def select_group_lines(lines: list[str], token: str) -> list[str]:
+    """제품 토큰과 이름이 (대소문자 무시로) 같은 그룹만 남기고, 다른 그룹의 이름은 맞을 수 없는 이름으로 바꾼다.
+
+    이 PC의 Python 3.14.7 urllib.robotparser는 이름이 정확히 같은 그룹이 없으면 이름의 일부가 겹치는 그룹
+    (예: notice-collector에 대한 collector)을 * 그룹보다 먼저 쓴다(소스의 _find_entry). RFC 9309 §2.2.1에는
+    부분 일치 규칙이 없으므로, parse()에 넘기기 전에 도구가 그룹을 직접 고른다. 그룹 이름에 '/판'이 붙어
+    있으면 '/' 앞만 비교한다.
+    """
+    other = token.lower() + "-other-group"  # 제품 토큰보다 길어서 부분 문자열로도 맞을 수 없다
+    out = []
+    for line in lines:
+        key, sep, value = line.partition(":")
+        if sep and key.strip().lower() == "user-agent":
+            name = value.split("#", 1)[0].strip()
+            if name != "*" and name.split("/")[0].strip().lower() != token.lower():
+                line = f"User-agent: {other}"
+        out.append(line)
+    return out
+
+
 def robots_selfcheck() -> list[str]:
-    rp = urllib.robotparser.RobotFileParser()
-    rp.parse(SELF_TEST.splitlines())
-    return [f"{token} {path}: 기대 {'허용' if want else '금지'} ({why})"
-            for token, path, want, why in SELF_EXPECT
-            if rp.can_fetch(token, "http://selftest.invalid" + path) != want]
+    bad = []
+    for text, token, path, want, why in SELF_EXPECT:
+        rp = urllib.robotparser.RobotFileParser()
+        rp.parse(select_group_lines(text.splitlines(), token))
+        if rp.can_fetch(token, "http://selftest.invalid" + path) != want:
+            bad.append(f"{token} {path}: 기대 {'허용' if want else '금지'} ({why})")
+    return bad
 
 
 def parse_retry_after(value: str | None, now: dt.datetime | None = None) -> float | None:
@@ -189,7 +220,7 @@ class Collector:
             text = body[:MAX_ROBOTS].decode("utf-8", "replace")
             if len(body) > MAX_ROBOTS:  # 한도에서 잘린 마지막 줄은 버린다
                 text = text.rsplit("\n", 1)[0]
-            self.rp.parse(text.splitlines())
+            self.rp.parse(select_group_lines(text.splitlines(), self.token))
             self.robots_mode = "ok"
         elif code in (401, 403):  # RFC는 4xx 전체를 '사용할 수 없음'(접근 가능)으로 보지만, 보수적으로 전부 금지
             self.robots_mode = "deny-all"
