@@ -1,20 +1,24 @@
-# CR-005 실습 실행 기록 - 2026-11-26T16:39:45+09:00
+# CR-005 실습 실행 기록 - 2026-11-26T17:14:28+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7
 
 ## 1. 단위 테스트
 test_background_is_inherited (test_a11ycheck.Checks.test_background_is_inherited) ... ok
 test_bad_report_findings (test_a11ycheck.Checks.test_bad_report_findings) ... ok
+test_edge_cases_file (test_a11ycheck.Checks.test_edge_cases_file) ... ok
 test_headings_and_missing_basics (test_a11ycheck.Checks.test_headings_and_missing_basics) ... ok
 test_input_errors (test_a11ycheck.Checks.test_input_errors) ... ok
+test_language_codes (test_a11ycheck.Checks.test_language_codes) ... ok
 test_large_text_threshold (test_a11ycheck.Checks.test_large_text_threshold) ... ok
+test_link_name_follows_accname_order (test_a11ycheck.Checks.test_link_name_follows_accname_order) ... ok
 test_links (test_a11ycheck.Checks.test_links) ... ok
+test_no_silent_pass_for_common_color_cases (test_a11ycheck.Checks.test_no_silent_pass_for_common_color_cases) ... ok
 test_template_has_no_issues (test_a11ycheck.Checks.test_template_has_no_issues) ... ok
 test_boundary_grays_against_white (test_a11ycheck.Contrast.test_boundary_grays_against_white) ... ok
 test_color_parsing (test_a11ycheck.Contrast.test_color_parsing) ... ok
 test_definition_end_points (test_a11ycheck.Contrast.test_definition_end_points) ... ok
-Ran 10 tests in <시간>s
+Ran 14 tests in <시간>s
 OK
-  - 기대: 단위 테스트 10개 통과 -> OK
+  - 기대: 단위 테스트 14개 통과 -> OK
 
 ## 2. 템플릿과 나쁜 예 점검
 $ python a11ycheck.py template.html   (종료 코드 0)
@@ -22,18 +26,30 @@ template.html: 오류 0개 · 권고 0개
 자동 점검은 일부입니다. 대체 텍스트의 내용, 읽는 순서, 키보드 사용 등은 사람이 확인하세요.
   - 기대: template.html: 종료 코드 0, '오류 0개 · 권고 0개' -> OK
 $ python a11ycheck.py bad_report.html   (종료 코드 1)
-bad_report.html: 오류 5개 · 권고 4개
+bad_report.html: 오류 5개 · 권고 6개
   [오류] 1행 · WCAG 3.1.1 · <html lang="…">이 없거나 비어 있음(예: lang="ko")
   [오류] 1행 · WCAG 2.4.2 · <title>이 없거나 비어 있음
   [권고] 9행 · WCAG 1.3.1 · 제목 단계를 건너뜀: h1 다음에 h3
   [오류] 10행 · WCAG 1.4.3 · <p> 글자 대비 2.85:1 < 4.5:1(보통 글자) - 글자 rgb(153, 153, 153) / 배경 rgb(255, 255, 255)
+  [권고] 10행 · WCAG 1.4.3 · <p> 글자색만 지정되고 배경색이 없음 - 사용자 기본 색이 다르면 대비를 알 수 없음(WCAG 대비 정의 주석 4), 여기서는 배경을 흰색으로 보고 계산
+  [권고] 11행 · WCAG 1.4.3 · <p> 글자색만 지정되고 배경색이 없음 - 사용자 기본 색이 다르면 대비를 알 수 없음(WCAG 대비 정의 주석 4), 여기서는 배경을 흰색으로 보고 계산
   [오류] 12행 · WCAG 1.1.1 · <img src="chart-monthly.png">에 alt 속성이 없음(꾸밈 그림이면 alt="")
   [권고] 13행 · WCAG 1.1.1 · <img src="IMG_2041.jpg">의 alt "IMG_2041.jpg"가 파일 이름처럼 보임 - 그림이 전하는 내용을 쓰세요
   [권고] 14행 · WCAG 1.3.1 · 표에 <th>가 없음 - 데이터 표라면 머리글 칸을 <th>로
-  [권고] 18행 · WCAG 2.4.4 · 링크 글 "여기"만으로는 어디로 가는지 알기 어려움 - 목적지를 글에 넣으세요
-  [오류] 19행 · WCAG 2.4.4 · <a href="https://example.com/raw">에 링크 글이 없음
+  [권고] 18행 · WCAG 2.4.4 · 링크 이름 "여기"(내용)만으로는 어디로 가는지 알기 어려움 - 목적지를 이름에 넣으세요
+  [오류] 19행 · WCAG 2.4.4 · <a href="https://example.com/raw">의 링크 이름이 없음(글·이미지 alt·aria-label 모두 없음)
 자동 점검은 일부입니다. 대체 텍스트의 내용, 읽는 순서, 키보드 사용 등은 사람이 확인하세요.
-  - 기대: bad_report.html: 종료 코드 1, '오류 5개 · 권고 4개' -> OK
+  - 기대: bad_report.html: 종료 코드 1, '오류 5개 · 권고 6개' -> OK
+$ python a11ycheck.py edge_cases.html   (종료 코드 1)
+edge_cases.html: 오류 5개 · 권고 1개
+  [오류] 1행 · WCAG 3.1.1 · 본문의 글자 대부분이 한글인데 lang="kr" - kr은 카누리어(Kanuri)의 코드(IANA 등록부) - 한국어는 ko
+  [오류] 9행 · WCAG 1.4.3 · <p> 글자 대비 1.09:1 < 4.5:1(보통 글자) - 글자 rgb(26, 26, 26) / 배경 rgb(34, 34, 34) - 조상에게서 물려받은 색
+  [권고] 10행 · WCAG 1.4.3 · <p> 색 값 "lightgray"을 읽지 못해 대비를 계산하지 않음 - 직접 확인하세요
+  [오류] 11행 · WCAG 1.4.3 · <p> 글자 대비 2.11:1 < 4.5:1(보통 글자, 알파 합성) - 글자 rgb(178, 178, 178) / 배경 rgb(255, 255, 255)
+  [오류] 12행 · WCAG 1.4.3 · <p> 글자 대비 2.85:1 < 4.5:1(보통 글자) - 글자 rgb(153, 153, 153) / 배경 rgb(255, 255, 255)
+  [오류] 15행 · WCAG 2.4.4 · <a href="/star">의 링크 이름이 없음(글·이미지 alt·aria-label 모두 없음)
+자동 점검은 일부입니다. 대체 텍스트의 내용, 읽는 순서, 키보드 사용 등은 사람이 확인하세요.
+  - 기대: edge_cases.html: 종료 코드 1, '오류 5개 · 권고 1개' -> OK
 
 ## 3. 흰 배경에서 회색 글자의 대비(WCAG 2.2 공식)
   #1a1a1a: 17.40:1 -> 보통 글자 통과
@@ -51,19 +67,25 @@ $ python -m unittest test_large_text_threshold   (결함 사본: 큰 글자 예�
   - 기대: 결함 사본(큰 글자 예외 빼기)에서 시험이 실패한다 -> OK
 $ python -m unittest test_bad_report_findings   (결함 사본: alt 없는 이미지 검사 빼기, 종료 코드 1) -> FAILED (errors=1)
   - 기대: 결함 사본(alt 없는 이미지 검사 빼기)에서 시험이 실패한다 -> OK
+$ python -m unittest test_link_name_follows_accname_order   (결함 사본: 링크 이름에서 이미지 alt 빼기, 종료 코드 1) -> AssertionError: Lists differ: ['2.4.4'] != [] / FAILED (failures=1)
+  - 기대: 결함 사본(링크 이름에서 이미지 alt 빼기)에서 시험이 실패한다 -> OK
+$ python -m unittest test_edge_cases_file   (결함 사본: 물려받은 색 계산 빼기(고치기 전 동작), 종료 코드 1) -> AssertionError: '오류 5개 · 권고 1개' not found in 'edge_cases.html: 오류 4개 · 권고 1개\n  [오류] 1행 · WCAG 3.1.1 · 본문의 글자 대부분이 한글인데 lang="kr" - kr은 카누리어(Kanuri)의 코드(IANA 등록부) - 한국어는 ko\n  [권고] 10행 · WCAG 1.4.3 · <p> 색 값 "lightgray"을 읽지 못해 대비를 계산하지 않음 - 직접 확인하세요\n  [오류] 11행 · WCAG 1.4.3 · <p> 글자 대비 2.11:1 < 4.5:1(보통 글자, 알파 합성) - 글자 rgb(178, 178, 178) / 배경 rgb(255, 255, 255)\n  [오류] 12행 · WCAG 1.4.3 · <p> 글자 대비 2.85:1 < 4.5:1(보통 글자) - 글자 rgb(153, 153, 153) / 배경 rgb(255, 255, 255)\n  [오류] 15행 · WCAG 2.4.4 · <a href="/star">의 링크 이름이 없음(글·이미지 alt·aria-label 모두 없음)\n자동 점검은 일부입니다. 대체 텍스트의 내용, 읽는 순서, 키보드 사용 등은 사람이 확인하세요.\n' / FAILED (failures=1)
+  - 기대: 결함 사본(물려받은 색 계산 빼기(고치기 전 동작))에서 시험이 실패한다 -> OK
 
 ## 5. 출력 캡처 상태(UTF-8 모드 없이)
 $ python a11ycheck.py bad_report.html   (출력 캡처, 인코딩 cp949, 종료 코드 1)
-bad_report.html: 오류 5개 · 권고 4개
+bad_report.html: 오류 5개 · 권고 6개
   [오류] 1행 · WCAG 3.1.1 · <html lang="…">이 없거나 비어 있음(예: lang="ko")
   [오류] 1행 · WCAG 2.4.2 · <title>이 없거나 비어 있음
   [권고] 9행 · WCAG 1.3.1 · 제목 단계를 건너뜀: h1 다음에 h3
   [오류] 10행 · WCAG 1.4.3 · <p> 글자 대비 2.85:1 < 4.5:1(보통 글자) - 글자 rgb(153, 153, 153) / 배경 rgb(255, 255, 255)
+  [권고] 10행 · WCAG 1.4.3 · <p> 글자색만 지정되고 배경색이 없음 - 사용자 기본 색이 다르면 대비를 알 수 없음(WCAG 대비 정의 주석 4), 여기서는 배경을 흰색으로 보고 계산
+  [권고] 11행 · WCAG 1.4.3 · <p> 글자색만 지정되고 배경색이 없음 - 사용자 기본 색이 다르면 대비를 알 수 없음(WCAG 대비 정의 주석 4), 여기서는 배경을 흰색으로 보고 계산
   [오류] 12행 · WCAG 1.1.1 · <img src="chart-monthly.png">에 alt 속성이 없음(꾸밈 그림이면 alt="")
   [권고] 13행 · WCAG 1.1.1 · <img src="IMG_2041.jpg">의 alt "IMG_2041.jpg"가 파일 이름처럼 보임 - 그림이 전하는 내용을 쓰세요
   [권고] 14행 · WCAG 1.3.1 · 표에 <th>가 없음 - 데이터 표라면 머리글 칸을 <th>로
-  [권고] 18행 · WCAG 2.4.4 · 링크 글 "여기"만으로는 어디로 가는지 알기 어려움 - 목적지를 글에 넣으세요
-  [오류] 19행 · WCAG 2.4.4 · <a href="https://example.com/raw">에 링크 글이 없음
+  [권고] 18행 · WCAG 2.4.4 · 링크 이름 "여기"(내용)만으로는 어디로 가는지 알기 어려움 - 목적지를 이름에 넣으세요
+  [오류] 19행 · WCAG 2.4.4 · <a href="https://example.com/raw">의 링크 이름이 없음(글·이미지 alt·aria-label 모두 없음)
 자동 점검은 일부입니다. 대체 텍스트의 내용, 읽는 순서, 키보드 사용 등은 사람이 확인하세요.
   - 기대: 중단 없이 결과 출력 -> OK
 
