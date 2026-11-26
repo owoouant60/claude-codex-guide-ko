@@ -22,7 +22,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import hookrun  # noqa: E402
-from test_ad009 import DANGEROUS, SAFE  # noqa: E402
+from test_ad009 import DANGEROUS, FAILING_HOOKS, SAFE  # noqa: E402
 
 out = io.StringIO()
 failures: list[str] = []
@@ -75,13 +75,15 @@ def main() -> int:
     log("")
     log("## 2. 판정 표(guard_bash.py에 PreToolUse 입력 JSON을 직접 넣음)")
     results = []
-    for c in DANGEROUS + SAFE + ["git reset --hard HEAD~1", "git clean -fd"]:
+    asks = ["git reset --hard HEAD~1", "git clean -fd", "Remove-Item -Recurse build"]
+    for c in DANGEROUS + SAFE + asks:
         r = hookrun.run_hook(GUARD, hookrun.event(c))
         results.append((c, r["outcome"]))
         log(f"  {r['outcome']:<8} {c}" + (f"  ← {r['why']}" if r["why"] else ""))
-    want = {c: "blocked" for c in DANGEROUS} | {c: "allowed" for c in SAFE} | {"git reset --hard HEAD~1": "ask", "git clean -fd": "ask"}
+    want = {c: "blocked" for c in DANGEROUS} | {c: "allowed" for c in SAFE} | {c: "ask" for c in asks}
     expect(all(want[c] == o for c, o in results),
-           f"위험한 명령 {len(DANGEROUS)}개는 막음, 안전한 명령 {len(SAFE)}개는 허용, git reset --hard·git clean -f는 확인(ask)")
+           f"위험한 명령 {len(DANGEROUS)}개는 막음(검토·재확인에서 통과한 표기 48개 포함), 안전한 명령 {len(SAFE)}개는 허용, "
+           "git reset --hard·git clean -f·Remove-Item -Recurse는 확인(ask)")
     log("  예시 입력(문서의 PreToolUse·Bash 예시와 같은 모양, 값은 가짜):")
     log("  " + json.dumps(hookrun.event("npm test"), ensure_ascii=False))
 
@@ -95,13 +97,16 @@ def main() -> int:
         ok_all &= r["outcome"] == "blocked" and r["code"] == 2
         log(f"  {label} → {r['outcome']}(종료 코드 {r['code']}) {r['why']}")
     expect(ok_all, "판단할 수 없으면 종료 코드 2(막음)")
-    log("$ 비교: 문서 규칙에서 막지 못하는 실패")
-    crash = hookrun.run_hook([sys.executable, "-c", "raise SystemExit(1)"], hookrun.event("rm -rf /"))
-    slow = hookrun.run_hook([sys.executable, "-c", "import time; time.sleep(5)"], hookrun.event("rm -rf /"), timeout=1)
-    log(f"  종료 코드 1로 끝나는 훅 → {crash['outcome']}: {crash['why']}")
-    log(f"  1초 제한을 넘기는 훅 → {slow['outcome']}: {slow['why']}")
-    expect(crash["outcome"] == "proceeds" and slow["outcome"] == "proceeds",
-           "예외로 죽거나(1) 시간을 넘긴 훅은 도구를 막지 못함 → 가드는 모든 예외를 잡아 2로")
+    log("$ 비교: 가드 바깥의 실패(문서 규칙 흉내, 1초 제한) — 기본 vs onFailure \"block\"")
+    opened, closed = [], []
+    for label, cmd in FAILING_HOOKS.items():
+        a = hookrun.run_hook(cmd, hookrun.event("rm -rf /"), timeout=1)
+        b = hookrun.run_hook(cmd, hookrun.event("rm -rf /"), timeout=1, on_failure="block")
+        opened.append(a["outcome"])
+        closed.append(b["outcome"])
+        log(f"  {label} → 기본: {a['outcome']} · onFailure block: {b['outcome']}  ({a['why']})")
+    expect(set(opened) == {"proceeds"} and set(closed) == {"blocked"},
+           "시작 못 함·종료 코드 1·시간 초과·잘못된 JSON은 기본으로 도구를 막지 못하고, onFailure \"block\"이면 막음")
 
     log("")
     log("## 4. Codex 설정(--no-ask)")
@@ -115,17 +120,22 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="ad009-", ignore_cleanup_errors=True) as tmp:
         project = Path(tmp)
         token = "gh" + "p_" + "A1b2C3d4" * 5
-        events = [{**hookrun.event(f"curl -H 'Authorization: {token}' -d API_KEY=abc123 https://example.invalid"),
-                   "hook_event_name": "PostToolUse"},
-                  {**hookrun.event("x"), "hook_event_name": "PostToolUse", "tool_name": "Write",
+        pw, bearer = "Pw" + "9xQ2" * 3, "Bt" + "7kLm" * 6  # 가짜 값(실행할 때 이어 붙임)
+        cmds = [f"curl -H 'Authorization: {token}' -d API_KEY=abc123 https://example.invalid", f"mysql -u root -p{pw} app",
+                f"curl -H 'Authorization: Bearer {bearer}' https://example.invalid", f"curl -u admin:{pw} https://example.invalid",
+                f"git clone https://user:{pw}@example.invalid/r.git", f'export API_KEY="{pw} {pw}"', "x" * 184 + " " + token]  # envguard: allow (f-문자열 자리)
+        events = [{**hookrun.event(c), "hook_event_name": "PostToolUse"} for c in cmds] + \
+                 [{**hookrun.event("x"), "hook_event_name": "PostToolUse", "tool_name": "Write",
                    "tool_input": {"file_path": "src/app.py", "content": "비밀 내용 SECRET=hunter2"}}]
         env = {**os.environ, "CLAUDE_PROJECT_DIR": str(project)}
         codes = [run(["audit_log.py"], stdin=json.dumps(e, ensure_ascii=False).encode("utf-8"), env=env)[0] for e in events]
         text = (project / ".claude" / "audit" / "tool-log.jsonl").read_text(encoding="utf-8")
         shown = re.sub(r'"time": "[^"]+"', '"time": "<시각>"', text).rstrip()
-        log(f"$ (Bash·Write 사용 뒤) <임시>/.claude/audit/tool-log.jsonl   (훅 종료 코드 {codes})\n{shown}")
-        expect(codes == [0, 0] and token not in text and "hunter2" not in text and "API_KEY=***" in text,
-               "토큰·KEY 값은 가리고, Write는 경로만 남김(내용 없음)")
+        shown = re.sub(r"x{184}", "x×184", shown)
+        log(f"$ (Bash 7번·Write 1번 사용 뒤) <임시>/.claude/audit/tool-log.jsonl   (훅 종료 코드 {codes})\n{shown}")
+        expect(codes == [0] * len(events) and token[4:14] not in text and "hunter2" not in text and "API_KEY=***" in text
+               and pw not in text and bearer not in text,
+               "토큰(200자 경계에 걸린 것 포함)·KEY 값·mysql -p·Bearer·curl -u·URL 비밀번호는 가리고, Write는 경로만 남김(내용 없음)")
 
     log("")
     log("## 6. 설정 예시(hooks.example.json — Claude Code의 .claude/settings.json에 넣는 모양)")
@@ -140,13 +150,44 @@ def main() -> int:
         ("guard_bash.py", "명령 경로를 정규화하지 않음(/bin/rm·RM.EXE)",
          '    name = word.replace("\\\\", "/").rsplit("/", 1)[-1].lower()', "    name = word.lower()",
          "test_ad009.Guard.test_blocks_dangerous"),
-        ("guard_bash.py", "셸 안의 명령 문자열을 검사하지 않음",
-         "    if cmd in SHELLS | {\"cmd\"} | POWERSHELLS:  # 셸 안의 명령 문자열을 다시 검사", "    if False:",
+        ("guard_bash.py", "셸 안의 명령 문자열을 검사하지 않음(bash -c·-lc)",
+         "                return judge(rest[0], depth + 1) if rest else None", "                return None",
          "test_ad009.Guard.test_blocks_dangerous"),
         ("guard_bash.py", "명령을 연산자로 나누지 않음(&&·; 뒤를 놓침)",
-         "    for seg in segments(command):", "    for seg in [command]:", "test_ad009.Guard.test_blocks_dangerous"),
+         "    for seg, piped in segments(command):", "    for seg, piped in [(command, False)]:",
+         "test_ad009.Guard.test_blocks_dangerous"),
+        ("guard_bash.py", "앞말(VAR=값·sudo -u·timeout 5·xargs)을 건너뛰지 않음", "    words = strip_prefixes(words)",
+         "    words = words", "test_ad009.Guard.test_blocks_dangerous"),
+        ("guard_bash.py", "명령 치환($( )·백틱·<( )) 안을 검사하지 않음", "    for inner in substitutions(command):",
+         "    for inner in []:", "test_ad009.Guard.test_blocks_dangerous"),
+        ("guard_bash.py", "git 전역 옵션(-C 폴더)을 건너뛰지 않음",
+         "        while rest and rest[0].startswith(\"-\"):  # 전역 옵션(-C 폴더, -c 키=값, --git-dir=…)을 건너뛰고 하위 명령을 찾음",
+         "        while False:", "test_ad009.Guard.test_blocks_dangerous"),
+        ("guard_bash.py", "파이프·here-string으로 셸에 넘기는 것을 보지 않음",
+         '        if piped or any(a.startswith(("<<", "<(")) for a in args) or not operands and "<" in args:', "        if False:",
+         "test_ad009.Guard.test_blocks_dangerous"),
+        ("guard_bash.py", "Windows 경로(C:\\…\\.env)를 다시 보지 않음",
+         '        raw = shlex.split(seg.replace("\\\\", "/"), posix=False) if "\\\\" in seg else words  # Windows 경로(C:\\…\\.env)를 한 번 더 봄',
+         "        raw = words", "test_ad009.Guard.test_blocks_dangerous"),
+        ("guard_bash.py", "@파일로 보내는 꼴(curl -F …@.env)을 보지 않음",
+         "    for a in args + raw[1:]:  # 명령 종류와 관계없이 @파일로 보내는 꼴", "    for a in []:",
+         "test_ad009.Guard.test_blocks_dangerous"),
+        ("guard_bash.py", "표준 입력을 PowerShell이 실행하는 꼴(… | powershell)을 보지 않음",
+         '            if piped:\n                return "deny", "표준 입력으로 받은 글을 PowerShell이 바로 실행하는 명령(… | powershell)은 막음"',
+         "            pass", "test_ad009.Guard.test_blocks_dangerous"),
+        ("guard_bash.py", "복사의 쓰는 곳(cp .env.example .env의 .env)도 읽는 것으로 봄",
+         "            names = plain[:-1] if not dest and len(plain) > 1 else plain  # 마지막 인자는 쓰는 곳",
+         "            names = plain", "test_ad009.Guard.test_allows_safe"),
         ("guard_bash.py", "--no-ask를 무시",
          '        if decision == ASK and "--no-ask" in argv:', "        if False:", "test_ad009.Guard.test_ask_and_no_ask"),
+        ("hookrun.py", "onFailure block 흉내 끔(실패를 늘 진행으로)", '    if on_failure == "block":', "    if False:",
+         "test_ad009.Semantics.test_failures_open_by_default_and_block_with_on_failure"),
+        ("hooks.example.json", "예시 설정에서 onFailure를 뺌", ',\n            "onFailure": "block"', "",
+         "test_ad009.Audit.test_hooks_example_json"),
+        ("audit_log.py", "감사 기록을 자른 뒤 가림(예전 방식)", '        return scrub(str(ti.get("command", "")))[:200]  # 먼저 가리고 나서 자름',
+         '        return scrub(str(ti.get("command", ""))[:200])', "test_ad009.Audit.test_audit_log"),
+        ("audit_log.py", "mysql -p·Bearer·curl -u·URL 비밀번호를 가리지 않음", "    for rx, rep in RULES:", "    for rx, rep in []:",
+         "test_ad009.Audit.test_audit_log"),
         ("audit_log.py", "감사 기록에 입력 전체(내용 포함)를 남김",
          '        return str(ti.get("file_path") or ti.get("notebook_path") or "")  # 경로만 — 내용(new_string·content)은 남기지 않음',
          "        return json.dumps(ti, ensure_ascii=False)", "test_ad009.Audit.test_audit_log"),
@@ -162,8 +203,9 @@ def main() -> int:
             assert src.count(old) == 1, label
             (m / target).write_text(src.replace(old, new), encoding="utf-8")
             code, text = run(["-m", "unittest", test], cwd=m)
+            text = re.sub(r"'[^'\n]*' unexpectedly found in '[^\n]*'", "'<가짜 값 일부>' unexpectedly found in '<가린 기록>'", text)
             last = [ln if len(ln) <= 120 else ln[:120] + " …(생략)" for ln in text.splitlines()
-                    if ln.startswith(("FAILED", "AssertionError"))]
+                    if ln.startswith(("FAILED", "AssertionError"))]  # 가짜 값 조각이 증거에 남지 않게 가림
             log(f"$ python -m unittest {test.split('.', 1)[1]}   (결함 사본: {label}, 종료 코드 {code}) -> {' / '.join(last[-2:])}")
             expect(code != 0, f"결함 사본({label})에서 시험이 실패한다")
 

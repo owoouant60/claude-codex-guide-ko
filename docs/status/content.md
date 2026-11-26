@@ -491,6 +491,12 @@
 | AI-012 | `b0d431e` | 재확인 review/step02 `b6f7224` **승인 가능**(새 낮음 1) → R-1 반영 | 4,300자리를 넘는 정수가 든 줄(파이썬 정수 문자열 변환 한도의 ValueError)에서 서버가 죽음 → 읽기 단계에서 ValueError 전체를 -32700으로, 시험 2줄·결함 사본 1개(12종) | in_review |
 | EN-007 | `692e520` | review/step02 `d6c9dd3` **수정 후 승인**(중간 2·낮음 3) → 반영 | M-1 빈 메시 실패, M-2 덩어리별 포함 깊이(반직선 홀짝)로 안팎 판정·수정(속 빈 정육면체 7000 유지), L-1 원본·기존 파일 보호(--force), L-2 --weld 검사·쓰기 실패 종료 코드 2, L-3 endsolid 뒤 내용 입력 오류·비다양체 꼭짓점·32비트 퇴화 기준. 메시 7종·시험 4개·결함 사본 5개 추가(11종) | in_review |
 | IN-006 | `fc4f33d` | review/step02 `aa528a9`·`314360f` **수정 후 승인**(중간 2·낮음 5) → 반영 | M-1 JSON·딕셔너리 따옴표 이름·getenv·environ.get·process.env 기본값·Anthropic 접두어, M-2 값의 글자를 보이지 않음(공개 접두어만, 그 밖은 실행마다 새 키의 HMAC 표시), L-1 Slack·Stripe·GitLab·JWT·PGP·_PASS·PWD·URL 비밀번호·Bearer, L-2 UTF-16(BOM)·건너뛴 파일 알림, L-3 다른 pre-commit 훅 보호(--force면 .bak), L-4 공백 다음 #만 주석, L-5 먼저 폐기·회전 순서. 시험 10개·결함 사본 11종·실행기 8·9단계 추가, 재실행 passed. 공식 문서에서 접두어를 확인하지 못한 OpenAI·npm·PyPI·Google은 '하지 못하는 것' 표에 적음 | in_review |
+| AI-012 | `b0d431e` | 총괄이 실습을 다시 돌려 확인(passed) | R-1 반영 확인 | in_review |
+| EN-007 | `692e520` | 재확인 review/step02 `0f32886` **승인 가능**(총괄 전달) | — | in_review |
+| IN-006 | `2eccdf3` | 재확인 review/step02 `3fa3570` **승인 가능**(새 낮음 1) → R-1 반영 | 기본값 표기 `process.env["X"]`(대괄호)·`default=`·`or` 탐지와 시험 4줄·오탐 시험 4줄, 실행기 8단계 15줄. 참고 반영: Slack `xwfp-`·`xoxe.xapp-`(원문 확인), GitLab은 개인 액세스 토큰 접두어만 바꿀 수 있음(원문 확인) | in_review |
+| AD-009 | `55085ce` | review/step02 `13cef4d` **수정 후 승인**(중간 2·낮음 3) → 반영 | M-1 검토의 우회 후보 32개 중 통과하던 31개를 모두 시험에 넣어 막음(`Remove-Item -Recurse`는 ask) — 앞말·`bash -lc`·파이프와 here-string으로 셸에 넘기기·명령 치환·`find -delete`·`git -C`·`-uf`·`:브랜치`·`--mirror`·Windows 경로, 남는 우회를 본문에 명시. M-2 예시 설정에 `onFailure: "block"`, 실행기가 실패 4종을 흉내(원문: 실패 종류·기본 진행·v2.1.295 이상). L-1 가린 뒤 자름·비밀번호 표기. L-2 Codex 예시 git 루트 경로(원문 예시). L-3 best-effort는 `if` 필터 문장, Codex 'useful guardrail, not a complete enforcement boundary' 원문 인용. 위험 59·안전 26·ask 3, 결함 사본 15종 | in_review |
+| CR-016 | `6655e08` | review/step02 `64ad886` **승인 가능**(낮음 3) → 반영 | L-1 제목의 HTML 엔티티를 풀고 인용·목록 속 `#` 제목도 앵커로, L-2 뾰족 괄호 없이 공백이 든 주소를 `space-in-destination`으로 경고(파일이 있으면 `<…>` 패치), L-3 429(·Retry-After 있는 503) 뒤 같은 호스트는 Retry-After만큼 쉬거나(`--max-retry-wait`, 기본 30초) 남은 주소를 건너뜀·`--exclude-host`·robots.txt 방침 본문에. 참고 반영: NFC·NFD 정규화만 다른 이름 알림. 시험 18개·결함 사본 18종 | in_review |
+| AD-009 | `167ce5b` | 재확인 review/step02 `97eb0bd` **승인 가능**(새 낮음 2) → R-1·R-2 반영 | R-1 비밀 파일 보내기·묶기(명령과 관계없이 `@.env`, `curl -T`·`wget --post-file`·`zip`·`tar`·`scp`·`Compress-Archive`)와 `… | powershell`(`-`)·`pwsh -Command -`·`… | cmd` 막음(시험 14개). R-2 감사 기록의 붙여 쓴 `curl -u`·키 머리글 값 가림(Bearer가 닫는 따옴표를 먹던 것도 고침). 참고 반영: 예시 파일(`.env.example` 등)은 비밀로 보지 않고 복사는 원본만 봐서 IN-006의 `cp .env.example .env` 허용, Codex 예시에 `commandWindows`. 위험 73·안전 36·ask 3, 결함 사본 18종 | in_review |
 
 - AD-013 실습 첫 실행은 저장 전 실패(임시 폴더 정리 중 Windows 파일 잠금으로 추정, 확인 안 함) → `ignore_cleanup_errors=True`로 바꾸고 다시 실행해 passed.
 - 운영 방식 변경 안내(총괄, 2026-11-26): 관리자 워크플로가 운영에 올라가면 published 전환은 사용자가 `/admin/`에서 승인하고 총괄이 `publish:apply`로 맞춘다. **콘텐츠 담당은 in_review까지만 올린다.**
@@ -590,3 +596,15 @@
 - 도구 지원 분류: 두 도구 `integration`(Python 스크립트 실행).
 - 확인 못 한 것: GitHub에 올린 실제 렌더링(not-run) / 다른 렌더러의 앵커 규칙 / CRLF 파일의 패치 적용 / lychee·markdownlint 실행 / Claude Code 절차(not-run) / Codex 절차·샌드박스에서의 `--external`(blocked).
 - 검사: `npm run check:content` 오류 0·경고 0(문서 24개) · `npm run check:render` 24개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과 · 실습 폴더·본문 envguard 0건.
+
+### 두 번째 순환 마무리와 검토 반영 (2026-11-26)
+
+- 총괄 전달: CR-016(`702e6d5`)을 검토 담당에게 넘김 — 2라운드 두 번째 순환 8개(SW-015·AU-007·DA-010·AI-012·EN-007·IN-006·AD-009·CR-016) 끝.
+- IN-006 R-1(`2eccdf3`)·AD-009(`55085ce`)는 총괄 지시대로 각각 그 글 파일만 담은 별도 커밋, 이 기록은 따로 커밋.
+- AD-009 작성 중 발견: ① 가드를 다시 쓰며 `{`만 있는 낱말에서 앞말 건너뛰기가 끝나지 않는 버그(무한 반복)를 손 시험에서 발견해 고침 ② 감사 기록의 200자 경계 시험이 토큰 앞에 글자를 붙이면 낱말 경계가 없어 엉뚱하게 실패 → 실제 명령처럼 공백을 둠 ③ 결함 사본의 실패 메시지에 가짜 값 조각이 남음 → 실행기가 그 줄을 가림(증거에서 0건) ④ 시험·실행기의 f-문자열 URL(`{pw}` 자리)이 envguard에 걸림 → `envguard: allow` 표시.
+- 검사(두 반영 모두): 실습 재실행 passed · `npm run check:content` 오류 0·경고 0 · `npm run check:render` 24개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과 · envguard 0건.
+- CR-016 검토 반영(`6655e08`)도 CR-016 파일만 담은 별도 커밋. 실습 재실행 passed, `check:content`·`check:render`·build·astro check·lint 통과.
+  - 작성 중 발견: 시험 문서에서 공백 든 주소가 링크가 아니게 되자 대상 문서가 고아로 보임 — 판정은 맞으므로 기대값을 고침. 외부 링크 시험의 429 주소를 목록 맨 뒤로 옮김(뒤의 같은 호스트 주소를 묻지 않게 되었으므로).
+- AD-009 재확인 반영(`167ce5b`)도 AD-009 파일만 담은 별도 커밋(총괄: 승인 뒤에 고치면 다시 승인이 필요해 지금 반영). 실습 재실행 passed, `check:content`·`check:render`·build·astro check·lint 통과.
+  - 작성 중 발견: ① `for … else`에 넣은 PowerShell 판정이 `-EncodedCommand` 검사를 가려 손 시험에서 3건이 빠짐 → 순서를 고침 ② 복사의 원본·쓰는 곳을 가를 때 두 가지로 쪼갠 낱말을 섞어 `cp .env.example .env`가 계속 막힘 → Windows 경로가 있을 때만 그쪽 낱말을 씀 ③ 감사 기록에서 `Bearer` 규칙이 닫는 따옴표까지 먹어 뒤의 주소가 함께 가려짐(비밀이 새지는 않음) → 따옴표 앞에서 멈춤.
+- 다음: 2라운드 세 번째 순환(SW부터, 분야별 세 번째 글).

@@ -13,7 +13,7 @@ r"""환경 변수·비밀정보 점검 도구 — Python 표준 라이브러리 
 
 검사 규칙(휴리스틱이라 놓치거나 잘못 잡을 수 있다):
 - 접두어·형식: GitHub 토큰(ghp_·gho_·ghu_·ghs_·ghr_·github_pat_), AWS 액세스 키 ID(AKIA·ASIA), Anthropic API 키(sk-ant-),
-  Slack 토큰(xoxb-·xoxp-·xapp-), Stripe 키(sk_·rk_ + live_·test_), GitLab 개인 액세스 토큰(glpat-), JWT, 개인 키 머리글
+  Slack 토큰(xoxb-·xoxp-·xapp-·xoxe.xapp-·xwfp-), Stripe 키(sk_·rk_ + live_·test_), GitLab 개인 액세스 토큰(glpat-), JWT, 개인 키 머리글
 - 이름: 이름에 KEY·SECRET·TOKEN·PASSWORD·PASSWD·PWD·CREDENTIAL이 들었거나 _PASS·PASS_ 꼴인 대입·JSON 키·딕셔너리 키의 값,
   os.getenv·os.environ.get·process.env의 기본값 — 값이 자리표시자·참조가 아니고 8자 이상, 엔트로피 3.0비트/글자 이상
 - 접속 URL 안의 비밀번호(scheme://사용자:비밀번호@), Authorization의 Bearer 값
@@ -39,7 +39,7 @@ RULES = [  # (이름, 정규식) — 첫 묶음(group 1)이 있으면 그 공개
     ("GitHub 세분화 토큰", re.compile(r"\b(github_pat_)[A-Za-z0-9_]{20,}")),
     ("AWS 액세스 키 ID", re.compile(r"\b(AKIA|ASIA)[A-Z0-9]{16}\b")),
     ("Anthropic API 키", re.compile(r"\b(sk-ant-)[A-Za-z0-9_-]{20,}")),
-    ("Slack 토큰", re.compile(r"\b(xox[bp]-|xapp-)[A-Za-z0-9-]{10,}")),
+    ("Slack 토큰", re.compile(r"\b(xoxe\.xapp-|xox[bp]-|xapp-|xwfp-)[A-Za-z0-9-]{10,}")),
     ("Stripe 키", re.compile(r"\b((?:sk|rk)_(?:live|test)_)[A-Za-z0-9]{10,}")),
     ("GitLab 개인 액세스 토큰", re.compile(r"\b(glpat-)[A-Za-z0-9_-]{20,}")),
     ("JWT", re.compile(r"\b(eyJ)[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")),
@@ -48,8 +48,14 @@ RULES = [  # (이름, 정규식) — 첫 묶음(group 1)이 있으면 그 공개
 NAME = r"(?:[a-z0-9_.-]*(?:key|secret|token|passw(?:or)?d|pwd|credential)[a-z0-9_.-]*|[a-z0-9_.-]*[_.-]pass|pass[_.-][a-z0-9_.-]*)"
 ASSIGN = re.compile(rf"""(?ix)(?<![a-z0-9_.-])["']?({NAME})["']?\s*[:=]\s*
                         (?:"([^"]*)"|'([^']*)'|([^\s#'"`,;)]+))""")  # 이름=값 · 이름: 값 · "이름": "값"(JSON) · '이름': '값'(딕셔너리)
-DEFAULT = re.compile(r"""(?ix)(?:\b(?:os\.getenv|getenv|os\.environ\.get|environ\.get)\(\s*["']([^"']+)["']\s*,\s*(?:"([^"]*)"|'([^']*)')
-                        |\bprocess\.env\.([A-Za-z0-9_]+)\s*(?:\|\||\?\?)\s*(?:"([^"]*)"|'([^']*)'))""")  # 환경 변수가 없을 때의 기본값
+QV = r"""(?:"([^"]*)"|'([^']*)')"""  # 따옴표 값(큰·작은따옴표 → 그룹 2개)
+ENVNAME = r"""["']([^"']+)["']"""
+GETENV = r"\b(?:os\.getenv|getenv|os\.environ\.get|environ\.get)\(\s*"
+DEFAULTS = [  # 환경 변수가 없을 때의 기본값(이름 그룹 … 값 그룹 2개)
+    re.compile(rf"(?i){GETENV}{ENVNAME}\s*,\s*(?:default\s*=\s*)?{QV}"),  # getenv("X", "값") · environ.get("X", default="값")
+    re.compile(rf"(?i){GETENV}{ENVNAME}\s*\)\s*or\s+{QV}"),  # os.getenv("X") or "값"
+    re.compile(rf"(?i)\bprocess\.env(?:\.([A-Za-z0-9_]+)|\[\s*{ENVNAME}\s*\])\s*(?:\|\||\?\?)\s*{QV}"),  # process.env.X || · process.env["X"] ??
+]
 URLCRED = re.compile(r"(?i)\b[a-z][a-z0-9+.-]*://(?:(?![:/@'\"])[!-~])+:((?:(?![@/'\"])[!-~])+)@")  # 사용자·비밀번호는 ASCII
 BEARER = re.compile(r"(?i)\bbearer\s+([A-Za-z0-9._~+/=-]{16,})")
 PLACEHOLDER = re.compile(r"""(?ix)^(?:|changeme|change_me|example|examples?_.*|your[_-].*|xxx+|\*+|<[^>]*>|\$\{[^}]*\}|\$[a-z_][a-z0-9_]*|
@@ -105,9 +111,10 @@ def find_secrets(text: str) -> list[tuple[int, str, str]]:
             value = next(g for g in m.groups()[1:] if g is not None)
             if looks_secret(value):  # 값 자체가 os.getenv(…) 같은 참조면 넘어가고, 그 기본값은 아래 DEFAULT가 본다
                 found.append((no, f"비밀 같은 대입({m.group(1)})", hidden(value)))
-        for m in DEFAULT.finditer(line):
-            env_name = m.group(1) or m.group(4)
-            value = next((g for g in (m.group(2), m.group(3), m.group(5), m.group(6)) if g is not None), "")
+        for m in (m for rx in DEFAULTS for m in rx.finditer(line)):
+            *names, dq, sq = m.groups()
+            env_name = next(n for n in names if n is not None)
+            value = dq if dq is not None else sq
             if name_rx.fullmatch(env_name) and looks_secret(value):
                 found.append((no, f"환경 변수 기본값({env_name})", hidden(value)))
         for m in URLCRED.finditer(line):

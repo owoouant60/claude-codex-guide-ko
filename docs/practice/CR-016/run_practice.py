@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -106,7 +107,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "14", "단위 테스트 14개 통과")
+    expect(code == 0 and ran is not None and ran.group(1) == "18", "단위 테스트 18개 통과")
 
     with tempfile.TemporaryDirectory(prefix="cr016-", ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
@@ -167,6 +168,23 @@ def main() -> int:
                "코드 블록·코드 스팬(백틱 두 겹 포함) 안의 [..](..)는 링크로 세지 않음")
         expect(("ref", "setup guide") in dests and d.defs["설치"].dest == "./설치.md" and "없는파일.md" not in text,
                "[SETUP  GUIDE]는 대소문자·공백을 접어 [setup guide]와 맞고, 같은 이름의 정의는 먼저 나온 것이 쓰임(뒤의 없는 파일은 검사하지 않음)")
+        extra = base / "extra"
+        (extra / "guide").mkdir(parents=True)
+        (extra / "guide" / "설치 안내.md").write_text("# 설치 안내\n", encoding="utf-8")
+        (extra / unicodedata.normalize("NFD", "메모.md")).write_text("# 메모\n", encoding="utf-8")
+        (extra / "README.md").write_text(
+            "# 처음\n\n## 설치 &amp; 실행\n\n> ## 인용 속 제목\n\n- ## 목록 속 제목\n\n"
+            "[엔티티](#설치--실행) · [인용](#인용-속-제목) · [목록](#목록-속-제목) · [공백](guide/설치 안내.md) · [메모](메모.md)\n",
+            encoding="utf-8", newline="\n")
+        code, text = audit(str(extra), "--diff", str(base / "extra.patch"))
+        log(f"$ python docaudit.py extra --diff extra.patch   (엔티티·인용·목록 속 제목, 공백 든 주소, NFD로 저장한 이름, 종료 코드 {code})\n{text}")
+        log((base / "extra.patch").read_text(encoding="utf-8").rstrip())
+        rules = re.findall(r"  (?:오류|경고|정보)  ([a-z-]+)  ", text)
+        expect(rules == ["space-in-destination", "missing-file", "orphan", "orphan"] and "정규화(NFC·NFD)만 다름" in text
+               and "+[엔티티](#설치--실행) · [인용](#인용-속-제목) · [목록](#목록-속-제목) · [공백](<guide/설치 안내.md>)" in
+               (base / "extra.patch").read_text(encoding="utf-8"),
+               "&amp; 제목·인용·목록 속 제목의 앵커는 맞다고 보고, 공백 든 주소는 경고와 <…> 패치, NFD 이름은 정규화 차이로 알림"
+               "(두 링크가 지금은 링크가 아니라 두 문서는 고아로 보임)")
 
         log("")
         log("## 7. 외부 링크 - 127.0.0.1의 시험용 서버로만")
@@ -189,6 +207,18 @@ def main() -> int:
         expect([m for _, m, p, _ in reqs if p == "/nohead"] == ["HEAD", "GET"] and sum(p == "/gone" for _, _, p, _ in reqs) == 1,
                "HEAD에 405면 GET으로 다시 묻고, 같은 주소는 한 번만 요청")
         expect(min(gaps) >= 0.25, "같은 호스트에는 --delay(0.3초) 간격을 둠")
+        with scenario.Site() as site:
+            PORTS.append(site.port)
+            ext2 = base / "ext2"
+            ext2.mkdir()
+            (ext2 / "README.md").write_text(f"[a]({site.url('/limited')}) · [b]({site.url('/ok')}) · [c]({site.url('/gone')})\n",
+                                            encoding="utf-8", newline="\n")
+            code, text = audit(str(ext2), "--external", "--delay", "0.3", "--max-retry-wait", "5")
+            log(f"$ python docaudit.py ext2 --external --max-retry-wait 5   (첫 주소가 429·Retry-After 120, 종료 코드 {code})\n{text}")
+            asked = [f"{m} {p}" for _, m, p, _ in site.log]
+        log(f"  시험 서버가 받은 요청: {', '.join(asked)}")
+        expect(asked == ["HEAD /limited"] and text.count("external-unchecked") == 3,
+               "429를 받은 호스트의 남은 주소는 Retry-After(120초)가 --max-retry-wait(5초)를 넘어 묻지 않고 '확인 못 함'으로")
 
         log("")
         log("## 8. 확실한 고침만 패치로 - git apply로 적용")
@@ -259,6 +289,15 @@ def main() -> int:
              "            elif code in (401, 403) or (code or 0) >= 500:", "test_cr016.External.test_statuses_with_local_server"),
             ("빈 대체 텍스트를 넘어감", '            elif lk.kind != "html-img" and not (lk.alt or "").strip():', "            elif False:",
              "test_cr016.Files.test_orphan_terms_and_alt"),
+            ("제목의 HTML 엔티티를 풀지 않음", "    s = html.unescape(strip_markup(heading)).strip().lower()  # &amp; 같은 엔티티는 글자로 푼 뒤 판단(CommonMark)",
+             "    s = strip_markup(heading).strip().lower()", "test_cr016.Slug.test_github_rules"),
+            ("인용·목록 안의 제목을 보지 않음", "        while CONTAINER.match(inner):  # 인용(>)·목록 표시를 벗기고 그 안의 제목도 봄",
+             "        while False:", "test_cr016.Slug.test_headings_in_quotes_and_lists"),
+            ("공백 든 주소를 알리지 않음", '            if sp and re.search(r"\\S\\s", sp.group(1).strip()):  # 공백이 든 주소(뾰족 괄호 없음) — CommonMark상 링크가 아님',
+             "            if False:", "test_cr016.Links.test_space_in_destination"),
+            ("429 뒤에도 같은 호스트를 계속 요청",
+             "                if e.code == 429 or (e.code == 503 and secs is not None):  # 그 호스트는 Retry-After 동안 묻지 않음(없으면 이번 실행 내내)",
+             "                if False:", "test_cr016.External.test_backoff_after_429_and_exclude_host"),
             ("기본으로 외부 링크를 요청함", "            if not self.external:\n                continue\n", "",
              "test_cr016.External.test_no_network_by_default"),
         ]

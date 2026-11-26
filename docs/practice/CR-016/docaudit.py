@@ -11,6 +11,8 @@ from __future__ import annotations
 import argparse
 import bisect
 import difflib
+import email.utils
+import html
 import json
 import os
 import re
@@ -29,11 +31,12 @@ SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv"}
 MAX_BYTES = 5 * 1024 * 1024
 UA = "docaudit/1.0 (link check)"
 LEVEL_KO = {"error": "오류", "warning": "경고", "info": "정보"}
-FIXABLE = {"case-mismatch", "anchor-case", "backslash-path", "external-moved"}
+FIXABLE = {"case-mismatch", "anchor-case", "backslash-path", "external-moved", "space-in-destination"}
 
 FENCE_OPEN = re.compile(r"^( {0,3})(`{3,}|~{3,})(.*)$")
 ATX = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$")
 SETEXT = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
+CONTAINER = re.compile(r"^ {0,3}(?:>[ \t]?|(?:[-*+]|\d{1,9}[.)])[ \t]+)")  # 인용(>)·목록 표시
 NOT_PARA = re.compile(r"^ {0,3}(?:[-*+][ \t]|\d{1,9}[.)][ \t]|>|#)|^(?: {4}|\t)")
 DEF = re.compile(r"^ {0,3}\[((?:[^\[\]\\\n]|\\.){1,999})\]:[ \t]*(<[^<>\n]*>|[^\s<>]\S*)"
                  r"(?:[ \t]+(?:\"[^\"\n]*\"|'[^'\n]*'|\([^()\n]*\)))?[ \t]*$", re.M)
@@ -172,7 +175,7 @@ def strip_markup(s: str) -> str:
 def slug(heading: str) -> str:
     """GitHub 문서의 규칙: 꾸밈은 내용만 남김 → 앞뒤 공백 제거 → 소문자 → 공백은 하이픈, 다른 공백·문장부호는 제거.
     글자(한글 포함)·숫자·결합 문자와 하이픈·밑줄은 남긴다(밑줄을 남기는 것은 이 도구의 판단 — 아래 시험 참고)."""
-    s = strip_markup(heading).strip().lower()
+    s = html.unescape(strip_markup(heading)).strip().lower()  # &amp; 같은 엔티티는 글자로 푼 뒤 판단(CommonMark)
     s = "".join(ch for ch in s if ch in "-_ " or unicodedata.category(ch)[0] in "LNM")
     return s.replace(" ", "-")
 
@@ -181,7 +184,10 @@ def headings(block: str) -> list[tuple[int, str]]:
     lines = block.split("\n")
     out = []
     for i, line in enumerate(lines):
-        m = ATX.match(line)
+        inner = line
+        while CONTAINER.match(inner):  # 인용(>)·목록 표시를 벗기고 그 안의 제목도 봄
+            inner = CONTAINER.sub("", inner, count=1)
+        m = ATX.match(inner)
         if m:
             out.append((i + 1, (m.group(2) or "").strip()))
             continue
@@ -335,6 +341,18 @@ def find_links(text: str, masked: str) -> tuple[list[Link], dict[str, Link], lis
                 skip.append((j, end))
                 i += 1
                 continue
+            sp = re.match(r"\(([^()<>\n]*)\)", scan[j:])
+            if sp and re.search(r"\S\s", sp.group(1).strip()):  # 공백이 든 주소(뾰족 괄호 없음) — CommonMark상 링크가 아님
+                inner = sp.group(1)
+                body = inner.strip()
+                tm = re.match(r"""^(.*?)\s+("[^"]*"|'[^']*')$""", body)
+                dest = tm.group(1) if tm else body
+                if re.search(r"\s", dest):
+                    ds = j + 1 + len(inner) - len(inner.lstrip())
+                    links.append(Link("space-dest", text[ds:ds + len(dest)], ds, (start, j + sp.end()), (j, j + sp.end()), text=label))
+                    skip.append((j, j + sp.end()))
+                    i += 1
+                    continue
         if j < n and scan[j] == "[":
             c2 = match_bracket(scan, j)
             if c2 > 0 and "[" not in scan[j + 1:c2]:
@@ -408,7 +426,8 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 class Auditor:
     def __init__(self, root: Path, terms: dict[str, list[str]] | None = None, external: bool = False,
-                 timeout: float = 10.0, delay: float = 1.0, max_external: int = 100):
+                 timeout: float = 10.0, delay: float = 1.0, max_external: int = 100, max_retry_wait: float = 30.0,
+                 exclude_hosts: list[str] | None = None):
         self.root = root.resolve()
         self.terms = terms or {}
         self.external = external
@@ -422,6 +441,9 @@ class Auditor:
         self.stats = {"docs": 0, "links": 0, "external": 0, "external_checked": 0}
         self.opener = urllib.request.build_opener(NoRedirect())
         self.last_hit: dict[str, float] = {}
+        self.max_retry_wait = max_retry_wait
+        self.paused: dict[str, float] = {}  # 호스트 → 다시 물어도 되는 시각(429·Retry-After 뒤)
+        self.exclude = {h.lower() for h in exclude_hosts or []}
 
     # --- 도움 함수 ---
     def add(self, doc: Doc, pos: int, level: str, rule: str, message: str, suggestion: str | None = None) -> None:
@@ -468,6 +490,10 @@ class Auditor:
             else:
                 same = [e for e in entries if e.casefold() == x.casefold()]
                 if not same:
+                    nfc = unicodedata.normalize("NFC", x)
+                    norm = [e for e in entries if unicodedata.normalize("NFC", e) == nfc]
+                    if norm:  # 한글 이름이 NFD(자모 분리)로 저장된 경우 등
+                        return {"state": "missing", "near": "/".join(fixed + norm[:1]), "norm": True}
                     near = difflib.get_close_matches(x, entries, n=1, cutoff=0.6)
                     return {"state": "missing", "near": "/".join(fixed + near) if near else None}
                 fixed.append(same[0])
@@ -511,6 +537,14 @@ class Auditor:
                 self.add(doc, lk.span[0], "warning", "image-no-alt", "이미지 대체 텍스트가 비어 있음")
         if lk.kind in ("ref", "image-ref"):
             return
+        if lk.kind == "space-dest":
+            sug = f"<{dest}>"
+            self.add(doc, lk.pos, "warning", "space-in-destination",
+                     f"{dest} — 공백이 든 주소는 <…>로 감싸거나 %20으로 써야 함(지금은 링크가 아니라 글자로 보임)", sug)
+            r = self.resolve(doc, dest.partition("#")[0]) if not SCHEME.match(dest) else {}
+            if r.get("state") == "ok" and not r.get("case"):
+                self.fix(doc, lk, sug, "space-in-destination")
+            return
         if not dest:
             self.add(doc, lk.pos, "warning", "empty-link", "주소가 비어 있음")
             return
@@ -535,6 +569,10 @@ class Auditor:
         r = self.resolve(doc, path_part)
         if r["state"] == "outside":
             self.add(doc, lk.pos, "error", "outside-root", f"{path_part} — 감사 폴더(저장소) 밖을 가리킴")
+            return
+        if r["state"] == "missing" and r.get("norm"):
+            self.add(doc, lk.pos, "error", "missing-file",
+                     f"{path_part} — 파일 없음: 이름의 유니코드 정규화(NFC·NFD)만 다름(실제 이름 {r['near']}) — 파일 이름을 NFC로 맞출 것")
             return
         if r["state"] == "missing":
             self.add(doc, lk.pos, "error", "missing-file", f"{path_part} — 파일 없음",
@@ -564,9 +602,27 @@ class Auditor:
         elif frag:
             self.add(doc, lk.pos, "info", "fragment-unchecked", f"#{frag} — Markdown이 아닌 파일의 위치 표시는 확인하지 않음")
 
+    @staticmethod
+    def retry_after(value: str | None) -> float | None:
+        """Retry-After: 초 또는 HTTP 날짜 → 기다릴 초(읽지 못하면 None)."""
+        if not value:
+            return None
+        if value.strip().isdigit():
+            return float(value.strip())
+        try:
+            when = email.utils.parsedate_to_datetime(value)
+        except (TypeError, ValueError):
+            return None
+        return max(0.0, when.timestamp() - time.time())
+
     def http(self, url: str) -> tuple[str, int | None, str | None]:
         host = urllib.parse.urlsplit(url).netloc
         for method in ("HEAD", "GET"):
+            left = self.paused.get(host, 0.0) - time.monotonic()
+            if left > self.max_retry_wait:
+                return "paused", None, f"{left:.0f}"
+            if left > 0:
+                time.sleep(left)  # Retry-After만큼 기다림(--max-retry-wait 이하일 때)
             wait = self.last_hit.get(host, -1e9) + self.delay - time.monotonic()
             if wait > 0:
                 time.sleep(wait)
@@ -581,6 +637,9 @@ class Auditor:
                     continue
                 hdr = e.headers or {}
                 extra = hdr.get("Location") or hdr.get("Retry-After")
+                secs = self.retry_after(hdr.get("Retry-After"))
+                if e.code == 429 or (e.code == 503 and secs is not None):  # 그 호스트는 Retry-After 동안 묻지 않음(없으면 이번 실행 내내)
+                    self.paused[host] = time.monotonic() + (secs if secs is not None else float("inf"))
                 e.close()
                 return "http", e.code, extra
             except (urllib.error.URLError, TimeoutError, OSError) as e:
@@ -597,14 +656,22 @@ class Auditor:
             url = urllib.parse.urldefrag(url)[0]
             if not self.external:
                 continue
+            hostname = (urllib.parse.urlsplit(url).hostname or "").lower()
+            if hostname in self.exclude or any(hostname.endswith("." + h) for h in self.exclude):
+                self.add(doc, lk.pos, "info", "external-skipped", f"{url} — 제외한 호스트(--exclude-host)라 요청하지 않음")
+                continue
             if url not in results:
                 if len(results) >= self.max_external:
                     self.add(doc, lk.pos, "info", "external-skipped", f"외부 링크 확인 상한({self.max_external}개)을 넘어 확인하지 않음")
                     continue
                 results[url] = self.http(url)
-                self.stats["external_checked"] += 1
+                self.stats["external_checked"] += results[url][0] != "paused"
             state, code, extra = results[url]
             if state == "ok":
+                continue
+            if state == "paused":
+                self.add(doc, lk.pos, "warning", "external-unchecked",
+                         f"{url} — 같은 호스트가 요청 제한(429)을 알려 이번 실행에서는 묻지 않음(남은 대기 {extra}초 > --max-retry-wait)")
                 continue
             if state == "unreachable":
                 self.add(doc, lk.pos, "warning", "external-unchecked", f"{url} — 연결하지 못함({extra}): 링크가 깨졌다는 뜻은 아님, 나중에 다시")
@@ -679,7 +746,8 @@ class Auditor:
         self.fixes[(doc.rel, lk.pos, lk.pos + len(lk.dest))] = (new, rule)
 
     def patch(self, ignored: set[str] = frozenset()) -> tuple[str, int]:
-        """확실한 고침(대소문자·역슬래시·앵커 대소문자·영구 이동)만 모은 통합 diff와 고친 곳 수. 문서 파일은 고치지 않는다."""
+        """확실한 고침(대소문자·역슬래시·앵커 대소문자·영구 이동·공백 든 주소를 <…>로)만 모은 통합 diff와 고친 곳 수.
+        문서 파일은 고치지 않는다."""
         by_file: dict[str, list[tuple[int, int, str]]] = {}
         for (rel, a, b), (new, rule) in self.fixes.items():
             if rule not in ignored:
@@ -730,6 +798,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--timeout", type=float, default=10.0)
     ap.add_argument("--delay", type=float, default=1.0, help="같은 호스트에 다시 요청하기 전 기다릴 초")
     ap.add_argument("--max-external", type=int, default=100)
+    ap.add_argument("--max-retry-wait", type=float, default=30.0,
+                    help="429·Retry-After를 받은 호스트를 이만큼(초)까지는 기다렸다 다시 묻고, 더 길면 그 호스트는 건너뜀")
+    ap.add_argument("--exclude-host", action="append", default=[], metavar="호스트",
+                    help="요청하지 않을 호스트(하위 도메인 포함, 여러 번 쓸 수 있음)")
     ap.add_argument("--json", action="store_true", help="결과를 JSON으로")
     ap.add_argument("--diff", metavar="파일", help="확실한 고침만 담은 패치 파일을 UTF-8로 씀(문서는 고치지 않음)")
     ap.add_argument("--strict", action="store_true", help="경고도 실패(종료 코드 1)로")
@@ -745,7 +817,7 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as e:
         print(f"용어 파일을 읽지 못함: {e}", file=sys.stderr)
         return 2
-    a = Auditor(root, terms, args.external, args.timeout, args.delay, args.max_external)
+    a = Auditor(root, terms, args.external, args.timeout, args.delay, args.max_external, args.max_retry_wait, args.exclude_host)
     a.run()
     a.issues = [i for i in a.issues if i.rule not in set(args.ignore_rule)]
     if args.json:
