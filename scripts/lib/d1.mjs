@@ -1,6 +1,7 @@
 // wrangler d1 execute 호출 도우미(운영 스크립트 공용: 배포 게이트·publish:apply·백업 등).
 // target: 'remote'(운영 D1 — 총괄·사용자 PC에서만, wrangler login 필요) | 'local'(로컬 D1, 시험·확인용).
 // local은 --config·--persist-to로 어느 로컬 상태인지 고른다(기본: 저장소 wrangler.jsonc + .wrangler/state).
+// --cwd: 다른 폴더의 설정·기본 로컬 상태로(로컬 시험용 — d1 export는 --persist-to를 받지 않아 폴더로 고른다).
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
@@ -13,12 +14,14 @@ export function d1Target(args) {
     target: args.remote === true ? 'remote' : 'local',
     config: typeof args.config === 'string' ? args.config : undefined,
     persistTo: typeof args['persist-to'] === 'string' ? args['persist-to'] : undefined,
+    cwd: typeof args.cwd === 'string' ? args.cwd : undefined,
   };
 }
 
-export function wranglerArgs({ target, config, persistTo }, ...rest) {
+export function wranglerArgs({ target, config, persistTo, cwd }, ...rest) {
   const a = [WRANGLER, ...rest, target === 'remote' ? '--remote' : '--local'];
   if (config) a.push('--config', config);
+  if (cwd) a.push('--cwd', cwd);
   if (target === 'local' && persistTo) a.push('--persist-to', persistTo);
   return a;
 }

@@ -4,7 +4,7 @@
 import { decisionError, DECISIONS, guideGate, REASON_MAX, type Decision, type LastDecision } from '../lib/publishRules';
 import type { Ctx } from './config';
 import { BODY_LIMIT, HttpError, json, readJson } from './http';
-import { withBudget } from './limits';
+import { utcDay, withBudget } from './limits';
 import { auditStmt, requireAdmin } from './session';
 
 const GUIDE_ID = /^(SW|AU|DA|AI|EN|IN|AD|CR)-\d{3}$/;
@@ -125,6 +125,61 @@ export async function decide(ctx: Ctx): Promise<Response> {
   });
   const last: PublicationRow = { guide_id: guideId, action, content_hash: hash, actor_name: admin.display_name, reason: action === 'approve' ? null : reason, at };
   return json({ ok: true, last: decisionOut(last), gate: guideGate(row.editorial_status, hash, lastOf(last)) });
+}
+
+/**
+ * Cloudflare 무료 한도(D1, 확인일 2026-11-26 — https://developers.cloudflare.com/d1/platform/limits/ 11-20 수정본):
+ * DB당 500 MB, 하루 쓰기 10만 행·읽기 500만 행(UTC 0시 초기화). 넘으면 그날 쿼리 오류(과금 없음, 결제 수단 미등록).
+ */
+const D1_FREE = { bytes: 500 * 1024 * 1024, writesPerDay: 100_000 } as const;
+const WARN_AT = 0.8;
+const item = (key: string, label: string, value: number | null, limit: number) => {
+  const ratio = value === null || limit <= 0 ? null : value / limit;
+  return { key, label, value, limit, ratio, warn: ratio !== null && ratio >= WARN_AT };
+};
+
+/**
+ * GET /api/admin/usage — 오늘 사용량과 상한 대비 비율(80% 경보). 싼 쿼리만(일별 합계·계정 수) — 표별 행 수는 /usage/tables(따로, 읽기 많음).
+ * 앱이 센 값이다: D1의 실제 쓰기 행(색인·정리 작업 포함)과 Workers 요청 수는 Cloudflare 대시보드에서만 보인다.
+ */
+export async function usage({ db, request, cfg }: Ctx): Promise<Response> {
+  await requireAdmin(db, request);
+  const today = utcDay();
+  const since = utcDay(Date.now() - 6 * 864e5);
+  const [u, d, ip] = await db.batch([
+    db.prepare('SELECT COUNT(*) AS n FROM users'),
+    db.prepare("SELECT day, kind, n FROM usage_daily WHERE day >= ? AND kind IN ('signup', 'data_writes', 'auth_writes') ORDER BY day DESC").bind(since),
+    db.prepare("SELECT COUNT(*) AS places, COALESCE(MAX(n), 0) AS top FROM usage_daily WHERE day = ? AND kind LIKE 'signup-ip:%'").bind(today),
+  ]);
+  const rows = d.results as { day: string; kind: string; n: number }[];
+  const on = (kind: string) => rows.find((r) => r.day === today && r.kind === kind)?.n ?? 0;
+  const ipRow = ip.results[0] as { places: number; top: number };
+  const users = (u.results[0] as { n: number }).n;
+  const size = u.meta?.size_after ?? null;
+  const days = [...new Set(rows.map((r) => r.day))];
+  return json({
+    day: today,
+    items: [
+      item('signup', '오늘 새 가입', on('signup'), cfg.maxSignupsPerDay),
+      item('users', '전체 계정', users, cfg.maxUsers),
+      item('signup-ip', `오늘 한 곳(IP)에서 가장 많은 가입 (${ipRow.places}곳)`, ipRow.top, cfg.maxSignupsPerIpPerDay),
+      item('data_writes', '오늘 동기화 쓰기(행)', on('data_writes'), cfg.dataWritesPerDay),
+      item('auth_writes', '오늘 가입·로그인 쓰기(행)', on('auth_writes'), cfg.authWritesPerDay),
+      item('d1_writes', '오늘 앱이 센 D1 쓰기 합계 / 무료 하루 한도', on('data_writes') + on('auth_writes'), D1_FREE.writesPerDay),
+      item('d1_size', 'D1 크기(바이트) / 무료 DB당 한도', size, D1_FREE.bytes),
+    ],
+    history: days.map((day) => ({ day, ...Object.fromEntries(['signup', 'data_writes', 'auth_writes'].map((k) => [k, rows.find((r) => r.day === day && r.kind === k)?.n ?? 0])) })),
+    warnAt: WARN_AT,
+  });
+}
+
+const COUNT_TABLES = ['users', 'credentials', 'sessions', 'favorites', 'progress', 'prompts', 'audit_log', 'usage_daily', 'used_challenges', 'publications', 'guide_manifest'];
+
+/** GET /api/admin/usage/tables — 표별 행 수(누를 때만: 행 수만큼 D1 읽기 한도를 쓴다 — 읽은 행 수를 함께 알림) */
+export async function usageTables({ db, request }: Ctx): Promise<Response> {
+  await requireAdmin(db, request);
+  const r = await db.prepare(`SELECT ${COUNT_TABLES.map((t) => `(SELECT COUNT(*) FROM ${t}) AS ${t}`).join(', ')}`).all();
+  return json({ counts: r.results[0], rowsRead: r.meta?.rows_read ?? null, sizeBytes: r.meta?.size_after ?? null });
 }
 
 /** GET /api/admin/audit — 최근 감사 기록 100건(고치거나 지우는 API 없음) */

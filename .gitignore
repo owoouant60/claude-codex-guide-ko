@@ -12,6 +12,8 @@ build/
 out/
 .docusaurus/
 .wrangler/
+# D1 백업(개인 데이터 포함) — 기본은 저장소 밖에 두지만, 저장소 안에 둘 때를 대비해 무시
+/backups/
 coverage/
 playwright-report/
 test-results/

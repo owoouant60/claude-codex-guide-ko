@@ -3,6 +3,7 @@
 // 승인은 '지금 보고 있는 내용 판(해시)'에 묶인다. 공개 반영은 운영자 PC의 npm run publish:apply → 커밋 → npm run deploy(게이트가 이 기록과 대조).
 import { useCallback, useEffect, useState } from 'react';
 import { api, serverState } from '@/lib/account';
+import AdminUsage from './AdminUsage';
 import { announce } from '@/lib/announce';
 import { projectDateTime } from '@/lib/projectDate';
 import { APPROVABLE, REASON_MAX, REJECTABLE, type Decision, type GateState } from '@/lib/publishRules';
@@ -277,6 +278,8 @@ export default function AdminPanel() {
               ))}
             </ul>
           )}
+
+          <AdminUsage />
 
           <section aria-labelledby="admin-audit" className="mt-8">
             <h2 id="admin-audit" className="text-xl font-bold">

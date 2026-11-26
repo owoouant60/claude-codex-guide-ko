@@ -4,9 +4,10 @@
 //   POST /api/auth/register/options · register/verify · login/options · login/verify · logout · logout-all
 //   GET  /api/me · GET /api/me/export · DELETE /api/me
 //   GET  /api/sync[?rev=] · POST /api/sync/merge · PUT /api/sync/{favorites|progress|prompts}
-//   GET  /api/admin/guides · GET /api/admin/guides/detail?id= · POST /api/admin/guides/decision · GET /api/admin/audit (관리자, admin.ts)
+//   GET  /api/admin/guides · GET /api/admin/guides/detail?id= · POST /api/admin/guides/decision · GET /api/admin/audit
+//   GET  /api/admin/usage · GET /api/admin/usage/tables (관리자, admin.ts)
 // 사이트 주소가 아닌 호스트(버전 URL·다른 도메인 등)로 온 요청은 health 말고 모두 거절한다(보안 검토 M-1).
-import { auditLog, decide, guideDetail, listGuides } from './admin';
+import { auditLog, decide, guideDetail, listGuides, usage, usageTables } from './admin';
 import { config, type ApiEnv, type Ctx } from './config';
 import { deleteMe, exportMe, getSync, logoutAll, mergeLocal, putKind } from './data';
 import { assertSameOrigin, HttpError, json } from './http';
@@ -74,6 +75,8 @@ const ROUTES: Record<string, Handler> = {
   'GET /api/admin/guides/detail': guideDetail,
   'POST /api/admin/guides/decision': decide,
   'GET /api/admin/audit': auditLog,
+  'GET /api/admin/usage': usage,
+  'GET /api/admin/usage/tables': usageTables,
 };
 
 export async function handleApi(request: Request, env: ApiEnv): Promise<Response> {

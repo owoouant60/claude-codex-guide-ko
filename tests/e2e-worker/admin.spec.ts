@@ -128,6 +128,7 @@ test('관리자 화면: 검토용 원문을 보고 반려·승인, 권한 없는
 });
 
 test('배포 게이트(로컬 D1): 승인 기록 없는 공개 글은 막고, 승인하면 통과, 승인 취소하면 다시 막는다', async ({ browser }) => {
+  test.setTimeout(120_000); // wrangler d1 execute를 다섯 번 띄운다(각 수 초)
   const gate = (...extra: string[]) =>
     spawnSync(
       process.execPath,
