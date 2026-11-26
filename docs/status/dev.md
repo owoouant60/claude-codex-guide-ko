@@ -3,6 +3,38 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-26 (15) — 관리자 워크플로 보안 검토(`docs/reviews/2026-11-26-admin-security.md`, review/step02 `e944ac9`) 결함 수정
+
+권고 '수정 후 배포'(치명·높음 0, 중간 2, 낮음 7). 배포·원격 명령·푸시 없음. 아래 시험은 모두 로컬.
+
+| 항목 | 처리 | 내용 |
+|---|---|---|
+| **M-1** 내용 해시가 글이 쓰는 파일 일부를 빠뜨림 | **고침** | `src/lib/pipeline/publish.ts` `hashedFiles`·`contentVersion`: 콘텐츠 검사와 **같은 경로 해석**(`evidence.ts`의 `extractRefs`·`classifyTarget`·`resolveRefPath`(새로 내보냄, `?`·`#` 꼬리 제거)·`resolveEvidencePath`)으로 ① 본문 로컬 이미지(media에 없는 모식도·`<img>`)·링크·MDX import(상대·`public/` 경로) ② `media` ③ 실습 증거에 적은 파일 ④ **`docs/practice/<글 ID>/` 전체**를 저장소 경로 순으로 해시. 검토 이상 글이 가리키는 파일이 없거나 저장소 밖이면 **오류로 멈춤**(초안은 'missing' 기록 — 승인 불가 상태). 배포 1단계 변경 검사를 **저장소 전체**로(`public/`·실습 자료 포함). 무엇을 덮는지 RUNBOOK §2·SECURITY_DATA_MODEL·ADR-003 §4(c)에 적음 |
+| **M-2** 게이트·빌드 입력 불일치 | **고침** | `scripts/deploy.mjs`: `GUIDES_DIR`·`OUT_DIR`가 있으면 1단계에서 멈춤(원격 전), 자식 환경에서도 지움. 게이트 통과 시 **게이트 통과 기록**(`.wrangler/publish-gate.json`: 운영 기준·시각·글 폴더·공개 글 ID→내용 판)을 남기고, `build-worker --deploy`가 **빌드 앞뒤로** `scripts/check-publish-gate.mjs`로 대조(다른 폴더·게이트 뒤 변경·게이트 안 거침이면 실패). 빌드 직후 `repoManifest()`를 다시 계산해 게이트 때와 같은지·저장소 변경 없는지 확인 → 다르면 배포 전 멈춤. 끝나거나 실패하면 기록 지움(`process.exit`가 `finally`를 건너뛰므로 실패 경로에서 먼저 지움) |
+| **L-1** wrangler가 SQL 파일 속 `BEGIN TRANSACTION;`·`COMMIT;`를 지움 | **고침** | `sqlStr`가 그 낱말을 `'…BEGIN' || ' TRANSACTION…'`처럼 나눠 넣음(대소문자 무관). 배포 3단계는 올린 뒤 `guide_id·content_hash·hashed_files·body`를 **되읽어 보낸 값과 비교**, 다르면 멈춤(원격 동작이 무엇이든 잡힘) |
+| **L-2** 미리보기가 약 20,000자에서 잘리고 그림·실습 파일이 안 보임 | **고침** | 자르는 기준을 **이스케이프한 뒤 바이트**로(이분 탐색, 한 문장 100 KB 안). `guide_manifest`에 `hashed_files`·`preview_bytes`·`source_bytes` 열(0003은 운영 미적용이라 그 파일에 더함). 관리자 카드에 '미리보기 n% — 나머지는 저장소 파일에서 확인', 승인 확인에 잘림 경고, 상세에 **내용 판에 든 파일 목록**. 잘린 글의 화면 승인을 막지는 않음(저장소에서 확인하고 승인 — 안내로) |
+| **L-3** 공개 화면의 승인 표시가 해시 밖·게이트는 경고만 | **고침** | `guideGate`가 공개 상태 글의 복사본(`approved_by` = '관리자', `approved_at` = 승인한 날(한국))을 확인해 다르면 **막힘**. 관리자 화면 판정도 같음. `publish:apply`는 승인 표시만 다른 공개 글도 맞춤 |
+| **L-4** 결정 API의 JSON `null` 본문이 500 | **고침** | `readJson`이 객체가 아니면(null·배열·숫자·문자열) 400 `bad-json`(모든 경로) |
+| **L-5** 관리자 결정이 계정 하루 예산 밖 | **고침** | `decide`가 `b.user(admin.id, 2)`도 예약(다른 쓰기와 같은 규칙) |
+| **L-6** 게이트를 거치지 않는 배포 경로가 문서에 남음 | **고침(코드+문서)** | 배포 빌드(`build:worker:deploy`·`build:deploy`)가 게이트 통과 기록과 대조 — 없으면 실패. 문서: 경로 A를 '예전 — 쓰지 않음'으로, 따로 빌드는 **긴급 시만**(`npm run publish:gate -- --remote --record`, 운영 기준만 허용) 표시, Git 연동은 게이트를 빌드 환경에 넣기 전까지 보류 |
+| **L-7** 시험 시간 초과로 `test:all` 간헐 실패 | **고침(원인 + 제한 시간)** | 총괄 측정(긴 계정 흐름 `account.spec.ts:28` 32~47초 시간 초과, 마지막 단계 직전) 원인: 마지막 단계가 아니라 **바로 앞에서 표 6개를 하나씩 `wrangler d1 execute`로 센 것**(하위 프로세스 6번, 부하 시 각 3~5초) → 한 쿼리로 합침 → 단독 **9.6초**(JSON 보고서 실측). 그 흐름은 `test.slow()`(제한 3배). Worker E2E 기본 30초 → 60초(`playwright.worker.config.ts`), wrangler를 여러 번 띄우는 `abuse` L-3 시험 90초, 관리자 게이트 시험 180초(사본 목록 올리기 포함, 실측 35초), Vitest 기본 5초 → 15초 |
+
+함께(총괄 요청): 백업 파일 보관 기간 **30일을 사용자가 확정**(2026-11-26 '30일로 하기') — 값은 그대로, RUNBOOK §6-1·SECURITY_DATA_MODEL §6·`/privacy/`·`scripts/lib/backup.mjs` 주석의 '제안값' 표시를 '2026-11-26 (사용자) 확정'으로. 정기 자동 실행(작업 스케줄러)은 아직 사용자 승인 전이라 RUNBOOK §6-4 제안 그대로. 지난 기록(이 파일 (14))은 그대로.
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| `npx vitest run tests/unit/publish.test.ts` | **16/16**: 본문 모식도·public 경로·링크한 실습 파일·import·media·증거·링크 안 한 실습 파일을 각각 바꾸면 판이 바뀜, 없는 파일·저장소 밖 오류, 초안 missing, 승인 표시 다르면 막힘, 게이트 통과 기록 대조 7가지, 트랜잭션 낱말·주입 문자열이 `node:sqlite`에서 원문 그대로 읽힘, 따옴표만 59 KB·영문 61 KB 미리보기(95% 넘게 보임)·한 문장 100 KB 안, 되읽기 비교 |
+| `npx vitest run tests/unit/deploy-guard.test.ts`(새) | **7/7**: `GUIDES_DIR`·`OUT_DIR`면 `npm run deploy`가 원격 전(2단계 전)에 멈춤, SITE_URL 없음 멈춤, `check-publish-gate` 기록 없음 실패·같은 기록 통과·다른 글 폴더 실패·게이트 뒤 변경 실패, `--record`는 `--remote`와만 |
+| `npx eslint .`, `npx astro check`, `npx vitest run` | 0 / 0 errors / **227/227** |
+| Worker E2E `admin.spec.ts`(늘림) | 트랜잭션 낱말 원문을 배포와 같은 방법으로 올려 되읽으면 그대로, 결정 API `null`·배열·문자열 400, 결정 3번 → 계정 쓰기 6행, 화면 '미리보기 60%'·승인 확인 잘림 경고·파일 목록. 게이트 시험은 픽스처를 저장소 안 무시 폴더(`.wrangler/e2e-gate-guides`)에 복사해: 승인 기록 없음 막힘 → 승인 → **승인 표시(TEST-FIXTURE·옛 날짜) 다름으로 막힘(L-3)** → `publish:apply`로 사본만 맞춤 → 통과 → 취소 막힘 → `--dry-run` 파일 그대로 → 재승인 통과(추적 파일은 안 건드림) |
+| `test:all` 1차(L-3 수정 뒤) | Worker E2E 39/40 — 게이트 시험이 L-3 때문에 막힘(픽스처 승인 표시가 `TEST-FIXTURE`라 의도대로) → 위처럼 시험을 실제 흐름(apply 뒤 통과)으로 고침. account+admin 단독 7/7(긴 흐름 9.6초·게이트 35.1초) |
+| `npm run test:all` | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 21파일 **227/227**, 렌더 검사 8/8, 운영 빌드 검사 통과, 정적 E2E **140/140**, Worker E2E **40/40**(6.3분 — 긴 계정 흐름 8.6초, H-1 재현 1 23.2초, 관리자 게이트 30.0초) |
+
+### 남은 것
+- 원격 동작(운영 D1 `--file` 가져오기가 트랜잭션 낱말을 어떻게 다루는지) — 되읽기 비교가 다르면 배포를 멈추므로 안전한 쪽. 실제는 첫 `npm run deploy -- --sync-only`에서 확인.
+- 다음: 검토 담당의 A 재확인 + B(운영 장치) 검토.
+
 ## 2026-11-26 (14) — ADR-003 §8 단계 6: 운영 장치(백업·복원 확인, 사용량 화면, RUNBOOK) (로컬)
 
 배정: 총괄(A 보고 뒤 'B 시작', A 위에 쌓음). 배포·원격 wrangler 명령·푸시 없음. 백업 시험은 임시 폴더의 로컬 D1로만.

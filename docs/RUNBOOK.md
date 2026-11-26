@@ -12,20 +12,23 @@
 | 배포 전 확인만 | `npm run deploy -- --check-only` | 운영(읽기) |
 | 새 글을 관리자 화면에 올리기만 | `npm run deploy -- --sync-only` | 운영(목록 쓰기) |
 | 승인 결정을 MDX에 반영 | `npm run publish:apply -- --remote`(먼저 `-- --remote --dry-run`으로 보기) | 운영(읽기) + 이 PC 파일 |
-| 공개 게이트만 | `npm run publish:gate -- --remote` | 운영(읽기) |
+| 공개 게이트만 | `npm run publish:gate -- --remote`(긴급 따로 빌드할 때만 `--record`, §3) | 운영(읽기) |
 | D1 백업 | `npm run backup -- --remote` | 운영(읽기, **내보내는 동안 다른 요청 막힘**) + 이 PC |
 | 백업 파일 복원 확인 | `npm run backup:verify -- --file <파일.sql>` | 이 PC(임시 로컬 D1) |
 | 실시간 로그 | `npx wrangler tail --format json` | 운영(읽기) |
 | 사용량 | `/admin/` → '사용량'(관리자 로그인) | 운영(읽기) |
 
 ## 1. 배포
-1. 통합 브랜치를 받은 저장소 폴더에서, 가이드 폴더에 커밋하지 않은 변경이 없게 한다.
-2. 위 표의 배포 명령. 순서와 멈추는 조건은 `docs/DEPLOY_CLOUDFLARE.md` §B-2: 커밋 확인 → **운영 D1에 적용 안 된 마이그레이션이 있으면 멈춤**(스키마 변경은 따로 확인 후 `npx wrangler d1 migrations apply DB --remote`) → 관리자 화면 목록 올리기 → **공개 게이트** → Worker 빌드 검사 → `wrangler deploy`.
+1. 통합 브랜치를 받은 저장소 폴더에서 **커밋하지 않은 변경이 하나도 없게** 한다(가이드뿐 아니라 `public/`·`docs/practice/` 포함 — 내용 판에 들어가므로). `GUIDES_DIR`·`OUT_DIR` 환경 변수가 남아 있으면 지운다(`Remove-Item Env:GUIDES_DIR -ErrorAction SilentlyContinue`) — 남아 있으면 배포가 1단계에서 멈춘다.
+2. 위 표의 배포 명령. 순서와 멈추는 조건은 `docs/DEPLOY_CLOUDFLARE.md` §B-2: 환경·커밋 확인 → **운영 D1에 적용 안 된 마이그레이션이 있으면 멈춤**(스키마 변경은 따로 확인 후 `npx wrangler d1 migrations apply DB --remote`) → 관리자 화면 목록 올리기 + **되읽어 같은지 확인** → **공개 게이트**(통과하면 게이트 통과 기록) → Worker 빌드(빌드 앞뒤로 기록과 대조) → **빌드 직후 다시 계산해 게이트 때와 같은지·저장소 변경 없는지** → `wrangler deploy` → 기록 지움.
+   - 배포가 도는 동안(1~2분) 이 폴더의 파일을 고치지 않는다. 고치면 빌드 뒤 대조에서 멈춘다(안전한 쪽).
 3. 끝나면 `Remove-Item Env:SITE_URL`, §B-3 확인 표대로 확인(`/api/health`, 헤더, 버전 URL 404, 첫 요청 CPU).
 4. 배포한 버전 ID(출력의 `Current Version ID`)를 `docs/STATUS.md`에 적어 둔다 — 되돌릴 때 쓴다.
 
 ## 2. 가이드 한 개 공개 (관리자 워크플로)
-원천: 글 **내용** = 저장소 MDX, **승인 결정** = 운영 D1 `publications`(관리자 화면에서만). MDX의 `published`·`approved_by: '관리자'`·`approved_at`은 복사본이고 `publish:apply`가 맞춘다. 승인은 **그때 본 내용 판(해시)**에 묶인다 — 승인 뒤 글을 고치면 다시 승인해야 공개된다.
+원천: 글 **내용** = 저장소 MDX, **승인 결정** = 운영 D1 `publications`(관리자 화면에서만). MDX의 `published`·`approved_by: '관리자'`·`approved_at`은 복사본이고 `publish:apply`가 맞춘다(다르면 게이트가 막음). 승인은 **그때 본 내용 판(해시)**에 묶인다 — 승인 뒤 글을 고치면 다시 승인해야 공개된다.
+
+**내용 판에 드는 것**(관리자 보안 검토 M-1, `src/lib/pipeline/publish.ts` `hashedFiles`): ① MDX 원문(상태·승인자·승인일 세 줄만 뺌) ② 본문이 쓰는 로컬 이미지(`media`에 없는 모식도 포함)·링크한 파일·MDX `import` 대상 — 가이드 옆 상대 경로와 `public/`(`/…`) 경로 모두 ③ `media[].src` ④ 실습 증거에 적은 파일 ⑤ **`docs/practice/<글 ID>/` 아래 모든 파일**(본문이 코드 표기로만 가리켜도). 이 중 하나라도 바뀌면 판이 바뀌어 다시 승인해야 한다. 검토 중 이상 글이 가리키는 파일이 없거나 저장소 밖이면 목록 만들기가 오류로 멈춘다(콘텐츠 검사도 막음). 관리자 화면의 '검토용 원문·결정 이력'에 이 파일 목록이 보인다 — 그림·실습 파일은 저장소에서 확인하고 승인한다. 미리보기가 잘린 글은 카드와 승인 확인에 '미리보기 n%'가 나온다.
 
 1. 콘텐츠 담당이 글을 `in_review`로 올리고 검토 담당이 확인 → 총괄이 통합 브랜치에 병합.
 2. `npm run deploy -- --sync-only` → 관리자 화면에 그 글과 **검토용 원문**이 올라온다.
@@ -44,6 +47,7 @@
 ## 3. 되돌리기
 | 무엇을 | 방법 | 주의 |
 |---|---|---|
+| **긴급 코드 수정 배포**(목록 올리기 단계가 운영 D1 문제로 안 될 때만) | `npm run publish:gate -- --remote --record` → `npm run build:worker:deploy` → `npx wrangler deploy` → `Remove-Item .wrangler\publish-gate.json` | 게이트는 그대로 거친다(기록 1시간 유효). 저장소는 커밋된 상태, `GUIDES_DIR` 없음. 되돌리기만이면 아래 Rollback이 먼저 |
 | **코드·정적 페이지**(직전 배포가 문제) | 대시보드 Workers & Pages → `claude-codex-guide-ko` → Deployments → 이전 버전 Rollback, 또는 `npx wrangler rollback <버전 ID> -m "이유"`(`npx wrangler deployments list`로 최근 10개 확인) | 최근 100개 버전까지, 30일 넘은 버전은 지워질 수 있음. **D1 데이터·비밀 값·바인딩은 돌아가지 않는다** — 스키마를 바꾼 뒤 옛 코드로 돌리면 실패할 수 있음(공식: https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks/ 11-19) |
 | **데이터**(잘못된 쓰기·삭제, 7일 이내) | `npx wrangler d1 time-travel info claude-codex-guide --timestamp=<RFC3339>`로 확인 → `npx wrangler d1 time-travel restore claude-codex-guide --timestamp=<RFC3339>` | **DB를 그 자리에서 덮어쓴다**(진행 중 쿼리 취소). 출력에 나오는 '이전 bookmark'를 적어 두면 `--bookmark=<그 값>`으로 되돌릴 수 있다. 무료는 7일, 10분에 10번까지, 추가 비용 없음(https://developers.cloudflare.com/d1/reference/time-travel/ 11-20). **사용자 승인 후** |
 | 데이터(7일 넘음) | §6-3 백업 파일로 복원 | 사용자 승인 후 |
@@ -65,7 +69,7 @@ npm run backup -- --remote
 - `wrangler d1 export`로 운영 D1 전체(표 구조 + 데이터)를 내보내고 → **빈 임시 로컬 D1에 넣어 보는 복원 확인** → 표별 행 수·sha256을 적은 설명 파일(`.json`) → 보관 기간이 지난 백업 삭제.
 - 저장 위치: 기본 `사용자 폴더\claude-codex-guide-backups\d1-remote-YYYYMMDD-HHmmss.sql`(**저장소 밖**). 바꾸려면 `--dir <폴더>` 또는 환경 변수 `CXG_BACKUP_DIR`. 저장소 안 폴더는 `.gitignore`에 있을 때만 허용(`/backups/`는 무시 목록에 있음).
 - **개인 데이터가 들어 있다**(표시 이름, 패스키 공개키, 즐겨찾기·진도·내 프롬프트, 감사 기록, 관리자 승인 기록, 공개 전 글 원문). 메일·메신저·클라우드 공유 폴더로 옮기지 않는다.
-- 보관: **30일(제안값 — 사용자 확인 필요)**. 그보다 오래된 이 도구의 백업은 다음 백업 때 지운다(`--keep-days`로 바꿈). 계정을 삭제한 사용자의 데이터도 백업에는 최대 이 기간 남는다(`docs/SECURITY_DATA_MODEL.md` §6, `/privacy/`).
+- 보관: **30일(2026-11-26 사용자 확정)**. 그보다 오래된 이 도구의 백업은 다음 백업 때 지운다(`--keep-days`로 바꿈). 계정을 삭제한 사용자의 데이터도 백업에는 최대 이 기간 남는다(`docs/SECURITY_DATA_MODEL.md` §6, `/privacy/`).
 - **내보내는 동안 운영 D1의 다른 요청이 막힌다**(공식: https://developers.cloudflare.com/d1/best-practices/import-export-data/ 11-20). 사용이 적은 시각(한국 새벽, 정리 Cron 03:17은 피해서)에.
 - 읽기 한도: 내보내기는 모든 행을 읽는다(무료 하루 500만 행 중). 지금 규모에서는 작다.
 
@@ -110,6 +114,11 @@ schtasks /Create /TN "claude-codex-guide D1 backup" /SC WEEKLY /D SUN /ST 04:30 
 | `/admin/` 승인이 409 `stale-content` | 그 사이 목록이 다시 올라옴 | 화면 새로 고침 | 새 내용 판을 다시 보고 결정 |
 | 배포가 게이트에서 멈춤 | 공개 글의 승인 기록 없음·취소됨·승인 뒤 내용 바뀜 | 출력의 ✕ 줄, `/admin/` '배포 막힘' | §2(승인 또는 apply로 내리기) |
 | 배포가 '적용 안 된 마이그레이션'에서 멈춤 | 새 스키마 | 출력 표 | 내용 확인 후 `npx wrangler d1 migrations apply DB --remote` |
+| 배포가 '환경 변수 GUIDES_DIR(OUT_DIR)가 있습니다'에서 멈춤 | 예전 시험용 설정이 셸에 남음 | 메시지 | `Remove-Item Env:GUIDES_DIR` 뒤 다시 |
+| '커밋하지 않은 변경이 있습니다' / '빌드하는 동안 … 바뀌었습니다' | 작업 중인 파일, 다른 세션의 편집 | `git status` | 커밋하거나 되돌린 뒤, 배포 중에는 폴더를 건드리지 않고 다시 |
+| '올린 목록이 보낸 값과 다릅니다' | 운영 D1 가져오기가 원문을 바꿈(예: 트랜잭션 낱말) | 출력의 글 ID | 개발 담당에게(그 글 ID 전달). 그동안 그 글은 승인하지 않음 |
+| 빌드가 '공개 게이트 대조 실패'에서 멈춤 | 게이트를 거치지 않은 배포 빌드, 다른 글 폴더, 게이트 뒤 변경 | 출력 줄 | `npm run deploy`로 다시. 긴급 경로는 §3 첫 줄 |
+| 목록 만들기가 '내용 판에 넣을 파일이 없습니다'에서 멈춤 | 검토 이상 글이 없는 그림·파일을 가리킴 | 출력의 경로 | 콘텐츠 담당이 파일 추가·경로 수정(콘텐츠 검사도 같은 오류) |
 
 - 이상한 가입·로그인이 몰리면: `/admin/` 감사 기록 → 필요하면 대시보드 WAF 속도 제한·Turnstile(§B-6, 사용자 작업).
 - 데이터가 이상하면 먼저 **쓰기를 멈추고**(필요하면 §3 코드 되돌리기) Time Travel 시각을 정한다 — 늦을수록 잃는 데이터가 늘어난다.

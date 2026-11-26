@@ -1,15 +1,16 @@
 # Cloudflare 배포 안내 — 두 경로 (A 정적 / B 서버 포함)
 
 > 작성 2026-11-25, 갱신 2026-11-26(경로 B 추가) · 결정 근거 `docs/ADR-002-hosting-auth-data-publishing.md` §1-00(정적 호스팅), `docs/ADR-003-cloudflare-full-stack.md`(서버·D1·패스키)
-> **지금 공개된 방식 = 경로 A**: Cloudflare Workers 정적 자산, 사용자가 대시보드에서 `dist`를 직접 업로드. 주소 `https://claude-codex-guide-ko.owoouant60.workers.dev/` (`docs/STATUS.md` 2026-11-25 (4)).
+> **지금 운영 = 경로 B(서버 포함), 배포는 `npm run deploy` 한 명령만**(2026-11-26 서버 배포부터). 주소 `https://claude-codex-guide-ko.owoouant60.workers.dev/`. 경로 A(정적 업로드)는 예전 기록 — **쓰지 않는다**(§0 아래 주의).
+> **공개 게이트를 거치지 않는 배포는 하지 않는다**(관리자 보안 검토 L-6, 2026-11-26): 배포 빌드(`build:worker:deploy`·`build:deploy`)는 `npm run deploy`가 남기는 게이트 통과 기록과 빌드할 공개 글이 같아야 끝난다. 급하면 코드 되돌리기(대시보드 Rollback, `docs/RUNBOOK.md` §3)를 쓴다.
 > 배포·계정 로그인은 사용자가 **자기 브라우저·PC**로 직접 한다(앱 내장 브라우저는 Cloudflare 사람 확인 실패). 개발 담당은 배포하지 않는다.
 > 비밀 키(API 토큰 등)는 두 경로 어디에도 넣지 않는다. 경로 A는 환경 변수가 없고, 경로 B도 D1 연결(바인딩)만 쓴다(패스키·세션은 DB의 공개키·해시라 비밀 값이 없다).
 
 ## 0. 두 경로 한눈에
-| | **A. 정적만 (현재)** | **B. 서버 포함 (ADR-003, 승인 후)** |
+| | **A. 정적만 (예전 — 쓰지 않음)** | **B. 서버 포함 (지금 운영)** |
 |---|---|---|
-| 빌드 | `npm run build:deploy` → `dist`(평평한 폴더) | `npm run build:worker:deploy` → `dist-worker/client`(정적) + `dist-worker/server`(Worker) |
-| 올리기 | 대시보드에서 `dist` 업로드 | 이 PC에서 `npx wrangler deploy`(사용자가 `wrangler login`) |
+| 빌드 | `npm run build:deploy` → `dist`(평평한 폴더). 게이트 통과 기록이 없으면 실패 | `npm run deploy`가 게이트 → `build:worker:deploy` → `dist-worker/client`(정적) + `dist-worker/server`(Worker) |
+| 올리기 | 대시보드에서 `dist` 업로드 | `npm run deploy` 안의 `wrangler deploy`(사용자가 `wrangler login`) |
 | 로그인·동기화 | 없음. 내 공간은 '로그인 (준비 중)' 비활성 + "이 배포에는 서버 기능이 없어…" 안내, 기록은 이 브라우저에만 | 패스키 로그인·로그아웃, 즐겨찾기·학습 진도·내 프롬프트 동기화(로그인 시 로컬과 합치기), 계정 데이터 내보내기·계정 삭제 |
 | 필요한 Cloudflare 자원 | Worker 1개(정적 자산) | 같은 Worker + **D1 데이터베이스 1개**(`claude-codex-guide`) |
 | 요청 한도 | 정적 자산 요청 무료·무제한 | 정적 자산은 그대로 무료·무제한. `/api/*`만 Worker 실행: 일 100,000회·요청당 CPU 10 ms, D1 일 읽기 500만·쓰기 10만 행 — **넘으면 그날 오류(과금 아님)**, 화면은 로컬 모드로 물러남 |
@@ -21,7 +22,8 @@
 
 **A ↔ B 전환 주의:** 둘 다 같은 Worker 이름(`claude-codex-guide-ko`)을 쓰므로 주소가 같다. B로 올린 뒤 대시보드에서 A의 `dist`를 다시 올리면 서버 코드가 빠진 버전이 된다(로그인 칸이 '준비 중'으로 돌아감, D1 데이터는 남음). 섞어 쓰지 말고 한쪽으로 정한다.
 
-## 1. 경로 A — 현재 방식: Workers 정적 자산
+## 1. 경로 A — 예전 방식: Workers 정적 자산 (기록용 — 쓰지 않음)
+> 2026-11-26부터 서버 포함(경로 B)으로 운영한다. 이 경로로 올리면 서버 코드가 빠지고(로그인 '준비 중') **공개 게이트를 거치지 않는다.** `npm run build:deploy`는 게이트 통과 기록(`npm run publish:gate -- --remote --record`, 1시간)이 없으면 실패한다. 아래는 2026-11-25 기록과 참고용이다.
 
 ### 1-1. 주소와 `SITE_URL` 정하는 순서
 1. 주소 형식은 `https://<Worker 이름>.<계정 하위 도메인>.workers.dev`다(공식 문서). 계정 하위 도메인은 Workers & Pages 개요 화면의 'Your subdomain'에 보이고, 그 옆 **Change**로 바꿀 수 있다. 지금 값은 `owoouant60`.
@@ -126,7 +128,8 @@ Remove-Item Env:SITE_URL
 4. **공개 게이트**: 공개(published·approved) 상태 글마다 그 내용 판의 유효한 승인 기록이 D1 `publications`에 있어야 한다. 없거나, 승인 취소·반려됐거나, 승인 뒤 내용이 바뀌었으면 멈춘다(§B-8).
 5. `build:worker:deploy`(아래 검사 그대로) → 6. `wrangler deploy`.
 - `npm run deploy -- --check-only`: 1·2·4만(쓰기·배포 없음). `npm run deploy -- --sync-only`: 1~3만(새 글을 관리자 화면에 올려 검토받을 때).
-- 예전 방식(`npm run build:worker:deploy` → `npx wrangler deploy`)은 공개 게이트를 건너뛰므로 쓰지 않는다(급한 되돌리기는 §B-5의 대시보드 Rollback).
+- `npm run build:worker:deploy` → `npx wrangler deploy`를 따로 하지 않는다 — 공개 게이트를 건너뛴다. 막아 두었다: 배포 빌드는 게이트 통과 기록(`npm run deploy`가 남기고 끝나면 지움)과 빌드할 공개 글(글 ID·내용 판)이 같아야 끝난다(관리자 보안 검토 M-2·L-6).
+- **긴급 시만**(예: `npm run deploy`의 목록 올리기·되읽기가 운영 D1 문제로 실패하는데 코드 수정을 올려야 할 때): `npm run publish:gate -- --remote --record`(운영 D1 기준으로 게이트 통과 → 1시간 유효 기록) → `npm run build:worker:deploy` → `npx wrangler deploy` → `Remove-Item .wrangler\publish-gate.json`. 그때도 저장소는 커밋된 상태, `GUIDES_DIR` 없음. 단순 되돌리기는 이것보다 §B-5의 대시보드 Rollback.
 - `build:worker:deploy`는 경로 A와 같은 검사(주소·비공개 노출·비밀 키 — Worker 번들 포함)를 통과해야 끝난다. 마지막 줄 `Worker 빌드 완료`.
 - `build:worker:deploy`는 Worker 설정도 검사한다: `preview_urls: false`(버전·미리보기 주소 끔 — 옛 버전 코드가 운영 D1을 쓰지 않게, 공식 문서: 버전 URL은 운영 자원으로 실행), `vars.SITE_ORIGIN`이 `SITE_URL`과 같음(패스키 rpID·origin 고정), 정기 정리 Cron 있음. 주소(Worker 이름·계정 하위 도메인)를 바꾸면 `wrangler.jsonc`의 `SITE_ORIGIN`도 같이 바꾼다(개발 담당 커밋).
 - `wrangler deploy`는 빌드가 남긴 `.wrangler/deploy/config.json` → `dist-worker/server/wrangler.json`을 따른다. 같은 이름의 기존 Worker에 새 버전으로 올라가 주소는 그대로다.
@@ -203,7 +206,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 ## 3. 나중에 할 일
 - **새 버전 올리는 경로 확정**(§1-4) — 첫 재업로드 때 사용자가 화면에서 확인해 기록.
 - **사용자 도메인 연결:** 도메인 구입은 비용이 드는 별도 승인 사항. 연결 후 `SITE_URL`을 그 도메인으로 바꿔 다시 빌드, workers.dev 중복 처리(§1-7).
-- **Git 연동 이전:** 비공개 저장소 승인 → Workers Builds 연결 → 빌드 명령 `npm run build:deploy`, 빌드 변수 `SITE_URL`(필요 시 `SITE_INDEXING`), `NODE_VERSION`은 Node 24로 로컬 시험 후 지정. 그때 설정 파일(wrangler)을 쓰면 `assets.directory = "./dist"`, `not_found_handling = "404-page"`를 명시.
+- **Git 연동 이전(보류):** 공개 게이트 없이 빌드하는 경로가 되므로 **게이트를 빌드 환경에 넣기 전에는 하지 않는다**(관리자 보안 검토 L-6). 하려면: 빌드 환경에 D1 읽기 전용 토큰을 두고 빌드 명령 앞에 `npm run publish:gate -- --remote --record`, 빌드는 `npm run build:worker:deploy`(게이트 대조 포함). 그 밖의 조건(비공개 저장소 승인, `SITE_URL`, Node 24 시험)은 그대로.
 - **CSP 강화:** 지금 CSP는 코드 실습 iframe과 Astro 인라인 스크립트 때문에 `script-src 'unsafe-inline'`을 허용한다. 해시 기반으로 좁히는 일은 후속 과제.
 
 ## 4. 비용
