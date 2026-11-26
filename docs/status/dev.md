@@ -3,6 +3,161 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-26 (17) — 처음 한 번 승인 이관 `npm run publish:bootstrap`(관리자 워크플로 운영 반영의 막힘 해소)
+
+배정: 총괄(사용자 승인 2026-11-26 '운영에 올리기', 검토 재확인 `e01ef7f` '운영 배포 가능'). 문제: 운영에는 `/admin/`(승인 API)이 없고, 그것을 올리는 배포 빌드는 공개 게이트(공개 글 12개의 승인 기록)를 요구하며, 승인 기록은 `/admin/`에서만 남길 수 있어 서로를 기다린다. 배포·원격 명령·푸시 없음.
+
+### 한 일
+- `scripts/publish-bootstrap.mjs`(`npm run publish:bootstrap -- --remote --admin <계정 ID> [--yes]`, 기본 로컬):
+  - 거절: `0003` 미적용(`publications`·`guide_manifest` 표 없음), **`publications`가 비어 있지 않음(두 번째부터)**, 계정이 없거나 `role`이 `admin`이 아님, 공개 글의 승인 표시가 `'관리자'`·날짜가 아님(옮긴 뒤 `publish:apply`가 MDX를 바꾸게 되므로 먼저 맞춰 커밋).
+  - `--yes` 없으면 목록(공개 글·내용 판·승인일, 넣지 않을 검토 중·승인됨 글, 미추적 파일 경고)만.
+  - 넣기: 저장소 `published` 글마다 `publications`(approve, 지금 내용 판, 결정자 = 그 관리자, **결정 시각 = 그 글 `approved_at` 날 12:00 한국 시간** — 채팅 승인 날, 사유 '관리자 워크플로 이전 사용자 채팅 승인 이관 — docs/STATUS.md 승인 기록') + `audit_log`(`guide-approve-bootstrap`, 대상 글, 사유). `in_review`·`approved` 글은 넣지 않음.
+  - 넣은 뒤 되읽어 글·동작·내용 판·결정자·시각을 대조(다르면 '배포하지 말 것'), 공개 게이트 통과와 `publish:apply`가 바꿀 글 없음(승인일 그대로)을 확인.
+- 문서: RUNBOOK §0(명령 표)·§2 '처음 한 번'(근거: 채팅 승인·STATUS 기록, 순서 0003 → 관리자 지정 → bootstrap(목록 → `--yes`) → `npm run deploy` → 그 뒤 새 글은 §2 1~4), DEPLOY §B-8 같은 내용, SECURITY_DATA_MODEL(감사 동작·시험 표).
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| `npx playwright test -c playwright.worker.config.ts tests/e2e-worker/bootstrap.spec.ts`(새, 새 빈 로컬 D1) | **1/1**(3.3분): 빈 D1 → '0003 미적용' 거절 / 일반 계정 → 거절 / 승인 표시 `TEST-FIXTURE`(원 픽스처) → 거절 / `--yes` 없음 → 목록만(4개, DA-001 검토 중 제외), 0행 / `--yes` → 4행 + 감사 4행 되읽어 일치, 게이트 통과, apply 변경 없음 / 두 번째 거절('이미 4행') / `publish:gate`·`publish:apply --dry-run`도 통과·'바꿀 글 없음' |
+| `npm run test:all` | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 22파일 **232/232**, 렌더 검사 8/8, 운영 빌드 검사 통과, 정적 E2E **140/140**, Worker E2E **41/41**(새 bootstrap 1 포함, 10.8분) |
+
+### 확인 못 한 것
+- 운영 실행(`--remote`). 실제 순서·확인은 RUNBOOK §2 '처음 한 번'. 운영 저장소의 12개 글이 모두 `approved_by: '관리자'`·날짜인지는 이 브랜치에 그 글이 다 있지 않아 확인하지 못함 — 아니면 bootstrap이 목록을 보여 주며 거절한다(안전한 쪽).
+
+## 2026-11-26 (16) — 관리자 보안 재확인·B 검토(review/step02 `388ebb8`) 새 지적 R-1·B-L1
+
+권고 '운영 배포 가능', 처음 지적 9건 해결 확인. 새 지적 2건을 고침. 배포·원격 명령·푸시 없음.
+
+| 항목 | 처리 | 내용 |
+|---|---|---|
+| **R-1** [중간] 실습 폴더의 `__pycache__`가 내용 판에 들어가 실습만 돌려도 게이트가 막힘 | **고침** | `hashedFiles`가 **git이 추적하는 파일만** 넣는다: 저장소 전체 `git ls-files -z`를 한 번 읽어(`gitTracked`), 실습 폴더는 추적 목록에서 고르고(폴더를 훑지 않음 → 캐시·디렉터리 연결이 애초에 안 들어옴), 본문·media·증거 참조도 추적하지 않는 파일이면 판에서 빼고 `untracked`로 돌려줘 게이트·배포 출력에 **경고만**. git이 없으면(시험용 임시 폴더) 예전처럼 훑되 심볼릭 링크·연결은 따라가지 않음(검토 덧붙임). 배포는 저장소 변경 검사가 커밋 안 한 파일을 어차피 막음 |
+| **B-L1** [낮음] 백업 30일이 다음 백업 때만 지켜짐 | **고침** | `npm run backup -- --prune-only`(내보내기 없음, D1에 닿지 않음 — `--prune`도 같음, `--keep-days`, 저장소 안 무시 안 한 폴더 거절). RUNBOOK §0·§6-1·§6-4·§8(주 1회 점검에 넣음), SECURITY_DATA_MODEL §6, `/privacy/` 문장을 실제 동작대로: '백업할 때와 주 1회 정리 때 지움 — 정리 전까지 며칠 더 남을 수 있음(주 1회면 최대 약 37일)' |
+| 참고(총괄) 처음 한 번 승인할 기존 공개 글 수 | **문서** | §B-8·RUNBOOK §2의 고정값(9개)을 '그때 `published`인 글 전부(2026-11-26 기준 11개: 1라운드 8 + SW-006 + AU-011 + DA-015)'로 |
+
+검토 참고 2건(결함 아님)은 총괄 몫: 첫 배포 전 `npx wrangler d1 migrations list DB --remote`로 0003이 '적용 안 됨'인지 확인(적용됐다면 개발 담당이 0004 ALTER로 옮김), DA-001 실습을 돌리면 샘플 CSV 3개가 CRLF로 다시 써져 배포 변경 검사에 걸림 → 실습 뒤 `git checkout -- docs/practice/DA-001/samples`(콘텐츠 담당에게 전달).
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| `npx vitest run tests/unit/publish.test.ts` | **19/19**(새 3): 임시 git 저장소에서 `__pycache__/*.pyc`(무시)·추적 안 한 새 파일을 만들어도 판 같음 + `untracked`에 경고, 추적 실습 코드·본문 이미지를 바꾸면 판 달라짐, git 없을 때 실습 폴더 안 디렉터리 연결(저장소 밖)을 따라가지 않음 |
+| `npx vitest run tests/unit/backup-prune.test.ts`(새) | **2/2**: 지난 백업·설명 파일만 지우고 최근 백업·다른 파일은 둠, 내보내기 없음, `--keep-days 1`, 저장소 안 `./src` 거절 |
+| `npm run test:all` | lint 0, astro check 0 errors, Vitest 22파일 **232/232**, 렌더 검사 8/8, 운영 빌드 검사 통과, 정적 E2E **140/140** — 마지막 Worker E2E 단계는 다른 세션이 같은 폴더에서 `e2e:worker`를 돌리던 중이라 포트 4399가 막혀 시작하지 못함(종료 1) → 그 실행이 끝난 뒤 `npm run e2e:worker`만 다시 → **40/40**(7.5분). 같은 코드 |
+
+## 2026-11-26 (15) — 관리자 워크플로 보안 검토(`docs/reviews/2026-11-26-admin-security.md`, review/step02 `e944ac9`) 결함 수정
+
+권고 '수정 후 배포'(치명·높음 0, 중간 2, 낮음 7). 배포·원격 명령·푸시 없음. 아래 시험은 모두 로컬.
+
+| 항목 | 처리 | 내용 |
+|---|---|---|
+| **M-1** 내용 해시가 글이 쓰는 파일 일부를 빠뜨림 | **고침** | `src/lib/pipeline/publish.ts` `hashedFiles`·`contentVersion`: 콘텐츠 검사와 **같은 경로 해석**(`evidence.ts`의 `extractRefs`·`classifyTarget`·`resolveRefPath`(새로 내보냄, `?`·`#` 꼬리 제거)·`resolveEvidencePath`)으로 ① 본문 로컬 이미지(media에 없는 모식도·`<img>`)·링크·MDX import(상대·`public/` 경로) ② `media` ③ 실습 증거에 적은 파일 ④ **`docs/practice/<글 ID>/` 전체**를 저장소 경로 순으로 해시. 검토 이상 글이 가리키는 파일이 없거나 저장소 밖이면 **오류로 멈춤**(초안은 'missing' 기록 — 승인 불가 상태). 배포 1단계 변경 검사를 **저장소 전체**로(`public/`·실습 자료 포함). 무엇을 덮는지 RUNBOOK §2·SECURITY_DATA_MODEL·ADR-003 §4(c)에 적음 |
+| **M-2** 게이트·빌드 입력 불일치 | **고침** | `scripts/deploy.mjs`: `GUIDES_DIR`·`OUT_DIR`가 있으면 1단계에서 멈춤(원격 전), 자식 환경에서도 지움. 게이트 통과 시 **게이트 통과 기록**(`.wrangler/publish-gate.json`: 운영 기준·시각·글 폴더·공개 글 ID→내용 판)을 남기고, `build-worker --deploy`가 **빌드 앞뒤로** `scripts/check-publish-gate.mjs`로 대조(다른 폴더·게이트 뒤 변경·게이트 안 거침이면 실패). 빌드 직후 `repoManifest()`를 다시 계산해 게이트 때와 같은지·저장소 변경 없는지 확인 → 다르면 배포 전 멈춤. 끝나거나 실패하면 기록 지움(`process.exit`가 `finally`를 건너뛰므로 실패 경로에서 먼저 지움) |
+| **L-1** wrangler가 SQL 파일 속 `BEGIN TRANSACTION;`·`COMMIT;`를 지움 | **고침** | `sqlStr`가 그 낱말을 `'…BEGIN' || ' TRANSACTION…'`처럼 나눠 넣음(대소문자 무관). 배포 3단계는 올린 뒤 `guide_id·content_hash·hashed_files·body`를 **되읽어 보낸 값과 비교**, 다르면 멈춤(원격 동작이 무엇이든 잡힘) |
+| **L-2** 미리보기가 약 20,000자에서 잘리고 그림·실습 파일이 안 보임 | **고침** | 자르는 기준을 **이스케이프한 뒤 바이트**로(이분 탐색, 한 문장 100 KB 안). `guide_manifest`에 `hashed_files`·`preview_bytes`·`source_bytes` 열(0003은 운영 미적용이라 그 파일에 더함). 관리자 카드에 '미리보기 n% — 나머지는 저장소 파일에서 확인', 승인 확인에 잘림 경고, 상세에 **내용 판에 든 파일 목록**. 잘린 글의 화면 승인을 막지는 않음(저장소에서 확인하고 승인 — 안내로) |
+| **L-3** 공개 화면의 승인 표시가 해시 밖·게이트는 경고만 | **고침** | `guideGate`가 공개 상태 글의 복사본(`approved_by` = '관리자', `approved_at` = 승인한 날(한국))을 확인해 다르면 **막힘**. 관리자 화면 판정도 같음. `publish:apply`는 승인 표시만 다른 공개 글도 맞춤 |
+| **L-4** 결정 API의 JSON `null` 본문이 500 | **고침** | `readJson`이 객체가 아니면(null·배열·숫자·문자열) 400 `bad-json`(모든 경로) |
+| **L-5** 관리자 결정이 계정 하루 예산 밖 | **고침** | `decide`가 `b.user(admin.id, 2)`도 예약(다른 쓰기와 같은 규칙) |
+| **L-6** 게이트를 거치지 않는 배포 경로가 문서에 남음 | **고침(코드+문서)** | 배포 빌드(`build:worker:deploy`·`build:deploy`)가 게이트 통과 기록과 대조 — 없으면 실패. 문서: 경로 A를 '예전 — 쓰지 않음'으로, 따로 빌드는 **긴급 시만**(`npm run publish:gate -- --remote --record`, 운영 기준만 허용) 표시, Git 연동은 게이트를 빌드 환경에 넣기 전까지 보류 |
+| **L-7** 시험 시간 초과로 `test:all` 간헐 실패 | **고침(원인 + 제한 시간)** | 총괄 측정(긴 계정 흐름 `account.spec.ts:28` 32~47초 시간 초과, 마지막 단계 직전) 원인: 마지막 단계가 아니라 **바로 앞에서 표 6개를 하나씩 `wrangler d1 execute`로 센 것**(하위 프로세스 6번, 부하 시 각 3~5초) → 한 쿼리로 합침 → 단독 **9.6초**(JSON 보고서 실측). 그 흐름은 `test.slow()`(제한 3배). Worker E2E 기본 30초 → 60초(`playwright.worker.config.ts`), wrangler를 여러 번 띄우는 `abuse` L-3 시험 90초, 관리자 게이트 시험 180초(사본 목록 올리기 포함, 실측 35초), Vitest 기본 5초 → 15초 |
+
+함께(총괄 요청): 백업 파일 보관 기간 **30일을 사용자가 확정**(2026-11-26 '30일로 하기') — 값은 그대로, RUNBOOK §6-1·SECURITY_DATA_MODEL §6·`/privacy/`·`scripts/lib/backup.mjs` 주석의 '제안값' 표시를 '2026-11-26 (사용자) 확정'으로. 정기 자동 실행(작업 스케줄러)은 아직 사용자 승인 전이라 RUNBOOK §6-4 제안 그대로. 지난 기록(이 파일 (14))은 그대로.
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| `npx vitest run tests/unit/publish.test.ts` | **16/16**: 본문 모식도·public 경로·링크한 실습 파일·import·media·증거·링크 안 한 실습 파일을 각각 바꾸면 판이 바뀜, 없는 파일·저장소 밖 오류, 초안 missing, 승인 표시 다르면 막힘, 게이트 통과 기록 대조 7가지, 트랜잭션 낱말·주입 문자열이 `node:sqlite`에서 원문 그대로 읽힘, 따옴표만 59 KB·영문 61 KB 미리보기(95% 넘게 보임)·한 문장 100 KB 안, 되읽기 비교 |
+| `npx vitest run tests/unit/deploy-guard.test.ts`(새) | **7/7**: `GUIDES_DIR`·`OUT_DIR`면 `npm run deploy`가 원격 전(2단계 전)에 멈춤, SITE_URL 없음 멈춤, `check-publish-gate` 기록 없음 실패·같은 기록 통과·다른 글 폴더 실패·게이트 뒤 변경 실패, `--record`는 `--remote`와만 |
+| `npx eslint .`, `npx astro check`, `npx vitest run` | 0 / 0 errors / **227/227** |
+| Worker E2E `admin.spec.ts`(늘림) | 트랜잭션 낱말 원문을 배포와 같은 방법으로 올려 되읽으면 그대로, 결정 API `null`·배열·문자열 400, 결정 3번 → 계정 쓰기 6행, 화면 '미리보기 60%'·승인 확인 잘림 경고·파일 목록. 게이트 시험은 픽스처를 저장소 안 무시 폴더(`.wrangler/e2e-gate-guides`)에 복사해: 승인 기록 없음 막힘 → 승인 → **승인 표시(TEST-FIXTURE·옛 날짜) 다름으로 막힘(L-3)** → `publish:apply`로 사본만 맞춤 → 통과 → 취소 막힘 → `--dry-run` 파일 그대로 → 재승인 통과(추적 파일은 안 건드림) |
+| `test:all` 1차(L-3 수정 뒤) | Worker E2E 39/40 — 게이트 시험이 L-3 때문에 막힘(픽스처 승인 표시가 `TEST-FIXTURE`라 의도대로) → 위처럼 시험을 실제 흐름(apply 뒤 통과)으로 고침. account+admin 단독 7/7(긴 흐름 9.6초·게이트 35.1초) |
+| `npm run test:all` | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 21파일 **227/227**, 렌더 검사 8/8, 운영 빌드 검사 통과, 정적 E2E **140/140**, Worker E2E **40/40**(6.3분 — 긴 계정 흐름 8.6초, H-1 재현 1 23.2초, 관리자 게이트 30.0초) |
+
+### 남은 것
+- 원격 동작(운영 D1 `--file` 가져오기가 트랜잭션 낱말을 어떻게 다루는지) — 되읽기 비교가 다르면 배포를 멈추므로 안전한 쪽. 실제는 첫 `npm run deploy -- --sync-only`에서 확인.
+- 다음: 검토 담당의 A 재확인 + B(운영 장치) 검토.
+
+## 2026-11-26 (14) — ADR-003 §8 단계 6: 운영 장치(백업·복원 확인, 사용량 화면, RUNBOOK) (로컬)
+
+배정: 총괄(A 보고 뒤 'B 시작', A 위에 쌓음). 배포·원격 wrangler 명령·푸시 없음. 백업 시험은 임시 폴더의 로컬 D1로만.
+총괄 참고 반영: ① SW-006이 예전 방식으로 공개되어, 관리자 워크플로를 처음 운영에 올릴 때 승인할 기존 공개 글은 **9개**(1라운드 8 + SW-006) — §B-8·RUNBOOK §2. ② 목록 올리기가 `in_review` 원문을 운영 D1에 넣는 것은 **의도된 동작**(관리자 검토용, 관리자 API로만 나감, 정적·번들에는 없음, 백업·Time Travel에도 들어감)임을 RUNBOOK §2 끝에 적음.
+
+공식 문서 확인(2026-11-26, 페이지 메타데이터 수정일):
+- 가져오기·내보내기(https://developers.cloudflare.com/d1/best-practices/import-export-data/, 11-20): 내보내는 동안 **다른 DB 요청이 막힘**, 가상 표(FTS)는 내보내기 불가(지금 없음), 덤프에서 BEGIN·COMMIT을 빼야 함(wrangler 내보내기에는 없음 — 로컬로 확인), 한 문장 100 KB.
+- Time Travel(…/d1/reference/time-travel/, 11-20): 무료 7일, 복원은 그 자리 덮어쓰기, 이전 bookmark로 되돌리기, 10분에 10번, 추가 비용 없음.
+- 한도(…/d1/platform/limits/, 11-20): DB 500 MB, 하루 읽기 500만·쓰기 10만 행(UTC 0시), `--file` 5 GiB.
+- 결과 meta(…/d1/worker-api/return-object/, 04-21): `size_after`(쿼리 뒤 DB 크기), `rows_read`.
+- 읽기 행(…/d1/platform/pricing/, 10-30): 스캔한 행 수만큼 — 그래서 표별 `COUNT(*)`는 누를 때만.
+- 되돌리기(…/workers/configuration/versions-and-deployments/rollbacks/, 11-19): 최근 100개 버전, D1 데이터·비밀 값은 안 돌아감. `wrangler rollback [version-id] -m` 문법은 로컬 `--help`로 확인(문서 페이지에 없음).
+- `wrangler d1 export`는 `--persist-to`를 받지 않음(로컬 `--help`) → 로컬 시험은 `--cwd <임시 프로젝트>`로.
+
+### 한 일
+| 영역 | 파일 | 내용 |
+|---|---|---|
+| 백업 | `scripts/backup.mjs`(`npm run backup`), `scripts/backup-verify.mjs`(`npm run backup:verify`), `scripts/lib/backup.mjs` | `wrangler d1 export` → **빈 임시 로컬 D1에 넣어 보는 복원 확인**(필수 표 11개, 표별 행 수) → 설명 파일(`.json`: sha256·크기·행 수) → 보관 기간 지난 이 도구의 백업만 삭제. 기본 폴더는 저장소 밖(`사용자 폴더\claude-codex-guide-backups`, `--dir`·`CXG_BACKUP_DIR`), 저장소 안이면 `.gitignore`에 있어야 함. 기본 대상 로컬, `--remote`로 운영. 보관 30일은 **제안값(사용자 확인 필요)** |
+| D1 도우미 | `scripts/lib/d1.mjs` | `--cwd` 지원 |
+| 사용량 API | `src/server/admin.ts`, `api.ts`, `d1.ts` | `GET /api/admin/usage`(관리자): 오늘 가입·전체 계정·한 IP 최다 가입·동기화 쓰기·가입·로그인 쓰기·앱이 센 D1 쓰기 합계(무료 10만)·D1 크기(`meta.size_after`, 무료 500 MB) — 값·상한·비율·**80% 경보**, 최근 7일. 싼 쿼리만(일별 합계 + 계정 수). `GET /api/admin/usage/tables`: 표별 행 수(누를 때만, 읽은 행 수 함께) |
+| 사용량 화면 | `src/components/AdminUsage.tsx`(관리자 화면 안) | 경보 상자(80% 넘은 항목), 표(⚠ 표시·화면 읽기용 '경보'), 7일 표, '표별 행 수 세기' 버튼. 앱이 세지 못하는 값(Workers 요청 수·D1 실제 읽기/쓰기 행)은 대시보드로 안내 |
+| 운영 설명서 | `docs/RUNBOOK.md`(새) | 명령 한눈에, 배포, 가이드 한 개 공개(처음 한 번 9개, 공개 전 원문이 운영 D1에 가는 이유와 범위), 되돌리기(코드·데이터·콘텐츠), 서명 키 교체, 관리자 지정·해제, 백업·확인·실제 복원(새 D1에 넣고 바꿔 끼우기)·정기 실행 **제안**(작업 스케줄러 명령, 설정 안 함), 한도 초과·장애 대응 표(오류 코드는 서버 코드와 대조), 주간 점검 |
+| 문서 | `docs/DEPLOY_CLOUDFLARE.md` §B-8, `docs/SECURITY_DATA_MODEL.md` §1·§6, ADR-003 §8, `/privacy/`, `.gitignore`(`/backups/`) | |
+| 시험 | `tests/e2e-worker/ops.spec.ts`(새), `admin.spec.ts` | 사용량 권한(401·403)·항목·80% 경보(동기화 쓰기 85% → 화면 경보)·표별 행 수는 누를 때만 / 백업 → 복원 확인(작은따옴표 이름·승인 기록 포함 행 수 일치) → 옛 백업만 정리(다른 파일 그대로) → 깨진 백업 실패 → 저장소 안 폴더 거절. 관리자 게이트 시험 시간 제한 120초(wrangler를 다섯 번 띄움 — 30초를 넘어 한 번 실패) |
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| 임시 프로젝트(로컬 D1)에서 `wrangler d1 export` → 빈 로컬 D1에 `execute --file` | 표 구조·`d1_migrations`·작은따옴표 이름·자동 번호까지 복원, 마이그레이션 '적용할 것 없음' |
+| `node scripts/backup.mjs --cwd <임시> --dir <임시>` | 내보내기·복원 확인·설명 파일·옛 백업 1개만 삭제(다른 파일 유지), 저장소 안 `./src`는 거절(종료 1) |
+| Worker E2E `ops.spec.ts` + `admin.spec.ts` | 1차 4/5 — 관리자 게이트 시험 30초 초과(시험 시간 제한) → 120초로 → admin 3/3, ops 2/2 |
+| `npm run test:all` | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 20파일 **216/216**, 렌더 검사 8/8, 운영 빌드 검사 통과, 정적 E2E **140/140**, Worker E2E **40/40**(새 ops 2 포함, 7.0분) |
+
+### 확인 못 한 것
+- 운영 D1 백업(`--remote`) 실제 실행 — 내보내는 동안 요청이 막히는 시간, 파일 크기. 첫 실행은 사용이 적은 시각에 총괄·사용자가.
+- `meta.size_after` 값 자체(시험은 항목·상한만 확인. 값이 없으면 화면은 '알 수 없음'으로 보임) — 배포 후 `/admin/` 사용량에서 확인.
+- 작업 스케줄러 정기 실행(제안만).
+
+## 2026-11-26 (13) — ADR-003 §8 단계 3: 관리자 워크플로 + `npm run deploy` 한 명령 (로컬)
+
+배정: 총괄(사용자 승인 2026-11-26 '1, 2 진행'), 기준 통합 `984dae8`(운영 버전 8223b8c0). 시작: `git merge --ff-only 984dae8` → `7f01974..984dae8` 빨리 감기 성공.
+배포·원격 wrangler 명령·푸시 없음. 원격 명령이 든 스크립트(`npm run deploy`·`publish:* -- --remote`)는 만들기만 하고 실행은 총괄. 시험은 모두 로컬 D1.
+
+### 원천 결정(ADR-003 §4(c)에 기록)
+- 글 **내용** = 저장소 MDX. **승인 결정**(승인·반려·승인 취소, 누가·언제·어느 내용 판) = D1 `publications`(관리자 화면에서만, 추가만).
+- MDX의 `editorial_status: published`·`approved_by`·`approved_at` = 공개 화면용 **복사본**. `npm run publish:apply`가 D1에서 맞추고, `npm run deploy`의 게이트가 어긋남을 막는다(D1이 이김).
+- 승인은 **내용 판 해시**에 묶음: 원문에서 위 세 줄을 뺀 것 + `media` 이미지 바이트. 승인 뒤 고치면 다시 승인.
+- `approved_by`는 역할 이름 `관리자`만(공개 페이지에 보임 — 표시 이름은 비공개 약속). 실제 결정한 계정·이름은 D1에만.
+- 관리자 화면 목록·공개 전 원문은 D1 `guide_manifest`(배포 때 올림). 정적 산출물·Worker 번들에는 넣지 않는다 — Worker 번들에 넣으면 기존 빌드 검사(비공개 문장 탐지)에도 걸리고 번들·첫 요청 CPU도 커진다.
+- Cloudflare Access는 쓰지 않음(사용자 결정).
+
+### 한 일
+| 영역 | 파일 | 내용 |
+|---|---|---|
+| DB | `migrations/0003_publications.sql` | `guide_manifest`(목록·검토용 원문), `publications`(결정, 추가만, `actor_id` 외래 키 없음 — 관리자 계정을 지워도 근거 유지) |
+| 규칙(공용) | `src/lib/publishRules.ts` | 공개 판정(`guideGate`: ok·blocked·approved-pending·rejected·changed·review·not-ready), 결정 규칙(승인=검토 중·승인됨·공개 / 반려=공개 전 / 취소=승인된 글, 같은 판 두 번 승인 거절), 사유 500자 |
+| 파이프라인(Node) | `src/lib/pipeline/publish.ts` | 내용 해시, 목록 SQL(공개 전 글만 원문, D1 한 문장 상한 안으로 60 KB까지), 게이트, MDX 반영(세 필드만 줄 단위로 — 다른 줄·CRLF 그대로) |
+| API | `src/server/admin.ts`, `api.ts` | `GET /api/admin/guides`·`/detail?id=`·`POST /decision`·`GET /audit`. 모두 서버가 세션 → `users.role = 'admin'` 확인, 상태 변경은 같은 출처 + JSON, 본 적 없는 판이면 409 `stale-content`, `publications` + 감사 로그(`guide-*`, 대상 글) 한 묶음, 쓰기 예산(`data_writes` 2행) |
+| 화면 | `src/components/AdminPanel.tsx`, `src/pages/admin.astro` | DEMO 제거. 처리할 글(검토 대기·반려·승인됨·막힘) 카드: 상태·실습·출처 확인일·갱신일·내용 판·공개 판정·마지막 결정, 검토용 원문·결정 이력, 승인(확인 단계)·반려·승인 취소(사유 필수), 감사 기록 표. 서버 없음·로그인 필요·권한 없음 안내. 빌드 시점 현황 표(숫자만)와 '한 개 공개 순서' 안내 |
+| 스크립트 | `scripts/deploy.mjs`(`npm run deploy`), `publish-gate.mjs`(`publish:gate`), `publish-apply.mjs`(`publish:apply`), `guide-manifest.mjs`, `lib/d1.mjs`·`lib/publish.mjs` | deploy: SITE_URL·가이드 폴더 커밋 확인 → 운영 D1 미적용 마이그레이션 있으면 멈춤 → 목록 올리기 → 게이트 → `build:worker:deploy` → `wrangler deploy`. `--check-only`·`--sync-only`. 기본 대상은 로컬 D1(`--remote`를 줘야 운영) |
+| 시험 서버 | `scripts/e2e-worker-server.mjs` | 시작 때 픽스처 목록을 로컬 D1에 올림(배포와 같은 SQL) |
+| 문서 | ADR-003 §4(c)·§8, `docs/DEPLOY_CLOUDFLARE.md` §B-1·B-2·B-4·**B-8**(한 개 공개 순서, 처음 한 번 기존 8개 승인), `docs/SECURITY_DATA_MODEL.md` §1·3·4-3·5·6, `/privacy/` | |
+| 정리 | `src/components/AdminDemo.tsx` 삭제 | 저장소 키 `cxg:admin-demo`는 '내 데이터 삭제'로 지워지게 남김(안내 문구 갱신) |
+
+### 시험
+| 명령 | 결과 |
+|---|---|
+| `npx vitest run tests/unit/publish.test.ts` | 1차 11/12 — 승인 필드가 없는 파일에 넣을 때 `approved_at`이 `approved_by` 앞에 들어감(내 코드 실수) → 앞 필드 뒤에 넣게 고친 뒤 **12/12** |
+| 로컬 D1(임시 폴더)에 마이그레이션 → 픽스처 목록 올리기 → `publish-gate --local` | 공개 픽스처 5개 '승인 기록 없음'으로 종료 1(기대대로). `migrations list`의 '적용할 것 없음' 문구를 deploy 검사와 대조 |
+| `npx playwright test -c playwright.worker.config.ts tests/e2e-worker/admin.spec.ts` | **3/3**: API 권한·출처·입력·결정 규칙·기록 / 화면(원문 보기·반려·승인·권한 없음·로그인 필요) / 배포 게이트(막힘 → 모두 승인 후 통과 → 취소 후 막힘, `publish:apply --dry-run`은 파일 그대로) |
+| `npm run test:all` | 1차: Worker E2E만 **36/38** — `abuse` H-1 재현 1과 `account` 흐름 시험이 30초 시간 초과(둘 다 새 관리자 시험보다 먼저 도는 시험, 그 실행 전체가 7.8분으로 평소보다 느림 → 부하로 봄). 같은 빌드로 `npm run e2e:worker`만 다시 → **38/38**(5.1분). 2차 `npm run test:all` **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 20파일 **216/216**, 렌더 검사 8/8, 운영 빌드 검사 통과(Worker 번들 비공개 노출 0), 정적 E2E **140/140**, Worker E2E **38/38** |
+
+### 총괄·사용자가 할 일(운영 반영 순서, §B-8)
+1. `npx wrangler d1 migrations apply DB --remote`(0003 — 스키마 변경, 확인 후)
+2. `$env:SITE_URL=…; npm run deploy -- --sync-only`(목록 올리기)
+3. 관리자(사용자)가 `/admin/`에서 '배포 막힘' 8개(이 방식 전에 공개된 글)를 확인하고 승인
+4. `npm run publish:apply -- --remote` → 커밋(승인일이 오늘로) → `npm run deploy`
+
+### 확인 못 한 것
+- 원격 경로 전부(운영 D1 읽기·목록 올리기·`migrations list --remote` 문구·`d1 execute --remote --file --yes`) — 로컬과 같은 명령이라 같게 동작할 것으로 보지만 실행하지 않았다.
+- 관리자 화면 실기기(휴대폰 폭) — 시험은 데스크톱 폭에서 가로 넘침 없음만 확인.
+- 120개 규모의 목록 CPU(관리자 API) — 지금 픽스처 6개. 행 수가 작아 문제는 없을 것으로 봄(배포 후 `wrangler tail`).
+
 ## 2026-11-26 (12) — 즐겨찾기 미동기화(실기기 보고) 재현·수정, 로그아웃 뒤 안내 표시
 
 배정 1(총괄, 낮음): 실기기 첫 시도 '즐겨찾기가 막힘', 그동안 서버에 `PUT /api/sync/favorites` 0건. 가설 — 계정 힌트가 없는 탭은 서버에 묻지 않아 보내지 않고, 다음 페이지는 `unchanged`라 그대로(조용한 불일치).

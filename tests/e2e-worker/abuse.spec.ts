@@ -235,6 +235,7 @@ test.describe('낮음 L-1~L-5', () => {
   });
 
   test('L-3: __Host- 세션 쿠키, 모든 기기에서 로그아웃, 정기 정리가 만료 세션·오래된 기록을 지움', async ({ browser }) => {
+    test.setTimeout(90_000); // wrangler d1 execute를 여러 번 띄운다(관리자 보안 검토 L-7)
     const a = await user(browser, '여러 기기');
     const b = await newDevice(browser);
     await copyPasskeys(a, b);

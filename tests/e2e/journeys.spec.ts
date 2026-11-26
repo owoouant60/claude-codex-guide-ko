@@ -319,28 +319,17 @@ test.describe('J10·J11 내 공간(로컬 모드)', () => {
   });
 });
 
-test.describe('관리자 데모', () => {
-  test('DEMO 표시, 전환 규칙, 감사 로그', async ({ page }) => {
+test.describe('관리자 화면(정적 배포)', () => {
+  test('서버가 없으면 관리자 기능을 쓸 수 없다고 알리고, 빌드 시점 현황 표와 공개 순서는 보인다', async ({ page }) => {
     await page.goto('/admin/');
-    await expect(page.getByRole('note', { name: '데모 안내' })).toContainText('관리자 기능은 아직 서버에 연결되지 않았습니다');
+    // 실제 관리자 기능(승인·반려)은 서버 포함 배포에서만 — 정적 배포는 /api/health가 없어 '쓸 수 없음'(tests/e2e-worker/admin.spec.ts에서 실제 흐름)
+    await expect(page.getByTestId('admin-panel')).toHaveAttribute('data-state', 'no-server');
+    await expect(page.getByTestId('admin-panel')).toContainText('이 배포에서는 관리자 기능을 쓸 수 없습니다');
+    await expect(page.getByText('DEMO', { exact: true })).toHaveCount(0);
     // 실제 콘텐츠 현황(픽스처: 공개 5, 초안 1, 나머지 계획)
-    const table = page.getByTestId('status-table');
-    await expect(table.locator('tr', { hasText: '합계' })).toContainText('122');
-    const b = page.locator('[data-item="DEMO-02"]');
-    await b.getByRole('button', { name: '승인' }).click();
-    await expect(b.getByRole('alert')).toContainText('출처 확인이 끝나지 않았습니다');
-    await expect(page.getByTestId('status-DEMO-02')).toHaveText('검토 중');
-    await b.getByRole('button', { name: '반려' }).click();
-    await expect(b.getByRole('alert')).toContainText('사유가 필요합니다');
-    await b.getByLabel(/사유/).fill('출처 부족');
-    await b.getByRole('button', { name: '반려' }).click();
-    await expect(page.getByTestId('status-DEMO-02')).toHaveText('초안');
-    const a = page.locator('[data-item="DEMO-01"]');
-    await a.getByRole('button', { name: '승인' }).click();
-    await expect(page.getByTestId('status-DEMO-01')).toHaveText('승인됨');
-    const log = page.getByTestId('audit-log');
-    await expect(log.locator('tbody tr')).toHaveCount(2);
-    await expect(log).toContainText('출처 부족');
+    await expect(page.getByTestId('status-table').locator('tr', { hasText: '합계' })).toContainText('122');
+    await expect(page.getByRole('heading', { name: '가이드 한 개를 공개하는 순서' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /승인/ })).toHaveCount(0);
   });
 });
 
@@ -415,7 +404,7 @@ test.describe('검토 결함 회귀(STEP 02 검토 L-2·L-9)', () => {
     await expect(page.getByTestId('prompt-list')).toContainText('날짜 모름');
     await expect(page.getByRole('button', { name: /내 데이터 삭제/ })).toBeVisible();
     await page.goto('/admin/');
-    await expect(page.locator('[data-item="DEMO-01"]')).toBeVisible();
+    await expect(page.getByTestId('admin-panel')).toHaveAttribute('data-state', 'no-server');
     expect(errors).toEqual([]);
   });
 

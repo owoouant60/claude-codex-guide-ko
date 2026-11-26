@@ -10,9 +10,10 @@
 |---|---|---|---|
 | 공개 | `published` 가이드, 검색 인덱스, 사이트맵, 업데이트 이력 | 정적 자산(Workers static assets) | 누구나 |
 | 개인 | 표시 이름, 패스키 공개키, 즐겨찾기, 학습 진도, 내 프롬프트, 계정별 오늘 쓰기 횟수 | D1(`users`·`credentials`·`favorites`·`progress`·`prompts`) | 본인 세션만 (`/api/me`·`/api/sync`) |
-| 관리 | 감사 기록 | D1 `audit_log` | DB에서 관리자로 지정된 계정만 (`/api/admin/audit`, 읽기 전용) |
+| 관리 | 감사 기록, **공개 승인 기록**(글·결정·내용 판 해시·결정한 관리자·사유), **가이드 목록과 공개 전 글의 검토용 원문** | D1 `audit_log`·`publications`·`guide_manifest` | DB에서 관리자로 지정된 계정만 (`/api/admin/*`, 서버가 세션 → `users.role` 확인). 결정은 추가만, 고치거나 지우는 API 없음 |
 | 운영 | 일별 사용량(가입 수·쓰기 행 수 합계), **IP의 하루 가명별 가입 수**, 챌린지 서명 키(Secret이 없을 때만), 사용한 챌린지 해시 | D1 `usage_daily`·`app_config`·`used_challenges` | 서버만 |
 | 비밀 | 세션 토큰 원문 | 브라우저 쿠키(`HttpOnly`)에만. DB에는 SHA-256 해시 | 서버만 |
+| 백업 | 운영 D1 전체(위 개인·관리·운영 데이터 모두) | 운영자 PC, 저장소 밖 `사용자 폴더\claude-codex-guide-backups`(`npm run backup`) | 운영자만. 나누지 않음(`docs/RUNBOOK.md` §6) |
 
 - **로그인 전·정적 배포:** 즐겨찾기·학습 진도·내 프롬프트·화면 설정은 이 브라우저(`localStorage`)에만 저장한다. 정적 배포(대시보드 업로드)에는 서버가 없어 화면이 `/api/health` 실패로 알아채고 '로그인 (준비 중)'을 비활성으로 둔다.
 - **가입을 시작했다가 그만두면 DB에 아무것도 남지 않는다.** 챌린지·새 사용자 ID·입력한 이름은 5분짜리 서명 쿠키(`__Secure-chal`)에만 담긴다.
@@ -56,7 +57,7 @@
 ### 2-2. 정기 정리 (Cron Trigger, 하루 1번 UTC 18:17 = 한국 03:17)
 `src/server/worker.ts` → `src/server/maintenance.ts`. 무료 플랜 Cron은 계정당 5개, 실행당 CPU 10 ms(공식 한도 문서, 2026-11-25 갱신본). 삭제 대상은 §6 표.
 
-## 3. 스키마 (`migrations/0001_init.sql` + `0002_abuse_limits.sql`, D1/SQLite)
+## 3. 스키마 (`migrations/0001_init.sql` + `0002_abuse_limits.sql` + `0003_publications.sql`, D1/SQLite)
 | 표 | 열(요약) | 비고 |
 |---|---|---|
 | `users` | `id`, `display_name`(40자), `role`(`user`·`admin`), `created_at`, `quota_day`·`quota_writes`(오늘 쓴 행 수), `sync_rev`(동기화 판) | 이메일·비밀번호 없음 |
@@ -68,13 +69,15 @@
 | `favorites` | (`user_id`, `guide_id`), `created_at` | 상한 200 |
 | `progress` | (`user_id`, `step_id`), `done_at` | 상한 100 |
 | `prompts` | (`user_id`, `id`), `title`(80자), `tool`, `text`(8,000자), `created_at` | 상한 50개·합계 60,000자. 키에 `user_id`가 있어 다른 계정과 ID가 겹쳐도 섞이지 않음 |
-| `audit_log` | `id`, `actor_id`, `action`(`register`·`login`·`logout-all`·`delete-account`), `target`, `detail`, `at` | 추가만. 수정·삭제 API 없음. 보관 기간 후 정리 |
+| `audit_log` | `id`, `actor_id`, `action`(`register`·`login`·`logout-all`·`delete-account`·`guide-approve`·`guide-reject`·`guide-revoke`·`guide-approve-bootstrap`), `target`(관리자 결정이면 글 ID), `detail`, `at` | 추가만. 수정·삭제 API 없음. 보관 기간 후 정리 |
+| `publications` | `id`, `guide_id`, `action`(`approve`·`reject`·`revoke`), `content_hash`(승인한 내용 판), `actor_id`, `actor_name`(결정 시점 표시 이름), `reason`(반려·취소 필수, 500자), `at` | **승인 결정의 원천.** 추가만, 글의 현재 결정 = 마지막 행. `actor_id`에 외래 키 없음(관리자 계정을 지워도 근거 유지) |
+| `guide_manifest` | `guide_id`, `slug`, `title`, `category`, `editorial_status`, `hands_on_test_status`, 확인일·갱신일, `approved_by`·`approved_at`(MDX 복사본), `content_hash`, `body`(공개 전 글만, 60 KB까지), `synced_at` | 저장소 MDX의 복사본. 배포 때(`npm run deploy`) 통째로 바꿔 올림. 정적 산출물·Worker 번들에는 공개 전 글을 넣지 않는다(빌드 검사) |
 
 - `0001`의 `auth_challenges`(이름 포함)는 `0002`에서 지웠다(배포 전이라 옮길 데이터 없음).
 - 입력 검사·상한은 `src/lib/syncData.ts` 한곳에서 정하고 서버가 받은 값을 다시 거른다(브라우저 검사는 편의일 뿐).
 - 쓰기는 저장된 값과의 **차이만** 기록하고, 데이터가 바뀌면 `sync_rev`를 올린다. 페이지마다 부르는 `GET /api/sync?rev=`는 판이 같으면 내용 없이 `unchanged`(검토 M-2).
 - 계정 삭제: 개인 데이터·패스키·세션을 한 번에 지운다(`DELETE /api/me`). 감사 기록은 §6 보관 기간 동안 남는다.
-- 관리자 콘텐츠 기능(초안·검토·승인 표)은 **아직 없다.** 만들 때 이 문서와 권한 시험을 먼저 늘린다.
+- 관리자 워크플로(ADR-003 §8 단계 3, 2026-11-26): 승인은 **그때 본 내용 판(해시)**에 묶인다. 내용 판 = MDX 원문에서 `editorial_status`·`approved_by`·`approved_at` 세 줄을 뺀 것 + 그 글이 쓰는 저장소 파일의 바이트 — 본문의 로컬 이미지(모식도 포함)·링크 파일·`import` 대상(상대·`public/` 경로), `media`, 실습 증거에 적은 파일, `docs/practice/<글 ID>/`(관리자 보안 검토 M-1, `src/lib/pipeline/publish.ts` `hashedFiles`). git이 추적하는 파일만 넣는다 — 실습 캐시 같은 미추적 파일은 경고만(재확인 R-1), 링크·디렉터리 연결은 따라가지 않음. 검토 이상 글이 가리키는 파일이 없거나 저장소 밖이면 오류. 공개 화면의 승인 표시(`approved_by`·`approved_at`)는 해시 밖이지만 게이트가 승인 기록과 같은지 확인한다(L-3). 목록이 그 사이 바뀌었으면 409 `stale-content`. 공개 반영은 운영자 PC의 `npm run deploy`이고, 그 **게이트가 공개(published·approved) 상태 글마다 같은 내용 판의 유효한 승인 기록을 요구**한다(없거나 취소·반려됐거나 승인 뒤 바뀌면 빌드 중단). 규칙은 `src/lib/publishRules.ts` 한곳(서버·스크립트 공용).
 
 ## 4. 시험 (자동, 하나라도 실패하면 출시 차단)
 실제 Worker·로컬 D1·가상 인증기(패스키)로 `wrangler dev`에서 돌린다. 공격자처럼 브라우저 밖에서 요청을 직접 만든다. 시험용 상한은 `scripts/lib/e2e-worker.mjs`(계정별 하루 300행 등, 시험이 상한에 실제로 닿게).
@@ -114,6 +117,21 @@
 | R-2a | 같은 /64 안의 IPv6 주소 4개로 가입 / 다른 /64 | 4번째 429 `signup-ip-limit` / 정상, DB에 IPv6 원문 없음. 묶음 규칙(생략형·대소문자·영역 표시·IPv4 대응 주소)은 단위 시험 `tests/unit/ip.test.ts` |
 | R-4a | `/api/health` | `signingKey: secret`(값 없음). 짧은 Secret → `invalid`·가입·로그인 503은 단위 시험 |
 
+### 4-3. 관리자 워크플로 시험 (`tests/e2e-worker/admin.spec.ts`, 규칙 단위 시험 `tests/unit/publish.test.ts`)
+| 확인 | 기대 |
+|---|---|
+| 비로그인 / 일반 사용자의 `/api/admin/guides`·`detail`·`audit`·결정 | 401 / 403. 쿠키·저장소에 `role=admin`을 넣어도 403 |
+| 다른 출처·JSON 아님 | 403 `bad-origin` / 415 |
+| 입력·규칙 | 모르는 동작 400, 본 적 없는 내용 판 409 `stale-content`, 초안 승인 409 `not-reviewable`, 사유 없는 반려 400, 501자 사유 400, 승인 안 된 글 취소 409, 같은 판 두 번 승인 409 |
+| 기록 | `publications`에 결정·관리자 ID·내용 판, 감사 로그에 `guide-*`와 대상 글, 수정·삭제 경로(PUT·PATCH·DELETE) 404 |
+| 검토용 원문 | 공개 전 글만(공개 글은 `null`) |
+| 화면 | 원문 보기 → 사유 없이 반려 버튼 비활성 → 반려 → 승인 → 감사 기록 표, 일반 사용자 '권한 없음', 로그아웃 '로그인 필요' |
+| 배포 게이트(로컬 D1) | 승인 기록 없는 공개 글 → 종료 1 / 모두 승인 → 통과 / 승인 취소 → 다시 종료 1, `publish:apply --dry-run`은 내릴 글을 알리고 파일은 그대로 |
+| 목록 왕복(검토 L-1) | `BEGIN TRANSACTION;`·`COMMIT;`·주입 문자열이 든 원문을 배포와 같은 방법(`manifestSql` → `wrangler d1 execute --file`)으로 올려 되읽으면 원문 그대로 |
+| 본문 형식·예산(L-4·L-5) | 결정 API에 `null`·배열·문자열 본문 400, 관리자 결정이 계정 하루 쓰기 예산에 듦 |
+| 처음 한 번 승인 이관(`tests/e2e-worker/bootstrap.spec.ts`, 새 빈 로컬 D1) | `0003` 없음·관리자 아님·승인 표시가 '관리자' 아님 → 거절, `--yes` 없으면 쓰지 않음, 공개 글만(검토 중 제외) 넣고 되읽어 일치·감사 기록, 두 번째 거절, 이관 뒤 게이트 통과·`publish:apply` 변경 없음 |
+| 배포 경로 방어(M-2·L-6, `tests/unit/deploy-guard.test.ts`) | `GUIDES_DIR`·`OUT_DIR`가 있으면 `npm run deploy`가 원격 전에 멈춤, 배포 빌드는 게이트 통과 기록 없음·다른 글 폴더·게이트 뒤 변경이면 실패, `--record`는 운영 기준만 |
+
 흐름 시험(`tests/e2e-worker/account.spec.ts`): 가입·합치기·두 기기 동기화·로그아웃·재로그인·내보내기·계정 삭제·복제 패스키 거부·'이 브라우저 데이터 삭제'가 서버 기록을 지우지 않음, 서버 배포의 404·보안 헤더.
 
 빌드 검사(모든 빌드, `scripts/verify-build.mjs`): 산출물·Worker 번들에 비밀 키·토큰 패턴 0건, 페이지·검색 인덱스·사이트맵에 비공개 문서 0건, noindex 페이지 사이트맵 제외. Worker 빌드는 추가로 `preview_urls: false`·`SITE_ORIGIN`·Cron 설정 검사(`--deploy`면 `SITE_URL`과 일치). 서버 경로 단위 시험: `tests/unit/server-api.test.ts`.
@@ -122,7 +140,8 @@
 | 위협 | 대상 | 대응 | 검증 |
 |---|---|---|---|
 | 타 사용자 데이터 열람·수정 | 개인 표 | 세션 `user_id`로만 범위, 본문·주소 ID 무시, 복합 키(`user_id`, `id`) | §4-1-2·3 |
-| 관리자 권한 상승 | 감사 기록 | 역할은 DB에서만, 가입은 항상 `user`, 지정 API 없음 | §4-1-4·5·8 |
+| 관리자 권한 상승 | 감사 기록·공개 승인 | 역할은 DB에서만, 가입은 항상 `user`, 지정 API 없음, 관리자 API마다 서버가 역할 확인 | §4-1-4·5·8, §4-3 |
+| 승인 없는 공개·승인 뒤 바꿔치기 | 공개 가이드 | 승인은 내용 판 해시에 묶임, 배포 게이트가 공개 글마다 같은 판의 유효한 승인 기록 요구(없으면 빌드 중단), 결정은 추가만 | §4-3, `tests/unit/publish.test.ts` |
 | CSRF | 상태 변경 API | 사이트 주소 Origin 일치 + JSON만 + `SameSite=Lax` | §4-1-6 |
 | 세션 탈취·위조 | 쿠키 | `__Host-`·`HttpOnly`·`Secure`, DB에는 해시, 30일 만료, 로그아웃·모든 기기 로그아웃·삭제 시 폐기 | §4-1-7·8, §4-2 L-3 |
 | 챌린지 재사용 | 패스키 확인 | 서명 쿠키 5분 + 성공 시 해시 기본 키(원자적) | §4-2 L-1 |
@@ -130,7 +149,7 @@
 | 패스키 복제 | 자격 증명 | 서명 횟수 검사(뒤처지면 거부) | 흐름 시험 |
 | 비용·가용성 악용 | Workers·D1 | 무료 플랜은 초과 시 과금 대신 오류. 익명 쓰기 0행, 가입·IP별 가입·인원·저장·쓰기 상한을 원자 예약(§2-1), 본문 상한, 선택 Turnstile·WAF | §4-2 H-1·L-4·R-1~R-3 |
 | 비밀 키 유출 | 토큰·설정 | 배포 설정에 비밀 값 없음(세션은 해시, 서명 키는 D1), 빌드 후 키 패턴 검사 | 빌드 검사 |
-| 미승인 콘텐츠 노출 | 초안 | `published`만 빌드, 빌드 후 검사 | 빌드 검사 |
+| 미승인 콘텐츠 노출 | 초안·검토 중 | `published`만 빌드, 빌드 후 검사(Worker 번들 포함). 공개 전 원문은 D1 `guide_manifest`에만, 관리자 API로만 | 빌드 검사, §4-3 |
 | XSS | 내 프롬프트 | 텍스트로만 렌더링(React), 사이트 CSP, API CSP `default-src 'none'` | 기존 E2E |
 | 실습 코드의 상위 문서 접근 | 코드 실습 | `sandbox="allow-scripts"`, `srcdoc`+CSP, `postMessage` 출처 검사 | 기존 E2E |
 | 공급망 | npm 의존성 | lockfile, 정확한 버전 고정, 의존성 최소(SimpleWebAuthn·Cloudflare 어댑터·wrangler) | `npm audit` |
@@ -153,3 +172,6 @@
 | IP의 하루 가명별 가입 수(원문 IP 없음) | 7일 | 정기 정리 |
 | 일별 사용량(합계 숫자, 개인정보 없음) | 7일 | 정기 정리 |
 | D1 Time Travel(Cloudflare 자동 복원 기록) | 7일(무료) | Cloudflare가 자동 삭제 |
+| 공개 승인 기록(`publications`: 글·결정·내용 판·관리자 ID와 표시 이름·사유·시각) | **계속 보관**(공개된 글의 근거, 배포 게이트가 씀) — 관리자 계정을 지워도 남음. 관리자에게만 해당 | 지우는 API 없음. 필요하면 운영자가 DB에서(근거가 사라진 공개 글은 다음 배포에서 막힘) |
+| 가이드 목록·검토용 원문(`guide_manifest`) | 다음 배포 때 통째로 바뀜(공개된 글의 원문은 두지 않음) | 배포 |
+| 운영자 PC의 D1 백업 파일(위 모든 항목 포함) | **30일 (2026-11-26 사용자 확정)**. 계정을 삭제한 사용자의 데이터도 백업에는 이 기간 남음 | 백업할 때와 주 1회 점검의 `npm run backup -- --prune-only`로 지난 것 삭제(`--keep-days`). 정리 사이에 며칠 더 남을 수 있음(주 1회면 최대 약 37일, B 검토 B-L1) |

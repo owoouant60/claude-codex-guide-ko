@@ -2,7 +2,8 @@
 export interface D1Result<T = Record<string, unknown>> {
   results: T[];
   success: boolean;
-  meta?: { changes?: number; rows_read?: number; rows_written?: number };
+  /** size_after: 이 쿼리 뒤 데이터베이스 크기(바이트) — https://developers.cloudflare.com/d1/worker-api/return-object/ */
+  meta?: { changes?: number; rows_read?: number; rows_written?: number; size_after?: number };
 }
 export interface D1PreparedStatement {
   bind(...values: unknown[]): D1PreparedStatement;

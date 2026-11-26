@@ -73,7 +73,7 @@ export function classifyTarget(t: string): TargetType {
   return 'relative';
 }
 
-const cleanPath = (t: string) => {
+export const cleanPath = (t: string) => {
   const p = t.replace(/[?#].*$/, '');
   try {
     return decodeURIComponent(p);
@@ -81,6 +81,14 @@ const cleanPath = (t: string) => {
     return p;
   }
 };
+
+/** 본문·media 경로 → 절대 경로(public 경로는 publicDir 기준, 나머지는 가이드 파일 옆). 콘텐츠 검사와 내용 판 해시(publish.ts)가 같은 규칙을 쓴다 */
+export const resolveRefPath = (t: string, type: TargetType, guideDir: string, publicDir: string) =>
+  type === 'public-file' ? join(publicDir, cleanPath(t)) : resolve(guideDir, cleanPath(t));
+
+/** 실습 증거 문장의 경로 → 절대 경로('/'는 public, '.'은 가이드 옆, 나머지는 저장소 기준) */
+export const resolveEvidencePath = (p: string, guideDir: string, publicDir: string, repoRoot: string) =>
+  p.startsWith('/') ? join(publicDir, cleanPath(p)) : p.startsWith('.') ? resolve(guideDir, cleanPath(p)) : resolve(repoRoot, cleanPath(p));
 
 /** 증거 문장에서 경로처럼 보이는 부분(슬래시가 하나 이상 있고 확장자로 끝남)과 URL을 뽑는다. */
 export function evidenceTokens(entry: string): { urls: string[]; paths: string[] } {
@@ -116,8 +124,7 @@ export function checkEvidence(docs: GuideDoc[], env: EvidenceEnv): Issue[] {
     const guideDir = dirname(d.absPath);
 
     /** 본문·media 경로 → 절대 경로 (가이드 기준 또는 public 기준) */
-    const resolveBodyPath = (t: string, type: TargetType) =>
-      type === 'public-file' ? join(publicDir, cleanPath(t)) : resolve(guideDir, cleanPath(t));
+    const resolveBodyPath = (t: string, type: TargetType) => resolveRefPath(t, type, guideDir, publicDir);
 
     const checkFile = (abs: string, what: string, index?: number) => {
       if (!inside(abs)) {
@@ -196,7 +203,7 @@ export function checkEvidence(docs: GuideDoc[], env: EvidenceEnv): Issue[] {
       const { urls, paths } = evidenceTokens(e);
       verifiable += urls.filter((u) => u.startsWith('https://')).length;
       for (const p of paths) {
-        const abs = p.startsWith('/') ? join(publicDir, cleanPath(p)) : p.startsWith('.') ? resolve(guideDir, cleanPath(p)) : resolve(repoRoot, cleanPath(p));
+        const abs = resolveEvidencePath(p, guideDir, publicDir, repoRoot);
         if (checkFile(abs, `실습 증거(${p})`)) verifiable += 1;
       }
     }

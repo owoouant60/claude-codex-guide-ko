@@ -70,11 +70,15 @@ export async function readJson<T = unknown>(request: Request, maxBytes: number =
     text = new TextDecoder().decode(all);
   }
   if (!text) return {} as T;
+  let v: unknown;
   try {
-    return JSON.parse(text) as T;
+    v = JSON.parse(text);
   } catch {
     throw new HttpError(400, 'bad-json');
   }
+  // 모든 경로는 JSON 객체를 받는다 — null·배열·숫자·문자열은 400(관리자 보안 검토 L-4: null 본문이 500이 되던 문제)
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new HttpError(400, 'bad-json');
+  return v as T;
 }
 
 export function cookie(request: Request, name: string): string | undefined {

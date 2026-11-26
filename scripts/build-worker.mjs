@@ -21,8 +21,9 @@ const generatedConfig = () => {
     return null;
   }
 };
+// 배포 빌드는 게이트를 거친 글 묶음만(관리자 보안 검토 M-2·L-6): 빌드 앞뒤로 게이트 통과 기록과 대조한다 — 그 사이 글이 바뀌어도 잡는다
 const steps = [
-  ...(deploy ? [{ args: ['scripts/check-site-url.mjs'], env: {} }] : []),
+  ...(deploy ? [{ args: ['scripts/check-site-url.mjs'], env: {} }, { args: ['scripts/check-publish-gate.mjs'], env: {} }] : []),
   { args: ['scripts/check-content.mjs'], env: {} },
   { args: [ASTRO, 'build'], env: { BUILD_TARGET: 'worker', OUT_DIR: out } },
   { args: ['scripts/build-search-index.mjs'], env: { OUT_DIR: join(out, 'client') } },
@@ -32,6 +33,7 @@ const steps = [
     args: ['scripts/verify-build.mjs', ...(deploy ? [] : ['--allow-local-site'])],
     env: { OUT_DIR: join(out, 'client'), SERVER_DIR: join(out, 'server') },
   },
+  ...(deploy ? [{ args: ['scripts/check-publish-gate.mjs'], env: {} }] : []),
 ];
 for (const s of steps) {
   const r = spawnSync(process.execPath, s.args, { env: { ...base, ...(typeof s.env === 'function' ? s.env() : s.env) }, stdio: 'inherit' });

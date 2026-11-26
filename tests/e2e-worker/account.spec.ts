@@ -26,6 +26,7 @@ test('서버가 있는 배포: 로그인 칸이 열리고 정적 자산·API 보
 });
 
 test('가입·합치기·두 기기 동기화·로그아웃·재로그인·내보내기·계정 삭제', async ({ browser }) => {
+  test.slow(); // 두 기기·패스키 가입/로그인 네 번이 든 가장 긴 흐름 — 제한 시간 3배(기본 60초 → 180초, 관리자 보안 검토 L-7)
   const a = await newDevice(browser);
   // 로그인 전에 이 브라우저에 쌓은 기록
   await a.page.goto('/me/');
@@ -99,9 +100,13 @@ test('가입·합치기·두 기기 동기화·로그아웃·재로그인·내�
   await b.page.getByRole('button', { name: '계정 영구 삭제' }).click();
   await expect(panel(b.page)).toHaveAttribute('data-state', 'signed-out');
   expect((await api(tokenB2, 'GET', '/api/sync')).status).toBe(401);
-  for (const table of ['users WHERE id', 'credentials WHERE user_id', 'sessions WHERE user_id', 'favorites WHERE user_id', 'progress WHERE user_id', 'prompts WHERE user_id']) {
-    expect(d1<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table} = ${q(userId)}`)[0].n, table).toBe(0);
-  }
+  // 여섯 표를 한 번에 센다 — 표마다 wrangler를 따로 띄우면(약 3~5초씩) 이 긴 흐름이 시간 제한을 넘었다(관리자 보안 검토 L-7, 총괄 측정 47초)
+  const left = d1<Record<string, number>>(
+    `SELECT ${['users WHERE id', 'credentials WHERE user_id', 'sessions WHERE user_id', 'favorites WHERE user_id', 'progress WHERE user_id', 'prompts WHERE user_id']
+      .map((t, i) => `(SELECT COUNT(*) FROM ${t} = ${q(userId)}) AS t${i}`)
+      .join(', ')}`,
+  )[0];
+  expect(left).toEqual({ t0: 0, t1: 0, t2: 0, t3: 0, t4: 0, t5: 0 });
   await expect(b.page.getByTestId('fav-list')).toContainText('AU-001');
   // 같은 패스키는 더 이상 이 사이트 계정이 아님
   await b.page.getByRole('button', { name: '패스키로 로그인' }).click();
