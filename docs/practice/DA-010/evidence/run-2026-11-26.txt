@@ -1,0 +1,123 @@
+# DA-010 실습 실행 기록 - 2026-11-26T18:37:43+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · scikit-learn 1.9.1 · NumPy 2.5.3
+
+## 1. 단위 테스트
+test_breast_cancer_beats_baselines (test_da010.Baseline.test_breast_cancer_beats_baselines) ... ok
+test_feature_selection_inside_folds (test_da010.Baseline.test_feature_selection_inside_folds) ... ok
+test_folds_are_stratified_on_sorted_data (test_da010.Baseline.test_folds_are_stratified_on_sorted_data) ... ok
+test_imbalanced_accuracy_paradox (test_da010.Baseline.test_imbalanced_accuracy_paradox) ... ok
+test_input_errors (test_da010.Baseline.test_input_errors) ... ok
+test_positive_class_is_mapped_to_1 (test_da010.Baseline.test_positive_class_is_mapped_to_1) ... ok
+test_same_seed_same_scores (test_da010.Baseline.test_same_seed_same_scores) ... ok
+Ran 7 tests in <시간>s
+OK
+  - 기대: 단위 테스트 7개 통과 -> OK
+
+## 2. 기준 모델과 비교 - 유방암 진단 데이터(scikit-learn 내장, 569행)
+$ python baseline.py --dataset breast_cancer --positive malignant --json <임시>/bc.json   (종료 코드 0)
+데이터: breast_cancer · 행 569 · 특성 30 · 관심 클래스(positive) 'malignant' 212개(37.3%)
+검증: 층화 5겹 × 3회 반복(시드 0) — 겹마다 시험 데이터의 관심 클래스 비율 36.8%~37.7%
+| 모델 | accuracy | balanced_accuracy | f1 | roc_auc | average_precision |
+|---|---|---|---|---|---|
+| 기준: most_frequent | 0.627 ± 0.004 | 0.500 ± 0.000 | 0.000 ± 0.000 | 0.500 ± 0.000 | 0.373 ± 0.004 |
+| 기준: stratified | 0.560 ± 0.024 | 0.521 ± 0.026 | 0.385 ± 0.034 | 0.521 ± 0.026 | 0.384 ± 0.015 |
+| 기준: uniform | 0.525 ± 0.033 | 0.537 ± 0.036 | 0.477 ± 0.037 | 0.500 ± 0.000 | 0.373 ± 0.004 |
+| 로지스틱 회귀 | 0.975 ± 0.016 | 0.971 ± 0.017 | 0.967 ± 0.021 | 0.995 ± 0.005 | 0.994 ± 0.005 |
+가장 강한 기준(balanced_accuracy): 기준: uniform 0.537 → 모델과의 차이 +0.435 (기준선 --margin 0.05)
+순열 검정(balanced_accuracy, 표와 같은 겹): 원래 점수 0.971 · 대상을 섞은 100회 평균 0.502 · p = 0.0099 (--alpha 0.05)
+판정: 통과 — 가장 강한 기준보다 margin 이상 높고, 우연(대상을 섞은 경우)보다 낫다
+  - 기대: 통과(종료 코드 0), 순열 100회 중 원래 점수 이상 0회 → p = 1/101 -> OK
+  - 기대: 순열 검정의 원래 점수 = 표의 모델 평균(같은 겹) -> OK
+  - 기대: 늘 benign이라고 답하는 기준의 정확도 ≈ 357/569 = 0.627 -> OK
+
+## 3. 관심 클래스(positive)를 무엇으로 보는가(같은 데이터, --positive benign)
+$ python baseline.py --dataset breast_cancer --positive benign --permutations 50   (종료 코드 0)
+데이터: breast_cancer · 행 569 · 특성 30 · 관심 클래스(positive) 'benign' 357개(62.7%)
+검증: 층화 5겹 × 3회 반복(시드 0) — 겹마다 시험 데이터의 관심 클래스 비율 62.3%~63.2%
+| 모델 | accuracy | balanced_accuracy | f1 | roc_auc | average_precision |
+|---|---|---|---|---|---|
+| 기준: most_frequent | 0.627 ± 0.004 | 0.500 ± 0.000 | 0.771 ± 0.003 | 0.500 ± 0.000 | 0.627 ± 0.004 |
+  - 기대: 관심 클래스를 benign으로 바꾸면 늘 benign이라고 답하는 기준의 f1이 0 → 0.77대로 바뀐다 -> OK
+
+## 4. 정확도 역설 - 관심 클래스 5%, 특성과 대상이 무관한 데이터
+$ python baseline.py --csv <임시>/imbalanced_noise.csv --target label --positive yes --permutations 100 --metric accuracy   (종료 코드 1)
+데이터: imbalanced_noise.csv · 행 1,000 · 특성 20 · 관심 클래스(positive) 'yes' 50개(5.0%)
+검증: 층화 5겹 × 3회 반복(시드 0) — 겹마다 시험 데이터의 관심 클래스 비율 5.0%~5.0%
+| 모델 | accuracy | balanced_accuracy | f1 | roc_auc | average_precision |
+|---|---|---|---|---|---|
+| 기준: most_frequent | 0.950 ± 0.000 | 0.500 ± 0.000 | 0.000 ± 0.000 | 0.500 ± 0.000 | 0.050 ± 0.000 |
+| 기준: stratified | 0.905 ± 0.006 | 0.502 ± 0.033 | 0.053 ± 0.062 | 0.502 ± 0.033 | 0.054 ± 0.007 |
+| 기준: uniform | 0.497 ± 0.019 | 0.508 ± 0.098 | 0.094 ± 0.034 | 0.500 ± 0.000 | 0.050 ± 0.000 |
+| 로지스틱 회귀 | 0.950 ± 0.000 | 0.500 ± 0.000 | 0.000 ± 0.000 | 0.462 ± 0.056 | 0.062 ± 0.019 |
+가장 강한 기준(accuracy): 기준: most_frequent 0.950 → 모델과의 차이 +0.000 (기준선 --margin 0.05)
+순열 검정(accuracy, 표와 같은 겹): 원래 점수 0.950 · 대상을 섞은 100회 평균 0.950 · p = 0.8614 (--alpha 0.05)
+판정: 통과 못 함 — 기준과의 차이 +0.000 < 0.05, p = 0.8614 ≥ 0.05
+  - 기대: 통과 못 함(종료 코드 1) — 정확도 0.95여도 늘 no라고 답하는 기준과 같음 -> OK
+$ python baseline.py --csv <임시>/imbalanced_noise.csv --target label --positive yes --permutations 100   (종료 코드 1)
+데이터: imbalanced_noise.csv · 행 1,000 · 특성 20 · 관심 클래스(positive) 'yes' 50개(5.0%)
+검증: 층화 5겹 × 3회 반복(시드 0) — 겹마다 시험 데이터의 관심 클래스 비율 5.0%~5.0%
+| 모델 | accuracy | balanced_accuracy | f1 | roc_auc | average_precision |
+|---|---|---|---|---|---|
+| 기준: most_frequent | 0.950 ± 0.000 | 0.500 ± 0.000 | 0.000 ± 0.000 | 0.500 ± 0.000 | 0.050 ± 0.000 |
+| 기준: stratified | 0.905 ± 0.006 | 0.502 ± 0.033 | 0.053 ± 0.062 | 0.502 ± 0.033 | 0.054 ± 0.007 |
+| 기준: uniform | 0.497 ± 0.019 | 0.508 ± 0.098 | 0.094 ± 0.034 | 0.500 ± 0.000 | 0.050 ± 0.000 |
+| 로지스틱 회귀 | 0.950 ± 0.000 | 0.500 ± 0.000 | 0.000 ± 0.000 | 0.462 ± 0.056 | 0.062 ± 0.019 |
+가장 강한 기준(balanced_accuracy): 기준: uniform 0.508 → 모델과의 차이 -0.008 (기준선 --margin 0.05)
+순열 검정(balanced_accuracy, 표와 같은 겹): 원래 점수 0.500 · 대상을 섞은 100회 평균 0.500 · p = 0.8614 (--alpha 0.05)
+판정: 통과 못 함 — 기준과의 차이 -0.008 < 0.05, p = 0.8614 ≥ 0.05
+  - 기대: 통과 못 함(종료 코드 1) -> OK
+
+## 5. 특성 선택 누수 - 200행 × 난수 특성 2,000개, 대상도 무작위
+$ python baseline.py --csv <임시>/leak_noise.csv --target label --positive b --select-k 25 --permutations 100   (종료 코드 1)
+데이터: leak_noise.csv · 행 200 · 특성 2,000 · 관심 클래스(positive) 'b' 88개(44.0%)
+검증: 층화 5겹 × 3회 반복(시드 0) — 겹마다 시험 데이터의 관심 클래스 비율 42.5%~45.0%
+| 모델 | accuracy | balanced_accuracy | f1 | roc_auc | average_precision |
+|---|---|---|---|---|---|
+| 기준: most_frequent | 0.560 ± 0.012 | 0.500 ± 0.000 | 0.000 ± 0.000 | 0.500 ± 0.000 | 0.440 ± 0.012 |
+| 기준: stratified | 0.505 ± 0.073 | 0.514 ± 0.074 | 0.512 ± 0.073 | 0.514 ± 0.074 | 0.452 ± 0.043 |
+| 기준: uniform | 0.488 ± 0.088 | 0.497 ± 0.090 | 0.496 ± 0.085 | 0.500 ± 0.000 | 0.440 ± 0.012 |
+| 로지스틱 회귀 | 0.532 ± 0.045 | 0.522 ± 0.042 | 0.455 ± 0.054 | 0.537 ± 0.059 | 0.504 ± 0.057 |
+가장 강한 기준(balanced_accuracy): 기준: stratified 0.514 → 모델과의 차이 +0.008 (기준선 --margin 0.05)
+순열 검정(balanced_accuracy, 표와 같은 겹): 원래 점수 0.522 · 대상을 섞은 100회 평균 0.500 · p = 0.3069 (--alpha 0.05)
+판정: 통과 못 함 — 기준과의 차이 +0.008 < 0.05, p = 0.3069 ≥ 0.05
+$ 비교(같은 겹): 전체 데이터로 특성 25개를 먼저 고른 뒤 교차 검증(누수) vs Pipeline 안에서 겹마다 고름
+  누수: balanced_accuracy 0.760 ± 0.053
+  Pipeline 안: balanced_accuracy 0.522 ± 0.042
+  - 기대: 누수하면 정답 없는 데이터에서도 0.7을 넘고, Pipeline 안에서는 우연 수준 — 도구는 통과 못 함 -> OK
+
+## 6. 한 번 나누기(학습 80%·시험 20%)의 흔들림 - 분할 시드 20개
+  유방암 진단: balanced_accuracy 최소 0.917 · 최대 0.993 · 평균 0.968
+  난수 데이터(정답 없음): balanced_accuracy 최소 0.399 · 최대 0.687 · 평균 0.551
+  - 기대: 정답 없는 데이터도 운 좋은 한 번의 분할에서는 0.6을 넘는다(그래서 반복 교차 검증·순열 검정) -> OK
+
+## 7. 같은 클래스가 이어진 파일 - 섞지 않는 KFold와 층화 반복 교차 검증
+  KFold(n_splits=5) 기본값(섞지 않음): 겹별 시험 데이터의 관심 클래스(malignant) 비율 0.0%, 0.0%, 0.0%, 86.8%, 100.0%
+  도구(RepeatedStratifiedKFold): 15겹 관심 클래스 비율 36.8%~37.7%
+  - 기대: 섞지 않으면 한 클래스만 든 겹이 생기고, 층화하면 겹마다 37% 안팎 -> OK
+
+## 8. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest Baseline.test_feature_selection_inside_folds   (결함 사본: 특성 선택을 전체 데이터로 먼저(누수), 종료 코드 1) -> AssertionError: 0.7598517140716631 not less than 0.6 / FAILED (failures=1)
+  - 기대: 결함 사본(특성 선택을 전체 데이터로 먼저(누수))에서 시험이 실패한다 -> OK
+$ python -m unittest Baseline.test_folds_are_stratified_on_sorted_data   (결함 사본: 섞지 않는 KFold, 종료 코드 1) -> AssertionError: 0.0 not greater than 0.35 / FAILED (failures=1)
+  - 기대: 결함 사본(섞지 않는 KFold)에서 시험이 실패한다 -> OK
+$ python -m unittest Baseline.test_positive_class_is_mapped_to_1   (결함 사본: 관심 클래스 반대로, 종료 코드 1) -> AssertionError: 357 != 212 / FAILED (failures=1)
+  - 기대: 결함 사본(관심 클래스 반대로)에서 시험이 실패한다 -> OK
+$ python -m unittest Baseline.test_imbalanced_accuracy_paradox   (결함 사본: 가장 강한 기준 대신 무작위 추측(uniform)과 비교, 종료 코드 1) -> AssertionError: '기준: uniform' != '기준: most_frequent' / FAILED (failures=1)
+  - 기대: 결함 사본(가장 강한 기준 대신 무작위 추측(uniform)과 비교)에서 시험이 실패한다 -> OK
+
+## 9. 출력 캡처 상태(UTF-8 모드 없이)
+$ python baseline.py --dataset breast_cancer --positive malignant --permutations 50   (출력 캡처, 인코딩 cp949, 종료 코드 0)
+데이터: breast_cancer · 행 569 · 특성 30 · 관심 클래스(positive) 'malignant' 212개(37.3%)
+검증: 층화 5겹 × 3회 반복(시드 0) ? 겹마다 시험 데이터의 관심 클래스 비율 36.8%~37.7%
+| 모델 | accuracy | balanced_accuracy | f1 | roc_auc | average_precision |
+|---|---|---|---|---|---|
+| 기준: most_frequent | 0.627 ± 0.004 | 0.500 ± 0.000 | 0.000 ± 0.000 | 0.500 ± 0.000 | 0.373 ± 0.004 |
+| 기준: stratified | 0.560 ± 0.024 | 0.521 ± 0.026 | 0.385 ± 0.034 | 0.521 ± 0.026 | 0.384 ± 0.015 |
+| 기준: uniform | 0.525 ± 0.033 | 0.537 ± 0.036 | 0.477 ± 0.037 | 0.500 ± 0.000 | 0.373 ± 0.004 |
+| 로지스틱 회귀 | 0.975 ± 0.016 | 0.971 ± 0.017 | 0.967 ± 0.021 | 0.995 ± 0.005 | 0.994 ± 0.005 |
+가장 강한 기준(balanced_accuracy): 기준: uniform 0.537 → 모델과의 차이 +0.435 (기준선 --margin 0.05)
+순열 검정(balanced_accuracy, 표와 같은 겹): 원래 점수 0.971 · 대상을 섞은 50회 평균 0.502 · p = 0.0196 (--alpha 0.05)
+판정: 통과 ? 가장 강한 기준보다 margin 이상 높고, 우연(대상을 섞은 경우)보다 낫다
+  - 기대: 중단 없이 결과 출력 -> OK
+
+결과: 모든 기대값 일치 (passed)

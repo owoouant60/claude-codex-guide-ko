@@ -1,0 +1,433 @@
+---
+id: IN-006
+slug: env-vars-secrets-management
+category: infra
+level: intermediate
+project_title: '환경 변수와 비밀정보 관리'
+summary: 'API 키·비밀번호를 코드 대신 .env와 환경 변수로 두고, 실수로 커밋되지 않게 지키는 작은 도구 세트를 Python 표준 라이브러리와 Git으로 만듭니다. .gitignore·check-ignore 확인, .env와 예시 파일 비교, 커밋될 내용(인덱스)만 검사하는 pre-commit 훅, 지난 커밋까지 훑는 이력 검사, 자식 프로세스에 넘기는 환경 줄이기를 다룹니다. 훅은 --no-verify로 건너뛸 수 있고, 지운 비밀도 이력에 남는다는 것을 재현해 "먼저 폐기·회전"이 왜 필요한지 보입니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: integration
+  codex: integration
+supported_os: ['windows']
+prerequisites: ['Git 기본(커밋·스테이징, IN-002)', 'Python 기초', '명령줄에서 환경 변수를 써 본 경험']
+duration_estimate: '약 60~90분 (작성자 추정, 실측 아님)'
+paid_requirements: false
+external_dependencies: ['Git (이 가이드는 2.56.0.windows.4로 실행)', 'Python 3.11 이상 (표준 라이브러리만, 실행기가 locale.getencoding을 씀 — 이 가이드는 3.14.7로만 실행)']
+applicability: 'Windows 11 Pro 10.0.26200 · Git 2.56.0.windows.4(실행 확인, gitignore 문서 2.55.0·check-ignore 2.52.0·githooks 2.54.0 판) · Python 3.14.7(문서는 3.14.10 판) · GitHub·AWS·OWASP·Twelve-Factor·Claude Code·Codex 문서 2026-11-26 확인(두 CLI는 이 PC에 없어 도구 버전 미고정)'
+source_urls:
+  - 'https://git-scm.com/docs/gitignore'
+  - 'https://git-scm.com/docs/git-check-ignore'
+  - 'https://git-scm.com/docs/githooks'
+  - 'https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-authentication-to-github'
+  - 'https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository'
+  - 'https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection'
+  - 'https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html'
+  - 'https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html'
+  - 'https://12factor.net/config'
+  - 'https://docs.python.org/3.14/library/os.html'
+  - 'https://docs.python.org/3.14/library/subprocess.html'
+  - 'https://code.claude.com/docs/en/permissions'
+  - 'https://learn.chatgpt.com/codex/config-file/config-reference'
+  - 'https://platform.claude.com/docs/en/manage-claude/authentication'
+  - 'https://docs.slack.dev/authentication/tokens'
+  - 'https://docs.stripe.com/keys'
+  - 'https://docs.gitlab.com/security/tokens/'
+  - 'https://code.claude.com/docs/en/setup'
+  - 'https://learn.chatgpt.com/docs/pricing'
+source_checked_at: 2026-11-26
+content_updated_at: 2026-11-26
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Git 2.56.0.windows.4 · python docs/practice/IN-006/run_practice.py --save → 단위 테스트 10개 통과, check-ignore(.env·.env.local 무시, .env.example 되살림), check-env 문제 없음, 작업 트리 검사 5건·인덱스 검사 3건(값의 글자는 0자 — 접두어만 또는 값 숨김), pre-commit 훅이 커밋을 막음·--no-verify로 건너뜀·지운 뒤에도 이력 검사에 남음, 이미 커밋한 .env는 check-env가 잡고 git rm --cached 뒤에도 이력에 값이 남음, 자식 프로세스 환경(기본·--only·env를 통째로 바꾸면 PATH가 사라져 git을 못 찾음), 여러 표기·형식 12줄 탐지·비밀 아닌 3줄 넘김, UTF-16 .env 읽음·건너뛴 2개 알림, 다른 훅은 덮어쓰지 않음(--force면 .bak), 결함 사본 11종 검출, 출력 캡처(cp949) 중단 없음 · 기록: docs/practice/IN-006/evidence/run-2026-11-26.txt'
+  - '[작성 중 발견·수정] ① 결함 사본(값을 가리지 않음)의 실패 메시지가 가짜 토큰 원문을 증거 파일에 남김 → 실행기가 모든 기록에서 토큰 모양을 한 번 더 가림, 증거 파일을 도구로 다시 검사해 0건 ② 실습 폴더 자체 검사에서 시험 코드의 f-문자열({self.t[...]})이 걸림 → {로 시작하는 값은 참조로 보고, .env 내용을 담은 시험 문자열 두 줄은 envguard: allow로 표시 ③ 출력의 줄표(—)가 cp949에서 ?로 바뀜 → 쌍점으로'
+  - '[검토 반영] review/step02 aa528a9·314360f M-1: JSON·딕셔너리 키와 getenv 기본값, AI API 키를 놓침 → 따옴표 이름·getenv·environ.get·process.env 기본값·Anthropic 접두어 규칙. M-2: 이름 규칙 값의 앞 4글자를 보임 → 공개 접두어만 또는 실행마다 새 키의 HMAC 표시. L-1: Slack·Stripe·GitLab·JWT·PGP 개인 키·_PASS·PWD·URL 비밀번호·Bearer. L-2: UTF-16(BOM) 읽기, 건너뛴 파일 수·이유 알림. L-3: 다른 pre-commit 훅은 덮어쓰지 않음(--force면 .bak). L-4: 따옴표 없는 값은 공백 다음 #만 주석. L-5: 먼저 폐기·회전 순서. 시험 3개·결함 사본 6개 추가(1개 교체), 실행기 8·9단계 추가, 실습 재실행(passed)'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
+  - '[Codex 절차 blocked] Codex CLI 미설치'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-26
+    summary: '2라운드 두 번째 순환 초안 — Git(gitignore·check-ignore·githooks)·GitHub(토큰 형식·민감 데이터 제거·푸시 보호)·AWS IAM·OWASP·Twelve-Factor·Python os/subprocess·Claude Code 권한·Codex 설정 문서 확인, .gitignore·.env 점검·비밀 검사·훅·이력·자식 환경·결함 검출 시험 실행(passed)'
+  - date: 2026-11-26
+    summary: '검토(review/step02 aa528a9·314360f) 중간 2·낮음 5 반영 — 탐지 표기·형식 확대, 값의 글자를 보이지 않는 가림, UTF-16·건너뛴 파일 알림, 기존 훅 보호, .env의 # 규칙, 먼저 폐기·회전 순서. 실습 재실행(passed)'
+license_notes:
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/IN-006/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
+related_guides: ['IN-002', 'AD-003', 'AD-013']
+search_aliases: ['환경 변수', 'environment variable', '.env', 'dotenv', '비밀정보', 'secrets', 'API 키', '.gitignore', 'git check-ignore', 'pre-commit', 'githooks', '--no-verify', '푸시 보호', 'push protection', '비밀 회전', 'secret rotation', 'shell_environment_policy']
+---
+
+## 30초 요약
+
+- **만드는 것:** 비밀정보를 코드 밖에 두고 실수로 새지 않게 지키는 명령줄 도구 `envguard.py`(Python 표준 라이브러리 + Git)입니다.
+  1. **`check-env`:** `.env`와 `.env.example`의 키가 맞는지, `.env`가 Git에 무시되는지, 이미 추적되고 있지는 않은지 봅니다.
+  2. **`scan`:** 파일, 커밋될 내용(`--staged`, 인덱스), 지난 커밋(`--history`)에서 토큰·키 모양을 찾습니다. 값의 글자는 보여 주지 않습니다(공개된 접두어만, 또는 '값 숨김').
+  3. **`install-hook`:** `scan --staged`를 pre-commit 훅으로 설치해 비밀이 든 커밋을 멈춥니다.
+  4. **`run`:** `.env`를 읽어 명령을 실행하되, `--only`로 자식 프로세스에 넘길 키를 줄일 수 있습니다.
+- **대상:** API 키를 코드에 적었다가 지운 적이 있거나, AI 에이전트가 내 저장소·셸에서 일할 때 비밀이 어디까지 보이는지 정리하고 싶은 사람(중급 단계).
+- **도구 지원:** Claude Code·Codex 모두 `integration` — 두 도구는 코드 작성·실행을 공식 지원하고, 검사는 이 실습의 도구와 Git이 합니다. 두 도구의 비밀 관련 설정(읽기 거부 규칙, 자식 환경 정책)도 다룹니다.
+- **전제:** Git, Python 3.11 이상(표준 라이브러리만). 실습은 임시 폴더의 가상 저장소에서만 하고, 내 Git 설정은 읽거나 바꾸지 않습니다.
+- **비용(무료 범위):** 이 가이드의 실습은 무료입니다(Git, Python 표준 라이브러리). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex는 요금 안내 맨 위 문장에 따르면 ChatGPT Free·Go·Plus·Pro·Business·Edu·Enterprise 플랜에 포함됩니다. 다만 플랜별 항목에서 **CLI**가 적힌 것은 Plus($20/월)부터이고, Free($0/월)·Go($8/월) 항목에는 데스크톱 앱만 적혀 있어 두 플랜에서 CLI를 쓸 수 있는지는 문서로 확인하지 못했습니다. API 키로 쓰면 API 요금이 따로 듭니다(2026-11-26 확인).
+
+## 완성 결과물
+
+이 PC에서 실제로 실행한 출력입니다(임시 폴더는 `<임시>`로 가림, 토큰은 실행할 때 만든 가짜 값 — 전체는 증거 파일 5단계).
+
+```text
+$ git commit -m "설정 추가"   (종료 코드 1)
+  config.py:1  GitHub 토큰  ghp_…
+  config.py:2  AWS 액세스 키 ID  AKIA…
+  config.py:3  개인 키 머리글  (개인 키 머리글)
+비밀로 보이는 것 3개(커밋될 내용(인덱스) 1개 검사): 값을 지우고, 이미 커밋·공유됐다면 먼저 폐기·회전할 것
+  HEAD: 2ac343f → 2ac343f
+$ git commit --no-verify -m "설정 추가(검사 건너뜀)"   (종료 코드 0) → HEAD fca1f0a
+$ (config.py를 os.environ으로 고침) git commit -am "토큰을 환경 변수로"   (종료 코드 0, 훅 통과)
+$ python envguard.py scan --history --repo <임시>/repo   (종료 코드 1)
+  fca1f0a:config.py:1  GitHub 토큰  ghp_…
+  fca1f0a:config.py:2  AWS 액세스 키 ID  AKIA…
+  fca1f0a:config.py:3  개인 키 머리글  (개인 키 머리글)
+```
+
+pre-commit 훅이 첫 커밋을 막았습니다(HEAD 그대로). 하지만 `--no-verify` 한 번이면 그대로 커밋됩니다. 다음 커밋에서 코드를 고쳐도, 이력 검사는 토큰이 들어간 커밋(`fca1f0a`)을 계속 찾아냅니다. 그래서 비밀이 커밋됐다면 지우는 것보다 **먼저 폐기·회전**해야 합니다.
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** 비밀정보가 새는 길은 대개 몇 가지로 정해져 있습니다.
+
+- **코드에 직접 쓰기:** 코드에 키를 그대로 적습니다.
+- **추적 중인 `.env`:** `.env`를 `.gitignore`에 늦게 넣어 이미 추적되고 있습니다.
+- **예시 파일의 실제 값:** 예시 파일에 실제 값을 적습니다.
+- **지우는 커밋:** 실수를 지우는 커밋으로 끝났다고 생각합니다.
+- **자식 프로세스:** 실행하는 모든 프로그램(빌드 스크립트, AI 에이전트가 띄우는 명령)에 환경 변수가 통째로 넘어갑니다.
+
+이 가이드는 이 길을 하나씩 도구와 시험으로 막고, 막을 수 없는 것(훅 건너뛰기, 이력)은 재현해서 보여 줍니다.
+
+**성공 기준 (테스트·실행기로 확인):**
+
+1. **`.gitignore`:** `.env`·`.env.local`은 무시되고, `!`로 되살린 `.env.example`은 무시되지 않는다(`git check-ignore -v`의 규칙 출력과 종료 코드).
+2. **`check-env`:**
+   - 키 누락·빈 값·예시에 없는 키·`.gitignore`에 없음·이미 추적 중을 각각 문제로 알린다.
+   - 예시 파일에 실제 값으로 보이는 것이 있어도 알린다.
+   - 이미 추적 중이면 '먼저 값을 폐기·회전하고 `git rm --cached`로 추적을 멈출 것' 순서로 알리고, 그 뒤에는 통과한다.
+3. **`scan`:**
+   - 접두어·형식: GitHub 토큰(ghp_·github_pat_ 등), AWS 액세스 키 ID, Anthropic API 키(sk-ant-), Slack 토큰(xoxb-·xoxp-·xapp-), Stripe 키(sk_·rk_ + live_·test_), GitLab 개인 액세스 토큰(glpat-), JWT, 개인 키 머리글(PEM·PGP).
+   - 이름: 이름에 KEY·SECRET·TOKEN·PASSWORD·PWD·CREDENTIAL이 들었거나 `_PASS` 꼴인 대입·JSON 키(`"api_key": "…"`)·딕셔너리 키의 값, `os.getenv`·`os.environ.get`·`process.env`의 기본값. 접속 URL 안의 비밀번호, `Bearer` 값도 찾는다.
+   - **값의 글자는 하나도 출력하지 않는다.** 접두어 규칙은 공개된 접두어만(`ghp_…`), 그 밖은 `(값 숨김 #abc123)`처럼 실행마다 새 키로 만든 HMAC 표시만 보인다.
+   - 자리표시자(`<…>`, `changeme`, `${VAR}`), `os.environ` 같은 참조, 함수 호출·공백이 든 값, `envguard: allow` 줄은 넘어간다.
+   - UTF-16(BOM 있음) 파일도 읽고, 1 MiB 초과·바이너리·읽기 오류로 건너뛴 파일은 수와 이유를 알린다.
+4. **`--staged`:** 커밋될 판(인덱스)을 검사한다. 스테이징 뒤 작업 트리만 고쳐도 잡고, 작업 트리에만 있는 비밀은 잡지 않는다.
+5. **훅과 이력:**
+   - pre-commit 훅이 비밀이 든 커밋을 막는다(HEAD 그대로).
+   - `--no-verify`로는 커밋된다.
+   - 다음 커밋에서 지워도 `--history`가 지난 커밋의 비밀을 찾는다.
+   - `install-hook`은 다른 pre-commit 훅이 있으면 덮어쓰지 않고(종료 코드 2), `--force`일 때만 `.bak`으로 옮긴 뒤 설치한다.
+6. **`run`:**
+   - 기본은 현재 환경에 `.env`를 덧붙여 넘긴다.
+   - `--only`는 지정한 키와 필수 시스템 변수만 넘긴다(부모의 다른 비밀은 넘어가지 않음).
+   - 비교로, `subprocess`에 `env`를 통째로 주면 PATH가 사라져 자식이 `git`을 찾지 못한다.
+7. **`.env` 형식:** `export`·따옴표·주석·이스케이프를 읽는다. 따옴표 없는 값에서는 공백 다음의 `#`만 주석으로 본다(`P=abc#123` → `abc#123`, `Q=abc #주석` → `abc`). 잘못된 줄은 값을 출력하지 않고 줄 번호만 알린다(종료 코드 2).
+8. **결함 사본 11개가 시험에 잡힌다:**
+   1. 이름 규칙 값의 앞 4글자를 보임(예전 방식)
+   2. 접두어 규칙이 값 전체를 보임
+   3. `--staged`가 작업 트리를 읽음
+   4. 자리표시자 거르기 끔
+   5. JSON·딕셔너리의 따옴표 이름을 보지 않음
+   6. getenv 기본값 검사 끔
+   7. UTF-16(BOM) 파일을 읽지 않음
+   8. `install-hook`이 기존 훅을 덮어씀
+   9. 따옴표 없는 값의 `#` 뒤를 모두 자름(예전 방식)
+   10. `run`이 환경을 통째로 바꿈
+   11. `check-env`가 추적 여부를 안 봄
+
+**하지 못하는 것:**
+
+- **완전한 비밀 검사기가 아님:** 규칙은 몇 가지 형식과 이름·엔트로피 휴리스틱입니다. 실제 저장소에는 전용 도구와 서버 쪽 검사를 함께 쓰세요(아래 '실무 변형'). 잡는 것과 놓치는 것은 다음과 같습니다.
+
+  | 구분 | 잡음 | 놓침(이 도구 기준) |
+  |---|---|---|
+  | 접두어·형식 | GitHub·AWS 액세스 키 ID·Anthropic·Slack·Stripe·GitLab·JWT·개인 키 머리글(PEM·PGP) | 공식 문서에서 접두어를 확인하지 못한 OpenAI·npm·PyPI·Google API 키 등(이름 규칙에 걸리는 이름에 담기면 잡힘) |
+  | 이름 | KEY·SECRET·TOKEN·PASSWORD·PWD·CREDENTIAL, `_PASS` 꼴, JSON·딕셔너리 키, getenv 기본값 | 이름 없이 함수 인자로만 쓴 값, 공백이 든 값, 7자 이하·엔트로피 3.0 미만 값 |
+  | 기타 | 접속 URL의 비밀번호, Bearer 값 | 인코딩된 값(base64 등), 바이너리 파일, 1 MiB 넘는 파일(건너뛰었다고 알림) |
+- **이력 다시 쓰기:** 커밋된 비밀을 이력에서 지우지는 않습니다. 이력 다시 쓰기만으로는 충분하지 않다는 GitHub 문서 내용을 아래 원리에서 다룹니다.
+- **비밀 저장소 연동:** 키 보관소(Vault 등)와의 연동은 다루지 않습니다.
+
+## 작업 흐름과 원리
+
+```text
+코드: API_KEY = os.environ["API_KEY"]        ← 값은 코드에 없음
+.env.example(커밋): API_KEY=<여기에 API 키>   ← 이름만
+.env(커밋 안 함, .gitignore): API_KEY=실제값
+ 1. check-env: 예시와 키 비교 · git check-ignore · git ls-files(이미 추적 중?)
+ 2. scan --staged(pre-commit 훅): git diff --cached --name-only → git show :<경로>(인덱스의 판) → 규칙 검사
+ 3. 새어 나간 비밀: scan --history(git log -p --all의 더해진 줄) → 찾으면 폐기·회전이 먼저
+ 4. run --env .env [--only 키]: 현재 환경 + .env → 자식 프로세스(필요한 키만 넘기기)
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+**설정은 환경 변수로(Twelve-Factor App, III. Config):** 이 방법론은 설정을 환경 변수에 둡니다. 설정이 코드와 제대로 분리됐는지 보는 기준으로, 자격 증명을 드러내지 않고 언제든 코드를 공개할 수 있는지를 듭니다. `.env` 파일은 그 환경 변수를 개발 PC에서 채우는 흔한 방법이고, 커밋하지 않는 것이 전제입니다.
+
+**`.env`의 `#`:** 이 도구는 따옴표 없는 값에서 공백 다음의 `#`부터를 주석으로 봅니다. 처음 판은 `#` 뒤를 모두 잘라 `P=abc#123`을 `abc`로 읽었습니다(검토에서 지적). `#`이 든 값은 따옴표로 감싸는 것이 가장 안전합니다.
+
+**`.gitignore`와 이미 추적 중인 파일(gitignore 문서, 2.55.0 판):**
+
+- **추적 중인 파일:** 이미 Git이 추적하는 파일에는 `.gitignore`가 영향을 주지 않습니다. 추적을 멈추려면 `git rm --cached`로 인덱스에서 빼고, 그다음 `.gitignore`에 넣으면 이후 커밋에 다시 들어가지 않습니다.
+- **슬래시:** 패턴의 앞이나 가운데에 구분자(`/`)가 있으면 그 `.gitignore`가 있는 디렉터리 기준이고, 끝에 있으면 디렉터리만 맞습니다.
+- **`!` 부정:** `!`는 앞 패턴이 제외한 파일을 다시 포함합니다. 단, 상위 디렉터리가 제외되면 그 안의 파일은 다시 포함할 수 없습니다. 실습의 `.env.*` 뒤 `!.env.example`이 이 규칙입니다.
+- **`git check-ignore -v`:** 경로마다 맞은 규칙을 `<원본>:<줄 번호>:<패턴>` 다음에 탭과 경로로 출력합니다. 종료 코드는 0(하나 이상 무시됨), 1(무시되지 않음), 128(치명적 오류)입니다(check-ignore 문서, 2.52.0 판).
+
+**pre-commit 훅의 한계(githooks 문서, 2.54.0 판):**
+
+- **동작:** 이 훅은 `git commit`이 부르고, 0이 아닌 상태로 끝나면 커밋을 만들기 전에 멈춥니다.
+- **건너뛰기:** 같은 문서에 `--no-verify`로 건너뛸 수 있다고 적혀 있습니다(실습 5단계).
+- **설치 범위:** 실행 권한이 없는 훅은 무시되고, 훅은 저장소마다 설치해야 합니다(이 실습은 `install-hook`으로 설치). 문서는 `git init`이 설정에 따라 훅을 복사할 수 있다고 적습니다. 복제(clone)에 관해서는 이 페이지에서 따로 확인하지 못했습니다.
+- **훅 폴더:** githooks 문서에 따르면 훅 폴더는 기본으로 `$GIT_DIR/hooks`이고, `core.hooksPath` 설정으로 바꿀 수 있습니다. `install-hook`은 이 설정을 따르고(`git rev-parse --git-path hooks`), 설정이 있으면 팀이 함께 쓰는 훅 폴더일 수 있다고 알립니다. 다른 pre-commit 훅이 이미 있으면 덮어쓰지 않습니다.
+- **그래서:** 로컬 훅은 실수를 줄이는 장치일 뿐, 강제 수단이 아닙니다.
+
+**서버 쪽 검사(GitHub 푸시 보호):**
+
+- **동작:** GitHub 문서에 따르면 푸시 보호는 비밀이 든 푸시가 저장소에 닿기 전에 막습니다.
+- **저장소 수준:** GitHub Secret Protection을 켜야 하고 기본은 꺼져 있습니다.
+- **사용자 수준:** GitHub.com에서만 쓸 수 있고 기본으로 켜져 있으며, 공개 저장소로 비밀을 푸시하는 것을 막습니다.
+- **비용:** 저장소 수준 기능이 무료인지는 이 페이지에서 확인하지 못했습니다.
+
+**커밋된 비밀은 먼저 폐기·회전(GitHub 'Removing sensitive data'):**
+
+- **첫 단계:** 지워야 할 것이 비밀(비밀번호·토큰·자격 증명)이면 먼저 그 비밀을 폐기하거나 회전해야 합니다. 폐기·회전하면 더는 접근에 쓸 수 없어 그것만으로 해결될 수도 있습니다.
+- **이력 다시 쓰기의 한계:** 이력만 다시 쓰고 강제 푸시하면, 비밀이 든 커밋이 다른 곳에 남을 수 있습니다. 저장소의 복제본·포크, GitHub의 캐시된 화면(SHA-1으로 직접), 그 커밋을 참조하는 풀 리퀘스트입니다.
+- **예방:** 문서는 예방책으로 pre-commit 훅이나 git-secrets·gitleaks 같은 도구를 권합니다.
+- **이력 정리 도구:** 같은 문서는 이력을 정리할 때 `git-filter-repo`(2.47 이상, `--sensitive-data-removal`)를 권합니다. 그 전에 폐기·회전부터 해야 합니다. 이 가이드는 이력 정리를 시험하지 않았습니다.
+- **이 실습의 재현:** 지운 커밋 뒤에도 `--history`가 값을 찾는 것(5·6단계)이 이 내용의 작은 재현입니다.
+
+**토큰 형식(검사 규칙의 근거):**
+
+- **GitHub 토큰 접두어(인증 문서 'GitHub's token formats'):** `ghp_`(개인 액세스 토큰, 클래식), `github_pat_`(세분화 개인 액세스 토큰), `gho_`(OAuth), `ghu_`(GitHub App 사용자 토큰), `ghs_`(GitHub App 설치 토큰), `ghr_`(GitHub App 갱신 토큰)입니다. 접두어 뒤 길이(이 도구는 20자 이상)는 이 가이드의 가정입니다.
+- **AWS 접두어(IAM 고유 식별자 표):** 액세스 키는 `AKIA`, 임시(STS) 액세스 키 ID는 `ASIA`로 시작합니다. 접두어 뒤 16자는 이 가이드의 가정이고, 표에는 접두어만 있습니다.
+- **AI·협업 도구 접두어(각 서비스 공식 문서):**
+  - Anthropic 인증 문서는 API 키를 `sk-ant-api...` 형태의 정적 비밀로 설명합니다.
+  - Slack 토큰 문서는 봇 토큰이 `xoxb-`, 사용자 토큰이 `xoxp-`, 앱 수준 토큰이 `xapp-`로 시작한다고 적습니다.
+  - Stripe 키 문서는 비밀 키 `sk_`·제한 키 `rk_`와 `live_`·`test_`를 적습니다.
+  - GitLab 토큰 문서의 표에는 개인 액세스 토큰 접두어가 `glpat-`로 적혀 있습니다.
+  - OpenAI·npm·PyPI·Google API 키의 접두어는 확인한 공식 페이지에서 찾지 못해 규칙에 넣지 않았습니다. npm 문서는 오히려 액세스 토큰을 16진 문자열로 설명합니다.
+  - 각 접두어 뒤의 길이는 이 가이드의 가정입니다.
+- **나머지 규칙(이 도구의 휴리스틱):**
+  - JWT는 점으로 나뉜 세 부분입니다. JSON 머리글 `{"`를 base64url로 바꾸면 `eyJ`로 시작하는 점을 이용했습니다.
+  - 개인 키 머리글(PEM·PGP)
+  - 이름 규칙: 값 8자 이상, 자리표시자·참조·함수 호출이 아님, 공백 없음, 엔트로피 3.0비트/글자 이상
+  - 접속 URL의 비밀번호, Bearer 값
+
+**값을 보이지 않게 가리기:**
+
+- **처음 판의 문제:** 처음 판은 값의 앞 4글자와 길이를 보였습니다. 접두어 규칙에서는 공개된 접두어라 문제가 없었습니다. 하지만 이름 규칙에 걸린 비밀번호는 8자면 절반이 드러났습니다(검토에서 지적).
+- **지금 판:** 접두어 규칙은 공개된 접두어만(`ghp_…`, `sk-ant-…`), 개인 키 머리글은 이름만 보입니다. 이름·URL·Bearer 규칙에 걸린 값은 `(값 숨김 #abc123)`처럼 보입니다. 이 표시는 실행할 때마다 새로 만든 키로 계산한 HMAC-SHA256의 앞 6자리입니다.
+- **HMAC 표시의 쓰임:** 같은 실행 안에서 같은 값이 여러 곳에 있는지는 표시로 알 수 있습니다(실습 8단계의 1~3번째 줄). 단순 해시와 달리 키를 모르면 짧은 비밀번호를 대입해 맞혀 볼 수 없게 하려는 선택입니다.
+
+**OWASP 비밀 관리 치트 시트:**
+
+- **회전:** 문서는 많은 조직이 비밀을 소스 코드에 평문으로 넣어 둔다고 지적합니다. 그리고 비밀을 정기적으로 회전해 도난당한 자격 증명이 짧은 시간만 쓰이게 하라고 적습니다.
+- **요약으로만 확인한 것:** 환경 변수도 다른 프로세스·기록·덤프에 노출될 수 있다는 주의, 유출 대응(폐기 → 교체 → 노출된 곳에서 제거)은 문서 뒷부분 요약으로만 확인했습니다.
+
+**자식 프로세스의 환경(Python os·subprocess 문서, 3.14.10 판):**
+
+- **os.environ:** `os` 모듈을 처음 불러올 때 환경을 담아 두고, 그 뒤에는 `os.environ`을 직접 바꾼 것만 반영합니다.
+- **putenv:** `putenv()`로 바꾼 환경은 그 뒤 띄우는 하위 프로세스에 영향을 줍니다.
+- **subprocess의 env:** `env`를 주면 현재 환경을 물려받는 대신 **그 매핑이 새 프로세스의 환경 전체**가 됩니다(합쳐지지 않음).
+  - Windows에서는 side-by-side 어셈블리를 실행하려면 `%SystemRoot%`가 있어야 한다는 주의도 있습니다.
+  - 실습 7단계에서 `env={'API_KEY': '1'}`로 띄운 Python이 다시 `git`을 부르자 `FileNotFoundError`가 났습니다(PATH가 없음). 이 PC의 Python 자체는 `SystemRoot` 없이도 떴습니다.
+- **이 도구의 `run`:** 기본은 `{**os.environ, **.env}`로 덧붙입니다. `--only`는 PATH·SystemRoot 등 몇 가지 시스템 변수와 지정한 키만 넘깁니다. `USERPROFILE`·`APPDATA` 같은 다른 변수가 필요한 프로그램(예: 일부 CLI)은 `--only`로 실패할 수 있습니다. 그러면 필요한 키를 `.env`에 더해 `--only`에 넣으세요.
+
+## Windows 환경 구성
+
+```powershell
+git --version
+python --version
+cd <이 저장소>\docs\practice\IN-006
+python -B -m unittest -v test_in006
+```
+
+이 PC 결과: `git version 2.56.0.windows.4`, `Python 3.14.7`, `Ran 10 tests … OK`(약 11초).
+
+- 시험과 실행기는 임시 폴더에 가상 저장소를 만들고, 사용자 Git 설정을 읽지 않게 격리합니다(빈 전역 설정, 시스템 설정 끔, 가상의 작성자). 끝나면 지웁니다.
+- 실습의 토큰·키는 저장소에 문자열로 두지 않고 실행할 때 난수로 만든 가짜입니다. 저장소 자체가 비밀 검사에 걸리지 않게 하려는 것입니다. 이 실습 폴더를 `envguard.py scan`으로 검사하면 0건입니다.
+- 훅은 Git for Windows가 함께 설치한 셸(`sh`)로 실행됩니다. 이 PC에서 `#!/bin/sh` 훅이 동작했습니다.
+- 시험·실행기는 `python -B`로 돌리세요. `-B`가 없으면 `__pycache__`의 `.pyc`에 가짜 키 조각이 합쳐진 문자열로 저장되어, 다른 비밀 검사기가 작업 폴더를 훑을 때 걸릴 수 있습니다(무시 대상이라 커밋되지는 않음).
+- Windows PowerShell 5.1에서 `>`·`Out-File`로 만든 `.env`가 UTF-16이면, 이 도구는 BOM을 보고 UTF-16으로 읽습니다(실습 9단계).
+
+## Claude Code 절차
+
+1. **`.env` 읽기 막기:** 권한 문서에 따르면 비밀이 든 파일은 `Read(./.env)`나 `Read(./secrets/**)` 같은 Read 거부 규칙으로 막습니다.
+   - 이 규칙은 Claude Code가 분석할 수 있는 Bash 명령의 리디렉션 대상과, 알아보는 파일 명령(`cat`·`head`·`tail`·`sed`·`tee` 등)에도 적용됩니다.
+   - 하지만 파일 이름을 적지 않고 읽는 명령(`grep -r 패턴 .`)이나, 파일을 스스로 여는 Python·Node 스크립트 같은 하위 프로세스에는 적용되지 않는다고 문서는 적습니다.
+   - 그래서 거부 규칙은 실수 방지이고, 정말 보호해야 할 비밀은 에이전트가 일하는 폴더 밖에 두세요.
+2. **계획부터:** `claude --permission-mode plan`으로 시작해 "비밀이 코드·예시 파일·이력에 있는지 `envguard.py`로 먼저 검사하라"는 계획을 받습니다(권한 모드 문서: plan은 승인 전 편집하지 않음).
+3. **에이전트가 값을 보지 않게:** 검사 결과에는 값의 글자가 나오지 않습니다(공개 접두어나 `(값 숨김 #…)`만). 그래서 에이전트·CI 기록과 공유해도 값이 드러나지 않습니다.
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] <저장소>에서 API 키를 코드에 적어 둔 곳이 있는지, .env가 제대로 빠져 있는지 확인하고 싶다.
+[목표] 코드의 비밀을 환경 변수 읽기로 바꾸고, .env.example과 .gitignore를 정리한다.
+[제약]
+- .env 파일은 열지 않는다(값을 보지 않는다). 키 이름이 필요하면 .env.example을 본다.
+- python docs/practice/IN-006/envguard.py scan <저장소>, check-env, scan --history 결과를 먼저 붙인다(값은 가려져 나옴).
+- 이력에서 비밀이 나오면 이력을 다시 쓰지 말고, 어떤 키를 폐기·회전해야 하는지 목록만 만든다(회전은 사람이 한다).
+- 시험(test_in006.py)과 검사 규칙을 바꿔 통과시키지 않는다.
+[출력 형식] 1) 검사 결과 2) 바꾼 코드 diff 3) 폐기·회전할 키 목록(이름만) 4) 다시 검사한 결과
+[검증] python docs/practice/IN-006/run_practice.py 의 마지막 '결과' 줄을 붙인다.
+```
+
+## Codex 절차
+
+1. **명령에 넘기는 환경 변수:** Codex 설정 참조 문서의 `shell_environment_policy`에는 다음 키가 있습니다.
+   - `inherit`(all·core·none): 하위 프로세스를 띄울 때 물려줄 기본 환경입니다(기본값은 이 행에 적혀 있지 않음).
+   - `filters`: 대소문자를 가리지 않는 이름 패턴 필터입니다.
+   - `set`: 제외 뒤에 넣는 값입니다.
+   - `ignore_default_excludes`: 문서에 따르면 기본값이 true입니다. 이 값이면 **이름에 KEY·SECRET·TOKEN이 든 변수도 그대로 둡니다**. false로 두면 비밀 이름 자동 제외가 적용됩니다.
+
+   ```toml
+   [shell_environment_policy]
+   ignore_default_excludes = false
+   ```
+
+   - 문서의 표는 자동 제외되는 전체 이름 목록을 적지 않았습니다. 이 설정의 실제 동작은 CLI가 없어 확인하지 못했습니다(**검증 필요**).
+2. **계획 단계:** `--sandbox read-only`로 시작합니다.
+
+```powershell
+codex --sandbox read-only --ask-for-approval on-request
+```
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 씁니다. 첫 줄에는 "지금은 read-only 샌드박스다. 검사 계획과 바꿀 파일 목록만 제시하라"를 넣습니다.
+
+## 단계별 실습
+
+### 입문: .gitignore와 .env 점검
+
+```powershell
+cd <이 저장소>\docs\practice\IN-006
+python run_practice.py
+```
+
+실행기 2·3단계 출력을 보며 다음을 확인합니다.
+
+체크리스트:
+
+- [ ] `git check-ignore -v .env`가 `.gitignore:1:.env`를, `.env.example`은 종료 코드 1(무시 안 됨)을 내는 이유(`!` 부정)를 설명할 수 있다.
+- [ ] `check-env`가 예시 파일과 `.env`의 키를 비교한다는 것, 예시 파일에는 값 대신 자리표시자를 둔다는 것을 확인했다.
+
+내 저장소에서는 다음처럼 씁니다(값은 출력하지 않습니다).
+
+```powershell
+python <이 저장소>\docs\practice\IN-006\envguard.py check-env --example .env.example --env .env --repo .
+python <이 저장소>\docs\practice\IN-006\envguard.py scan .
+```
+
+### 중급: 커밋 전 검사와 훅
+
+```powershell
+python <이 저장소>\docs\practice\IN-006\envguard.py install-hook --repo .
+git add <파일>
+git commit -m "..."
+```
+
+- 훅은 `scan --staged`를 부릅니다. 작업 트리가 아니라 **커밋될 판(인덱스)**을 봅니다. 스테이징 뒤에 파일을 고쳤다면 다시 `git add` 해야 고친 판이 커밋되고, 검사도 그 판을 봅니다.
+- 훅을 지우려면 `.git\hooks\pre-commit` 파일을 지웁니다.
+
+### 고급 확장: 이력·자식 환경·결함 사본
+
+```powershell
+python <이 저장소>\docs\practice\IN-006\envguard.py scan --history --repo .
+python <이 저장소>\docs\practice\IN-006\envguard.py run --env .env --only API_KEY -- python app.py
+python run_practice.py --save
+```
+
+- **`--history`:** 모든 브랜치의 지난 커밋에서 더해진 줄을 검사합니다. 찾으면 이력을 다시 쓰기 전에 그 키를 먼저 폐기·회전하세요. `--amend`·`rebase`로 덮어써 없어진 커밋은 보지 못합니다. 0건이어도 덮기 전에 푸시·공유했다면 폐기·회전하세요.
+- **`--only`:** AI 에이전트나 빌드 스크립트처럼 여러 명령을 띄우는 프로그램에 필요한 키만 넘길 때 씁니다.
+- **여러 표기·형식:** 실행기 8단계는 JSON·딕셔너리·getenv 기본값·`_PASS`·URL 비밀번호·Bearer·Anthropic·Slack·Stripe·GitLab·JWT·PGP 12줄을 찾고, 비밀이 아닌 3줄은 넘기는 것을 보입니다.
+- **읽지 못한 파일과 기존 훅:** 9단계는 UTF-16 `.env`를 읽어 잡고 건너뛴 2개를 알립니다. 다른 pre-commit 훅이 있는 저장소에서 `install-hook`이 멈추고 `--force`에서만 `.bak`으로 옮기는 것도 보입니다.
+- **결함 사본:** 실행기 10단계가 11종을 만들고, 11종 모두 시험이 실패하는 것을 확인합니다.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 단위 테스트 10개(규칙·가림, 이름·JSON·getenv 기본값·숨긴 값, UTF-16·건너뛴 파일 알림, 자리표시자·참조·allow, 인덱스 대 작업 트리, 기존 훅 지키기, 훅·--no-verify·이력, check-env, run의 환경, .env 형식·오류) | passed | `docs/practice/IN-006/evidence/run-2026-11-26.txt` 1단계 |
+| `git check-ignore -v`(`.env`·`.env.local` 무시, `.env.example` 되살림) | passed | 같은 파일 2단계 |
+| check-env 문제 없음 | passed | 같은 파일 3단계 |
+| 작업 트리 검사 5건·인덱스 검사 3건, 값의 글자는 0자 | passed | 같은 파일 4단계 |
+| 훅이 막음·`--no-verify`로 통과·지운 뒤에도 이력에 남음 | passed | 같은 파일 5단계 |
+| 이미 커밋한 `.env`: check-env가 잡음·`git rm --cached` 뒤에도 이력에 값 | passed | 같은 파일 6단계 |
+| 자식 환경(기본·`--only`·env 통째 교체 시 PATH 없음) | passed | 같은 파일 7단계 |
+| 여러 표기·형식 12줄 탐지·비밀 아닌 3줄 넘김 | passed | 같은 파일 8단계 |
+| UTF-16 `.env` 읽음·건너뛴 2개 알림, 다른 훅은 덮어쓰지 않음(`--force`면 `.bak`) | passed | 같은 파일 9단계 |
+| 결함 사본 11종에서 시험 실패 | passed(열하나 다 검출) | 같은 파일 10단계 |
+| 출력 캡처(cp949)에서 중단 없음, 값은 가림 | passed | 같은 파일 11단계 |
+| GitHub 푸시 보호·실제 키 폐기·회전 | not-run | 원격 저장소·실제 키를 쓰지 않음 |
+| Claude Code 요청문·Read 거부 규칙 | not-run | 이 PC에 claude CLI 없음 |
+| Codex 요청문·`shell_environment_policy` | blocked | Codex CLI 미설치 |
+
+## 실무 변형과 최적화
+
+1. **전용 도구와 함께:** GitHub 문서가 예로 드는 git-secrets·gitleaks 같은 전용 도구는 규칙이 훨씬 많습니다. 이 가이드의 도구는 원리를 보이려는 것이니, 실제 저장소에는 전용 도구를 쓰고 이 가이드의 시험 방식(가짜 토큰 생성, 인덱스·이력 검사, 값 가리기)을 확인용으로 빌려 쓰세요. 전용 도구는 이 가이드에서 시험하지 않았습니다.
+2. **CI·서버 쪽 검사:** 로컬 훅은 `--no-verify`로 건너뛸 수 있습니다. CI에서 `scan --history`나 전용 도구를 돌리고, 가능하면 저장소의 푸시 보호를 켜세요.
+3. **비밀의 범위 줄이기:** 키마다 권한을 최소로, 만료일을 짧게 두면 새더라도 피해가 작습니다. OWASP 문서의 정기 회전 권고가 이 이유입니다.
+4. **에이전트용 폴더 분리:** AI 에이전트가 일하는 저장소에는 실제 키가 든 `.env`를 두지 않습니다. 필요하면 실행할 때만 `run --only`나 도구의 환경 정책으로 넘기는 방식을 고려하세요.
+5. **Windows 사용자 환경 변수:** 시스템·사용자 환경 변수에 영구로 넣은 값은 그 뒤 여는 모든 프로그램이 물려받습니다. 이 가이드에서는 영구 설정을 바꾸는 명령을 실행하지 않았습니다.
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| `.gitignore`에 넣었는데 `.env`가 계속 커밋됨 | 이미 추적 중인 파일에는 `.gitignore`가 영향 없음 | 먼저 폐기·회전 → `git rm --cached .env` → 커밋 | 재현(6단계), 결함 사본 검출 |
+| 지우는 커밋을 했는데 키가 여전히 보임 | 이력에 남음 | 먼저 폐기·회전, 그다음 이력 정리 | 재현(5·6단계 `--history`) |
+| 훅이 있는데 비밀이 커밋됨 | `--no-verify`로 건너뜀, 또는 훅이 설치되지 않은 PC | 서버 쪽 검사·CI 추가 | 재현(5단계) |
+| 고친 파일을 커밋했는데 훅이 계속 막음 | 스테이징한 판(인덱스)에는 아직 비밀이 있음 | 고친 뒤 다시 `git add` | 시험(인덱스 대 작업 트리) |
+| 자식 프로그램이 `git`·`python`을 못 찾음 | `subprocess`의 `env`를 통째로 줘서 PATH가 사라짐 | 현재 환경에 덧붙여 넘기기 | 재현(7단계), 결함 사본 검출 |
+| 검사 결과·기록에 키가 그대로 찍힘 | 출력 전에 가리지 않음 | 앞 몇 글자와 길이만 | 결함 사본 검출(작성 중 증거 파일에서도 발견) |
+| 예시 파일에 실제 키가 들어감 | `.env`를 복사해 예시를 만듦 | 이름만 남기고 자리표시자로 | 시험(check-env) |
+| JSON 설정·`getenv` 기본값의 키를 검사가 놓침 | 이름 뒤에 따옴표가 오거나 기본값 인자에 있음 | 따옴표 이름·기본값 규칙 | 검토에서 재현 → 고친 뒤 시험·결함 사본 검출 |
+| 검사 결과·기록에 비밀번호 앞부분이 보임 | 앞 몇 글자를 남기는 가림 | 공개 접두어만 또는 값 숨김(HMAC 표시) | 검토에서 재현 → 고친 뒤 시험·결함 사본 검출 |
+| PowerShell로 만든 `.env`를 훅이 그냥 통과시킴 | UTF-16 파일을 바이너리로 보고 조용히 건너뜀 | BOM을 보고 UTF-16으로 읽기, 건너뛴 파일 알림 | 검토에서 재현 → 고친 뒤 시험·결함 사본 검출 |
+| 팀의 다른 pre-commit 훅이 사라짐 | 훅 설치가 기존 파일을 덮어씀 | 덮어쓰지 않고 멈춤, `--force`면 `.bak` | 검토에서 재현 → 고친 뒤 시험·결함 사본 검출 |
+| `P=abc#123`이 `abc`로 읽힘 | 따옴표 없는 값의 `#` 뒤를 모두 주석으로 봄 | 공백 다음 `#`만 주석, `#`이 든 값은 따옴표로 | 검토에서 재현 → 고친 뒤 시험·결함 사본 검출 |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 비밀 파일 읽기 막기 | `Read(./.env)` 등 거부 규칙 — 분석 가능한 Bash 파일 명령에도 적용, 스크립트의 간접 읽기에는 적용 안 됨 | 이 가이드에서 확인하지 않음 |
+| 명령에 넘기는 환경 변수 | 이 가이드에서 확인하지 않음 | `shell_environment_policy`(`inherit`·`filters`·`set`, `ignore_default_excludes` 기본 true) |
+| 계획만 먼저 받기 | `--permission-mode plan` | `--sandbox read-only` |
+
+## 안전·개인정보·라이선스
+
+- **실제 키 금지:** 실습에 실제 키를 쓰지 마세요. 이 가이드의 토큰은 모두 실행할 때 만든 가짜이고, 증거 파일도 도구로 다시 검사해 토큰 모양 0건입니다.
+- **AI 도구에 넘기지 않기:** 비밀 값 자체를 AI 도구에 붙여 넣지 마세요. 검사 결과처럼 가린 값만 공유합니다.
+- **새면 먼저 폐기·회전:** 키가 이미 커밋·공유됐다면 삭제나 이력 다시 쓰기보다 **폐기·회전이 먼저**입니다(GitHub 문서). 회전은 키를 발급한 서비스에서 사람이 하세요.
+- **실습 범위:** 실습은 임시 폴더의 가상 저장소에서만 하고, 사용자 Git 설정·환경 변수를 바꾸지 않습니다.
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/IN-006/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-26에 직접 열어 해당 섹션을 확인했습니다.
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| Git — gitignore (2.55.0 판) / git-check-ignore (2.52.0 판) / githooks (2.54.0 판) | 추적 중인 파일에는 영향 없음·`git rm --cached`, 슬래시·`!` 규칙 / `-v` 출력 형식·종료 코드 0·1·128 / pre-commit(0이 아니면 커밋 중단, `--no-verify`로 건너뜀), 실행 권한 없는 훅은 무시, `core.hooksPath` |
+| GitHub Docs — About authentication to GitHub / Removing sensitive data / About push protection | 토큰 접두어 표 / 먼저 폐기·회전, 이력 다시 쓰기만으로는 복제본·캐시·PR에 남음, 예방(훅·git-secrets·gitleaks), git-filter-repo(2.47 이상, `--sensitive-data-removal`) / 푸시 차단, 저장소 수준은 Secret Protection 필요·기본 꺼짐, 사용자 수준은 기본 켜짐 |
+| AWS IAM — IAM identifiers | 고유 ID 접두어 표(AKIA 액세스 키, ASIA 임시 액세스 키 ID) |
+| OWASP — Secrets Management Cheat Sheet | 소스 코드의 평문 비밀, 정기 회전(2.7.2). 환경 변수의 노출 주의·유출 대응은 요약으로만 확인 |
+| The Twelve-Factor App — III. Config | 설정은 환경 변수에, 자격 증명을 드러내지 않고 공개할 수 있는지 기준 |
+| Python 3.14 — os / subprocess (3.14.10 판) | `os.environ`이 담기는 시점·`putenv`와 하위 프로세스 / `env`는 환경 전체를 대신함, Windows의 `%SystemRoot%` 주의 |
+| Claude Code Docs — Configure permissions | `Read(./.env)`·`Read(./secrets/**)` 거부 규칙, Bash 파일 명령에 적용·간접 읽기에는 적용 안 됨 |
+| Claude 인증 문서 / Slack 토큰 문서 / Stripe 키 문서 / GitLab 토큰 문서 | `sk-ant-api...` 정적 비밀 / `xoxb-`·`xoxp-`·`xapp-` / `sk_`·`rk_`와 `live_`·`test_` / 개인 액세스 토큰 `glpat-`. OpenAI·npm(16진 문자열로 설명)·PyPI·Google 접두어는 공식 페이지에서 찾지 못함 |
+| ChatGPT Learn — Codex Configuration Reference (`learn.chatgpt.com/codex/config-file/config-reference`) | `shell_environment_policy`의 `inherit`·`filters`·`set`·`ignore_default_excludes`(기본 true, false면 비밀 이름 자동 제외) |
+| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / 맨 위 포함 플랜 문장, Pricing options(Free·Go·Plus·API Key 항목의 CLI 언급) — 30초 요약 '비용' 줄의 근거 |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/IN-006/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+변경 이력: 2026-11-26 2라운드 두 번째 순환 초안 작성. 같은 날 검토(review/step02 `aa528a9`·`314360f`) 중간 2·낮음 5 반영 — 탐지 표기·형식, 값의 글자를 보이지 않는 가림, UTF-16·건너뛴 파일, 기존 훅 보호, .env의 #, 먼저 폐기·회전 순서(검토 대기, 관리자 승인 전).

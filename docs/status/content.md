@@ -262,12 +262,18 @@
 | 2 | AU-011 | 로컬 파일 인덱스와 검색 (`local-file-index-search`) | 고급 | **published** | passed | not-run | blocked | 9 | `docs/practice/AU-011/evidence/run-2026-11-26.txt` |
 | 3 | DA-015 | A/B 실험 해석 기초 (`ab-test-interpretation`) | 전문가 | **published** | passed | not-run | blocked | 12 | `docs/practice/DA-015/evidence/run-2026-11-26.txt` |
 | 4 | AI-006 | 검색·답변 품질 평가셋 (`retrieval-answer-eval-set`) | 중급 | **published** | passed | not-run | blocked | 12 | `docs/practice/AI-006/evidence/run-2026-11-26.txt` |
-| 5 | EN-004 | 실험 센서 로그 분석 (`sensor-log-analysis`) | 입문 | in_review | passed | not-run | blocked | 9 | `docs/practice/EN-004/evidence/run-2026-11-26.txt` |
-| 6 | IN-012 | DB 스키마·마이그레이션 (`sqlite-schema-migrations`) | 고급 | in_review | passed | not-run | blocked | 8 | `docs/practice/IN-012/evidence/run-2026-11-26.txt` |
-| 7 | AD-013 | Git worktree 병렬 작업 (`git-worktree-parallel-agents`) | 전문가 | in_review | passed | not-run | blocked | 8 | `docs/practice/AD-013/evidence/run-2026-11-26.txt` |
-| 8 | CR-005 | 접근성 높은 문서 템플릿 (`accessible-document-template`) | 중급 | in_review | passed | not-run | blocked | 7 | `docs/practice/CR-005/evidence/run-2026-11-26.txt` |
-| 9 | SW-015 | 버그 재현·자동 테스트 작성 (`bug-reproduction-bisect-tests`) | 전문가 | in_review | passed | not-run | blocked | 9 | `docs/practice/SW-015/evidence/run-2026-11-26.txt` |
-| 10 | AU-007 | 허용된 웹페이지의 데이터 수집 (`polite-web-collection-robots`) | 중급 | in_review | passed | not-run | blocked | 14 | `docs/practice/AU-007/evidence/run-2026-11-26.txt` |
+| 5 | EN-004 | 실험 센서 로그 분석 (`sensor-log-analysis`) | 입문 | **published**(통합 `ffd9f5c`) | passed | not-run | blocked | 9 | `docs/practice/EN-004/evidence/run-2026-11-26.txt` |
+| 6 | IN-012 | DB 스키마·마이그레이션 (`sqlite-schema-migrations`) | 고급 | **published**(통합 `ffd9f5c`) | passed | not-run | blocked | 8 | `docs/practice/IN-012/evidence/run-2026-11-26.txt` |
+| 7 | AD-013 | Git worktree 병렬 작업 (`git-worktree-parallel-agents`) | 전문가 | **published**(통합 `ffd9f5c`) | passed | not-run | blocked | 8 | `docs/practice/AD-013/evidence/run-2026-11-26.txt` |
+| 8 | CR-005 | 접근성 높은 문서 템플릿 (`accessible-document-template`) | 중급 | **published**(통합 `ffd9f5c`) | passed | not-run | blocked | 7 | `docs/practice/CR-005/evidence/run-2026-11-26.txt` |
+| 9 | SW-015 | 버그 재현·자동 테스트 작성 (`bug-reproduction-bisect-tests`) | 전문가 | **published**(통합 `ffd9f5c`) | passed | not-run | blocked | 9 | `docs/practice/SW-015/evidence/run-2026-11-26.txt` |
+| 10 | AU-007 | 허용된 웹페이지의 데이터 수집 (`polite-web-collection-robots`) | 중급 | **published**(통합 `ffd9f5c`) | passed | not-run | blocked | 14 | `docs/practice/AU-007/evidence/run-2026-11-26.txt` |
+| 11 | DA-010 | 분류 모델 베이스라인 구축 (`classification-baseline-dummy-cv`) | 고급 | in_review | passed | not-run | blocked | 10 | `docs/practice/DA-010/evidence/run-2026-11-26.txt` |
+| 12 | AI-012 | MCP 서버 기초 구현 (`mcp-server-stdio-basics`) | 고급 | in_review | passed | not-run | blocked | 16 | `docs/practice/AI-012/evidence/run-2026-11-26.txt` |
+| 13 | EN-007 | STL 메시 유효성 검사 (`stl-mesh-validity-check`) | 중급 | in_review | passed | not-run | blocked | 9 | `docs/practice/EN-007/evidence/run-2026-11-26.txt` |
+| 14 | IN-006 | 환경 변수와 비밀정보 관리 (`env-vars-secrets-management`) | 중급 | in_review | passed | not-run | blocked | 15 | `docs/practice/IN-006/evidence/run-2026-11-26.txt` |
+| 15 | AD-009 | Claude Code Hooks 활용 (`claude-code-hooks-guard-audit`) | 고급 | in_review | passed | not-run | blocked | 7 | `docs/practice/AD-009/evidence/run-2026-11-26.txt` |
+| 16 | CR-016 | 문서 링크·일관성 자동 감사 (`docs-link-consistency-audit`) | 전문가 | in_review | passed | not-run | blocked | 17 | `docs/practice/CR-016/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -478,9 +484,18 @@
 | IN-012 | `0c7a0b8` | review/step02 `989b6f8` 수정 후 승인 → 재확인 `137a197` **승인 가능** | 읽기 전용 status·드라이런, 12단계와 인덱스·트리거·뷰, 트랜잭션 문 거부, 자체 되돌림, restore | in_review(승인 대기) |
 | AD-013 | `2ebcf2c` | review/step02 `cd83aec` 수정 후 승인(중간 2·낮음 1) → 재확인 **승인 가능**(총괄 전달, 2026-11-26) | remove가 무시된 파일을 지움(재현)·`status --ignored`, detached 커밋은 지운 뒤 reflog에 없고 `fsck --lost-found`로만 되살림(재현)·브랜치 먼저, 잠긴 worktree는 unlock 뒤 remove(재현), `wtplan.py --cleanup` 추가, 시험 11개 | in_review(승인 대기) |
 | CR-005 | `c70e791` | review/step02 `03f81f9` 수정 후 승인(중간 2·낮음 1) → 재확인 **승인 가능**(총괄 전달, 2026-11-26) | 물려받은 색 계산·한쪽만 지정 권고(대비 정의 주석 4)·읽지 못한 색 '확인 불가'·rgba/hsl·알파 합성, 링크 이름(이미지 alt H30·aria-labelledby·aria-hidden, accname 1.2 초안 순서), lang 형식·본문 한글인데 ko 아님(kr = 카누리어, IANA), `edge_cases.html`, 시험 14개 | in_review(승인 대기) |
+| SW-015 | `c0a8bd6` | review/step02 `73158ec` **승인 가능**(낮음 1) → L-1 반영 | 판정 스크립트의 불러오기 단계 예외는 종류를 가리지 않고 125, 재현 단계 예외만 1. 시험에 NameError(125)·재현 중 예외(1), 결함 사본 '일부 예외만 125' 추가(3종 검출), 증거 재생성으로 바뀐 커밋 해시를 본문에 반영 | in_review |
+| AU-007 | `e895ee5` | review/step02 `27a3a30` **승인 가능**(낮음 1) → L-1 반영 | 3.14.7 robotparser가 이름 일부만 겹치는 그룹을 * 보다 먼저 씀(재현: collector 그룹·Crawl-delay 9 사용) → `select_group_lines`로 이름이 같은 그룹만 남김. 자기 점검 12개·시험 9개·결함 사본 5종 | in_review |
+| DA-010 | `1b8f932` | review/step02 `5e635e8` **승인 가능**(낮음 3) → 반영 | L-1 순열 검정도 표와 같은 겹(5겹 × 3회, 원래 점수 = 표의 평균, 기본 순열 100회), L-2 무한대 특성은 입력 오류(2), L-3 NumPy·SciPy의 Python 3.12 요건·SciPy 판·판 고정 설치 명령. 참고 중 순열 횟수 부족 차단·UndefinedMetricWarning만 숨김·± 뜻·ID 열 안내도 반영 | in_review |
+| AI-012 | `f551c5d` | review/step02 `ed92ff4` **수정 후 승인**(중간 1·낮음 2) → 반영 | M-1 처리하지 못한 예외에서 서버가 죽음(읽을 수 없는 메모·서로게이트·깊은 중첩) → 도구 실패는 isError, CallToolRequest 형식 오류·모르는 도구 -32602, 예상 못 한 예외 -32603, 깊은 중첩 -32700, 서버는 계속(시험 3개·결함 사본 2개). L-1 8.3 짧은 이름·대체 데이터 스트림·하드 링크 차단(시험·결함 사본 3개). L-2 보안 MUST 4개·Streamable HTTP 규칙 안내. 본문에 도구 오류와 프로토콜 오류 구분을 명세(server/tools 오류 처리·schema) 근거로 정리 | in_review |
+| AI-012 | `b0d431e` | 재확인 review/step02 `b6f7224` **승인 가능**(새 낮음 1) → R-1 반영 | 4,300자리를 넘는 정수가 든 줄(파이썬 정수 문자열 변환 한도의 ValueError)에서 서버가 죽음 → 읽기 단계에서 ValueError 전체를 -32700으로, 시험 2줄·결함 사본 1개(12종) | in_review |
+| EN-007 | `692e520` | review/step02 `d6c9dd3` **수정 후 승인**(중간 2·낮음 3) → 반영 | M-1 빈 메시 실패, M-2 덩어리별 포함 깊이(반직선 홀짝)로 안팎 판정·수정(속 빈 정육면체 7000 유지), L-1 원본·기존 파일 보호(--force), L-2 --weld 검사·쓰기 실패 종료 코드 2, L-3 endsolid 뒤 내용 입력 오류·비다양체 꼭짓점·32비트 퇴화 기준. 메시 7종·시험 4개·결함 사본 5개 추가(11종) | in_review |
+| IN-006 | `fc4f33d` | review/step02 `aa528a9`·`314360f` **수정 후 승인**(중간 2·낮음 5) → 반영 | M-1 JSON·딕셔너리 따옴표 이름·getenv·environ.get·process.env 기본값·Anthropic 접두어, M-2 값의 글자를 보이지 않음(공개 접두어만, 그 밖은 실행마다 새 키의 HMAC 표시), L-1 Slack·Stripe·GitLab·JWT·PGP·_PASS·PWD·URL 비밀번호·Bearer, L-2 UTF-16(BOM)·건너뛴 파일 알림, L-3 다른 pre-commit 훅 보호(--force면 .bak), L-4 공백 다음 #만 주석, L-5 먼저 폐기·회전 순서. 시험 10개·결함 사본 11종·실행기 8·9단계 추가, 재실행 passed. 공식 문서에서 접두어를 확인하지 못한 OpenAI·npm·PyPI·Google은 '하지 못하는 것' 표에 적음 | in_review |
 
 - AD-013 실습 첫 실행은 저장 전 실패(임시 폴더 정리 중 Windows 파일 잠금으로 추정, 확인 안 함) → `ignore_cleanup_errors=True`로 바꾸고 다시 실행해 passed.
 - 운영 방식 변경 안내(총괄, 2026-11-26): 관리자 워크플로가 운영에 올라가면 published 전환은 사용자가 `/admin/`에서 승인하고 총괄이 `publish:apply`로 맞춘다. **콘텐츠 담당은 in_review까지만 올린다.**
+- 관리자 워크플로 운영 시작(총괄 전달, 2026-11-26, 버전 c5820f31). 이후 콘텐츠 담당 커밋은 모두 in_review까지.
+- SW-015·AU-007 검토 반영은 총괄 지시대로 각각 그 글 파일만 담은 별도 커밋(`c0a8bd6`·`e895ee5`), 이 기록은 DA-010 커밋에 함께 넣음.
 
 ### SW-015 기록 (2라운드 두 번째 순환 첫 글)
 
@@ -504,3 +519,74 @@
 - 검사: `npm run check:content` 오류 0·경고 0(문서 18개) · `npm run check:render` 18개 · `npm run build` 통과(공개 12개, AU-007은 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.
 - 처음 `check:content`에서 증거 문장의 `Python-urllib/3.14`가 파일 경로로 읽혀 `ref-missing-file` 오류 → 문장을 "Python 기본값(Python-urllib, 판 3.14)"으로 바꿔 통과(검사 규칙은 그대로).
 - 재확인 반영: AD-013·CR-005 재확인 '승인 가능'(총괄 전달) — 위 '검토 반영·재확인 기록' 표 갱신. published 전환은 하지 않음(관리자 워크플로 대기).
+
+### DA-010 기록 (2라운드 두 번째 순환 셋째 글)
+
+- 선정 이유: DA 분야 2라운드 두 번째 글이라 DA-015(전문가)·DA-001(입문)과 다른 **고급**(백로그 DA-010 '분류 모델 베이스라인 구축'). scikit-learn 내장 데이터와 난수 데이터만으로 이 PC에서 끝까지 검증 가능(인터넷·내려받기 없음).
+- 출처(2026-11-26 직접 확인 10개): scikit-learn 1.9.1 문서(DummyClassifier, Metrics and scoring, Cross-validation, Common pitfalls, Toy datasets, SelectKBest), Claude Code·Codex 문서 4개. 문서 페이지가 길어 요약으로만 열린 부분(DummyClassifier 전략·기본값, balanced accuracy 정의, pos_label 기본값, StratifiedKFold shuffle 기본값, permutation_test_score p 값 식)은 **설치된 1.9.1 docstring**으로 원문 확인. 교차 검증 문서 §3.1.3의 시간 순서·섞기 내용은 요약으로만 확인 → 본문 **검증 필요**. 내장 데이터의 숫자 매핑(0 = malignant)은 문서에 없어 이 PC에서 `target_names`·개수로 확인.
+- 실습: `python run_practice.py --save` → 단위 테스트 7개 통과, 유방암 진단(로지스틱 회귀 balanced_accuracy 0.971 vs 가장 강한 기준 0.537, 순열 200회 p = 1/201) 통과, 관심 클래스를 benign으로 바꾸면 기준 f1 0 → 0.771, 관심 클래스 5% 난수(정확도 0.950 = 늘 no인 기준) 통과 못 함, 특성 선택 누수 0.760 vs Pipeline 안 0.522(도구 통과 못 함, p = 0.2376), 한 번 나누기 시드 20개(난수 데이터 최대 0.687), 섞지 않은 KFold의 겹별 malignant 0%·0%·0%·86.8%·100% vs 층화 36.8~37.7%, 결함 사본 4종(누수·섞지 않는 KFold·관심 클래스 반대·무작위 추측과 비교) 검출, cp949 캡처 중단 없음.
+- 작성 중 발견·수정: positive class를 '양성 클래스'로 옮기면 이 데이터에서 의학 용어 '양성(benign)'과 정반대 뜻이 됨 → 도구 출력·시험·실행기·본문을 '관심 클래스(positive)'로 바꾸고 실습 재실행. 처음 `check:content`에서 분야 값 `data-analysis`가 백로그(`data`)와 달라 오류 → `data`로 고침.
+- 도구 지원 분류: 두 도구 `integration`(Python·scikit-learn 실행).
+- 확인 못 한 것: 시간 순서·그룹 구조 데이터의 분할(다루지 않음) / 라이브러리 설치 과정(이 PC에 이미 설치) / 유방암 진단 데이터 자체의 이용 조건 / Claude Code 절차(not-run) / Codex 절차(blocked).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 19개) · `npm run check:render` 19개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과.
+
+### AI-012 기록 (2라운드 두 번째 순환 넷째 글)
+
+- 선정 이유: AI 분야 2라운드 두 번째 글이라 AI-006(중급)·AI-002(입문)와 다른 **고급**(백로그 AI-012 'MCP 서버 기초 구현'). Python 표준 라이브러리만으로 서버·시험용 클라이언트를 만들어 이 PC에서 끝까지 검증 가능. 두 도구 문서가 MCP 연결을 기능으로 설명해 tool_support는 둘 다 `official`.
+- 출처(2026-11-26 직접 확인 16개): MCP 명세 2026-07-28(changelog·basic/index·Versioning and Compatibility·stdio·server/discover·server/tools·schema), 2025-11-25(lifecycle·transports·ping·server/tools), JSON-RPC 2.0, Claude Code MCP 문서, Codex MCP 문서, 비용 문장 근거 2개.
+- 출처 확인 중 발견: 최신 개정 2026-07-28이 initialize 핸드셰이크와 ping을 없앰(요청마다 `_meta`, `server/discover` 필수, 결과마다 `resultType`) → 두 개정을 함께 받는 서버와 stdio 하위 호환 규칙(`server/discover`로 떠보기)을 따르는 클라이언트로 설계. Claude Code 문서는 v2 런타임이 2026-07-28을 더한다고 적음, Codex 문서에서는 개정 표기를 찾지 못함.
+- 요약으로만 확인한 것(본문에 표시): Claude Code의 범위·`.mcp.json`·출력 한도, Codex의 `[mcp_servers.<이름>]`·`codex mcp add`·시간 제한(본문 **검증 필요**).
+- 실습: `python run_practice.py --save` → 단위 테스트 9개 통과, 2026-07-28 세션(discover → tools/list → tools/call, resultType complete), 2025-11-25만 아는 서버에서 server/discover -32601 → initialize로 돌아감·ping, 오류 응답 8가지(-32602·-32022·-32601·-32700·-32600과 isError 구분), 메모 폴더 밖 읽기 7가지 거부(디렉터리 연결 포함)·비밀 내용 0번 나감, stdout은 MCP 메시지만·stderr 기록·입력을 닫으면 0.01초 만에 종료, 결함 사본 6종 검출, UTF-8 모드 없이(cp949)도 stdout·stderr UTF-8.
+- 작성 중 발견·수정: ① stderr 기록을 콘솔 인코딩으로 써서 UTF-8로 읽으면 한국어가 깨짐(규칙은 UTF-8 문자열) → 바이트로 UTF-8, 결함 사본 추가 ② 입문 명령의 PowerShell 5.1 `Set-Content -Encoding utf8`이 BOM(EF BB BF)을 붙이는 것을 이 PC에서 확인 → 서버가 `utf-8-sig`로 읽고 시험 추가 ③ 시험의 ResourceWarning(파이프 미닫힘) → 클라이언트 close가 읽기 스레드를 기다린 뒤 파이프를 닫음.
+- 확인 못 한 것: Claude Code 연결(not-run, CLI 없음) / Codex 연결(blocked, CLI 미설치) / 2026-07-28의 subscriptions/listen·input_required·HTTP 전송 / 공식 SDK.
+- 검사: `npm run check:content` 오류 0·경고 0(문서 20개) · `npm run check:render` 20개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과.
+
+### EN-007 기록 (2라운드 두 번째 순환 다섯째 글)
+
+- 선정 이유: EN 분야 2라운드 두 번째 글이라 EN-004(입문)·EN-001(입문)과 다른 **중급**(백로그 EN-007 'STL 메시 유효성 검사'). 하드웨어·유료 프로그램 없이 코드로 만든 메시로 이 PC에서 끝까지 검증 가능.
+- 출처(2026-11-26 직접 확인 9개): 미국 의회도서관 STL 형식 문서 3개(2025-02-27 갱신 — 바이너리 배치·오른손 규칙·꼭짓점-꼭짓점 규칙·색 확장, 원래 명세는 사본 없음), Burns 'The StL Format'(원래 명세 내용 재수록 — 양수 팔분공간·축척 정보 없음·ASCII 세부 규칙·속성 바이트 0), Python struct, 두 도구 문서 4개. 바이너리 헤더가 'solid'로 시작하는 함정은 출처에 없어 실습으로 재현했다고 본문에 표시.
+- 실습: `python run_practice.py --save` → 단위 테스트 11개 통과, 정상 3종(ASCII·바이너리·solid 헤더 바이너리), 함정 11종 판정, 용접(32비트 간격 1.91e-6 계산, 기본 허용 오차는 닫힘·0이면 열린 모서리 4), 고치기 6종(4종 문제 0, 구멍·비다양체 남음), 형식 오류 3종 종료 코드 2, 구 19,800개 0.9초·부피 비율 0.9991, 결함 사본 6종 검출, cp949 캡처 중단 없음.
+- 작성 중 발견·수정: ① ASCII 6자리 출력이 0.0000004 어긋남을 지워 용접 시험이 아무것도 확인하지 못함 → 바이너리·32비트 간격 2칸으로 ② 격자 반올림만 하면 칸 경계 양쪽 점이 갈라짐 → 이웃 칸까지 찾는 용접 ③ 고정 허용 오차 1e-6이 좌표 30 근처 32비트 간격보다 작음 → 대각선 × 1e-6.
+- 도구 지원 분류: 두 도구 `integration`(Python 실행).
+- 확인 못 한 것: 실제 CAD·슬라이서에서 내보낸 STL(not-run) / 자기 교차 검사(구현 안 함) / 수백만 삼각형 성능 / 양수 팔분공간 규칙을 지금 프로그램들이 따르는지 / Claude Code 절차(not-run) / Codex 절차(blocked).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 21개) · `npm run check:render` 21개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과.
+
+### IN-006 기록 (2라운드 두 번째 순환 여섯째 글)
+
+- 선정 이유: IN 분야 2라운드 두 번째 글이라 IN-012(고급)·IN-002(입문)와 다른 **중급**(백로그 IN-006 '환경 변수와 비밀정보 관리'). Git과 Python 표준 라이브러리로 임시 가상 저장소에서 끝까지 검증 가능하고, AI 에이전트와 일할 때 비밀 노출 범위를 다룸.
+- 출처(2026-11-26 직접 확인 15개): Git gitignore(2.55.0)·check-ignore(2.52.0)·githooks(2.54.0), GitHub 토큰 형식·민감 데이터 제거·푸시 보호, AWS IAM 식별자, OWASP 비밀 관리(회전 원문, 환경 변수 노출·유출 대응은 요약만 → 본문 표시), Twelve-Factor Config, Python os·subprocess, Claude Code 권한(Read 거부 규칙과 Bash·간접 읽기 범위), Codex 설정 참조(shell_environment_policy, ignore_default_excludes 기본 true → 자동 제외 목록은 문서에 없어 **검증 필요**), 비용 문장 근거 2개.
+- 실습: `python run_practice.py --save` → 단위 테스트 7개 통과, check-ignore(.env·.env.local 무시, .env.example 되살림), check-env 문제 없음, 작업 트리 5건·인덱스 3건 검사(값 가림), 훅이 커밋 막음·--no-verify 통과·지운 뒤에도 이력 검사에 남음, 이미 커밋한 .env를 check-env가 잡고 git rm --cached 뒤에도 이력에 값, 자식 환경(기본·--only·env 통째 교체 시 PATH가 사라져 git FileNotFoundError), 결함 사본 5종 검출, cp949 캡처 중단 없음.
+- 작성 중 발견·수정: ① 결함 사본(값 가리지 않음)의 실패 메시지가 가짜 토큰 원문·사용자 경로를 증거에 남김 → 실행기가 모든 기록을 한 번 더 가리고, 증거 파일을 도구로 다시 검사해 0건 ② 실습 폴더 자체 검사에서 시험 코드 f-문자열이 걸림 → {로 시작하는 값은 참조, .env 내용 문자열 두 줄은 envguard: allow ③ 5단계에서 설치한 훅이 6단계의 '실수 커밋'을 막아 재현이 안 됨 → 막히는 것을 보인 뒤 --no-verify로 실수를 흉내 ④ subprocess 문서의 SystemRoot 주의와 달리 이 PC의 Python은 SystemRoot 없이도 떴음 → 본문은 PATH가 사라지는 문제로 재현.
+- 토큰 모양 문자열은 저장소에 두지 않고 실행할 때 생성(저장소·증거·본문을 envguard로 검사해 0건).
+- 도구 지원 분류: 두 도구 `integration`(Git·Python 실행).
+- 확인 못 한 것: GitHub 푸시 보호·실제 키 폐기·회전(not-run) / 전용 비밀 검사 도구 / OWASP 뒷부분 원문 / Claude Code 절차(not-run) / Codex 절차·shell_environment_policy 동작(blocked).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 22개) · `npm run check:render` 22개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과.
+
+### AD-009 기록 (2라운드 두 번째 순환 일곱째 글)
+
+- 선정 이유: AD 분야 2라운드 두 번째 글이라 AD-013(전문가)·AD-003(입문)과 다른 **고급**(백로그 AD-009 'Claude Code Hooks 활용'). 훅 스크립트는 문서의 입력 JSON을 넣어 이 PC에서 검증 가능. Claude Code·Codex 문서 모두 훅을 기능으로 설명해 tool_support는 둘 다 `official`.
+- 출처(2026-11-26 직접 확인 7개): Claude Code Hooks 참조·가이드·권한, Codex Hooks·설정 참조, 비용 문장 근거 2개. Claude Code Hooks 참조의 PostToolUse 결정 절은 요약으로만 확인(본문 표시). Codex 훅의 다른 종료 코드·시간 초과 동작과 Windows 셸은 문서에서 찾지 못함 → 본문 표시.
+- 실습: `python run_practice.py --save` → 단위 테스트 8개 통과, 판정 표(위험 25 막음·안전 10 허용·ask 2), 판단할 수 없는 입력 3종 종료 코드 2, 비교로 종료 코드 1·시간 초과 훅은 도구를 막지 못함(문서 규칙 흉내), Codex용 --no-ask, 감사 기록(토큰·KEY 가림, Write는 경로만), 결함 사본 6종 검출, UTF-8 모드 없이 UTF-8 JSON. 실습 폴더·본문을 IN-006 envguard로 검사해 0건.
+- 작성 중 발견·수정: ① 손 시험에서 Git Bash가 /bin/rm 같은 인자를 Windows 경로로 바꿈(MSYS 경로 변환) → 시험은 Python에서 JSON 입력으로만 판정 ② Windows PowerShell 5.1이 인자 속 큰따옴표를 전달하지 않아 입문 예시가 깨짐 → 작은따옴표로 바꾸고 이 PC에서 다섯 줄 결과 확인 ③ envguard가 정규식 이름(TOKENS·SECRET_FILE)을 비밀 대입으로 잡음 → envguard: allow 표시.
+- 도구 지원 분류: 두 도구 `official`(훅 기능).
+- 확인 못 한 것: Claude Code·Codex 실제 연결(not-run·blocked) / onFailure 세부 / Codex의 Windows 셸·상대 경로 동작 / 변수·스크립트 파일 속 명령 우회(하지 못하는 것에 표시).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 23개) · `npm run check:render` 23개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과.
+- 총괄 지시(2026-11-26): 사용자의 /admin/ 승인 대기 글이 쌓여, 이 글 뒤로는 새 글을 쓰지 않고 총괄의 다음 연락을 기다림. → 같은 날 6개 승인·공개로 대기 해제(아래).
+
+### 6개 승인·공개 전환과 대기 해제 (총괄 전달, 2026-11-26)
+
+- 사용자가 `/admin/`에서 EN-004·IN-012·AD-013·CR-005·SW-015·AU-007을 승인, 공개 배포 버전 `f0e46891`.
+- 총괄이 `publish:apply`로 각 파일의 세 줄을 바꿔 통합 `ffd9f5c`에 커밋. 공개 글 18개.
+- 이 브랜치의 여섯 파일은 아직 in_review 그대로(통합에서만 바뀜). 여섯 파일을 고칠 일이 생기면 통합 `ffd9f5c`를 먼저 받아 와 충돌을 피함.
+- 대기 해제: 두 번째 순환을 CR부터 이어 감(CR → SW → …).
+- IN-006 검토 반영은 총괄 지시대로 IN-006 파일만 담은 별도 커밋(`fc4f33d`), 이 기록은 따로 커밋.
+
+### CR-016 기록 (2라운드 두 번째 순환 여덟째 글)
+
+- 선정 이유: CR 분야 2라운드 두 번째 글이라 CR-005(중급)·CR-003(입문)과 다른 **전문가**(백로그 CR-016 '문서 링크·일관성 자동 감사'). Python 표준 라이브러리와 Git, 127.0.0.1 시험 서버로 이 PC에서 끝까지 검증 가능.
+- 출처(2026-11-26 직접 확인 17개): GitHub 작성 문법(절 링크 앵커 규칙·상대 링크·그림·대체 텍스트), CommonMark 0.31.2(닫는 펜스·코드 스팬 이스케이프·참조 이름 접기·먼저 나온 정의·`<…>` 주소·자동 링크 — 닫히지 않은 펜스(4.5)와 코드 스팬 우선순위(6.1)는 요약으로만 → 본문 표시), markdownlint MD051, git-config `core.ignoreCase`(2.56.1), Microsoft 파일 이름 규칙(대소문자, 백슬래시 — 슬래시 허용 문장은 찾지 못함), RFC 9110(HEAD·301·308·405와 Allow), RFC 6585(429·Retry-After), Python urllib.parse·urllib.request·http.server·difflib·str.casefold, lychee README(`--offline`), Claude Code 권한 모드, Codex 보안(기본 네트워크 없음), 비용 문장 근거 2개.
+- 실습: `python run_practice.py --save` → 단위 테스트 14개 통과(ResourceWarning을 오류로), 대소문자 함정(이 PC에서 `exists()` True, `git init` 직후 `core.ignoreCase=true`, docaudit는 case-mismatch), 예제 묶음 감사 오류 7·경고 9·정보 1(넣어 둔 문제 14종), 앵커 규칙, 코드 안 링크 제외·참조 이름 접기, 시험 서버로 외부 링크(기본 요청 0건, 상태별 판정, HEAD 405 → GET, 같은 주소 한 번, `--delay 0.3`에 측정 최소 0.28초), 패치 3곳 `git apply`, 펜스를 닫자 숨은 링크 발견 → 다 고친 뒤 `--strict` 0, 결함 사본 14종 검출, cp949 캡처 같은 결과.
+- 작성 중 발견·수정: ① 이 저장소 `docs` 폴더(문서 37개)에 써 보니 오류 0·경고 37이 모두 고아 문서(문서끼리 백틱 경로로 가리킴) → `--ignore-rule` 추가, 뺀 규칙의 고침은 패치에도 넣지 않음(시험 추가) ② 시험 서버의 HTTPError 응답을 닫지 않아 ResourceWarning → 닫고 시험은 `-W error::ResourceWarning` ③ 시험의 요청 간격 하한을 서버 쪽 시각으로 재다 흔들림 → `--delay 0.2`·하한 0.15초로 여유 ④ GitHub 문서가 밑줄(`_`) 처리를 적지 않아 이 도구는 밑줄을 남기고 본문에 **검증 필요** 표시.
+- 도구 지원 분류: 두 도구 `integration`(Python 스크립트 실행).
+- 확인 못 한 것: GitHub에 올린 실제 렌더링(not-run) / 다른 렌더러의 앵커 규칙 / CRLF 파일의 패치 적용 / lychee·markdownlint 실행 / Claude Code 절차(not-run) / Codex 절차·샌드박스에서의 `--external`(blocked).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 24개) · `npm run check:render` 24개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과 · 실습 폴더·본문 envguard 0건.

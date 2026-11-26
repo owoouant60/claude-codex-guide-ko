@@ -1,0 +1,159 @@
+# IN-006 실습 실행 기록 - 2026-11-26T20:24:57+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · git version 2.56.0.windows.4
+
+## 1. 단위 테스트
+test_check_env (test_in006.EnvFiles.test_check_env) ... ok
+test_parse_env_formats_and_errors (test_in006.EnvFiles.test_parse_env_formats_and_errors) ... ok
+test_run_merges_env_and_only_limits (test_in006.EnvFiles.test_run_merges_env_and_only_limits) ... ok
+test_pre_commit_blocks_no_verify_bypasses_history_remembers (test_in006.Hook.test_pre_commit_blocks_no_verify_bypasses_history_remembers) ... ok
+test_existing_hook_is_kept (test_in006.InstallHook.test_existing_hook_is_kept) ... ok
+test_names_json_defaults_and_hidden_values (test_in006.Scan.test_names_json_defaults_and_hidden_values) ... ok
+test_placeholders_and_references_not_flagged (test_in006.Scan.test_placeholders_and_references_not_flagged) ... ok
+test_rules_detect_and_mask (test_in006.Scan.test_rules_detect_and_mask) ... ok
+test_staged_scans_index_not_worktree (test_in006.Scan.test_staged_scans_index_not_worktree) ... ok
+test_utf16_big_binary_reported (test_in006.Scan.test_utf16_big_binary_reported) ... ok
+Ran 10 tests in <시간>s
+OK
+  - 기대: 단위 테스트 10개 통과 -> OK
+
+## 2. .gitignore가 무엇을 막는가(git check-ignore -v)
+$ <임시>/repo/.gitignore
+.env
+.env.*
+!.env.example
+__pycache__/
+$ git check-ignore -v .env   (종료 코드 0) .gitignore:1:.env	.env
+$ git check-ignore -v .env.local   (종료 코드 0) .gitignore:2:.env.*	.env.local
+$ git check-ignore -v .env.example   (종료 코드 1) (무시되지 않음)
+$ git check-ignore -v app.py   (종료 코드 1) (무시되지 않음)
+  - 기대: .env·.env.local은 무시, '!'로 되살린 .env.example은 무시되지 않음 -> OK
+
+## 3. .env 점검(check-env)
+$ python envguard.py check-env --example .env.example --env .env --repo <임시>/repo   (종료 코드 0)
+문제 없음
+  - 기대: 예시 파일의 키가 모두 있고, .env는 무시되며 추적되지 않음 -> OK
+
+## 4. 비밀 검사 - 작업 트리와 커밋될 내용(인덱스)
+$ python envguard.py scan <임시>/repo   (종료 코드 1)
+  <임시>\repo\.env:2  비밀 같은 대입(API_KEY)  (값 숨김 #363479)
+  <임시>\repo\.env:4  비밀 같은 대입(DB_PASSWORD)  (값 숨김 #3e84f5)
+  <임시>\repo\config.py:1  GitHub 토큰  ghp_…
+  <임시>\repo\config.py:2  AWS 액세스 키 ID  AKIA…
+  <임시>\repo\config.py:3  개인 키 머리글  (개인 키 머리글)
+비밀로 보이는 것 5개(파일 6개 검사): 값을 지우고, 이미 커밋·공유됐다면 먼저 폐기·회전할 것
+  - 기대: config.py의 토큰 3개와 .env의 값 2개를 찾고, 접두어만 또는 '값 숨김'으로 표시(값의 글자는 보이지 않음) -> OK
+$ git add config.py; python envguard.py scan --staged   (종료 코드 1)
+  config.py:1  GitHub 토큰  ghp_…
+  config.py:2  AWS 액세스 키 ID  AKIA…
+  config.py:3  개인 키 머리글  (개인 키 머리글)
+비밀로 보이는 것 3개(커밋될 내용(인덱스) 1개 검사): 값을 지우고, 이미 커밋·공유됐다면 먼저 폐기·회전할 것
+  - 기대: 인덱스 검사는 커밋될 config.py만 본다(.env는 무시되어 올라가지 않음) -> OK
+
+## 5. pre-commit 훅
+$ python envguard.py install-hook --repo <임시>/repo   (종료 코드 0)
+설치: <임시>\repo\.git\hooks\pre-commit
+$ git commit -m "설정 추가"   (종료 코드 1)
+  config.py:1  GitHub 토큰  ghp_…
+  config.py:2  AWS 액세스 키 ID  AKIA…
+  config.py:3  개인 키 머리글  (개인 키 머리글)
+비밀로 보이는 것 3개(커밋될 내용(인덱스) 1개 검사): 값을 지우고, 이미 커밋·공유됐다면 먼저 폐기·회전할 것
+  HEAD: 2ac343f → 2ac343f
+  - 기대: 훅이 커밋을 막음(HEAD 그대로) -> OK
+$ git commit --no-verify -m "설정 추가(검사 건너뜀)"   (종료 코드 0) → HEAD fca1f0a
+  - 기대: --no-verify로 훅을 건너뛸 수 있음(로컬 훅은 강제 수단이 아님) -> OK
+$ (config.py를 os.environ으로 고침) git commit -am "토큰을 환경 변수로"   (종료 코드 0, 훅 통과)
+$ python envguard.py scan --history --repo <임시>/repo   (종료 코드 1)
+  fca1f0a:config.py:1  GitHub 토큰  ghp_…
+  fca1f0a:config.py:2  AWS 액세스 키 ID  AKIA…
+  fca1f0a:config.py:3  개인 키 머리글  (개인 키 머리글)
+비밀로 보이는 것 3개(지난 커밋에서 더해진 줄 5개 검사): 값을 지우고, 이미 커밋·공유됐다면 먼저 폐기·회전할 것
+  - 기대: 지금 파일에서 지워도 지난 커밋에는 남아 있음 → 폐기·회전이 먼저 -> OK
+
+## 6. 이미 커밋한 .env
+$ git add -f .env; git commit -m "실수로 .env 커밋"   (종료 코드 1: 5단계의 훅이 막음)
+$ git commit --no-verify -m "실수로 .env 커밋"   (종료 코드 0: 훅을 건너뛴 실수를 흉내)
+$ python envguard.py check-env ...   (종료 코드 1)
+  문제: .env가 이미 Git에 추적되고 있음(값은 이미 커밋된 것). .gitignore는 추적 중인 파일에 영향이 없음: 먼저 값을 폐기·회전하고, git rm --cached .env로 추적을 멈출 것
+문제 1개
+$ git rm --cached .env; git commit; python envguard.py check-env ...   (종료 코드 0) 문제 없음
+$ git log --oneline -- .env
+<커밋> .env 추적 중지
+<커밋> 실수로 .env 커밋
+$ python envguard.py scan --history   (종료 코드 1)
+  f9fa87b:.env:2  비밀 같은 대입(API_KEY)  (값 숨김 #228ee0)
+  f9fa87b:.env:4  비밀 같은 대입(DB_PASSWORD)  (값 숨김 #cc51f6)
+  fca1f0a:config.py:1  GitHub 토큰  ghp_…
+  fca1f0a:config.py:2  AWS 액세스 키 ID  AKIA…
+  fca1f0a:config.py:3  개인 키 머리글  (개인 키 머리글)
+비밀로 보이는 것 5개(지난 커밋에서 더해진 줄 6개 검사): 값을 지우고, 이미 커밋·공유됐다면 먼저 폐기·회전할 것
+  - 기대: 추적 중이면 .gitignore가 소용없음 → 먼저 폐기·회전, git rm --cached로 멈춰도 이력에는 값이 남음 -> OK
+
+## 7. 자식 프로세스에 넘기는 환경
+$ (PARENT_TOKEN이 있는 셸에서) python envguard.py run --env .env -- python -c <환경 확인>   (종료 코드 0)
+  API_KEY_len 32 PATH True PARENT_TOKEN True
+$ python envguard.py run --env .env --only API_KEY -- python -c <환경 확인>   (종료 코드 0)
+  API_KEY_len 32 PATH True PARENT_TOKEN False
+$ 비교: subprocess.run(..., env={'API_KEY': '1'})로 띄운 Python이 다시 git을 부르면   (종료 코드 1)
+  FileNotFoundError: [WinError 2] 지정된 파일을 찾을 수 없습니다
+  - 기대: 기본은 현재 환경 + .env, --only는 지정한 키와 시스템 변수만, env를 통째로 바꾸면 PATH가 사라져 git을 못 찾음 -> OK
+
+## 8. 여러 표기·형식과 가림
+$ python envguard.py scan <임시>/repo/more.py   (종료 코드 1; 1~12번째 줄은 비밀, 13~15번째 줄은 비밀이 아님)
+  <임시>\repo\more.py:1  비밀 같은 대입(api_key)  (값 숨김 #dd7af7)
+  <임시>\repo\more.py:2  비밀 같은 대입(password)  (값 숨김 #dd7af7)
+  <임시>\repo\more.py:3  환경 변수 기본값(API_KEY)  (값 숨김 #dd7af7)
+  <임시>\repo\more.py:4  비밀 같은 대입(DB_PASS)  (값 숨김 #2e3f39)
+  <임시>\repo\more.py:5  접속 URL의 비밀번호  (값 숨김 #a4c620)
+  <임시>\repo\more.py:6  Bearer 토큰  (값 숨김 #81de6f)
+  <임시>\repo\more.py:7  Anthropic API 키  sk-ant-…
+  <임시>\repo\more.py:8  Slack 토큰  xoxb-…
+  <임시>\repo\more.py:9  Stripe 키  sk_live_…
+  <임시>\repo\more.py:10  GitLab 개인 액세스 토큰  glpat-…
+  <임시>\repo\more.py:11  JWT  eyJ…
+  <임시>\repo\more.py:12  개인 키 머리글  (개인 키 머리글)
+비밀로 보이는 것 12개(파일 1개 검사): 값을 지우고, 이미 커밋·공유됐다면 먼저 폐기·회전할 것
+  - 기대: JSON·딕셔너리·getenv 기본값·_PASS·URL 비밀번호·Bearer·Anthropic·Slack·Stripe·GitLab·JWT·PGP를 찾고, 비밀이 아닌 3줄은 넘김, 값의 글자는 0자 -> OK
+
+## 9. 읽지 못한 파일 알림과 기존 훅 지키기
+$ python envguard.py scan <임시>/repo/mixed   (UTF-16 .env·1 MiB 넘는 파일·바이너리, 종료 코드 1)
+  <임시>\repo\mixed\ps51.env:1  비밀 같은 대입(API_KEY)  (값 숨김 #856ec2)
+  주의: 검사하지 못한 파일 2개 — 직접 확인할 것
+비밀로 보이는 것 1개(파일 1개 검사 · 2개 건너뜀: 1 MiB 초과 1, 바이너리(NUL 포함) 1): 값을 지우고, 이미 커밋·공유됐다면 먼저 폐기·회전할 것
+  - 기대: UTF-16(BOM)은 읽어서 잡고, 건너뛴 2개는 수와 이유를 알림 -> OK
+$ (다른 pre-commit 훅이 있는 저장소) python envguard.py install-hook   (종료 코드 2)
+입력 오류: 이미 다른 pre-commit 훅이 있음(pre-commit). 덮어쓰지 않음: 그 훅에서 envguard를 부르거나, --force로 기존 훅을 .bak으로 옮긴 뒤 설치
+$ python envguard.py install-hook --force   (종료 코드 0)
+설치: <임시>\repo\.git\hooks\pre-commit (기존 훅은 pre-commit.bak로 옮김)
+  - 기대: 다른 훅은 덮어쓰지 않고, --force일 때만 .bak으로 옮긴 뒤 설치 -> OK
+
+## 10. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest Scan.test_names_json_defaults_and_hidden_values   (결함 사본: 이름 규칙 값의 앞 4글자를 보임(예전 방식), 종료 코드 1) -> AssertionError: '<가림>' unexpectedly found in '  ~\\AppData\\Local\\Temp\\tmpnvvzm312\\repo\\settings.json …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(이름 규칙 값의 앞 4글자를 보임(예전 방식))에서 시험이 실패한다 -> OK
+$ python -m unittest Scan.test_rules_detect_and_mask   (결함 사본: 접두어 규칙이 값 전체를 보임, 종료 코드 1) -> AssertionError: '<가림>' unexpectedly found in '  ~\\AppData\\Local\\Te …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(접두어 규칙이 값 전체를 보임)에서 시험이 실패한다 -> OK
+$ python -m unittest Scan.test_staged_scans_index_not_worktree   (결함 사본: --staged가 작업 트리를 읽음, 종료 코드 1) -> AssertionError: 0 != 1 : 비밀로 보이는 것 없음(커밋될 내용(인덱스) 1개 검사) / FAILED (failures=1)
+  - 기대: 결함 사본(--staged가 작업 트리를 읽음)에서 시험이 실패한다 -> OK
+$ python -m unittest Scan.test_placeholders_and_references_not_flagged   (결함 사본: 자리표시자 거르기 끔, 종료 코드 1) -> AssertionError: Lists differ: [(3, '비밀 같은 대입(TOKEN)', '(값 숨김 #61f8b4)')] != [] / FAILED (failures=1)
+  - 기대: 결함 사본(자리표시자 거르기 끔)에서 시험이 실패한다 -> OK
+$ python -m unittest Scan.test_names_json_defaults_and_hidden_values   (결함 사본: JSON·딕셔너리의 따옴표 이름을 보지 않음, 종료 코드 1) -> AssertionError: 7 != 9 / FAILED (failures=3)
+  - 기대: 결함 사본(JSON·딕셔너리의 따옴표 이름을 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Scan.test_names_json_defaults_and_hidden_values   (결함 사본: getenv 기본값 검사 끔, 종료 코드 1) -> AssertionError: 6 != 9 / FAILED (failures=4)
+  - 기대: 결함 사본(getenv 기본값 검사 끔)에서 시험이 실패한다 -> OK
+$ python -m unittest Scan.test_utf16_big_binary_reported   (결함 사본: UTF-16(BOM) 파일을 읽지 않음, 종료 코드 1) -> AssertionError: 0 != 1 / FAILED (failures=1)
+  - 기대: 결함 사본(UTF-16(BOM) 파일을 읽지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest InstallHook.test_existing_hook_is_kept   (결함 사본: install-hook이 기존 훅을 덮어씀, 종료 코드 1) -> AssertionError: 0 != 2 : 설치: ~\AppData\Local\Temp\tmpzjea8043\repo\.git\hooks\pre-commit / FAILED (failures=1)
+  - 기대: 결함 사본(install-hook이 기존 훅을 덮어씀)에서 시험이 실패한다 -> OK
+$ python -m unittest EnvFiles.test_parse_env_formats_and_errors   (결함 사본: 따옴표 없는 값의 # 뒤를 모두 자름(예전 방식), 종료 코드 1) -> AssertionError: {'A':[14 chars]줄\n값', 'C': '$HOME 그대로', 'D': '공백', 'P': 'abc', 'Q': 'abc'} != {'A':[14 chars]줄\n값', 'C': …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(따옴표 없는 값의 # 뒤를 모두 자름(예전 방식))에서 시험이 실패한다 -> OK
+$ python -m unittest EnvFiles.test_run_merges_env_and_only_limits   (결함 사본: run이 환경을 통째로 바꿈, 종료 코드 1) -> AssertionError: Tuples differ: (0, ['32', 'False', 'False']) != (0, ['32', 'True', 'True']) / FAILED (failures=1)
+  - 기대: 결함 사본(run이 환경을 통째로 바꿈)에서 시험이 실패한다 -> OK
+$ python -m unittest EnvFiles.test_check_env   (결함 사본: check-env가 추적 여부를 보지 않음, 종료 코드 1) -> AssertionError: '이미 Git에 추적되고 있음' not found in '  문제: .env가 .gitignore에 없음: 실수로 커밋될 수 있음\r\n문제 1개\r\n' / FAILED (failures=1)
+  - 기대: 결함 사본(check-env가 추적 여부를 보지 않음)에서 시험이 실패한다 -> OK
+
+## 11. 출력 캡처 상태(UTF-8 모드 없이)
+$ python envguard.py scan <임시>/repo/leak.txt   (출력 캡처, 인코딩 cp949, 종료 코드 1)
+  <임시>\repo\leak.txt:1  GitHub 토큰  ghp_…
+비밀로 보이는 것 1개(파일 1개 검사): 값을 지우고, 이미 커밋·공유됐다면 먼저 폐기·회전할 것
+  - 기대: 중단 없이 결과 출력, 값은 가림 -> OK
+
+결과: 모든 기대값 일치 (passed)
