@@ -61,11 +61,15 @@ class Scan(Base):
         lines = [f'{{"api_key": "{v}"}}', f"cfg = {{'password': '{v}'}}", f'API_KEY = os.getenv("API_KEY", "{v}")',
                  f"pw = os.environ.get('DB_PASSWORD', '{v}')", f"const k = process.env.API_TOKEN || '{v}'",
                  f"DB_PASS={pw}", f"MYSQL_PWD={v}", f"DATABASE_URL=postgres://app:{t['url_password']}@db:5432/x",
-                 f"Authorization: Bearer {t['bearer']}"]
+                 f"Authorization: Bearer {t['bearer']}",
+                 f'const k = process.env["API_KEY"] || "{v}"', f"const s = process.env['DB_PASSWORD'] ?? '{v}'",
+                 f"key = os.environ.get('API_KEY', default='{v}')", f'key = os.getenv("API_KEY") or "{v}"']
         for line in lines:
             with self.subTest(line=line[:20]):
                 self.assertEqual(len(eg.find_secrets(line)), 1, line[:20])
         negatives = ['API_KEY = os.getenv("API_KEY")', 'API_KEY = os.getenv("API_KEY", "")', '{"api_key": "<your key>"}',
+                     'key = os.getenv("API_KEY") or ""', "key = os.environ.get('API_KEY', default=None)",
+                     'const k = process.env["API_KEY"] || "changeme"', 'name = os.getenv("USER_NAME") or "Some_Long_Name_x9"',
                      "postgres://user:password@localhost/db", "Authorization: Bearer $TOKEN", 'author = "Some Person Name"']
         self.assertEqual([eg.find_secrets(n) for n in negatives], [[]] * len(negatives))
         cfg = self.write("settings.json", "\n".join(lines) + "\n")
@@ -74,6 +78,9 @@ class Scan(Base):
         self.assertEqual(out.count("(값 숨김 #"), len(lines))
         for raw in (v, pw, t["url_password"], t["bearer"]):
             self.assertNotIn(raw[:4], out)  # 앞 글자도 보이지 않음(실행마다 바뀌는 HMAC 표시만)
+        rnd = t["api_key"][:16]
+        for tok in ("xw" + "fp-" + rnd, "xo" + "xe." + "xapp-" + rnd):  # Slack 워크플로·회전 앱 토큰(실행할 때 이어 붙임)
+            self.assertEqual([r for _, r, _ in eg.find_secrets(f"T = '{tok}'")], ["Slack 토큰"])
 
     def test_utf16_big_binary_reported(self):
         d = self.repo / "mixed"

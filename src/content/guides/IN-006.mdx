@@ -39,9 +39,10 @@ source_checked_at: 2026-11-26
 content_updated_at: 2026-11-26
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
-  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Git 2.56.0.windows.4 · python docs/practice/IN-006/run_practice.py --save → 단위 테스트 10개 통과, check-ignore(.env·.env.local 무시, .env.example 되살림), check-env 문제 없음, 작업 트리 검사 5건·인덱스 검사 3건(값의 글자는 0자 — 접두어만 또는 값 숨김), pre-commit 훅이 커밋을 막음·--no-verify로 건너뜀·지운 뒤에도 이력 검사에 남음, 이미 커밋한 .env는 check-env가 잡고 git rm --cached 뒤에도 이력에 값이 남음, 자식 프로세스 환경(기본·--only·env를 통째로 바꾸면 PATH가 사라져 git을 못 찾음), 여러 표기·형식 12줄 탐지·비밀 아닌 3줄 넘김, UTF-16 .env 읽음·건너뛴 2개 알림, 다른 훅은 덮어쓰지 않음(--force면 .bak), 결함 사본 11종 검출, 출력 캡처(cp949) 중단 없음 · 기록: docs/practice/IN-006/evidence/run-2026-11-26.txt'
+  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Git 2.56.0.windows.4 · python docs/practice/IN-006/run_practice.py --save → 단위 테스트 10개 통과, check-ignore(.env·.env.local 무시, .env.example 되살림), check-env 문제 없음, 작업 트리 검사 5건·인덱스 검사 3건(값의 글자는 0자 — 접두어만 또는 값 숨김), pre-commit 훅이 커밋을 막음·--no-verify로 건너뜀·지운 뒤에도 이력 검사에 남음, 이미 커밋한 .env는 check-env가 잡고 git rm --cached 뒤에도 이력에 값이 남음, 자식 프로세스 환경(기본·--only·env를 통째로 바꾸면 PATH가 사라져 git을 못 찾음), 여러 표기·형식 15줄 탐지·비밀 아닌 3줄 넘김, UTF-16 .env 읽음·건너뛴 2개 알림, 다른 훅은 덮어쓰지 않음(--force면 .bak), 결함 사본 11종 검출, 출력 캡처(cp949) 중단 없음 · 기록: docs/practice/IN-006/evidence/run-2026-11-26.txt'
   - '[작성 중 발견·수정] ① 결함 사본(값을 가리지 않음)의 실패 메시지가 가짜 토큰 원문을 증거 파일에 남김 → 실행기가 모든 기록에서 토큰 모양을 한 번 더 가림, 증거 파일을 도구로 다시 검사해 0건 ② 실습 폴더 자체 검사에서 시험 코드의 f-문자열({self.t[...]})이 걸림 → {로 시작하는 값은 참조로 보고, .env 내용을 담은 시험 문자열 두 줄은 envguard: allow로 표시 ③ 출력의 줄표(—)가 cp949에서 ?로 바뀜 → 쌍점으로'
   - '[검토 반영] review/step02 aa528a9·314360f M-1: JSON·딕셔너리 키와 getenv 기본값, AI API 키를 놓침 → 따옴표 이름·getenv·environ.get·process.env 기본값·Anthropic 접두어 규칙. M-2: 이름 규칙 값의 앞 4글자를 보임 → 공개 접두어만 또는 실행마다 새 키의 HMAC 표시. L-1: Slack·Stripe·GitLab·JWT·PGP 개인 키·_PASS·PWD·URL 비밀번호·Bearer. L-2: UTF-16(BOM) 읽기, 건너뛴 파일 수·이유 알림. L-3: 다른 pre-commit 훅은 덮어쓰지 않음(--force면 .bak). L-4: 따옴표 없는 값은 공백 다음 #만 주석. L-5: 먼저 폐기·회전 순서. 시험 3개·결함 사본 6개 추가(1개 교체), 실행기 8·9단계 추가, 실습 재실행(passed)'
+  - '[검토 반영] 재확인 review/step02 3fa3570 R-1: 기본값 규칙이 process.env 대괄호 표기, default= 키워드, or 대체값을 놓침 → 세 표기를 탐지에 넣고 시험 4줄·오탐 시험 4줄 추가, 실행기 8단계 15줄로. 참고 반영: Slack xwfp-·xoxe.xapp- 접두어, GitLab은 개인 액세스 토큰 접두어만 바꿀 수 있다는 문장. 실습 재실행(passed)'
   - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
   - '[Codex 절차 blocked] Codex CLI 미설치'
 hands_on_by_tool:
@@ -56,6 +57,8 @@ changelog:
     summary: '2라운드 두 번째 순환 초안 — Git(gitignore·check-ignore·githooks)·GitHub(토큰 형식·민감 데이터 제거·푸시 보호)·AWS IAM·OWASP·Twelve-Factor·Python os/subprocess·Claude Code 권한·Codex 설정 문서 확인, .gitignore·.env 점검·비밀 검사·훅·이력·자식 환경·결함 검출 시험 실행(passed)'
   - date: 2026-11-26
     summary: '검토(review/step02 aa528a9·314360f) 중간 2·낮음 5 반영 — 탐지 표기·형식 확대, 값의 글자를 보이지 않는 가림, UTF-16·건너뛴 파일 알림, 기존 훅 보호, .env의 # 규칙, 먼저 폐기·회전 순서. 실습 재실행(passed)'
+  - date: 2026-11-26
+    summary: '재확인(review/step02 3fa3570) 낮음 R-1 반영 — 기본값 표기(process.env 대괄호·default=·or) 탐지와 시험, Slack 접두어 2개 추가, GitLab 접두어 설정 주의. 실습 재실행(passed)'
 license_notes:
   - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/IN-006/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
 related_guides: ['IN-002', 'AD-003', 'AD-013']
@@ -115,8 +118,8 @@ pre-commit 훅이 첫 커밋을 막았습니다(HEAD 그대로). 하지만 `--no
    - 예시 파일에 실제 값으로 보이는 것이 있어도 알린다.
    - 이미 추적 중이면 '먼저 값을 폐기·회전하고 `git rm --cached`로 추적을 멈출 것' 순서로 알리고, 그 뒤에는 통과한다.
 3. **`scan`:**
-   - 접두어·형식: GitHub 토큰(ghp_·github_pat_ 등), AWS 액세스 키 ID, Anthropic API 키(sk-ant-), Slack 토큰(xoxb-·xoxp-·xapp-), Stripe 키(sk_·rk_ + live_·test_), GitLab 개인 액세스 토큰(glpat-), JWT, 개인 키 머리글(PEM·PGP).
-   - 이름: 이름에 KEY·SECRET·TOKEN·PASSWORD·PWD·CREDENTIAL이 들었거나 `_PASS` 꼴인 대입·JSON 키(`"api_key": "…"`)·딕셔너리 키의 값, `os.getenv`·`os.environ.get`·`process.env`의 기본값. 접속 URL 안의 비밀번호, `Bearer` 값도 찾는다.
+   - 접두어·형식: GitHub 토큰(ghp_·github_pat_ 등), AWS 액세스 키 ID, Anthropic API 키(sk-ant-), Slack 토큰(xoxb-·xoxp-·xapp-·xoxe.xapp-·xwfp-), Stripe 키(sk_·rk_ + live_·test_), GitLab 개인 액세스 토큰(glpat-), JWT, 개인 키 머리글(PEM·PGP).
+   - 이름: 이름에 KEY·SECRET·TOKEN·PASSWORD·PWD·CREDENTIAL이 들었거나 `_PASS` 꼴인 대입·JSON 키(`"api_key": "…"`)·딕셔너리 키의 값, 환경 변수 기본값(`os.getenv("X", "값")`·`os.environ.get("X", default="값")`·`os.getenv("X") or "값"`, `process.env.X`·`process.env["X"]` 뒤의 `||`·`??`). 접속 URL 안의 비밀번호, `Bearer` 값도 찾는다.
    - **값의 글자는 하나도 출력하지 않는다.** 접두어 규칙은 공개된 접두어만(`ghp_…`), 그 밖은 `(값 숨김 #abc123)`처럼 실행마다 새 키로 만든 HMAC 표시만 보인다.
    - 자리표시자(`<…>`, `changeme`, `${VAR}`), `os.environ` 같은 참조, 함수 호출·공백이 든 값, `envguard: allow` 줄은 넘어간다.
    - UTF-16(BOM 있음) 파일도 읽고, 1 MiB 초과·바이너리·읽기 오류로 건너뛴 파일은 수와 이유를 알린다.
@@ -151,7 +154,7 @@ pre-commit 훅이 첫 커밋을 막았습니다(HEAD 그대로). 하지만 `--no
   | 구분 | 잡음 | 놓침(이 도구 기준) |
   |---|---|---|
   | 접두어·형식 | GitHub·AWS 액세스 키 ID·Anthropic·Slack·Stripe·GitLab·JWT·개인 키 머리글(PEM·PGP) | 공식 문서에서 접두어를 확인하지 못한 OpenAI·npm·PyPI·Google API 키 등(이름 규칙에 걸리는 이름에 담기면 잡힘) |
-  | 이름 | KEY·SECRET·TOKEN·PASSWORD·PWD·CREDENTIAL, `_PASS` 꼴, JSON·딕셔너리 키, getenv 기본값 | 이름 없이 함수 인자로만 쓴 값, 공백이 든 값, 7자 이하·엔트로피 3.0 미만 값 |
+  | 이름 | KEY·SECRET·TOKEN·PASSWORD·PWD·CREDENTIAL, `_PASS` 꼴, JSON·딕셔너리 키, 환경 변수 기본값(위 '성공 기준 3'의 표기만) | 이름 없이 함수 인자로만 쓴 값, 공백이 든 값, 7자 이하·엔트로피 3.0 미만 값, 그 밖의 기본값 표기(변수에 담은 기본값, 삼항 연산 등) |
   | 기타 | 접속 URL의 비밀번호, Bearer 값 | 인코딩된 값(base64 등), 바이너리 파일, 1 MiB 넘는 파일(건너뛰었다고 알림) |
 - **이력 다시 쓰기:** 커밋된 비밀을 이력에서 지우지는 않습니다. 이력 다시 쓰기만으로는 충분하지 않다는 GitHub 문서 내용을 아래 원리에서 다룹니다.
 - **비밀 저장소 연동:** 키 보관소(Vault 등)와의 연동은 다루지 않습니다.
@@ -210,9 +213,9 @@ pre-commit 훅이 첫 커밋을 막았습니다(HEAD 그대로). 하지만 `--no
 - **AWS 접두어(IAM 고유 식별자 표):** 액세스 키는 `AKIA`, 임시(STS) 액세스 키 ID는 `ASIA`로 시작합니다. 접두어 뒤 16자는 이 가이드의 가정이고, 표에는 접두어만 있습니다.
 - **AI·협업 도구 접두어(각 서비스 공식 문서):**
   - Anthropic 인증 문서는 API 키를 `sk-ant-api...` 형태의 정적 비밀로 설명합니다.
-  - Slack 토큰 문서는 봇 토큰이 `xoxb-`, 사용자 토큰이 `xoxp-`, 앱 수준 토큰이 `xapp-`로 시작한다고 적습니다.
+  - Slack 토큰 문서는 봇 토큰이 `xoxb-`, 사용자 토큰이 `xoxp-`, 앱 수준 토큰이 `xapp-`, 워크플로 토큰이 `xwfp-`, 회전하는 앱 수준 토큰이 `xoxe.xapp-`로 시작한다고 적습니다.
   - Stripe 키 문서는 비밀 키 `sk_`·제한 키 `rk_`와 `live_`·`test_`를 적습니다.
-  - GitLab 토큰 문서의 표에는 개인 액세스 토큰 접두어가 `glpat-`로 적혀 있습니다.
+  - GitLab 토큰 문서의 표에는 개인 액세스 토큰 접두어가 `glpat-`로 적혀 있습니다. 같은 문서는 개인 액세스 토큰을 빼면 접두어를 바꿀 수 없다고 적습니다. 곧 개인 액세스 토큰의 접두어는 바꿀 수 있어서, 접두어를 바꾼 GitLab에서는 `glpat-` 규칙이 맞지 않습니다.
   - OpenAI·npm·PyPI·Google API 키의 접두어는 확인한 공식 페이지에서 찾지 못해 규칙에 넣지 않았습니다. npm 문서는 오히려 액세스 토큰을 16진 문자열로 설명합니다.
   - 각 접두어 뒤의 길이는 이 가이드의 가정입니다.
 - **나머지 규칙(이 도구의 휴리스틱):**
@@ -250,7 +253,7 @@ cd <이 저장소>\docs\practice\IN-006
 python -B -m unittest -v test_in006
 ```
 
-이 PC 결과: `git version 2.56.0.windows.4`, `Python 3.14.7`, `Ran 10 tests … OK`(약 11초).
+이 PC 결과: `git version 2.56.0.windows.4`, `Python 3.14.7`, `Ran 10 tests … OK`(이 PC에서 약 11~37초, 실행할 때마다 다름 — 임시 저장소를 만들고 Git을 여러 번 부름).
 
 - 시험과 실행기는 임시 폴더에 가상 저장소를 만들고, 사용자 Git 설정을 읽지 않게 격리합니다(빈 전역 설정, 시스템 설정 끔, 가상의 작성자). 끝나면 지웁니다.
 - 실습의 토큰·키는 저장소에 문자열로 두지 않고 실행할 때 난수로 만든 가짜입니다. 저장소 자체가 비밀 검사에 걸리지 않게 하려는 것입니다. 이 실습 폴더를 `envguard.py scan`으로 검사하면 0건입니다.
@@ -347,7 +350,7 @@ python run_practice.py --save
 
 - **`--history`:** 모든 브랜치의 지난 커밋에서 더해진 줄을 검사합니다. 찾으면 이력을 다시 쓰기 전에 그 키를 먼저 폐기·회전하세요. `--amend`·`rebase`로 덮어써 없어진 커밋은 보지 못합니다. 0건이어도 덮기 전에 푸시·공유했다면 폐기·회전하세요.
 - **`--only`:** AI 에이전트나 빌드 스크립트처럼 여러 명령을 띄우는 프로그램에 필요한 키만 넘길 때 씁니다.
-- **여러 표기·형식:** 실행기 8단계는 JSON·딕셔너리·getenv 기본값·`_PASS`·URL 비밀번호·Bearer·Anthropic·Slack·Stripe·GitLab·JWT·PGP 12줄을 찾고, 비밀이 아닌 3줄은 넘기는 것을 보입니다.
+- **여러 표기·형식:** 실행기 8단계는 JSON·딕셔너리·getenv 기본값·`_PASS`·URL 비밀번호·Bearer·Anthropic·Slack·Stripe·GitLab·JWT·PGP와 기본값의 다른 표기(대괄호·`default=`·`or`) 15줄을 찾고, 비밀이 아닌 3줄은 넘기는 것을 보입니다.
 - **읽지 못한 파일과 기존 훅:** 9단계는 UTF-16 `.env`를 읽어 잡고 건너뛴 2개를 알립니다. 다른 pre-commit 훅이 있는 저장소에서 `install-hook`이 멈추고 `--force`에서만 `.bak`으로 옮기는 것도 보입니다.
 - **결함 사본:** 실행기 10단계가 11종을 만들고, 11종 모두 시험이 실패하는 것을 확인합니다.
 
@@ -362,7 +365,7 @@ python run_practice.py --save
 | 훅이 막음·`--no-verify`로 통과·지운 뒤에도 이력에 남음 | passed | 같은 파일 5단계 |
 | 이미 커밋한 `.env`: check-env가 잡음·`git rm --cached` 뒤에도 이력에 값 | passed | 같은 파일 6단계 |
 | 자식 환경(기본·`--only`·env 통째 교체 시 PATH 없음) | passed | 같은 파일 7단계 |
-| 여러 표기·형식 12줄 탐지·비밀 아닌 3줄 넘김 | passed | 같은 파일 8단계 |
+| 여러 표기·형식 15줄 탐지·비밀 아닌 3줄 넘김 | passed | 같은 파일 8단계 |
 | UTF-16 `.env` 읽음·건너뛴 2개 알림, 다른 훅은 덮어쓰지 않음(`--force`면 `.bak`) | passed | 같은 파일 9단계 |
 | 결함 사본 11종에서 시험 실패 | passed(열하나 다 검출) | 같은 파일 10단계 |
 | 출력 캡처(cp949)에서 중단 없음, 값은 가림 | passed | 같은 파일 11단계 |
@@ -393,6 +396,7 @@ python run_practice.py --save
 | 검사 결과·기록에 비밀번호 앞부분이 보임 | 앞 몇 글자를 남기는 가림 | 공개 접두어만 또는 값 숨김(HMAC 표시) | 검토에서 재현 → 고친 뒤 시험·결함 사본 검출 |
 | PowerShell로 만든 `.env`를 훅이 그냥 통과시킴 | UTF-16 파일을 바이너리로 보고 조용히 건너뜀 | BOM을 보고 UTF-16으로 읽기, 건너뛴 파일 알림 | 검토에서 재현 → 고친 뒤 시험·결함 사본 검출 |
 | 팀의 다른 pre-commit 훅이 사라짐 | 훅 설치가 기존 파일을 덮어씀 | 덮어쓰지 않고 멈춤, `--force`면 `.bak` | 검토에서 재현 → 고친 뒤 시험·결함 사본 검출 |
+| `process.env["KEY"]` 뒤 기본값, `default=`·`or`로 준 기본값의 키를 놓침 | 기본값 규칙이 점 표기·위치 인자만 봄 | 세 표기를 규칙에 더함 | 재확인에서 재현 → 고친 뒤 시험 |
 | `P=abc#123`이 `abc`로 읽힘 | 따옴표 없는 값의 `#` 뒤를 모두 주석으로 봄 | 공백 다음 `#`만 주석, `#`이 든 값은 따옴표로 | 검토에서 재현 → 고친 뒤 시험·결함 사본 검출 |
 
 ## Claude Code와 Codex 차이
@@ -424,10 +428,10 @@ python run_practice.py --save
 | The Twelve-Factor App — III. Config | 설정은 환경 변수에, 자격 증명을 드러내지 않고 공개할 수 있는지 기준 |
 | Python 3.14 — os / subprocess (3.14.10 판) | `os.environ`이 담기는 시점·`putenv`와 하위 프로세스 / `env`는 환경 전체를 대신함, Windows의 `%SystemRoot%` 주의 |
 | Claude Code Docs — Configure permissions | `Read(./.env)`·`Read(./secrets/**)` 거부 규칙, Bash 파일 명령에 적용·간접 읽기에는 적용 안 됨 |
-| Claude 인증 문서 / Slack 토큰 문서 / Stripe 키 문서 / GitLab 토큰 문서 | `sk-ant-api...` 정적 비밀 / `xoxb-`·`xoxp-`·`xapp-` / `sk_`·`rk_`와 `live_`·`test_` / 개인 액세스 토큰 `glpat-`. OpenAI·npm(16진 문자열로 설명)·PyPI·Google 접두어는 공식 페이지에서 찾지 못함 |
+| Claude 인증 문서 / Slack 토큰 문서 / Stripe 키 문서 / GitLab 토큰 문서 | `sk-ant-api...` 정적 비밀 / `xoxb-`·`xoxp-`·`xapp-`·`xwfp-`·`xoxe.xapp-` / `sk_`·`rk_`와 `live_`·`test_` / 개인 액세스 토큰 `glpat-`, 개인 액세스 토큰만 접두어를 바꿀 수 있음. OpenAI·npm(16진 문자열로 설명)·PyPI·Google 접두어는 공식 페이지에서 찾지 못함 |
 | ChatGPT Learn — Codex Configuration Reference (`learn.chatgpt.com/codex/config-file/config-reference`) | `shell_environment_policy`의 `inherit`·`filters`·`set`·`ignore_default_excludes`(기본 true, false면 비밀 이름 자동 제외) |
 | Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / 맨 위 포함 플랜 문장, Pricing options(Free·Go·Plus·API Key 항목의 CLI 언급) — 30초 요약 '비용' 줄의 근거 |
 
 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/IN-006/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
-변경 이력: 2026-11-26 2라운드 두 번째 순환 초안 작성. 같은 날 검토(review/step02 `aa528a9`·`314360f`) 중간 2·낮음 5 반영 — 탐지 표기·형식, 값의 글자를 보이지 않는 가림, UTF-16·건너뛴 파일, 기존 훅 보호, .env의 #, 먼저 폐기·회전 순서(검토 대기, 관리자 승인 전).
+변경 이력: 2026-11-26 2라운드 두 번째 순환 초안 작성. 같은 날 검토(review/step02 `aa528a9`·`314360f`) 중간 2·낮음 5 반영 — 탐지 표기·형식, 값의 글자를 보이지 않는 가림, UTF-16·건너뛴 파일, 기존 훅 보호, .env의 #, 먼저 폐기·회전 순서. 같은 날 재확인(review/step02 `3fa3570`) 낮음 R-1 반영 — 기본값 표기(대괄호·default=·or), Slack 접두어 2개, GitLab 접두어 설정 주의(검토 대기, 관리자 승인 전).

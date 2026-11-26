@@ -184,15 +184,17 @@ def main() -> int:
                 f"DB_PASS={tok['db_password']}", f"DATABASE_URL=postgres://app:{tok['url_password']}@db:5432/x",
                 f"Authorization: Bearer {tok['bearer']}", f'client = Client("{tok["anthropic"]}")', f'slack("{tok["slack"]}")',
                 f'stripe("{tok["stripe"]}")', f'gitlab("{tok["gitlab"]}")', f'session = "{tok["jwt"]}"', f'block = """{tok["pgp"]}"""',
+                f'const key = process.env["API_KEY"] || "{v}"', f"key = os.environ.get('API_KEY', default='{v}')",
+                f'key = os.getenv("API_KEY") or "{v}"',
                 'API_KEY = os.getenv("API_KEY")', '{"api_key": "<your key>"}', "postgres://user:password@localhost/db"]
         (repo / "more.py").write_text("\n".join(more) + "\n", encoding="utf-8")
         code, text = ev("scan", str(repo / "more.py"))
-        log(f"$ python envguard.py scan <임시>/repo/more.py   (종료 코드 {code}; 1~12번째 줄은 비밀, 13~15번째 줄은 비밀이 아님)\n{mask(text)}")
+        log(f"$ python envguard.py scan <임시>/repo/more.py   (종료 코드 {code}; 1~15번째 줄은 비밀, 16~18번째 줄은 비밀이 아님)\n{mask(text)}")
         lines_hit = sorted({int(m) for m in re.findall(r"more\.py:(\d+)", text)})
         raws = (v, tok["db_password"], tok["url_password"], tok["bearer"], tok["anthropic"], tok["slack"], tok["stripe"], tok["gitlab"])
-        expect(code == 1 and lines_hit == list(range(1, 13)) and not any(r[:4] in text for r in raws[:4])
+        expect(code == 1 and lines_hit == list(range(1, 16)) and not any(r[:4] in text for r in raws[:4])
                and not any(r in text for r in raws),
-               "JSON·딕셔너리·getenv 기본값·_PASS·URL 비밀번호·Bearer·Anthropic·Slack·Stripe·GitLab·JWT·PGP를 찾고, 비밀이 아닌 3줄은 넘김, 값의 글자는 0자")
+               "JSON·딕셔너리·getenv 기본값·_PASS·URL 비밀번호·Bearer·Anthropic·Slack·Stripe·GitLab·JWT·PGP·대괄호·default=·or 기본값을 찾고, 비밀이 아닌 3줄은 넘김, 값의 글자는 0자")
 
         log("")
         log("## 9. 읽지 못한 파일 알림과 기존 훅 지키기")
