@@ -140,6 +140,10 @@ def main() -> int:
         mutants = [
             ("check_split.py", "시험할 수 없는 커밋을 나쁨(1)으로", "        return 125", "        return 1",
              "test_sw015.BisectScript.test_exit_codes"),
+            ("check_split.py", "불러오기 오류 일부만 125로(NameError는 1)",
+             "    except Exception as e:  # 불러오기 단계의 실패는",
+             "    except (SyntaxError, ImportError, AttributeError, OSError) as e:  # 불러오기 단계의 실패는",
+             "test_sw015.BisectScript.test_exit_codes"),
             ("propcheck.py", "반례 축소 끄기", "    while True:\n", "    return total, n\n    while True:\n",
              "test_sw015.Properties.test_buggy_version_shrinks_to_smallest"),
         ]
