@@ -11,7 +11,13 @@ stdio 규칙: 한 줄에 JSON 메시지 하나(UTF-8, 메시지 안에 줄바꿈
 표준 입력이 닫히면 바로 끝낸다.
 
 도구: search_notes(query, limit) — 메모(.md·.txt)에서 대소문자 무시 부분 일치 / read_note(name) — 메모 하나 읽기.
-메모 폴더 밖(.. · 절대 경로 · 폴더 밖을 가리키는 링크·디렉터리 연결)은 읽지 않는다.
+메모 폴더 밖(.. · 절대 경로 · 폴더 밖을 가리키는 링크·디렉터리 연결 · 하드 링크)은 읽지 않는다. 이름에 ':'가 있으면
+(드라이브·대체 데이터 스트림) 거부하고, 확장자는 경로를 푼 뒤(8.3 짧은 이름 → 긴 이름)에도 다시 본다.
+
+오류 처리: 도구 하나의 실패는 그 요청의 응답으로만 돌려주고 서버는 계속 돈다.
+- 인자가 inputSchema에 안 맞음·읽을 수 없는 메모 → 도구 실행 오류(결과의 isError: true)
+- 모르는 도구·CallToolRequest 형식이 아님(arguments가 객체가 아님 등) → JSON-RPC 오류 -32602
+- 그 밖의 예상하지 못한 예외 → JSON-RPC 오류 -32603(Internal error), 추적은 stderr
 """
 from __future__ import annotations
 
@@ -19,6 +25,7 @@ import json
 import os
 import re
 import sys
+import traceback
 from pathlib import Path, PurePosixPath
 
 SERVER_INFO = {"name": "notes-server", "version": "1.0.0"}
@@ -55,8 +62,12 @@ class ToolInputError(Exception):
 
 def log(msg: str) -> None:
     # stderr도 UTF-8 문자열로(stdio 규칙). 콘솔 인코딩(예: cp949)에 맡기지 않고 바이트로 쓴다
-    sys.stderr.buffer.write(f"[notes-server] {msg}\n".encode("utf-8"))
+    sys.stderr.buffer.write(f"[notes-server] {msg}\n".encode("utf-8", "backslashreplace"))  # 짝 없는 서로게이트도 죽지 않게
     sys.stderr.buffer.flush()
+
+
+def has_surrogate(text: str) -> bool:
+    return any(0xD800 <= ord(ch) <= 0xDFFF for ch in text)
 
 
 def check_args(schema: dict, args) -> None:
@@ -73,6 +84,8 @@ def check_args(schema: dict, args) -> None:
         if rule["type"] == "string":
             if not isinstance(value, str):
                 raise ToolInputError(f"'{key}'는 문자열이어야 함")
+            if has_surrogate(value):  # JSON으로는 쓸 수 있지만(\ud800) 유효한 유니코드 문자가 아님
+                raise ToolInputError(f"'{key}'에 짝 없는 서로게이트(유효하지 않은 유니코드)")
             if not rule.get("minLength", 0) <= len(value) <= rule.get("maxLength", 10**9):
                 raise ToolInputError(f"'{key}' 길이는 {rule.get('minLength', 0)}~{rule.get('maxLength')}자")
         elif rule["type"] == "integer":
@@ -104,11 +117,18 @@ class Notes:
                     found.append((full.relative_to(self.root).as_posix(), full))
         return found
 
+    @staticmethod
+    def hard_linked(path: Path) -> bool:
+        # 하드 링크는 경로를 풀어도 폴더 안이라 resolve로는 알 수 없다 — 이름이 둘 이상이면 읽지 않는다
+        return path.stat().st_nlink > 1
+
     def resolve(self, name: str) -> Path:
         if "\x00" in name:
             raise ToolInputError("이름에 NUL 문자")
+        if ":" in name:  # 드라이브(C:) · 대체 데이터 스트림(ok.md:hidden.txt, ::$DATA)
+            raise ToolInputError("이름에 ':'를 쓸 수 없음(드라이브·대체 데이터 스트림)")
         rel = PurePosixPath(name.replace("\\", "/"))
-        if rel.is_absolute() or re.match(r"^[A-Za-z]:", name) or ".." in rel.parts:
+        if rel.is_absolute() or ".." in rel.parts:
             raise ToolInputError("메모 폴더 안의 상대 경로만 읽음(.. · 절대 경로 금지)")
         if rel.suffix.lower() not in (".md", ".txt"):
             raise ToolInputError("메모(.md·.txt)만 읽음")
@@ -117,21 +137,31 @@ class Notes:
             raise ToolInputError("메모 폴더 밖을 가리키는 경로는 읽지 않음")
         if not full.is_file():
             raise ToolInputError(f"메모가 없음: {rel.as_posix()}")
+        if full.resolve().suffix.lower() not in (".md", ".txt"):  # 8.3 짧은 이름(KEYS~1.TXT → keys.txtbak)
+            raise ToolInputError("메모(.md·.txt)만 읽음(경로를 푼 실제 이름 기준)")
+        if self.hard_linked(full):
+            raise ToolInputError("하드 링크인 파일은 읽지 않음(폴더 밖 파일과 같은 내용일 수 있음)")
         if full.stat().st_size > MAX_FILE:
             raise ToolInputError("100 KiB보다 큰 메모는 읽지 않음")
         return full
 
     def search(self, query: str, limit: int = 5) -> dict:
-        q, matches = query.casefold(), []
+        q, matches, skipped = query.casefold(), [], 0
         for name, path in self.files():
-            if path.stat().st_size > MAX_FILE:
+            try:
+                if self.hard_linked(path) or path.stat().st_size > MAX_FILE:
+                    skipped += 1
+                    continue
+                text = path.read_text(encoding="utf-8-sig", errors="replace")
+            except OSError:  # 읽을 수 없는 메모(권한·잠금·동기화 폴더의 내려받지 않은 파일 등)는 건너뛴다
+                skipped += 1
                 continue
-            for no, line in enumerate(path.read_text(encoding="utf-8-sig", errors="replace").splitlines(), 1):
+            for no, line in enumerate(text.splitlines(), 1):
                 if q in line.casefold():
                     matches.append({"name": name, "line": no, "text": line.strip()[:200]})
                     if len(matches) >= limit:
-                        return {"query": query, "matches": matches}
-        return {"query": query, "matches": matches}
+                        return {"query": query, "matches": matches, "skipped": skipped}
+        return {"query": query, "matches": matches, "skipped": skipped}
 
     def read(self, name: str) -> dict:
         path = self.resolve(name)
@@ -147,6 +177,9 @@ class Server:
     # --- 도구 ----------------------------------------------------------------------------------
     def call_tool(self, params: dict, modern: bool) -> dict:
         name = params.get("name")
+        if not isinstance(name, str) or not isinstance(params.get("arguments", {}), dict):
+            # CallToolRequest 형식이 아님(명세: 형식이 잘못된 요청 = 프로토콜 오류)
+            raise RpcError(-32602, "Invalid params: name은 문자열, arguments는 객체여야 함")
         tool = next((t for t in TOOLS if t["name"] == name), None)
         if tool is None:  # 모르는 도구 = 프로토콜 오류
             raise RpcError(-32602, f"Unknown tool: {name}")
@@ -159,6 +192,8 @@ class Server:
                       "structuredContent": data, "isError": False}
         except ToolInputError as e:  # 도구 실행 오류 = 결과 안의 isError(모델이 보고 고칠 수 있게)
             result = {"content": [{"type": "text", "text": f"입력 오류: {e}"}], "isError": True}
+        except OSError as e:  # 읽을 수 없는 메모도 도구 실행 오류 — 서버는 계속 돈다
+            result = {"content": [{"type": "text", "text": f"메모를 읽을 수 없음: {type(e).__name__}"}], "isError": True}
         return self.complete(result) if modern else result
 
     @staticmethod
@@ -190,6 +225,9 @@ class Server:
             return {"jsonrpc": "2.0", "id": rid, "result": self.old(method, params)}
         except RpcError as e:
             return error(rid, e.code, e.message, e.data)
+        except Exception:  # 처리하지 못한 예외: 이 요청만 -32603으로 실패시키고 서버는 계속 돈다
+            log("내부 오류(이 요청만 실패, 서버는 계속):\n" + traceback.format_exc().rstrip())
+            return error(rid, -32603, "Internal error")
 
     def modern(self, method: str, params: dict, meta: dict) -> dict:
         version = meta[PV]
@@ -238,7 +276,11 @@ def error(rid, code: int, message: str, data=None) -> dict:
 
 def send(obj: dict) -> None:
     # json.dumps는 문자열 안의 줄바꿈을 \n으로 바꾸므로 메시지 안에 실제 줄바꿈이 없다. 콘솔 인코딩과 무관하게 UTF-8 바이트로 쓴다
-    sys.stdout.buffer.write(json.dumps(obj, ensure_ascii=False).encode("utf-8") + b"\n")
+    try:
+        data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError:  # 짝 없는 서로게이트가 섞이면 \uXXXX로 이스케이프(그래도 유효한 JSON·UTF-8)
+        data = json.dumps(obj).encode("utf-8")
+    sys.stdout.buffer.write(data + b"\n")
     sys.stdout.buffer.flush()
 
 
@@ -255,12 +297,16 @@ def main(argv: list[str] | None = None) -> int:
             continue
         try:
             msg = json.loads(line.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):  # RecursionError: 아주 깊게 중첩된 배열·객체
             send(error(None, -32700, "Parse error"))
             continue
-        reply = server.handle(msg)
-        if reply is not None:
-            send(reply)
+        try:
+            reply = server.handle(msg)
+            if reply is not None:
+                send(reply)
+        except Exception:  # 마지막 안전망: 어떤 줄도 서버를 끝내지 못하게
+            log("처리하지 못한 오류:\n" + traceback.format_exc().rstrip())
+            send(error(None, -32603, "Internal error"))
     log("표준 입력이 닫혀 종료")
     return 0
 

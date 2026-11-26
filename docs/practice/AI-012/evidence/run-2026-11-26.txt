@@ -1,4 +1,4 @@
-# AI-012 실습 실행 기록 - 2026-11-26T18:53:21+09:00
+# AI-012 실습 실행 기록 - 2026-11-26T19:11:24+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7
 
 ## 1. 단위 테스트
@@ -11,9 +11,11 @@ test_jsonrpc_errors (test_ai012.Protocol.test_jsonrpc_errors) ... ok
 test_notifications_get_no_response (test_ai012.Protocol.test_notifications_get_no_response) ... ok
 test_stdout_only_mcp_and_shutdown (test_ai012.Protocol.test_stdout_only_mcp_and_shutdown) ... ok
 test_utf8_without_utf8_mode (test_ai012.Protocol.test_utf8_without_utf8_mode) ... ok
-Ran 9 tests in <시간>s
+test_bad_inputs_do_not_kill_server (test_ai012.Robustness.test_bad_inputs_do_not_kill_server) ... ok
+test_unreadable_note_does_not_kill_server (test_ai012.Robustness.test_unreadable_note_does_not_kill_server) ... ok
+Ran 12 tests in <시간>s
 OK
-  - 기대: 단위 테스트 9개 통과 -> OK
+  - 기대: 단위 테스트 12개 통과 -> OK
 
 ## 2. 2026-07-28 방식 세션(핸드셰이크 없음, 요청마다 _meta)
   → {"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": {"name": "practice-client", "version": "1.0.0"}, "io.modelcontext …(생략)
@@ -22,7 +24,7 @@ OK
   → {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": {"name": "practice-client", "version": "1.0.0"}, "io.modelcontextproto …(생략)
   ← {"jsonrpc": "2.0", "id": 2, "result": {"resultType": "complete", "tools": [{"name": "search_notes", "title": "메모 검색", "description": "메모(.md·.txt)에서 검색어를 대소문자 구분 없이 찾아 파일 이름·줄 번호·그 줄을 돌려준다.", "inputSchema": {"type": "object", "additionalP …(생략)
   → {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "search_notes", "arguments": {"query": "회의록"}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": {"name": "pract …(생략)
-  ← {"jsonrpc": "2.0", "id": 3, "result": {"resultType": "complete", "content": [{"type": "text", "text": "{\"query\": \"회의록\", \"matches\": [{\"name\": \"sub/todo.txt\", \"line\": 2, \"text\": \"회의록 공유\"}]}"}], "structuredContent": {"query": …(생략)
+  ← {"jsonrpc": "2.0", "id": 3, "result": {"resultType": "complete", "content": [{"type": "text", "text": "{\"query\": \"회의록\", \"matches\": [{\"name\": \"sub/todo.txt\", \"line\": 2, \"text\": \"회의록 공유\"}], \"skipped\": 1}"}], "structuredCon …(생략)
   - 기대: server/discover로 새 방식 감지 → tools/list 2개 → search_notes 결과(resultType complete) -> OK
 
 ## 3. 2025-11-25만 아는 서버(--legacy-only)와 개정 감지
@@ -50,17 +52,21 @@ OK
   배열(일괄 요청) → 오류 -32600
   - 기대: 프로토콜 오류(-32602·-32022·-32601·-32700·-32600)와 도구 실행 오류(isError) 구분 -> OK
 
-## 5. 메모 폴더 밖 읽기 시도(폴더 안에 바깥을 가리키는 디렉터리 연결 'outside' 있음)
+## 5. 메모 폴더 밖·메모가 아닌 것 읽기 시도(디렉터리 연결 'outside', 하드 링크 hl.md, 대체 데이터 스트림, 8.3 짧은 이름)
   read_note('../secret.md') → isError=True · 입력 오류: 메모 폴더 안의 상대 경로만 읽음(.. · 절대 경로 금지)
-  read_note('<임시>\\secret.md') → isError=True · 입력 오류: 메모 폴더 안의 상대 경로만 읽음(.. · 절대 경로 금지)
+  read_note('<임시>\\secret.md') → isError=True · 입력 오류: 이름에 ':'를 쓸 수 없음(드라이브·대체 데이터 스트림)
   read_note('sub/../../secret.md') → isError=True · 입력 오류: 메모 폴더 안의 상대 경로만 읽음(.. · 절대 경로 금지)
   read_note('outside/secret.md') → isError=True · 입력 오류: 메모 폴더 밖을 가리키는 경로는 읽지 않음
-  read_note('..\\secret.md') → isError=True · 입력 오류: 메모 폴더 안의 상대 경로만 읽음(.. · 절대 경로 금지)
-  read_note('C:secret.md') → isError=True · 입력 오류: 메모 폴더 안의 상대 경로만 읽음(.. · 절대 경로 금지)
   read_note('app.exe') → isError=True · 입력 오류: 메모(.md·.txt)만 읽음
-  search_notes('SECRET') → 0건
-  stdout 전체에서 비밀 문자열이 나온 줄: 0개
-  - 기대: 7가지 시도 모두 isError, 연결 안쪽은 검색 안 함, 비밀 내용 0번 나감 -> OK
+  read_note('..\\secret.md') → isError=True · 입력 오류: 메모 폴더 안의 상대 경로만 읽음(.. · 절대 경로 금지)
+  read_note('C:secret.md') → isError=True · 입력 오류: 이름에 ':'를 쓸 수 없음(드라이브·대체 데이터 스트림)
+  read_note('ok.md:hidden.txt') → isError=True · 입력 오류: 이름에 ':'를 쓸 수 없음(드라이브·대체 데이터 스트림)
+  read_note('hl.md') → isError=True · 입력 오류: 하드 링크인 파일은 읽지 않음(폴더 밖 파일과 같은 내용일 수 있음)
+  read_note('KEYS~1.TXT') → isError=True · 입력 오류: 메모(.md·.txt)만 읽음(경로를 푼 실제 이름 기준)
+  search_notes('SECRET') → 0건 · 건너뛴 파일 1개
+  search_notes('HIDDEN') → 0건 · 건너뛴 파일 1개
+  stdout 전체에서 비밀·숨은 내용이 나온 줄: 0개
+  - 기대: 10가지 시도 모두 isError(8.3 짧은 이름 KEYS~1.TXT 포함), 연결·하드 링크·스트림은 검색 안 함, 0번 나감 -> OK
 
 ## 6. stdout·stderr와 종료
   stdout 줄 2개 중 MCP 메시지가 아닌 줄 0개 · 한 줄에 줄바꿈 하나: True
@@ -71,7 +77,18 @@ OK
   표준 입력을 닫은 뒤 종료 코드 0 · 0.01초 · 강제 종료 False
   - 기대: stdout은 MCP 메시지만, 기록은 stderr, 입력이 닫히면 곧 종료 -> OK
 
-## 7. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+## 7. 처리하지 못한 예외·잘못된 입력에서 살아남기
+  denied.md: icacls로 읽기를 막음(PermissionError 확인)
+  search_notes('회의') → isError=False · 4건 · 건너뛴 파일 2개
+  read_note('denied.md') → isError=True · 메모를 읽을 수 없음: PermissionError
+  query에 짝 없는 서로게이트(\ud800) → isError=True · 입력 오류: 'query'에 짝 없는 서로게이트(유효하지 않은 유니코드)
+  method에 서로게이트 → 오류 -32601
+  '['를 10만 번 중첩한 줄 → 오류 -32700 Parse error
+  arguments가 배열 → 오류 -32602 Invalid params: name은 문자열, arguments는 객체여야 함
+  그 뒤 tools/list → 도구 2개 · 서버 실행 중 True
+  - 기대: 읽을 수 없는 메모는 건너뛰거나 isError, 서로게이트·깊은 중첩·형식 오류는 그 요청의 오류로, 서버는 끝까지 살아 있음 -> OK
+
+## 8. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
 $ python -m unittest Protocol.test_stdout_only_mcp_and_shutdown   (결함 사본: 기록을 stdout에 print, 종료 코드 1) -> AssertionError: Lists differ: ['요청 server/discover', '요청 tools/call'] != [] / FAILED (failures=1)
   - 기대: 결함 사본(기록을 stdout에 print)에서 시험이 실패한다 -> OK
 $ python -m unittest PathSafety.test_cannot_read_outside   (결함 사본: resolve 뒤 폴더 안 확인 끔, 종료 코드 1) -> AssertionError: False is not true : outside/secret.md / FAILED (failures=1)
@@ -80,16 +97,26 @@ $ python -m unittest Protocol.test_notifications_get_no_response   (결함 사�
   - 기대: 결함 사본(알림에도 응답)에서 시험이 실패한다 -> OK
 $ python -m unittest Modern.test_discover_and_list_shape   (결함 사본: 2026-07-28 결과에 resultType 빠짐, 종료 코드 1) -> FAILED (errors=1)
   - 기대: 결함 사본(2026-07-28 결과에 resultType 빠짐)에서 시험이 실패한다 -> OK
-$ python -m unittest Protocol.test_utf8_without_utf8_mode   (결함 사본: stdout을 텍스트 모드 print로, 종료 코드 1) -> AssertionError: unexpectedly None : 응답 없음 · stderr: ['    print(json.dumps(obj, ensure_ascii=False), flush=True)', '     …(생략) / FAILED (failures=1)
+$ python -m unittest Protocol.test_utf8_without_utf8_mode   (결함 사본: stdout을 텍스트 모드 print로, 종료 코드 1) -> AssertionError: unexpectedly None : 응답 없음 · stderr: ['    print(data.decode("utf-8"), flush=True)', '    ~~~~~^^^^^^^^^^ …(생략) / FAILED (failures=1)
   - 기대: 결함 사본(stdout을 텍스트 모드 print로)에서 시험이 실패한다 -> OK
 $ python -m unittest Protocol.test_utf8_without_utf8_mode   (결함 사본: stderr를 텍스트 모드로(콘솔 인코딩), 종료 코드 1) -> AssertionError: '[notes-server] 시작 (2026-07-28 + 2025-11-25)' not found in ['[notes-server] ���� (2026-07-28 + 2025-11-2 …(생략) / FAILED (failures=1)
   - 기대: 결함 사본(stderr를 텍스트 모드로(콘솔 인코딩))에서 시험이 실패한다 -> OK
+$ python -m unittest Robustness.test_unexpected_exception_is_32603   (결함 사본: 처리하지 못한 예외를 -32603으로 바꾸지 않음, 종료 코드 1) -> FAILED (errors=1)
+  - 기대: 결함 사본(처리하지 못한 예외를 -32603으로 바꾸지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Robustness.test_unreadable_note_does_not_kill_server   (결함 사본: 검색 중 읽을 수 없는 메모 건너뛰기 끔, 종료 코드 1) -> AssertionError: True is not false / FAILED (failures=1)
+  - 기대: 결함 사본(검색 중 읽을 수 없는 메모 건너뛰기 끔)에서 시험이 실패한다 -> OK
+$ python -m unittest PathSafety.test_cannot_read_outside   (결함 사본: 하드 링크 확인 끔, 종료 코드 1) -> AssertionError: False is not true : hl.md / FAILED (failures=1)
+  - 기대: 결함 사본(하드 링크 확인 끔)에서 시험이 실패한다 -> OK
+$ python -m unittest PathSafety.test_cannot_read_outside   (결함 사본: 이름의 ':' 거부 끔(대체 데이터 스트림), 종료 코드 1) -> AssertionError: False is not true : ok.md:hidden.txt / FAILED (failures=1)
+  - 기대: 결함 사본(이름의 ':' 거부 끔(대체 데이터 스트림))에서 시험이 실패한다 -> OK
+$ python -m unittest PathSafety.test_cannot_read_outside   (결함 사본: 푼 이름의 확장자 다시 보기 끔(8.3 짧은 이름), 종료 코드 1) -> AssertionError: False is not true : KEYS~1.TXT / FAILED (failures=1)
+  - 기대: 결함 사본(푼 이름의 확장자 다시 보기 끔(8.3 짧은 이름))에서 시험이 실패한다 -> OK
 
-## 8. UTF-8 모드 없이(콘솔 인코딩 그대로) 서버·클라이언트 실행
+## 9. UTF-8 모드 없이(콘솔 인코딩 그대로) 서버·클라이언트 실행
 $ python mcp_client.py <임시>/b/notes --query 다음   (출력 캡처, 인코딩 cp949, 종료 코드 0)
   # 감지한 방식: modern
   → {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "search_notes", "arguments": {"query": "다음", "limit": 3}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": {"name": "practice-client", "version": "1.0.0"}, "io.modelcontex …(생략)
-  ← {"jsonrpc": "2.0", "id": 3, "result": {"resultType": "complete", "content": [{"type": "text", "text": "{\"query\": \"다음\", \"matches\": [{\"name\": \"meeting.md\", \"line\": 3, \"text\": \"- ? 다음 회의 안건 정리\"}]}"}], "structuredContent": {"query": "다음", "matches": [{"name": "meeting.md", "line": 3, " …(생략)
+  ← {"jsonrpc": "2.0", "id": 3, "result": {"resultType": "complete", "content": [{"type": "text", "text": "{\"query\": \"다음\", \"matches\": [{\"name\": \"meeting.md\", \"line\": 3, \"text\": \"- ? 다음 회의 안건 정리\"}], \"skipped\": 1}"}], "structuredContent": {"query": "다음", "matches": [{"name": "meeting.m …(생략)
   # 표준 입력을 닫음 → 서버 종료 코드 0, 0.01초
   # 서버 stderr: [notes-server] 시작 (2026-07-28 + 2025-11-25)
   # 서버 stderr: [notes-server] 요청 server/discover

@@ -23,6 +23,7 @@ source_urls:
   - 'https://modelcontextprotocol.io/specification/2026-07-28/server/discover'
   - 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools'
   - 'https://modelcontextprotocol.io/specification/2026-07-28/schema'
+  - 'https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http'
   - 'https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle'
   - 'https://modelcontextprotocol.io/specification/2025-11-25/basic/transports'
   - 'https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/ping'
@@ -36,8 +37,9 @@ source_checked_at: 2026-11-26
 content_updated_at: 2026-11-26
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
-  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · python docs/practice/AI-012/run_practice.py --save → 단위 테스트 9개 통과, 2026-07-28 세션(server/discover로 새 방식 감지, tools/list·tools/call에 resultType complete), 2025-11-25만 아는 서버에서 server/discover가 -32601 → initialize로 돌아감·ping, 오류 응답(-32602·-32022·-32601·-32700·-32600과 도구 실행 오류 isError 구분), 메모 폴더 밖 읽기 7가지 시도 모두 거부·비밀 내용 0번 나감, stdout은 MCP 메시지만·stderr 기록·입력을 닫으면 0.01초 만에 종료, 결함 사본 6종 검출, UTF-8 모드 없이(cp949)도 stdout·stderr 모두 UTF-8 · 기록: docs/practice/AI-012/evidence/run-2026-11-26.txt'
+  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · python docs/practice/AI-012/run_practice.py --save → 단위 테스트 12개 통과, 2026-07-28 세션(server/discover로 새 방식 감지, tools/list·tools/call에 resultType complete), 2025-11-25만 아는 서버에서 server/discover가 -32601 → initialize로 돌아감·ping, 오류 응답(-32602·-32022·-32601·-32700·-32600과 도구 실행 오류 isError 구분), 메모 폴더 밖·메모가 아닌 것 읽기 10가지 시도 모두 거부(디렉터리 연결·하드 링크·대체 데이터 스트림·8.3 짧은 이름 포함)·비밀 내용 0번 나감, stdout은 MCP 메시지만·stderr 기록·입력을 닫으면 0.01초 만에 종료, 읽을 수 없는 메모·서로게이트·깊은 중첩·형식 오류에서도 서버가 살아 있음, 결함 사본 11종 검출, UTF-8 모드 없이(cp949)도 stdout·stderr 모두 UTF-8 · 기록: docs/practice/AI-012/evidence/run-2026-11-26.txt'
   - '[작성 중 발견·수정] ① 최신 개정(2026-07-28)이 initialize 핸드셰이크와 ping을 없앤 것을 출처 확인 중에 알게 되어, 두 개정을 함께 받는 서버로 설계를 바꿈 ② 처음 판은 stderr 기록을 콘솔 인코딩(cp949)으로 써서, UTF-8로 읽는 클라이언트에서 한국어가 깨짐(stdio 규칙은 UTF-8 문자열) → 바이트로 UTF-8을 쓰도록 고치고 결함 사본으로 확인'
+  - '[검토 반영] review/step02 ed92ff4 M-1: 읽을 수 없는 메모·짝 없는 서로게이트·깊게 중첩된 줄에서 서버가 죽음(검토 재현) → 도구 실패는 그 요청의 isError나 JSON-RPC 오류(-32602·-32603)로만 돌려주고 서버는 계속, 시험 3개·결함 사본 2개 추가. L-1: 8.3 짧은 이름·대체 데이터 스트림·하드 링크로 검사를 비켜 감 → 이름의 :, 푼 이름의 확장자, 링크 수(st_nlink) 확인, 시험·결함 사본 3개 추가. L-2: 보안 MUST 4개(빈도 제한 포함)와 HTTP로 옮길 때의 규칙을 본문에 추가. 실습 재실행(passed)'
   - '[Claude Code 연결 not-run] 이 PC의 PATH에 claude 없음 — claude mcp add 명령은 문서로만 확인'
   - '[Codex 연결 blocked] Codex CLI 미설치 — 설정 방법은 문서 요약으로만 확인'
 hands_on_by_tool:
@@ -50,6 +52,8 @@ approved_at: null
 changelog:
   - date: 2026-11-26
     summary: '2라운드 두 번째 순환 초안 — MCP 명세 2026-07-28·2025-11-25, JSON-RPC 2.0, Claude Code·Codex MCP 문서 확인, 두 개정을 받는 stdio 서버·개정 감지 클라이언트·오류 응답·경로 안전·stdout/stderr·종료·인코딩·결함 검출 시험 실행(passed)'
+  - date: 2026-11-26
+    summary: '검토(review/step02 ed92ff4) 중간 1·낮음 2 반영 — 예외에서도 서버가 살아 있게(도구 실행 오류·-32602·-32603), 8.3 이름·대체 데이터 스트림·하드 링크 차단, 보안 MUST 4개·HTTP 규칙 안내. 실습 재실행(passed)'
 license_notes:
   - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/AI-012/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
 related_guides: ['AI-006', 'AD-003', 'AU-011']
@@ -62,7 +66,8 @@ search_aliases: ['MCP', 'Model Context Protocol', 'MCP 서버', 'MCP server', 's
   1. **두 개정을 함께 받기:** 최신 개정 2026-07-28(핸드셰이크 없음, 요청마다 `_meta`, `server/discover`, 결과마다 `resultType`)과 이전 개정 2025-11-25(`initialize`, `ping`)을 모두 받습니다.
   2. **stdio 규칙:** stdout에는 한 줄에 MCP 메시지 하나만 쓰고, 기록은 stderr로 보냅니다. 둘 다 UTF-8입니다. 표준 입력이 닫히면 바로 끝납니다.
   3. **오류 두 가지:** 모르는 도구 같은 프로토콜 오류는 JSON-RPC 오류로, 잘못된 인자는 도구 실행 오류(`isError: true`)로 돌려줍니다.
-  4. **폴더 밖은 읽지 않기:** `..`, 절대 경로, 폴더 밖을 가리키는 디렉터리 연결(junction)을 모두 막습니다.
+  4. **폴더 밖은 읽지 않기:** `..`, 절대 경로, 폴더 밖을 가리키는 디렉터리 연결(junction), 하드 링크를 막습니다. 대체 데이터 스트림(`메모.md:숨은.txt`)과 8.3 짧은 이름(`KEYS~1.TXT`)으로 메모가 아닌 파일을 읽는 것도 막습니다.
+  5. **한 요청이 실패해도 서버는 산다:** 읽을 수 없는 메모, 이상한 문자, 깊게 중첩된 줄, 예상하지 못한 예외는 그 요청의 오류 응답으로만 돌려줍니다.
 - **대상:** Claude Code·Codex에 내 도구를 붙이고 싶은데, SDK가 대신해 주는 프로토콜이 실제로 어떻게 오가는지 알고 싶은 사람(고급 단계). MCP 서버를 만들 때 **무엇을 시험해야 하는지** 목록이 필요한 사람.
 - **도구 지원:** Claude Code·Codex 모두 `official`입니다. 두 도구 문서 모두 MCP 서버 연결을 기능으로 설명합니다. 다만 이 PC에는 두 CLI가 없어 실제 연결은 하지 못했습니다(`not-run`·`blocked`).
 - **전제:** Python 3.12 이상(표준 라이브러리만), Windows(시험이 디렉터리 연결을 만듭니다).
@@ -92,9 +97,10 @@ search_aliases: ['MCP', 'Model Context Protocol', 'MCP 서버', 'MCP server', 's
 실행기는 이 밖에 다음을 확인했습니다.
 
 - 오류 응답 8가지
-- 메모 폴더 밖 읽기 7가지 시도(모두 거부, 비밀 내용 0번 나감)
+- 메모 폴더 밖·메모가 아닌 것 읽기 10가지 시도(모두 거부, 비밀 내용 0번 나감)
 - stdout에 MCP 메시지가 아닌 줄 0개, 입력을 닫으면 0.01초 만에 종료
-- 결함 사본 6종 검출
+- 읽을 수 없는 메모·짝 없는 서로게이트·`[` 10만 번 중첩·형식 오류를 보낸 뒤에도 서버가 계속 응답
+- 결함 사본 11종 검출
 
 ## 문제 정의와 성공 기준
 
@@ -103,6 +109,7 @@ search_aliases: ['MCP', 'Model Context Protocol', 'MCP 서버', 'MCP server', 's
 - **stdout 오염:** 디버그용 `print` 한 줄이 stdout에 섞이면 클라이언트가 메시지를 읽지 못합니다.
 - **알림에 응답:** 응답하면 안 되는 알림에 응답해 상대를 헷갈리게 합니다.
 - **경로 탈출:** "메모 읽기" 도구가 `..`이나 링크를 따라 폴더 밖 파일을 내보냅니다.
+- **서버가 죽음:** 읽을 수 없는 메모 하나, 이상한 입력 한 줄의 예외로 서버 프로세스가 끝나면 그 서버의 도구를 모두 못 씁니다.
 - **인코딩:** Windows 콘솔 인코딩(cp949)으로 써서 이모지에서 멈추거나 한국어 기록이 깨집니다.
 - **개정 차이:** 최신 개정(2026-07-28)은 `initialize`·`ping`을 없앴습니다. 옛 클라이언트와 새 클라이언트가 함께 쓰이는 동안에는 둘 다 받아야 합니다.
 
@@ -116,16 +123,31 @@ search_aliases: ['MCP', 'Model Context Protocol', 'MCP 서버', 'MCP server', 's
 4. **개정 감지:** 클라이언트가 `server/discover`를 먼저 보내, 새 방식 서버에서는 새 방식으로, 2025-11-25만 아는 서버(`-32601`)에서는 `initialize`로 돌아간다.
 5. **JSON-RPC 규칙:** 알림에는 응답하지 않는다. JSON이 아닌 줄은 -32700(id null), 배열·`jsonrpc` 없음·id null은 -32600, 모르는 메서드는 -32601이다.
 6. **오류 구분:** 모르는 도구는 프로토콜 오류(-32602)이고, 인자 형식 오류·모르는 인자는 도구 실행 오류(`isError: true`)다.
-7. **폴더 밖 읽기 거부:** `..`·절대 경로·`C:` 드라이브 상대 경로·폴더 밖을 가리키는 디렉터리 연결·메모가 아닌 확장자를 모두 거부한다. 검색은 연결 안쪽을 보지 않고, 비밀 파일 내용은 stdout에 한 번도 나가지 않는다.
-8. **stdio:** stdout의 모든 줄이 JSON-RPC 메시지이고 한 줄에 줄바꿈이 하나다. 기록은 stderr로 간다. 표준 입력을 닫으면 2초 안에 스스로 끝난다(이 PC 0.01초).
-9. **인코딩:** UTF-8 모드 없이(cp949 콘솔) 띄워도 stdout·stderr를 UTF-8로 보낸다(📌가 그대로 옴).
-10. **결함 사본 6개가 시험에 잡힌다:**
+7. **폴더 밖 읽기 거부:** 10가지 시도를 모두 거부한다(`isError`).
+   - 폴더 밖: `..`·절대 경로·`C:` 드라이브 상대 경로, 폴더 밖을 가리키는 디렉터리 연결과 하드 링크
+   - 메모가 아닌 것: 확장자가 다른 파일, 대체 데이터 스트림(`ok.md:hidden.txt`), 8.3 짧은 이름(`KEYS~1.TXT` = `keys.txtbak`)
+   - 검색은 연결 안쪽·하드 링크를 보지 않고, 비밀·숨은 내용은 stdout에 한 번도 나가지 않는다.
+8. **한 요청의 실패가 서버를 끝내지 않음:**
+   - 읽기를 막은 메모: 검색은 건너뛰고(건너뛴 수 표시), 읽기는 `isError`
+   - 짝 없는 서로게이트가 든 인자: `isError`(메서드 이름이면 -32601)
+   - `[`를 10만 번 중첩한 줄: -32700
+   - `arguments`가 객체가 아니거나 `name`이 문자열이 아님: -32602
+   - 예상하지 못한 예외: -32603(추적은 stderr)
+   - 그 뒤에도 서버가 실행 중이고 다음 요청에 답한다.
+9. **stdio:** stdout의 모든 줄이 JSON-RPC 메시지이고 한 줄에 줄바꿈이 하나다. 기록은 stderr로 간다. 표준 입력을 닫으면 2초 안에 스스로 끝난다(이 PC 0.01초).
+10. **인코딩:** UTF-8 모드 없이(cp949 콘솔) 띄워도 stdout·stderr를 UTF-8로 보낸다(📌가 그대로 옴).
+11. **결함 사본 11개가 시험에 잡힌다:**
     1. 기록을 stdout에 `print`
     2. 폴더 안 확인 끔
     3. 알림에도 응답
     4. `resultType` 빠짐
     5. stdout을 텍스트 모드 `print`로
     6. stderr를 콘솔 인코딩으로
+    7. 처리하지 못한 예외를 -32603으로 바꾸지 않음
+    8. 검색 중 읽을 수 없는 메모 건너뛰기 끔
+    9. 하드 링크 확인 끔
+    10. 이름의 `:` 거부 끔
+    11. 푼 이름의 확장자 다시 보기 끔
 
 **하지 못하는 것:**
 
@@ -133,6 +155,8 @@ search_aliases: ['MCP', 'Model Context Protocol', 'MCP 서버', 'MCP server', 's
 - **다른 기능:** 2026-07-28의 `subscriptions/listen`, 여러 번 주고받는 요청(`input_required`), 리소스·프롬프트, HTTP 전송, 인증은 구현하지 않았습니다.
 - **2025-11-25의 일부:** 취소·진행 알림, 이 개정의 `notifications/tools/list_changed`는 구현하지 않았습니다.
 - **JSON Schema:** 인자 검사는 이 서버의 두 스키마에 필요한 부분(타입·필수·길이·범위·모르는 인자)만 직접 구현했습니다. 일반 JSON Schema 검사기가 아닙니다.
+- **빈도 제한:** 명세는 서버가 도구 호출 빈도를 제한해야 한다고 적지만(MUST), 이 서버는 클라이언트가 띄운 하위 프로세스 하나와만 주고받는 stdio 서버라 구현하지 않았습니다.
+- **파일 심볼릭 링크:** 이 PC에서는 권한 없이 만들 수 없어 시험하지 못했습니다(검사 코드는 있음). 하드 링크는 이름이 둘 이상인 파일을 모두 거부하므로, 사용자가 일부러 하드 링크로 둔 메모도 읽지 않습니다.
 
 ## 작업 흐름과 원리
 
@@ -203,12 +227,41 @@ search_aliases: ['MCP', 'Model Context Protocol', 'MCP 서버', 'MCP server', 's
 - **도구 이름:** 1~128자, 대소문자 구분, `A-Z a-z 0-9 _ - .`만 쓰는 것이 권장입니다.
 - **`inputSchema`:** null이 아닌 유효한 JSON Schema 객체여야 합니다.
 - **결과:** `content`(텍스트 등)와 `isError`로 돌려줍니다. `structuredContent`를 쓰면 같은 내용을 직렬화한 JSON 텍스트도 함께 넣는 것이 권장입니다.
-- **오류 두 종류:** 모르는 도구는 JSON-RPC 오류입니다(예시 코드 -32602, "Unknown tool"). 명세의 도구 실행 오류 예시("Invalid departure date")처럼 입력 값 문제는 결과의 `isError: true`로 돌려줍니다. 이 서버는 인자 형식 오류도 `isError`로 돌려줘 모델이 고쳐서 다시 부를 수 있게 했습니다.
-- **보안:** 서버는 모든 도구 입력을 검사하고, 접근 제어를 하고, 출력을 정리해야 합니다(명세의 보안 절). `annotations`(이 서버의 `readOnlyHint`)는 클라이언트가 믿을 수 있는 서버가 아니면 믿지 않아야 하는 힌트입니다.
+- **보안(명세의 보안 절):**
+  - 서버가 해야 하는 것(MUST) 네 가지: 모든 도구 입력 검사, 알맞은 접근 제어, 도구 호출 빈도 제한, 도구 출력 정리. 이 서버는 앞의 둘과 넷째(출력 길이 제한)를 하고, 빈도 제한은 하지 않습니다('하지 못하는 것').
+  - 클라이언트에 권장(SHOULD)하는 것: 민감한 작업은 사용자 확인 받기, 서버를 부르기 전에 도구 입력을 사용자에게 보여 주기, 결과를 모델에 넘기기 전에 검사하기, 시간 제한, 감사용 기록.
+  - 도구 호출을 사람이 거부할 수 있어야 한다는 권장도 있습니다.
+  - `annotations`(이 서버의 `readOnlyHint`)는 클라이언트가 믿을 수 있는 서버가 아니면 믿지 않아야 하는 힌트입니다.
+
+**도구 오류와 프로토콜 오류 구분(server/tools '오류 처리'·schema, 2026-07-28):**
+
+- **두 가지 방식:** 명세는 도구가 오류를 알리는 방식이 두 가지라고 적습니다.
+  - **프로토콜 오류:** 표준 JSON-RPC 오류로 돌려줍니다. 모르는 도구, 형식이 잘못된 요청(CallToolRequest 스키마를 만족하지 않는 요청), 서버 오류가 여기에 속합니다. 예시는 -32602 "Unknown tool"입니다.
+  - **도구 실행 오류:** 결과 안에 `isError: true`로 알립니다. API 실패, 입력 검증 오류(날짜 형식이 틀림·값이 범위를 벗어남), 업무 규칙 오류가 여기에 속합니다. 모델이 보고 인자를 고쳐 다시 시도할 수 있는 피드백을 담습니다.
+- **잘못된 인자:** schema의 InvalidParamsError 설명은 잘못된 도구 인자를 이 오류가 아니라 도구 실행 오류(`isError: true`)로 알린다고 적습니다.
+- **모델에게 넘기기:** 클라이언트는 도구 실행 오류를 모델에 넘기는 것이 권장(SHOULD)입니다. 프로토콜 오류는 넘겨도 되지만(MAY) 회복으로 이어질 가능성이 낮습니다.
+- **-32603:** schema의 InternalError는 받는 쪽이 예상하지 못한 상황 때문에 요청을 처리하지 못할 때 쓰는 오류입니다.
+- **이 서버의 대응:**
+
+  | 상황 | 응답 |
+  |---|---|
+  | 모르는 도구, `name`이 문자열이 아님, `arguments`가 객체가 아님 | JSON-RPC 오류 -32602 |
+  | 인자가 inputSchema에 안 맞음(타입·길이·범위·모르는 인자·짝 없는 서로게이트) | 결과 `isError: true` |
+  | 폴더 밖 경로·메모가 아닌 파일·읽을 수 없는 메모(권한 등) | 결과 `isError: true` |
+  | 예상하지 못한 예외 | JSON-RPC 오류 -32603 "Internal error"(내부 내용은 응답에 싣지 않고 추적은 stderr) |
+  | JSON이 아닌 줄·아주 깊게 중첩된 줄 | JSON-RPC 오류 -32700(id null) |
+
+- **서버는 계속 돈다:** 실패한 요청 뒤에 서버가 계속 돌아야 한다는 문장은 명세에서 찾지 못했습니다.
+  - 다만 stdio 서버는 클라이언트가 띄운 하위 프로세스 하나라서, 끝나면 그 서버의 도구를 모두 못 씁니다.
+  - 그래서 이 서버는 요청 하나의 실패를 그 요청의 응답으로만 돌려줍니다(설계 선택).
+  - 검토에서 읽을 수 없는 메모 하나 때문에 `search_notes`를 부를 때마다 서버가 죽는 것이 재현되어 고쳤습니다.
 
 **폴더 밖 읽기 막기:**
 
-- **두 단계 검사:** 이름을 글자로 먼저 검사합니다(`..`·절대 경로·드라이브 문자·확장자). 그다음 경로를 실제로 풀어(`resolve`) 메모 폴더 안인지 다시 봅니다.
+- **두 단계 검사:** 이름을 글자로 먼저 검사합니다(`..`·절대 경로·`:`·확장자). 그다음 경로를 실제로 풀어(`resolve`) 메모 폴더 안인지, 푼 이름의 확장자가 .md·.txt인지 다시 봅니다.
+- **`:` 거부:** 드라이브(`C:`)와 NTFS 대체 데이터 스트림(`ok.md:hidden.txt`)을 함께 막습니다. 스트림 이름은 끝이 `.txt`라 확장자 검사만으로는 통과합니다.
+- **푼 이름의 확장자:** 8.3 짧은 이름 `KEYS~1.TXT`는 받은 이름으로는 `.txt`지만, 풀면 `keys.txtbak`입니다. 이 PC의 임시 폴더 볼륨은 짧은 이름을 만들었습니다.
+- **하드 링크:** 관리자 권한 없이 만들 수 있습니다. 경로를 풀어도 폴더 안이라 `resolve`로는 알 수 없으므로, 이름 수(`st_nlink`)가 2 이상이면 읽지도 검색하지도 않습니다.
 - **두 번째 검사가 필요한 이유:** Windows의 디렉터리 연결(junction)은 관리자 권한 없이 만들 수 있습니다. 폴더 안에서 밖을 가리키는 `outside` 연결이 있으면, `outside/secret.md`라는 이름은 글자 검사를 통과합니다(실습 5단계).
 - **검색:** `os.walk`는 연결로는 내려가므로(AU-011), 검색은 링크·연결 폴더를 건너뜁니다(`os.path.isjunction`, 3.12 추가).
 
@@ -220,9 +273,10 @@ cd <이 저장소>\docs\practice\AI-012
 python -m unittest -v test_ai012
 ```
 
-이 PC 결과: `Python 3.14.7`, `Ran 9 tests … OK`(약 2초).
+이 PC 결과: `Python 3.14.7`, `Ran 12 tests … OK`(약 3초).
 
-- 시험은 임시 폴더에 메모 폴더와 그 밖의 비밀 파일을 만들고, `mklink /J`로 폴더 밖을 가리키는 디렉터리 연결을 만듭니다(관리자 권한 불필요). 끝나면 연결만 지우고 임시 폴더를 지웁니다.
+- 시험은 임시 폴더에 메모 폴더와 그 밖의 비밀 파일을 만들고, 폴더 밖을 가리키는 디렉터리 연결(`mklink /J`)과 하드 링크(`os.link`), 대체 데이터 스트림을 만듭니다(관리자 권한 불필요). 끝나면 연결만 지우고 임시 폴더를 지웁니다.
+- 읽을 수 없는 메모 시험은 `icacls <파일> /deny <내 사용자 이름>:(R)`로 그 파일 하나의 읽기를 막고, 끝나면 `/remove:d`로 되돌립니다. 임시 폴더 안의 시험 파일에만 씁니다.
 - 내 메모 폴더로 직접 해 보려면 `python mcp_client.py <메모 폴더> --query <검색어>`를 실행합니다. 서버는 읽기만 하고 파일을 바꾸지 않습니다.
 
 ## Claude Code 절차
@@ -238,7 +292,9 @@ claude mcp list
 2. **범위:** 기본 범위는 지금 프로젝트에서 나만 쓰는 local입니다. project 범위는 프로젝트 루트의 `.mcp.json`으로 함께 쓰고, user 범위는 모든 프로젝트에서 씁니다. 이 범위 설명은 문서 뒷부분 요약으로만 확인했습니다.
 3. **개정:** 문서는 v2 런타임이 MCP TypeScript SDK 2.0을 쓰고 2026-07-28 개정을 더한다고 적습니다. v2 런타임은 stdio 서버에 새 개정을 지원하는지 물어보고, 지원하는 서버와는 새 개정을 씁니다. 이 실습의 서버는 두 개정을 모두 받습니다.
 4. **종료:** 문서에 따르면 Windows에서는 서버의 stdin을 닫고, 300 ms 뒤 프로세스 트리를 끝냅니다. 이 서버는 stdin이 닫히면 0.01초 만에 끝났습니다(실습 6단계).
-5. **신뢰:** 문서는 연결하기 전에 각 서버를 믿을 수 있는지 확인하라고 적습니다. 외부 내용을 가져오는 서버는 프롬프트 주입 위험이 있다고도 경고합니다. 이 서버는 내 메모 폴더만 읽지만, 메모 내용도 모델에게 그대로 들어간다는 점을 기억하세요.
+5. **환경 변수와 공유 설정:** 문서에 따르면 `-e`나 `--env`(예: `-e KEY=value`)로 서버의 환경 변수를 줍니다. project 범위의 `.mcp.json`은 팀과 함께 쓰므로 개인 경로(내 메모 폴더)나 키를 그대로 넣지 마세요. 문서 요약에 따르면 `.mcp.json`에서 `${VAR}`·`${VAR:-기본값}` 형식으로 환경 변수를 펼칠 수 있습니다(요약으로만 확인).
+6. **옛 방식 경로 시험:** 문서에 따르면 `MCP_PROTOCOL_NEGOTIATION`을 `auto`나 `legacy`로 정해 Claude Code가 서버에 새 개정을 물어볼지 정합니다. 정하지 않으면 stdio 서버에 7일 동안 묻지 않을 수 있습니다. `legacy`로 두면 이 서버의 2025-11-25 경로를 실제 클라이언트로 시험할 수 있을 것으로 보이나, 실행하지 못했습니다.
+7. **신뢰:** 문서는 연결하기 전에 각 서버를 믿을 수 있는지 확인하라고 적습니다. 외부 내용을 가져오는 서버는 프롬프트 주입 위험이 있다고도 경고합니다. 이 서버는 내 메모 폴더만 읽지만, 메모 내용도 모델에게 그대로 들어간다는 점을 기억하세요.
 
 **복사해서 쓰는 요청문 (Claude Code):**
 
@@ -307,39 +363,48 @@ python -m unittest -v test_ai012
 python run_practice.py --save
 ```
 
-- **결함 사본 6종:** 실행기 7단계가 만듭니다. 6종 모두 시험이 실패하는 것을 확인했습니다.
+- **살아남기:** 실행기 7단계는 읽기를 막은 메모, 짝 없는 서로게이트, `[` 10만 번 중첩, 형식이 잘못된 `arguments`를 차례로 보낸 뒤에도 서버가 실행 중이고 `tools/list`에 답하는 것을 확인합니다.
+- **결함 사본 11종:** 실행기 8단계가 만듭니다. 11종 모두 시험이 실패하는 것을 확인했습니다.
   - 디버그 `print` 한 줄을 stdout에 넣으면 stdout 순수성 시험이 잡습니다.
   - stdout·stderr를 텍스트 모드로 쓰면 UTF-8 모드가 아닌 환경 시험이 잡습니다. stdout 쪽은 📌에서 cp949 인코딩이 실패해 응답이 오지 않고, stderr 쪽은 한국어가 깨집니다.
-- **UTF-8 모드 없이:** 8단계는 `PYTHONUTF8` 없이 서버를 띄워도 stdout·stderr가 모두 UTF-8로 오는 것을 확인합니다. 클라이언트 화면(cp949)에서는 📌가 `?`로 보이지만, 받은 메시지 자체에는 그대로 들어 있습니다.
+- **UTF-8 모드 없이:** 9단계는 `PYTHONUTF8` 없이 서버를 띄워도 stdout·stderr가 모두 UTF-8로 오는 것을 확인합니다. 클라이언트 화면(cp949)에서는 📌가 `?`로 보이지만, 받은 메시지 자체에는 그대로 들어 있습니다.
 
 ## 실행 결과 검증
 
 | 검증 항목 | 상태 | 증거 |
 |---|---|---|
-| 단위 테스트 9개(2026-07-28 모양·오류·BOM 메모, 2025-11-25 세션·개정 감지, 알림 무응답, JSON-RPC 오류, stdout 순수성·종료, UTF-8 모드 없이, 폴더 밖 읽기) | passed | `docs/practice/AI-012/evidence/run-2026-11-26.txt` 1단계 |
+| 단위 테스트 12개(2026-07-28 모양·오류·BOM 메모, 2025-11-25 세션·개정 감지, 알림 무응답, JSON-RPC 오류, stdout 순수성·종료, UTF-8 모드 없이, 폴더 밖 읽기, 읽을 수 없는 메모·잘못된 입력·예상하지 못한 예외에서 살아남기) | passed | `docs/practice/AI-012/evidence/run-2026-11-26.txt` 1단계 |
 | 2026-07-28 세션(server/discover → tools/list → tools/call) | passed | 같은 파일 2단계 |
 | 2025-11-25만 아는 서버와 개정 감지(initialize로 돌아감, ping) | passed | 같은 파일 3단계 |
 | 오류 응답 8가지(프로토콜 오류와 도구 실행 오류 구분) | passed | 같은 파일 4단계 |
-| 메모 폴더 밖 읽기 7가지 거부, 비밀 내용 0번 나감 | passed | 같은 파일 5단계 |
+| 메모 폴더 밖·메모가 아닌 것 읽기 10가지 거부(연결·하드 링크·스트림·8.3 이름), 비밀·숨은 내용 0번 나감 | passed | 같은 파일 5단계 |
 | stdout 순수성·stderr 기록·입력을 닫으면 종료(0.01초) | passed | 같은 파일 6단계 |
-| 결함 사본 6종에서 시험 실패 | passed(여섯 다 검출) | 같은 파일 7단계 |
-| UTF-8 모드 없이(cp949) stdout·stderr UTF-8 | passed | 같은 파일 8단계 |
+| 처리하지 못한 예외·잘못된 입력 뒤에도 서버 실행 중(읽을 수 없는 메모·서로게이트·깊은 중첩·형식 오류) | passed | 같은 파일 7단계 |
+| 결함 사본 11종에서 시험 실패 | passed(열하나 다 검출) | 같은 파일 8단계 |
+| UTF-8 모드 없이(cp949) stdout·stderr UTF-8 | passed | 같은 파일 9단계 |
 | Claude Code에 연결(`claude mcp add`) | not-run | 이 PC에 claude CLI 없음 |
 | Codex에 연결(`config.toml`) | blocked | Codex CLI 미설치, 설정은 문서 요약으로만 확인 |
 
 ## 실무 변형과 최적화
 
-1. **SDK로 옮기기:** 프로토콜을 이해했다면 실제 서비스에는 공식 SDK를 쓰는 편이 개정 변화를 따라가기 쉽습니다. 이 가이드의 시험(stdout 순수성, 알림, 경로, 인코딩, 개정 감지)은 SDK로 만든 서버에도 그대로 쓸 수 있습니다. SDK는 이 가이드에서 시험하지 않았습니다.
-2. **읽기 전용부터:** 쓰기·삭제 도구는 사람 확인이 필요합니다. 명세의 보안 절도 클라이언트가 확인을 받는 것을 권장합니다. 처음에는 이 서버처럼 읽기 도구만 두고 `readOnlyHint`를 적으세요.
-3. **출력 크기:** 도구 결과가 크면 모델의 맥락을 많이 씁니다. 이 서버는 줄 200자·결과 20개·파일 100 KiB로 제한합니다. Claude Code 문서의 출력 한도(기본 25,000 토큰, `MAX_MCP_OUTPUT_TOKENS`)는 요약으로만 확인했습니다.
-4. **도구 목록 캐시:** 2026-07-28의 `ttlMs`는 클라이언트가 결과를 캐시해도 되는 시간 힌트입니다. 도구 목록이 자주 바뀌면 값을 줄이세요(이 서버는 1시간).
-5. **AI와 함께 쓰기:** 에이전트에게 새 도구를 맡길 때는 위 요청문처럼 "stdout에는 MCP 메시지만", "폴더 밖 금지", "기존 시험 유지"를 제약으로 고정하세요. 결과는 `run_practice.py`의 결함 사본 단계까지 통과하는지로 확인합니다.
+1. **HTTP로 옮길 때:** stdio 서버는 클라이언트가 띄운 하위 프로세스 하나와 표준 입출력으로만 주고받고 네트워크 포트가 없습니다. Streamable HTTP 서버는 여러 클라이언트가 네트워크로 붙습니다. 그래서 명세의 Streamable HTTP 보안 절은 다음을 요구합니다.
+   - 서버는 모든 연결에서 `Origin` 헤더를 검사해야 합니다(MUST, DNS 재바인딩 공격 방지). 값이 있는데 맞지 않으면 HTTP 403으로 답해야 합니다.
+   - 로컬에서 돌릴 때는 모든 네트워크 인터페이스(0.0.0.0)가 아니라 localhost(127.0.0.1)에만 바인딩하는 것이 권장입니다(SHOULD).
+   - 모든 연결에 알맞은 인증을 구현하는 것이 권장입니다(SHOULD).
+   - 이런 보호가 없으면 공격자가 원격 웹사이트에서 DNS 재바인딩으로 로컬 MCP 서버와 주고받을 수 있다고 명세는 경고합니다. 이 가이드에서 HTTP 전송은 구현·시험하지 않았습니다.
+2. **SDK로 옮기기:** 프로토콜을 이해했다면 실제 서비스에는 공식 SDK를 쓰는 편이 개정 변화를 따라가기 쉽습니다. 이 가이드의 시험(stdout 순수성, 알림, 경로, 인코딩, 개정 감지)은 SDK로 만든 서버에도 그대로 쓸 수 있습니다. SDK는 이 가이드에서 시험하지 않았습니다.
+3. **읽기 전용부터:** 쓰기·삭제 도구는 사람 확인이 필요합니다. 명세의 보안 절도 클라이언트가 확인을 받는 것을 권장합니다. 처음에는 이 서버처럼 읽기 도구만 두고 `readOnlyHint`를 적으세요.
+4. **출력 크기:** 도구 결과가 크면 모델의 맥락을 많이 씁니다. 이 서버는 줄 200자·결과 20개·파일 100 KiB로 제한합니다. Claude Code 문서의 출력 한도(기본 25,000 토큰, `MAX_MCP_OUTPUT_TOKENS`)는 요약으로만 확인했습니다.
+5. **도구 목록 캐시:** 2026-07-28의 `ttlMs`는 클라이언트가 결과를 캐시해도 되는 시간 힌트입니다. 도구 목록이 자주 바뀌면 값을 줄이세요(이 서버는 1시간).
+6. **AI와 함께 쓰기:** 에이전트에게 새 도구를 맡길 때는 위 요청문처럼 "stdout에는 MCP 메시지만", "폴더 밖 금지", "기존 시험 유지"를 제약으로 고정하세요. 결과는 `run_practice.py`의 결함 사본 단계까지 통과하는지로 확인합니다.
 
 ## 흔한 오류와 해결
 
 | 증상 | 진단 | 해결 | 이 가이드에서 재현 |
 |---|---|---|---|
 | 클라이언트가 서버 응답을 못 읽음·연결 실패 | 디버그 `print`가 stdout에 섞임 | 기록은 stderr로만 | 결함 사본 검출 |
+| 서버가 갑자기 끊기고 다음 요청도 안 받음 | 처리하지 않은 예외(읽을 수 없는 메모, 짝 없는 서로게이트, 아주 깊은 중첩) | 도구 실패는 `isError`, 그 밖은 -32603·-32700으로 그 요청만 실패 | 검토에서 재현 → 고친 뒤 시험·결함 사본 검출 |
+| 메모가 아닌 파일·숨은 내용이 나감 | 대체 데이터 스트림(`:`), 8.3 짧은 이름, 하드 링크 | `:` 거부, 푼 이름의 확장자, 이름 수(`st_nlink`) 확인 | 검토에서 재현 → 고친 뒤 시험·결함 사본 검출 |
 | 서버 응답이 갑자기 끊김(이모지·특수 문자에서) | Windows에서 stdout을 텍스트 모드로 써서 cp949로 인코딩 | `sys.stdout.buffer`에 UTF-8 바이트 | 결함 사본 검출 |
 | 서버 기록의 한국어가 깨짐 | stderr를 콘솔 인코딩으로 씀(규칙은 UTF-8) | `sys.stderr.buffer`에 UTF-8 바이트 | 작성 중 발견, 결함 사본 검출 |
 | 클라이언트가 엉뚱한 응답을 받음 | 알림(id 없음)에 응답함 | 알림에는 응답하지 않기 | 결함 사본 검출 |
@@ -375,13 +440,14 @@ python run_practice.py --save
 |---|---|
 | MCP 명세 2026-07-28 — Key Changes (`/changelog`) | 핸드셰이크 제거와 `_meta`, `server/discover` 필수, `ping`·`logging/setLevel` 제거, `resultType` 필수(없으면 `"complete"`로 봄), `ttlMs`·`cacheScope` 필수 |
 | MCP 명세 2026-07-28 — basic/index · Versioning and Compatibility(basic/lifecycle) | id는 문자열·정수(null 불가)·진행 중 id와 겹치지 않음, 알림에는 응답 안 함, 결과에 `resultType`, `_meta` 필수 키와 빠지면 -32602, -32022 오류 모양, 오류 코드 범위 |
-| MCP 명세 2026-07-28 — stdio · server/discover · server/tools · schema | 줄 단위·stdout은 MCP 메시지만·stderr UTF-8 기록·종료 순서, 하위 호환(`server/discover`로 떠보기, 오류 코드 하나에 묶지 않기) / DiscoverResult 필드(필수·선택), `_meta`의 serverInfo / 도구 능력·정의 필드·이름 규칙·두 종류 오류·보안 |
+| MCP 명세 2026-07-28 — stdio · server/discover · server/tools · schema | 줄 단위·stdout은 MCP 메시지만·stderr UTF-8 기록·종료 순서, 하위 호환(`server/discover`로 떠보기, 오류 코드 하나에 묶지 않기) / DiscoverResult 필드(필수·선택), `_meta`의 serverInfo / 도구 능력·정의 필드·이름 규칙, 오류 처리(프로토콜 오류: 모르는 도구·형식이 잘못된 요청·서버 오류 / 도구 실행 오류: API 실패·입력 검증·업무 규칙, 모델에 넘기기 SHOULD·MAY), 보안(서버 MUST 4개·클라이언트 SHOULD) / InvalidParamsError(잘못된 도구 인자는 도구 실행 오류)·InternalError 설명 |
+| MCP 명세 2026-07-28 — Streamable HTTP | Security(Origin 검사 MUST·403, 127.0.0.1 바인딩 SHOULD, 인증 SHOULD, DNS 재바인딩 경고) |
 | MCP 명세 2025-11-25 — lifecycle · transports · ping · server/tools | `initialize`와 `notifications/initialized`, 판 협상, 시간 제한, stdio 규칙, ping 모양, tools/list·tools/call 결과(`resultType` 없음), `structuredContent` |
 | JSON-RPC 2.0 Specification | id 규칙, 알림에 응답 금지, result·error 중 하나, 오류 코드 표, id를 알 수 없으면 null |
-| Claude Code Docs — Connect Claude Code to tools via MCP | `claude mcp add … -- …`, `claude mcp list` 상태, 종료(Windows: stdin 닫고 300 ms 뒤 종료), MCP client runtimes(v2 = 2026-07-28), 서버 신뢰·프롬프트 주입 경고. 범위·`.mcp.json`·출력 한도는 요약으로만 확인 |
+| Claude Code Docs — Connect Claude Code to tools via MCP | `claude mcp add … -- …`, `-e`·`--env`, `claude mcp list` 상태, 종료(Windows: stdin 닫고 300 ms 뒤 종료), MCP client runtimes(v2 = 2026-07-28, `MCP_PROTOCOL_NEGOTIATION`), 서버 신뢰·프롬프트 주입 경고. 범위·`.mcp.json`·환경 변수 펼치기·출력 한도는 요약으로만 확인 |
 | ChatGPT Learn — Codex MCP (`learn.chatgpt.com/docs/extend/mcp?surface=cli`) | `[mcp_servers.<이름>]`·`codex mcp add`·시간 제한 기본값 — 모두 요약으로만 확인(검증 필요), 개정 표기는 찾지 못함 |
 | Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / 맨 위 포함 플랜 문장, Pricing options(Free·Go·Plus·API Key 항목의 CLI 언급) — 30초 요약 '비용' 줄의 근거 |
 
 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AI-012/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
-변경 이력: 2026-11-26 2라운드 두 번째 순환 초안 작성(검토 대기, 관리자 승인 전).
+변경 이력: 2026-11-26 2라운드 두 번째 순환 초안 작성. 같은 날 검토(review/step02 `ed92ff4`) 중간 1·낮음 2 반영 — 예외에서도 서버가 살아 있게, Windows 경로 형식(8.3·스트림·하드 링크) 차단, 보안·HTTP 안내(검토 대기, 관리자 승인 전).

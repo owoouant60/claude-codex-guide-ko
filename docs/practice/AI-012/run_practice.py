@@ -1,5 +1,5 @@
 """AI-012 실습 실행기: 단위 테스트 → 2026-07-28 세션 → 2025-11-25 세션(개정 감지) → 오류 응답 → 폴더 밖 읽기 시도 →
-stdout·stderr·종료 → 결함 사본 검출 → UTF-8 모드 없이(cp949) 확인 (MIT).
+stdout·stderr·종료 → 예외·잘못된 입력에서 살아남기 → 결함 사본 검출 → UTF-8 모드 없이(cp949) 확인 (MIT).
 
     python run_practice.py          # 화면 출력
     python run_practice.py --save   # evidence/run-<날짜>.txt 저장(임시·사용자 폴더 경로는 가림, 줄끝 LF)
@@ -22,7 +22,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from mcp_client import StdioClient, meta, server_cmd  # noqa: E402
-from test_ai012 import SECRET, make_notes  # noqa: E402
+from test_ai012 import SECRET, escape_names, make_notes  # noqa: E402
 
 out = io.StringIO()
 failures: list[str] = []
@@ -72,7 +72,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "9", "단위 테스트 9개 통과")
+    expect(code == 0 and ran is not None and ran.group(1) == "12", "단위 테스트 12개 통과")
 
     with tempfile.TemporaryDirectory(prefix="ai012-", ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
@@ -139,21 +139,25 @@ def main() -> int:
                    "프로토콜 오류(-32602·-32022·-32601·-32700·-32600)와 도구 실행 오류(isError) 구분")
 
             log("")
-            log("## 5. 메모 폴더 밖 읽기 시도(폴더 안에 바깥을 가리키는 디렉터리 연결 'outside' 있음)")
+            log("## 5. 메모 폴더 밖·메모가 아닌 것 읽기 시도(디렉터리 연결 'outside', 하드 링크 hl.md, "
+                "대체 데이터 스트림, 8.3 짧은 이름)")
             c = StdioClient(server_cmd(notes))
+            names = escape_names(base, notes)
             blocked = 0
-            for name in ("../secret.md", str(base / "secret.md"), "sub/../../secret.md", "outside/secret.md", "..\\secret.md",
-                         "C:secret.md", "app.exe"):
+            for name in names:
                 res = c.call("modern", "tools/call", {"name": "read_note", "arguments": {"name": name}})["result"]
                 blocked += bool(res["isError"])
                 log(f"  read_note({mask(name)!r}) → isError={res['isError']} · {res['content'][0]['text']}")
-            s = c.call("modern", "tools/call", {"name": "search_notes", "arguments": {"query": "SECRET"}})["result"]
-            log(f"  search_notes('SECRET') → {len(s['structuredContent']['matches'])}건")
+            hits = 0
+            for word in ("SECRET", "HIDDEN"):
+                s = c.call("modern", "tools/call", {"name": "search_notes", "arguments": {"query": word}})["result"]
+                hits += len(s["structuredContent"]["matches"])
+                log(f"  search_notes({word!r}) → {len(s['structuredContent']['matches'])}건 · 건너뛴 파일 {s['structuredContent']['skipped']}개")
             c.close()
-            leaked = sum(SECRET.encode("utf-8") in raw for raw in c.raw)
-            log(f"  stdout 전체에서 비밀 문자열이 나온 줄: {leaked}개")
-            expect(blocked == 7 and not s["structuredContent"]["matches"] and leaked == 0,
-                   "7가지 시도 모두 isError, 연결 안쪽은 검색 안 함, 비밀 내용 0번 나감")
+            leaked = sum(any(mk.encode("utf-8") in raw for mk in (SECRET, "HIDDEN-BACKUP", "HIDDEN-STREAM")) for raw in c.raw)
+            log(f"  stdout 전체에서 비밀·숨은 내용이 나온 줄: {leaked}개")
+            expect(blocked == len(names) == 10 and hits == 0 and leaked == 0,
+                   "10가지 시도 모두 isError(8.3 짧은 이름 KEYS~1.TXT 포함), 연결·하드 링크·스트림은 검색 안 함, 0번 나감")
 
             log("")
             log("## 6. stdout·stderr와 종료")
@@ -167,13 +171,54 @@ def main() -> int:
                 log(f"  stderr: {line}")
             log(f"  표준 입력을 닫은 뒤 종료 코드 {code} · {secs:.2f}초 · 강제 종료 {killed}")
             expect(not c.bad and code == 0 and not killed and secs < 2.0, "stdout은 MCP 메시지만, 기록은 stderr, 입력이 닫히면 곧 종료")
+
+            log("")
+            log("## 7. 처리하지 못한 예외·잘못된 입력에서 살아남기")
+            locked = notes / "denied.md"
+            locked.write_text("회의 잠긴 메모\n", encoding="utf-8")
+            user = os.environ["USERNAME"]
+            subprocess.run(["icacls", str(locked), "/deny", f"{user}:(R)"], check=True, capture_output=True)
+            try:
+                try:
+                    locked.read_text(encoding="utf-8")
+                    log("  denied.md: 읽기 막기 실패(이 단계 결과는 의미 없음)")
+                except PermissionError:
+                    log("  denied.md: icacls로 읽기를 막음(PermissionError 확인)")
+                c = StdioClient(server_cmd(notes))
+                s = c.call("modern", "tools/call", {"name": "search_notes", "arguments": {"query": "회의", "limit": 20}})["result"]
+                log(f"  search_notes('회의') → isError={s['isError']} · {len(s['structuredContent']['matches'])}건 · 건너뛴 파일 "
+                    f"{s['structuredContent']['skipped']}개")
+                r = c.call("modern", "tools/call", {"name": "read_note", "arguments": {"name": "denied.md"}})["result"]
+                log(f"  read_note('denied.md') → isError={r['isError']} · {r['content'][0]['text']}")
+                c.send_raw(json.dumps({"jsonrpc": "2.0", "id": "s1", "method": "tools/call", "params": {
+                    "name": "search_notes", "arguments": {"query": "\ud800"}, "_meta": meta()}}).encode() + b"\n")
+                sur = c.receive()
+                log(f"  query에 짝 없는 서로게이트(\\ud800) → isError={sur['result']['isError']} · {sur['result']['content'][0]['text']}")
+                c.send_raw(json.dumps({"jsonrpc": "2.0", "id": "s2", "method": "x\udc00", "params": {"_meta": meta()}}).encode() + b"\n")
+                me = c.receive()
+                log(f"  method에 서로게이트 → 오류 {me['error']['code']}")
+                c.send_raw(b"[" * 100000 + b"\n")
+                deep = c.receive()
+                log(f"  '['를 10만 번 중첩한 줄 → 오류 {deep['error']['code']} {deep['error']['message']}")
+                ba = c.request("tools/call", {"name": "search_notes", "arguments": ["회의"], "_meta": meta()})
+                log(f"  arguments가 배열 → 오류 {ba['error']['code']} {ba['error']['message']}")
+                alive = c.request("tools/list", {"_meta": meta()})
+                running = c.proc.poll() is None
+                log(f"  그 뒤 tools/list → 도구 {len(alive['result']['tools'])}개 · 서버 실행 중 {running}")
+                code, secs, killed = c.close()
+            finally:
+                subprocess.run(["icacls", str(locked), "/remove:d", user], capture_output=True)
+            expect(not s["isError"] and s["structuredContent"]["skipped"] >= 1 and r["isError"] and sur["result"]["isError"]
+                   and me["error"]["code"] == -32601 and deep["error"]["code"] == -32700 and ba["error"]["code"] == -32602
+                   and running and code == 0 and not c.bad,
+                   "읽을 수 없는 메모는 건너뛰거나 isError, 서로게이트·깊은 중첩·형식 오류는 그 요청의 오류로, 서버는 끝까지 살아 있음")
         finally:
             link = notes / "outside"
             if os.path.isjunction(link):
                 os.rmdir(link)
 
         log("")
-        log("## 7. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가")
+        log("## 8. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가")
         mutants = [
             ("기록을 stdout에 print", '            log(f"요청 {method}")', '            print(f"요청 {method}", flush=True)',
              "test_ai012.Protocol.test_stdout_only_mcp_and_shutdown"),
@@ -185,12 +230,26 @@ def main() -> int:
             ("2026-07-28 결과에 resultType 빠짐", '        return {"resultType": "complete", **result, "_meta": {SI: SERVER_INFO}}',
              '        return {**result, "_meta": {SI: SERVER_INFO}}', "test_ai012.Modern.test_discover_and_list_shape"),
             ("stdout을 텍스트 모드 print로",
-             '    sys.stdout.buffer.write(json.dumps(obj, ensure_ascii=False).encode("utf-8") + b"\\n")\n    sys.stdout.buffer.flush()',
-             "    print(json.dumps(obj, ensure_ascii=False), flush=True)", "test_ai012.Protocol.test_utf8_without_utf8_mode"),
+             '    sys.stdout.buffer.write(data + b"\\n")\n    sys.stdout.buffer.flush()',
+             '    print(data.decode("utf-8"), flush=True)', "test_ai012.Protocol.test_utf8_without_utf8_mode"),
             ("stderr를 텍스트 모드로(콘솔 인코딩)",
-             '    sys.stderr.buffer.write(f"[notes-server] {msg}\\n".encode("utf-8"))\n    sys.stderr.buffer.flush()',
+             '    sys.stderr.buffer.write(f"[notes-server] {msg}\\n".encode("utf-8", "backslashreplace"))  # 짝 없는 서로게이트도 죽지 않게\n    sys.stderr.buffer.flush()',
              '    sys.stderr.write(f"[notes-server] {msg}\\n")\n    sys.stderr.flush()',
              "test_ai012.Protocol.test_utf8_without_utf8_mode"),
+            ("처리하지 못한 예외를 -32603으로 바꾸지 않음",
+             "        except Exception:  # 처리하지 못한 예외: 이 요청만 -32603으로 실패시키고 서버는 계속 돈다",
+             "        except ZeroDivisionError:  # (결함) 처리하지 못한 예외", "test_ai012.Robustness.test_unexpected_exception_is_32603"),
+            ("검색 중 읽을 수 없는 메모 건너뛰기 끔",
+             "            except OSError:  # 읽을 수 없는 메모(권한·잠금·동기화 폴더의 내려받지 않은 파일 등)는 건너뛴다",
+             "            except ZeroDivisionError:  # (결함)", "test_ai012.Robustness.test_unreadable_note_does_not_kill_server"),
+            ("하드 링크 확인 끔", "        return path.stat().st_nlink > 1", "        return False",
+             "test_ai012.PathSafety.test_cannot_read_outside"),
+            ("이름의 ':' 거부 끔(대체 데이터 스트림)",
+             '        if ":" in name:  # 드라이브(C:) · 대체 데이터 스트림(ok.md:hidden.txt, ::$DATA)',
+             "        if False:  # (결함)", "test_ai012.PathSafety.test_cannot_read_outside"),
+            ("푼 이름의 확장자 다시 보기 끔(8.3 짧은 이름)",
+             '        if full.resolve().suffix.lower() not in (".md", ".txt"):  # 8.3 짧은 이름(KEYS~1.TXT → keys.txtbak)',
+             "        if False:  # (결함)", "test_ai012.PathSafety.test_cannot_read_outside"),
         ]
         for label, old, new, test in mutants:
             m = base / "결함사본"
@@ -207,7 +266,7 @@ def main() -> int:
             expect(code != 0, f"결함 사본({label})에서 시험이 실패한다")
 
         log("")
-        log("## 8. UTF-8 모드 없이(콘솔 인코딩 그대로) 서버·클라이언트 실행")
+        log("## 9. UTF-8 모드 없이(콘솔 인코딩 그대로) 서버·클라이언트 실행")
         notes2 = make_notes(base / "b")
         try:
             code, text = run(["mcp_client.py", str(notes2), "--query", "다음"], captured=True)
