@@ -265,6 +265,7 @@
 | 5 | EN-004 | 실험 센서 로그 분석 (`sensor-log-analysis`) | 입문 | in_review | passed | not-run | blocked | 9 | `docs/practice/EN-004/evidence/run-2026-11-26.txt` |
 | 6 | IN-012 | DB 스키마·마이그레이션 (`sqlite-schema-migrations`) | 고급 | in_review | passed | not-run | blocked | 8 | `docs/practice/IN-012/evidence/run-2026-11-26.txt` |
 | 7 | AD-013 | Git worktree 병렬 작업 (`git-worktree-parallel-agents`) | 전문가 | in_review | passed | not-run | blocked | 8 | `docs/practice/AD-013/evidence/run-2026-11-26.txt` |
+| 8 | CR-005 | 접근성 높은 문서 템플릿 (`accessible-document-template`) | 중급 | in_review | passed | not-run | blocked | 7 | `docs/practice/CR-005/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -442,3 +443,27 @@
 - 재확인의 선택 낮음 1건(보고용 평가셋이 이미 만점이라 누수 시연의 대비가 약함)은 총괄 지시대로 손대지 않음(고쳐 둔 변경 없음).
 - 반영: `editorial_status: 'published'`, `approved_by: '관리자'`, `approved_at: 2026-11-26`, 변경 이력 '관리자 승인(…) - 근거: …'·'공개 빌드 대상(미리보기 배포, noindex)', 본문 끝 변경 이력 줄에 '관리자 승인·공개'를 덧붙임(검토 대기 표시만 뗌). 날짜는 바꾸지 않음.
 - 커밋: AI-006 파일과 이 기록만. 그 앞의 IN-012(`92cc7d8`)·EN-004 수정(`89e32f1`)·AD-013(`9c76482`)은 in_review라 공개 빌드에 안 들어감.
+
+### IN-012 검토 반영 (`0c7a0b8`, 보고서 `docs/reviews/2026-11-26-round02-IN-012.md`, review/step02 `989b6f8` — '수정 후 승인', 중간 2·낮음 3)
+
+| 항목 | 처리 | 내용 | 확인 |
+|---|---|---|---|
+| M-1 읽기 명령이 DB를 바꿈·없는 경로에 새 DB | **고침** | `status`·`up --dry-run`은 `file:…?mode=ro`(uri=True)로 열기, 없는 `--db`는 입력 오류(새 DB는 `up --create`), 기록 표는 첫 적용 트랜잭션 안에서 | 시험: 관리한 적 없는 DB의 파일 해시 그대로·기록 표 없음, 읽기 전용 연결의 쓰기는 `readonly` 오류, 없는 경로는 파일을 만들지 않음. 실행기에서도 status·드라이런 뒤 해시 같음 |
+| M-2 표 다시 만들기 3·8·9단계 누락 | **고침(본문+예제+코드)** | ALTER TABLE 8절 원문(3·8·9단계)을 다시 확인해 본문을 12단계로, `0001`에 인덱스·트리거·뷰를 넣고 `0004`가 다시 만듦, 도구가 파일 실행 전후로 사라진 인덱스·트리거·뷰(직접 `drop`하지 않은 것)를 찾아 거부·되돌림 | 시험: 다시 만든 뒤 3개 존재·트리거 동작, 8·9단계를 뺀 `0004`는 "사라짐: index customers_name, trigger customers_email_lower"로 거부 |
+| L-1 파일 안 COMMIT | **고침** | 문장 단위(`sqlite3.complete_statement`)로 나눠 첫 낱말이 BEGIN·COMMIT·END·ROLLBACK·SAVEPOINT·RELEASE면 입력 오류(트리거 본문 제외) | 시험·시연(종료 코드 2) |
+| L-2 SQLite 자체 되돌림 | **고침** | `in_transaction`일 때만 ROLLBACK, 실패(1)로 보고 | 시험·시연(`INSERT OR ROLLBACK`, 종료 코드 1) |
+| L-3 백업 복원과 저널 | **고침(코드+본문)** | `restore --from`: `-wal`·`-shm`·`-journal`이 남아 있으면 거부, `Connection.backup()`으로 복원. 'How To Corrupt' 문서 1.2·1.3·1.4절 원문 확인 후 본문에 | 시험·시연(저널 남으면 종료 코드 2, 복원 뒤 버전 2) |
+
+- 결함 사본 5종(LEGACY·외래 키 점검·체크섬·status에서 기록 표 만들기(고치기 전 동작)·사라진 객체 검사) 모두 검출. 처음 넣은 '읽기 전용으로 열지 않기' 사본은 기록 표 생성을 이미 옮긴 뒤라 시험을 통과해 버려(이중 안전장치라 결함이 드러나지 않음) 고치기 전 동작을 되살리는 사본으로 바꿈.
+- 재실행: 단위 테스트 14개 통과(passed). `check:content` 0·0, `check:render` 15개. 상태 `in_review`.
+
+### CR-005 기록 (2라운드 첫 순환 마지막)
+
+- 선정 이유: 2라운드 중급·고급·전문가·중급·입문·고급·전문가 다음이라 **중급**(백로그 CR-005 '접근성 높은 문서 템플릿'). 표준 라이브러리만으로 이 PC에서 끝까지 검증 가능.
+- 출처(2026-11-26 직접 확인 7개): WCAG 2.2(W3C 권고안 2024-12-12: 성공 기준 1.1.1·1.3.1·1.4.3·2.4.2·2.4.4·3.1.1, 대비·상대 휘도(0.04045, 2021년 5월 전 0.03928)·큰 글자 정의), Python html.parser·locale, Claude Code·Codex 문서 4개.
+- 실습: `python run_practice.py --save` → 단위 테스트 10개 통과, 템플릿 오류 0·권고 0, 나쁜 예 오류 5·권고 4, 회색 대비 표(#767676 4.54 통과·#777777 4.48 미달), 결함 사본 3종 검출(alt 검사 빼기 사본은 failure가 아니라 error로 실패 — 시험이 잡은 것은 같음), cp949 캡처 중단 없음.
+- 설계 판단: 기계적으로 판단할 수 있는 것만 '오류'(lang·title·alt 속성·대비·빈 링크), 맥락이 필요한 것은 '권고'(제목 단계·"여기" 링크·th 없는 표·파일 이름 alt). 인라인 style만 읽고 `<style>`·외부 CSS·CJK 큰 글자 환산은 하지 않음을 본문에 명시.
+- 도구 지원 분류: 두 도구 `integration`(Python 실행).
+- 확인 못 한 것: 화면 낭독기로 실제 듣기(not-run) / Claude Code 절차(not-run) / Codex 절차(blocked) / HTML에서 만든 PDF의 접근성(범위 밖).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 16개) · `npm run check:render` 16개 · `npm run build` 통과(공개 12개, CR-005는 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.
+- **2라운드 첫 순환 완료:** SW-006·AU-011·DA-015·AI-006·EN-004·IN-012·AD-013·CR-005 8건(공개 4: SW-006·AU-011·DA-015·AI-006, 검토 중 4: EN-004·IN-012·AD-013·CR-005).
