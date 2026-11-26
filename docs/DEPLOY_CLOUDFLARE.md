@@ -103,6 +103,7 @@ npx wrangler login
 ```powershell
 npx wrangler d1 create claude-codex-guide
 ```
+   **완료(2026-11-26)**: D1 `claude-codex-guide` 생성됨(지역 APAC). ID는 `wrangler.jsonc`에 반영, 바인딩 이름은 `DB` 그대로. 로컬 시험(`npm run e2e:worker`)은 `--remote`·원격 바인딩을 거절하고 로컬 D1만 쓴다.
 3. 원격 D1에 표 만들기(`migrations/0001_init.sql`, `0002_abuse_limits.sql` 차례로):
 ```powershell
 npx wrangler d1 migrations apply DB --remote

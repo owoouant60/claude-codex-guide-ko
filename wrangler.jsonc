@@ -1,5 +1,7 @@
-// Worker 빌드 설정(ADR-003). 지금은 로컬 전용: npm run build:worker 후 wrangler dev --local.
-// 배포(wrangler deploy)·D1 생성은 사용자 승인 사항 — 그때 database_id를 실제 값으로 바꾼다(docs/DEPLOY_CLOUDFLARE.md 경로 B).
+// Worker 빌드 설정(ADR-003). 로컬 확인: npm run build:worker 후 wrangler dev(로컬 workerd + 로컬 D1).
+// 배포(wrangler deploy)·원격 마이그레이션은 사용자 승인 사항(docs/DEPLOY_CLOUDFLARE.md 경로 B).
+// database_id는 2026-11-26에 만든 운영 D1(claude-codex-guide, APAC)의 ID — 비밀 값이 아니며 계정 로그인 없이는 쓸 수 없다.
+// 로컬 명령(--local·wrangler dev)은 이 ID를 로컬 상태 폴더의 이름으로만 쓴다. 시험은 원격에 닿지 않는다(scripts/lib/e2e-worker.mjs 검사).
 // name은 기존 Worker 주소(claude-codex-guide-ko.<계정>.workers.dev)를 이어 쓰기 위해 같은 이름.
 {
   "name": "claude-codex-guide-ko",
@@ -20,7 +22,7 @@
     {
       "binding": "DB",
       "database_name": "claude-codex-guide",
-      "database_id": "00000000-0000-4000-8000-000000000000",
+      "database_id": "3f20151b-f8ff-4e31-9d15-4ac83561d88d",
       "migrations_dir": "migrations"
     }
   ]
