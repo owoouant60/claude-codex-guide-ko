@@ -467,3 +467,15 @@
 - 확인 못 한 것: 화면 낭독기로 실제 듣기(not-run) / Claude Code 절차(not-run) / Codex 절차(blocked) / HTML에서 만든 PDF의 접근성(범위 밖).
 - 검사: `npm run check:content` 오류 0·경고 0(문서 16개) · `npm run check:render` 16개 · `npm run build` 통과(공개 12개, CR-005는 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.
 - **2라운드 첫 순환 완료:** SW-006·AU-011·DA-015·AI-006·EN-004·IN-012·AD-013·CR-005 8건(공개 4: SW-006·AU-011·DA-015·AI-006, 검토 중 4: EN-004·IN-012·AD-013·CR-005).
+
+### 검토 반영·재확인 기록 (2026-11-26, 2라운드 첫 순환 뒤)
+
+| 글 | 커밋 | 검토 | 처리 요약 | 상태 |
+|---|---|---|---|---|
+| EN-004 | `89e32f1` | review/step02 `0ff375c` 수정 후 승인 → 재확인 `b0d84a9` **승인 가능** | 두 점 보정의 선형 조건·`--check` 기준점 확인·끓는점 기압 조건 | in_review(승인 대기) |
+| IN-012 | `0c7a0b8` | review/step02 `989b6f8` 수정 후 승인 → 재확인 `137a197` **승인 가능** | 읽기 전용 status·드라이런, 12단계와 인덱스·트리거·뷰, 트랜잭션 문 거부, 자체 되돌림, restore | in_review(승인 대기) |
+| AD-013 | `2ebcf2c` | review/step02 `cd83aec` 수정 후 승인(중간 2·낮음 1) → 재확인 대기 | remove가 무시된 파일을 지움(재현)·`status --ignored`, detached 커밋은 지운 뒤 reflog에 없고 `fsck --lost-found`로만 되살림(재현)·브랜치 먼저, 잠긴 worktree는 unlock 뒤 remove(재현), `wtplan.py --cleanup` 추가, 시험 11개 | in_review |
+| CR-005 | `c70e791` | review/step02 `03f81f9` 수정 후 승인(중간 2·낮음 1) → 재확인 대기 | 물려받은 색 계산·한쪽만 지정 권고(대비 정의 주석 4)·읽지 못한 색 '확인 불가'·rgba/hsl·알파 합성, 링크 이름(이미지 alt H30·aria-labelledby·aria-hidden, accname 1.2 초안 순서), lang 형식·본문 한글인데 ko 아님(kr = 카누리어, IANA), `edge_cases.html`, 시험 14개 | in_review |
+
+- AD-013 실습 첫 실행은 저장 전 실패(임시 폴더 정리 중 Windows 파일 잠금으로 추정, 확인 안 함) → `ignore_cleanup_errors=True`로 바꾸고 다시 실행해 passed.
+- 운영 방식 변경 안내(총괄, 2026-11-26): 관리자 워크플로가 운영에 올라가면 published 전환은 사용자가 `/admin/`에서 승인하고 총괄이 `publish:apply`로 맞춘다. **콘텐츠 담당은 in_review까지만 올린다.**
