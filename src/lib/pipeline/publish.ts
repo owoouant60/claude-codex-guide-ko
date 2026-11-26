@@ -1,7 +1,8 @@
 // 공개 승인 파이프라인(Node 전용, ADR-003 §8 단계 3): 내용 판 해시, 관리자 화면용 목록(SQL), 배포 게이트, 게이트 통과 기록, MDX 승인 필드 반영.
 // 주의: Node가 이 파일을 타입 제거 방식으로 직접 실행한다 — 지울 수 있는 TS 문법만 쓰고, 상대 import에는 .ts를 붙인다.
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { ADMIN_LABEL, expectedCopy, guideGate, NEEDS_APPROVAL, type Gate, type LastDecision } from '../publishRules.ts';
 import { classifyTarget, evidenceTokens, extractRefs, resolveEvidencePath, resolveRefPath } from './evidence.ts';
@@ -32,8 +33,21 @@ export interface HashEnv {
   repoRoot: string;
   /** public 폴더(공개 정적 파일, '/…' 경로의 기준) */
   publicDir: string;
+  /**
+   * git이 추적하는 파일(저장소 기준 슬래시 경로). 있으면 이 파일만 내용 판에 넣는다 — 실습을 돌려 생긴 __pycache__ 같은
+   * 추적하지 않는 파일 때문에 판이 바뀌지 않게(관리자 보안 재확인 R-1). null이면(git 저장소가 아님) 링크를 따르지 않고 모두 넣는다.
+   */
+  tracked: Set<string> | null;
 }
-export const defaultHashEnv = (repoRoot = '.'): HashEnv => ({ repoRoot: resolve(repoRoot), publicDir: resolve(repoRoot, 'public') });
+
+/** git ls-files -z(저장소 루트 기준). git이 없거나 저장소가 아니면 null */
+export function gitTracked(repoRoot: string): Set<string> | null {
+  const r = spawnSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (r.status !== 0) return null;
+  return new Set(r.stdout.split('\0').filter(Boolean));
+}
+
+export const defaultHashEnv = (repoRoot = '.'): HashEnv => ({ repoRoot: resolve(repoRoot), publicDir: resolve(repoRoot, 'public'), tracked: gitTracked(resolve(repoRoot)) });
 
 export interface HashedFile {
   /** 저장소 기준 상대 경로(슬래시) */
@@ -42,12 +56,15 @@ export interface HashedFile {
   sha: string;
 }
 
+/** git이 없을 때의 폴더 훑기: 심볼릭 링크·디렉터리 연결(junction)은 따라가지 않는다(저장소 밖을 가리킬 수 있음, R-1 덧붙임) */
 function walk(dir: string): string[] {
   return readdirSync(dir)
     .sort()
     .flatMap((n) => {
       const p = join(dir, n);
-      return statSync(p).isDirectory() ? walk(p) : [p];
+      const st = lstatSync(p);
+      if (st.isSymbolicLink()) return [];
+      return st.isDirectory() ? walk(p) : st.isFile() ? [p] : [];
     });
 }
 
@@ -56,12 +73,17 @@ function walk(dir: string): string[] {
  *  - 본문의 로컬 이미지(마크다운·<img>, media에 없는 모식도 포함)·링크·MDX import 대상 — 상대 경로와 public('/…') 경로
  *  - frontmatter media[].src(같은 경로 해석, ?·# 꼬리 제거)
  *  - 실습 증거(hands_on_test_evidence)에 적은 파일 경로
- *  - 실습 자료 폴더 docs/practice/<글 ID>/ 아래 모든 파일(본문이 코드 표기로만 가리켜도)
+ *  - 실습 자료 폴더 docs/practice/<글 ID>/ 아래 파일(본문이 코드 표기로만 가리켜도)
  * 경로는 콘텐츠 검사(evidence.ts)와 같은 규칙으로 푼다. 저장소 밖이면 오류, 없는 파일은 검토 이상 글이면 오류(콘텐츠 검사도 막음).
+ * git이 추적하는 파일만 넣는다(R-1): 추적하지 않는 파일은 판에서 빼고 untracked로 알린다(배포는 커밋 안 한 변경이 있으면 어차피 멈춤).
  */
-export function hashedFiles(doc: Pick<GuideDoc, 'absPath' | 'body' | 'media' | 'evidence' | 'id' | 'status'>, env: HashEnv): HashedFile[] {
+export function hashedFiles(
+  doc: Pick<GuideDoc, 'absPath' | 'body' | 'media' | 'evidence' | 'id' | 'status'>,
+  env: HashEnv,
+): { files: HashedFile[]; untracked: string[] } {
   const guideDir = dirname(doc.absPath);
   const abs = new Set<string>();
+  const rel = (p: string) => relative(env.repoRoot, p).split(sep).join('/');
   const add = (p: string, what: string) => {
     const r = relative(env.repoRoot, p);
     if (r === '' || r.startsWith('..') || isAbsolute(r)) throw new Error(`${doc.id}: ${what}이(가) 저장소 밖을 가리킵니다: ${p}`);
@@ -78,25 +100,49 @@ export function hashedFiles(doc: Pick<GuideDoc, 'absPath' | 'body' | 'media' | '
     add(resolveRefPath(m.src, type, guideDir, env.publicDir), `media(${m.src})`);
   }
   for (const e of doc.evidence) for (const p of evidenceTokens(e).paths) add(resolveEvidencePath(p, guideDir, env.publicDir, env.repoRoot), `실습 증거(${p})`);
-  const practice = join(env.repoRoot, 'docs', 'practice', doc.id);
-  if (doc.id && existsSync(practice) && statSync(practice).isDirectory()) for (const p of walk(practice)) abs.add(p);
+  const untracked = new Set<string>();
+  if (doc.id) {
+    const prefix = `docs/practice/${doc.id}/`;
+    if (env.tracked) {
+      // 추적 목록에서 고른다 — 폴더를 훑지 않으므로 캐시·연결은 애초에 들어오지 않는다
+      for (const t of env.tracked) if (t.startsWith(prefix)) abs.add(join(env.repoRoot, ...t.split('/')));
+      const dir = join(env.repoRoot, 'docs', 'practice', doc.id);
+      if (existsSync(dir) && lstatSync(dir).isDirectory()) for (const p of walk(dir)) if (!env.tracked.has(rel(p))) untracked.add(rel(p));
+    } else {
+      const dir = join(env.repoRoot, 'docs', 'practice', doc.id);
+      if (existsSync(dir) && lstatSync(dir).isDirectory()) for (const p of walk(dir)) abs.add(p);
+    }
+  }
 
   const strict = isReviewOrLater(doc.status);
-  return [...abs]
-    .map((p) => {
-      const path = relative(env.repoRoot, p).split(sep).join('/');
-      if (existsSync(p) && statSync(p).isFile()) return { path, sha: sha256(readFileSync(p)) };
+  const files: HashedFile[] = [];
+  for (const p of abs) {
+    const path = rel(p);
+    if (!(existsSync(p) && statSync(p).isFile())) {
       if (strict) throw new Error(`${doc.id}: 내용 판에 넣을 파일이 없습니다: ${path} — 경로를 고치거나 파일을 추가하세요(콘텐츠 검사도 막음)`);
-      return { path, sha: 'missing' };
-    })
-    .filter((f, i, all) => all.findIndex((x) => x.path === f.path) === i)
-    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+      files.push({ path, sha: 'missing' });
+      continue;
+    }
+    if (env.tracked && !env.tracked.has(path)) {
+      untracked.add(path);
+      continue;
+    }
+    files.push({ path, sha: sha256(readFileSync(p)) });
+  }
+  return {
+    files: files.filter((f, i, all) => all.findIndex((x) => x.path === f.path) === i).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
+    untracked: [...untracked].sort(),
+  };
 }
 
 /** 글의 내용 판 해시: 원문(작업 상태 3필드 제외) + hashedFiles의 경로·바이트. 승인은 이 해시에 묶인다 */
-export function contentVersion(doc: Parameters<typeof hashedFiles>[0], raw: string, env: HashEnv = defaultHashEnv()): { hash: string; files: HashedFile[] } {
-  const files = hashedFiles(doc, env);
-  return { hash: sha256([`source:${sha256(hashSource(raw))}`, ...files.map((f) => `${f.path}:${f.sha}`)].join('\n')), files };
+export function contentVersion(
+  doc: Parameters<typeof hashedFiles>[0],
+  raw: string,
+  env: HashEnv = defaultHashEnv(),
+): { hash: string; files: HashedFile[]; untracked: string[] } {
+  const { files, untracked } = hashedFiles(doc, env);
+  return { hash: sha256([`source:${sha256(hashSource(raw))}`, ...files.map((f) => `${f.path}:${f.sha}`)].join('\n')), files, untracked };
 }
 
 export interface ManifestRow {
@@ -117,6 +163,8 @@ export interface ManifestRow {
   /** 검토용 원문으로 보이는 바이트 / 원문 전체 바이트(잘렸으면 비율이 100% 미만, L-2) */
   preview_bytes: number | null;
   source_bytes: number;
+  /** 내용 판에서 뺀, git이 추적하지 않는 파일(경고용 — D1에는 올리지 않음, R-1) */
+  untracked?: string[];
 }
 
 /**
@@ -176,6 +224,7 @@ export function manifestRows(docs: GuideDoc[], readRaw: (absPath: string) => str
         body: p?.body ?? null,
         preview_bytes: p?.bytes ?? null,
         source_bytes: utf8(raw),
+        untracked: v.untracked,
       };
     })
     .sort((a, b) => a.guide_id.localeCompare(b.guide_id));

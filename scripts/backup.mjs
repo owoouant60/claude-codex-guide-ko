@@ -1,5 +1,7 @@
 // D1 백업(ADR-003 §8 단계 6, docs/RUNBOOK.md §6): wrangler d1 export → 복원 확인(빈 로컬 D1에 넣어 봄) → 설명 파일(.json) → 보관 기간 지난 백업 삭제.
 // 사용: npm run backup -- --remote [--dir <폴더>] [--keep-days 30] [--no-verify]
+//       npm run backup -- --prune-only [--dir <폴더>] [--keep-days 30]  — 내보내지 않고 보관 기간 지난 백업만 지운다(D1에 닿지 않음).
+//       백업을 쉬는 주에도 30일 약속을 지키려고 주 1회 점검에서 돌린다(관리자 보안 B 검토 B-L1, docs/RUNBOOK.md §6·§8).
 //   --remote: 운영 D1(총괄·사용자 PC, wrangler login). 내보내는 동안 운영 D1의 다른 요청이 막힌다(공식 문서) → 사용이 적은 시각에.
 //   기본은 로컬 D1(이 PC의 wrangler dev 상태 — 시험용). --cwd <폴더>: 그 폴더의 설정·로컬 상태(시험).
 // 백업 파일에는 개인 데이터가 들어 있다. 기본 폴더는 저장소 밖(사용자 폴더\claude-codex-guide-backups). 다른 사람과 나누지 말 것.
@@ -25,6 +27,11 @@ const bad = checkBackupDir(dir);
 if (bad) {
   console.error(bad);
   process.exit(1);
+}
+if (args['prune-only'] === true || args.prune === true) {
+  const removed = pruneBackups(dir, keepDays);
+  console.log(`보관 ${keepDays}일 지난 백업 ${removed.length}개 삭제(내보내기 없음)${removed.length ? `: ${removed.join(', ')}` : ''} — ${dir}`);
+  process.exit(0);
 }
 mkdirSync(dir, { recursive: true });
 

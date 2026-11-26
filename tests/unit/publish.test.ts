@@ -1,6 +1,7 @@
 // 공개 승인 파이프라인(ADR-003 §8 단계 3 + 관리자 보안 검토 M-1·L-1·L-2·L-3·M-2): 내용 판 해시가 덮는 파일, 공개 판정, 결정 규칙,
 // 배포 게이트, 게이트 통과 기록 대조, MDX 반영, 목록 SQL(wrangler 트랜잭션 낱말·D1 한 문장 상한).
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -11,6 +12,7 @@ import {
   checkGate,
   contentVersion,
   gateRecordProblems,
+  gitTracked,
   hashedFiles,
   hashSource,
   manifestMismatch,
@@ -40,7 +42,7 @@ function repo(raw: string, files: Record<string, string | Buffer> = {}) {
   for (const [rel, data] of Object.entries(files)) put(rel, data);
   const file = join(root, 'src', 'content', 'guides', 'DA-001.mdx');
   put('src/content/guides/DA-001.mdx', raw);
-  const env = { repoRoot: root, publicDir: join(root, 'public') };
+  const env = { repoRoot: root, publicDir: join(root, 'public'), tracked: null };
   const doc = () => parseGuideSource('src/content/guides/DA-001.mdx', file, raw);
   return { root, env, doc, put, hash: () => contentVersion(doc(), raw, env).hash };
 }
@@ -92,7 +94,7 @@ describe('내용 판 해시가 덮는 것(검토 M-1)', () => {
 
   it('본문 이미지·public 경로·링크·import·media·실습 증거·docs/practice/<ID>/ 전부, 정렬된 저장소 경로로', () => {
     const r = repo(mdx('in_review', extra, body), files);
-    expect(hashedFiles(r.doc(), r.env).map((f) => f.path)).toEqual([
+    expect(hashedFiles(r.doc(), r.env).files.map((f) => f.path)).toEqual([
       'docs/practice/DA-001/data/input.csv',
       'docs/practice/DA-001/evidence/run.txt',
       'docs/practice/DA-001/run.py',
@@ -121,7 +123,7 @@ describe('내용 판 해시가 덮는 것(검토 M-1)', () => {
     const outside = repo(mdx('in_review', '', '[밖](../../../../outside.txt)'));
     expect(() => outside.hash()).toThrow(/저장소 밖/);
     const draft = repo(mdx('draft', '', '![모식도: x](./img/none.png)'));
-    expect(hashedFiles(draft.doc(), draft.env)).toEqual([{ path: 'src/content/guides/img/none.png', sha: 'missing' }]);
+    expect(hashedFiles(draft.doc(), draft.env).files).toEqual([{ path: 'src/content/guides/img/none.png', sha: 'missing' }]);
   });
   it('작업 상태 3필드만 바꾸면 같은 판, 줄바꿈·BOM과 무관, 본문·요약이 바뀌면 다른 판', () => {
     const a = hashSource(mdx('in_review'));
@@ -130,6 +132,55 @@ describe('내용 판 해시가 덮는 것(검토 M-1)', () => {
     expect(hashSource('﻿' + mdx('in_review'))).toBe(a);
     expect(hashSource(mdx('in_review', '', '본문 두 줄'))).not.toBe(a);
     expect(hashSource(mdx('in_review', "summary: '바뀐 요약'\n"))).not.toBe(a);
+  });
+});
+
+describe('git이 추적하는 파일만(관리자 보안 재확인 R-1)', () => {
+  const git = (cwd: string, ...a: string[]) => {
+    const r = spawnSync('git', a, { cwd, encoding: 'utf8' });
+    expect(r.status, r.stderr).toBe(0);
+    return r.stdout;
+  };
+  function gitRepo() {
+    const raw = mdx('in_review', '', '![모식도: 흐름](./img/flow.png)');
+    const r = repo(raw, {
+      'src/content/guides/img/flow.png': Buffer.from([1]),
+      'docs/practice/DA-001/calc.py': 'x = 1',
+      'docs/practice/DA-001/test_calc.py': 'assert True',
+      '.gitignore': '__pycache__/\n',
+    });
+    git(r.root, 'init', '-q');
+    git(r.root, 'add', '-A');
+    git(r.root, '-c', 'user.email=test@example.invalid', '-c', 'user.name=test', 'commit', '-q', '-m', 'init');
+    const env = { ...r.env, tracked: gitTracked(r.root) };
+    return { ...r, env, hash: () => contentVersion(r.doc(), raw, env) };
+  }
+
+  it('실습을 돌려 생긴 __pycache__(무시 파일)·추적 안 한 새 파일은 판을 바꾸지 않고 경고로만 알린다', () => {
+    const r = gitRepo();
+    const before = r.hash();
+    expect(before.files.map((f) => f.path)).toEqual(['docs/practice/DA-001/calc.py', 'docs/practice/DA-001/test_calc.py', 'src/content/guides/img/flow.png']);
+    r.put('docs/practice/DA-001/__pycache__/calc.cpython-314.pyc', Buffer.from([0xcb, 0x0d]));
+    r.put('docs/practice/DA-001/scratch.txt', 'local only');
+    const after = r.hash();
+    expect(after.hash).toBe(before.hash);
+    expect(after.untracked).toEqual(['docs/practice/DA-001/__pycache__/calc.cpython-314.pyc', 'docs/practice/DA-001/scratch.txt']);
+  });
+  it('추적 파일(실습 코드·본문 이미지)을 바꾸면 판이 달라진다', () => {
+    const r = gitRepo();
+    const h0 = r.hash().hash;
+    r.put('docs/practice/DA-001/calc.py', 'x = 2');
+    const h1 = r.hash().hash;
+    expect(h1).not.toBe(h0);
+    r.put('src/content/guides/img/flow.png', Buffer.from([9]));
+    expect(r.hash().hash).not.toBe(h1);
+  });
+  it('git이 없을 때 실습 폴더를 훑어도 심볼릭 링크·디렉터리 연결은 따라가지 않는다', () => {
+    const r = repo(mdx('in_review'), { 'docs/practice/DA-001/a.txt': 'a' });
+    const outside = mkdtempSync(join(tmpdir(), 'pub-outside-'));
+    writeFileSync(join(outside, 'secret.txt'), 's');
+    symlinkSync(outside, join(r.root, 'docs', 'practice', 'DA-001', 'link'), 'junction');
+    expect(hashedFiles(r.doc(), r.env).files.map((f) => f.path)).toEqual(['docs/practice/DA-001/a.txt']);
   });
 });
 

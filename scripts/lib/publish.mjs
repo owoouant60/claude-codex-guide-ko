@@ -22,6 +22,8 @@ export function reportGate(rows, last) {
   console.log(`공개 게이트: 가이드 ${rows.length}개 · 공개(승인 기록 일치) ${g.ok.length} · 승인됨·반영 대기 ${g.pending.length} · 막힘 ${g.blocked.length}`);
   for (const b of g.blocked) console.error(`  ✕ ${b.id} (${b.status}): ${b.gate.label}`);
   for (const id of g.pending) console.log(`  · ${id}: 승인됨 — npm run publish:apply 로 MDX를 공개 상태로 바꾼 뒤 커밋·배포`);
+  // git이 추적하지 않는 파일(실습 캐시 등)은 내용 판에서 뺀다 — 막지 않고 알리기만(관리자 보안 재확인 R-1)
+  for (const r of rows) if (r.untracked?.length) console.log(`  · 경고 ${r.guide_id}: git이 추적하지 않는 파일은 내용 판에서 뺌 — ${r.untracked.slice(0, 5).join(', ')}${r.untracked.length > 5 ? ` 외 ${r.untracked.length - 5}개` : ''}`);
   return g;
 }
 
