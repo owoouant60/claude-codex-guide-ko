@@ -1,5 +1,6 @@
 """IN-006 실습 실행기: 단위 테스트 → .gitignore 확인 → .env 점검 → 비밀 검사(작업 트리·인덱스) → pre-commit 훅 →
-이미 커밋한 비밀 → 자식 프로세스 환경 → 결함 사본 검출 → 출력 캡처(cp949) 확인 (MIT).
+이미 커밋한 비밀 → 자식 프로세스 환경 → 여러 표기·형식과 가림 → 읽지 못한 파일 알림·기존 훅 지키기 → 결함 사본 검출 →
+출력 캡처(cp949) 확인 (MIT).
 
     python run_practice.py          # 화면 출력
     python run_practice.py --save   # evidence/run-<날짜>.txt 저장(임시·사용자 폴더 경로는 가림, 줄끝 LF)
@@ -31,7 +32,7 @@ TOOL = str(HERE / "envguard.py")
 def scrub(s: str) -> str:
     """기록에 토큰 모양 문자열·사용자 폴더가 남지 않게(결함 사본이 값을 그대로 출력해도) 한 번 더 가린다."""
     for _, rx in envguard.RULES:
-        s = rx.sub(lambda m: envguard.mask(m.group(0)), s)
+        s = rx.sub(envguard.mask_match, s)
     home = str(Path.home())
     return s.replace(home.replace("\\", "\\\\"), "~").replace(home, "~")
 
@@ -78,7 +79,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "7", "단위 테스트 7개 통과")
+    expect(code == 0 and ran is not None and ran.group(1) == "10", "단위 테스트 10개 통과")
 
     saved = dict(os.environ)
     with tempfile.TemporaryDirectory(prefix="in006-", ignore_cleanup_errors=True) as tmp:
@@ -113,7 +114,7 @@ def main() -> int:
         log(f"$ python envguard.py scan <임시>/repo   (종료 코드 {code})\n{mask(text)}")
         raw_shown = any(v in text for v in (tok["github"], tok["aws_id"], tok["api_key"], tok["db_password"]))
         expect(code == 1 and "config.py:1" in text and ".env:2" in text and not raw_shown,
-               "config.py의 토큰 3개와 .env의 값 2개를 찾고, 값은 앞 4글자와 길이만 표시")
+               "config.py의 토큰 3개와 .env의 값 2개를 찾고, 접두어만 또는 '값 숨김'으로 표시(값의 글자는 보이지 않음)")
         g("add", "config.py")
         code, text = ev("scan", "--staged", "--repo", str(repo))
         log(f"$ git add config.py; python envguard.py scan --staged   (종료 코드 {code})\n{mask(text)}")
@@ -125,7 +126,7 @@ def main() -> int:
         log(f"$ python envguard.py install-hook --repo <임시>/repo   (종료 코드 {code})\n{mask(text)}")
         head = g("rev-parse", "--short", "HEAD").stdout.strip()
         p = subprocess.run(["git", "commit", "-m", "설정 추가"], cwd=repo, capture_output=True)
-        hook_out = (p.stdout + p.stderr).decode(locale.getencoding(), "replace").replace("\r\n", "\n").strip()
+        hook_out = (p.stdout + p.stderr).decode(locale.getencoding(), "replace").replace("\r\n", "\n").strip("\n")
         log(f"$ git commit -m \"설정 추가\"   (종료 코드 {p.returncode})\n{mask(hook_out)}")
         log(f"  HEAD: {head} → {g('rev-parse', '--short', 'HEAD').stdout.strip()}")
         expect(p.returncode != 0 and g("rev-parse", "--short", "HEAD").stdout.strip() == head, "훅이 커밋을 막음(HEAD 그대로)")
@@ -158,7 +159,7 @@ def main() -> int:
         log(f"$ python envguard.py scan --history   (종료 코드 {code3})\n{mask(text3)}")
         expect(p.returncode != 0 and p2.returncode == 0 and code == 1 and "이미 Git에 추적" in text and code2 == 0
                and ".env:2" in text3 and len(hist.splitlines()) == 2,
-               "추적 중이면 .gitignore가 소용없음 → git rm --cached로 멈춰도 이력에는 값이 남음")
+               "추적 중이면 .gitignore가 소용없음 → 먼저 폐기·회전, git rm --cached로 멈춰도 이력에는 값이 남음")
 
         log("")
         log("## 7. 자식 프로세스에 넘기는 환경")
@@ -177,14 +178,66 @@ def main() -> int:
                "기본은 현재 환경 + .env, --only는 지정한 키와 시스템 변수만, env를 통째로 바꾸면 PATH가 사라져 git을 못 찾음")
 
         log("")
-        log("## 8. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가")
+        log("## 8. 여러 표기·형식과 가림")
+        v = tok["api_key"]
+        more = [f'{{"api_key": "{v}"}}', f"cfg = {{'password': '{v}'}}", f'API_KEY = os.getenv("API_KEY", "{v}")',
+                f"DB_PASS={tok['db_password']}", f"DATABASE_URL=postgres://app:{tok['url_password']}@db:5432/x",
+                f"Authorization: Bearer {tok['bearer']}", f'client = Client("{tok["anthropic"]}")', f'slack("{tok["slack"]}")',
+                f'stripe("{tok["stripe"]}")', f'gitlab("{tok["gitlab"]}")', f'session = "{tok["jwt"]}"', f'block = """{tok["pgp"]}"""',
+                'API_KEY = os.getenv("API_KEY")', '{"api_key": "<your key>"}', "postgres://user:password@localhost/db"]
+        (repo / "more.py").write_text("\n".join(more) + "\n", encoding="utf-8")
+        code, text = ev("scan", str(repo / "more.py"))
+        log(f"$ python envguard.py scan <임시>/repo/more.py   (종료 코드 {code}; 1~12번째 줄은 비밀, 13~15번째 줄은 비밀이 아님)\n{mask(text)}")
+        lines_hit = sorted({int(m) for m in re.findall(r"more\.py:(\d+)", text)})
+        raws = (v, tok["db_password"], tok["url_password"], tok["bearer"], tok["anthropic"], tok["slack"], tok["stripe"], tok["gitlab"])
+        expect(code == 1 and lines_hit == list(range(1, 13)) and not any(r[:4] in text for r in raws[:4])
+               and not any(r in text for r in raws),
+               "JSON·딕셔너리·getenv 기본값·_PASS·URL 비밀번호·Bearer·Anthropic·Slack·Stripe·GitLab·JWT·PGP를 찾고, 비밀이 아닌 3줄은 넘김, 값의 글자는 0자")
+
+        log("")
+        log("## 9. 읽지 못한 파일 알림과 기존 훅 지키기")
+        mixed = repo / "mixed"
+        mixed.mkdir()
+        (mixed / "ps51.env").write_bytes("\ufeff".encode("utf-16-le") + f"API_KEY={v}\r\n".encode("utf-16-le"))
+        (mixed / "big.js").write_bytes(b"x" * (1024 * 1024 + 1))
+        (mixed / "blob.bin").write_bytes(bytes([0, 1, 2]) * 10)
+        code, text = ev("scan", str(mixed))
+        log(f"$ python envguard.py scan <임시>/repo/mixed   (UTF-16 .env·1 MiB 넘는 파일·바이너리, 종료 코드 {code})\n{mask(text)}")
+        expect(code == 1 and "ps51.env:1" in text and "2개 건너뜀" in text, "UTF-16(BOM)은 읽어서 잡고, 건너뛴 2개는 수와 이유를 알림")
+        hook = repo / ".git" / "hooks" / "pre-commit"
+        hook.write_text("#!/bin/sh\n# 팀의 형식 검사 훅\nexit 0\n", encoding="utf-8", newline="\n")
+        code, text = ev("install-hook", "--repo", str(repo))
+        kept = "팀의 형식 검사 훅" in hook.read_text(encoding="utf-8")
+        log(f"$ (다른 pre-commit 훅이 있는 저장소) python envguard.py install-hook   (종료 코드 {code})\n{mask(text)}")
+        code2, text2 = ev("install-hook", "--repo", str(repo), "--force")
+        backup = (repo / ".git" / "hooks" / "pre-commit.bak").read_text(encoding="utf-8")
+        log(f"$ python envguard.py install-hook --force   (종료 코드 {code2})\n{mask(text2)}")
+        expect(code == 2 and kept and code2 == 0 and "팀의 형식 검사 훅" in backup,
+               "다른 훅은 덮어쓰지 않고, --force일 때만 .bak으로 옮긴 뒤 설치")
+
+        log("")
+        log("## 10. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가")
         mutants = [
-            ("값을 가리지 않음", '    return f"{value[:4]}…({len(value)}자)"', "    return value",
+            ("이름 규칙 값의 앞 4글자를 보임(예전 방식)", '    return f"(값 숨김 #{tag})"',
+             '    return value[:4] + f"…(값 숨김 #{tag})"', "test_in006.Scan.test_names_json_defaults_and_hidden_values"),
+            ("접두어 규칙이 값 전체를 보임", '        return m.group(1) + "…"', "        return m.group(0)",
              "test_in006.Scan.test_rules_detect_and_mask"),
-            ("--staged가 작업 트리를 읽음", '        blob = git(repo, "show", f":{name}").stdout', "        blob = (repo / name).read_bytes()",
-             "test_in006.Scan.test_staged_scans_index_not_worktree"),
-            ("자리표시자 거르기 끔", "            if len(value) >= 8 and not PLACEHOLDER.match(value) and entropy(value) >= 3.0:",
-             "            if len(value) >= 8:", "test_in006.Scan.test_placeholders_and_references_not_flagged"),
+            ("--staged가 작업 트리를 읽음", '        text, why = decode(git(repo, "show", f":{name}").stdout)',
+             "        text, why = decode((repo / name).read_bytes())", "test_in006.Scan.test_staged_scans_index_not_worktree"),
+            ("자리표시자 거르기 끔",
+             "    return (len(value) >= 8 and not PLACEHOLDER.match(value) and not REFERENCE.search(value)",
+             "    return (len(value) >= 8 and not REFERENCE.search(value)", "test_in006.Scan.test_placeholders_and_references_not_flagged"),
+            ("JSON·딕셔너리의 따옴표 이름을 보지 않음", '(?<![a-z0-9_.-])["\']?({NAME})["\']?\\s*[:=]\\s*',
+             "\\b({NAME})\\s*[:=]\\s*", "test_in006.Scan.test_names_json_defaults_and_hidden_values"),
+            ("getenv 기본값 검사 끔", "            if name_rx.fullmatch(env_name) and looks_secret(value):",
+             "            if False:", "test_in006.Scan.test_names_json_defaults_and_hidden_values"),
+            ("UTF-16(BOM) 파일을 읽지 않음", '    if data.startswith((b"\\xff\\xfe", b"\\xfe\\xff")):', "    if False:",
+             "test_in006.Scan.test_utf16_big_binary_reported"),
+            ("install-hook이 기존 훅을 덮어씀",
+             '    if hook.exists() and MARK not in hook.read_text(encoding="utf-8", errors="replace"):', "    if False:",
+             "test_in006.InstallHook.test_existing_hook_is_kept"),
+            ("따옴표 없는 값의 # 뒤를 모두 자름(예전 방식)", '            env[key] = re.split(r"\\s#", rest, maxsplit=1)[0].strip()',
+             '            env[key] = rest.split("#", 1)[0].strip()', "test_in006.EnvFiles.test_parse_env_formats_and_errors"),
             ("run이 환경을 통째로 바꿈", "        env = {**os.environ, **loaded}  # subprocess의 env는 통째로 바꾸므로, 현재 환경에 덧붙여 넘긴다",
              "        env = dict(loaded)", "test_in006.EnvFiles.test_run_merges_env_and_only_limits"),
             ("check-env가 추적 여부를 보지 않음",
@@ -203,11 +256,12 @@ def main() -> int:
             code, text = run(["-m", "unittest", test], cwd=m, env=saved)
             last = [ln if len(ln) <= 120 else ln[:120] + " …(생략)" for ln in text.splitlines()
                     if ln.startswith(("FAILED", "AssertionError"))]
+            last = [re.sub(r"'[^']*' unexpectedly found in", "'<가림>' unexpectedly found in", ln) for ln in last]  # 가짜 값 조각도 남기지 않음
             log(f"$ python -m unittest {test.split('.', 1)[1]}   (결함 사본: {label}, 종료 코드 {code}) -> {mask(' / '.join(last[-2:]))}")
             expect(code != 0, f"결함 사본({label})에서 시험이 실패한다")
 
         log("")
-        log("## 9. 출력 캡처 상태(UTF-8 모드 없이)")
+        log("## 11. 출력 캡처 상태(UTF-8 모드 없이)")
         (repo / "leak.txt").write_text(f"token: {tok['github']}\n", encoding="utf-8")
         code, text = run([TOOL, "scan", str(repo / "leak.txt")], captured=True)
         log(f"$ python envguard.py scan <임시>/repo/leak.txt   (출력 캡처, 인코딩 {locale.getencoding()}, 종료 코드 {code})\n{mask(text)}")

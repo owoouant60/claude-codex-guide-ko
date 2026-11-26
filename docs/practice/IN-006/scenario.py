@@ -22,6 +22,15 @@ def fake_tokens(seed: int = 7) -> dict[str, str]:
         "api_key": "".join(rng.choices(alnum, k=32)),
         "db_password": "".join(rng.choices(alnum + "!@#%", k=20)),
         "pem": "-----BEGIN " + "PRIVATE KEY-----",
+        "pgp": "-----BEGIN " + "PGP PRIVATE " + "KEY BLOCK-----",
+        "anthropic": "sk-" + "ant-" + "api03-" + "".join(rng.choices(alnum, k=40)),
+        "slack": "xo" + "xb-" + "".join(rng.choices(string.digits, k=12)) + "-" + "".join(rng.choices(alnum, k=24)),
+        "stripe": "sk_" + "live_" + "".join(rng.choices(alnum, k=24)),
+        "gitlab": "gl" + "pat-" + "".join(rng.choices(alnum, k=20)),
+        "jwt": "ey" + "J" + "".join(rng.choices(alnum, k=20)) + ".ey" + "J" + "".join(rng.choices(alnum, k=20)) + "."
+               + "".join(rng.choices(alnum, k=24)),
+        "url_password": "".join(rng.choices(alnum, k=14)),
+        "bearer": "".join(rng.choices(alnum, k=30)),
     }
 
 

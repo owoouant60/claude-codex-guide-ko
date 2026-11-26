@@ -39,14 +39,54 @@ class Scan(Base):
     def test_rules_detect_and_mask(self):
         t = self.t
         cfg = self.write("config.py", f'GITHUB_TOKEN = "{t["github"]}"\nPAT = "{t["github_pat"]}"\n'
-                                      f'AWS_ACCESS_KEY_ID = "{t["aws_id"]}"\nkey = """{t["pem"]}"""\n')
+                                      f'AWS_ACCESS_KEY_ID = "{t["aws_id"]}"\nkey = """{t["pem"]}"""\n'
+                                      f'client = Client("{t["anthropic"]}")\nslack("{t["slack"]}")\nstripe("{t["stripe"]}")\n'
+                                      f'gitlab("{t["gitlab"]}")\nsession = "{t["jwt"]}"\nblock = """{t["pgp"]}"""\n')
         code, out = tool("scan", str(cfg))
         self.assertEqual(code, 1)
-        for rule in ("GitHub 토큰", "GitHub 세분화 토큰", "AWS 액세스 키 ID", "PEM 개인 키"):
+        for rule in ("GitHub 토큰", "GitHub 세분화 토큰", "AWS 액세스 키 ID", "개인 키 머리글", "Anthropic API 키", "Slack 토큰",
+                     "Stripe 키", "GitLab 개인 액세스 토큰", "JWT"):
             self.assertIn(rule, out)
-        for raw in (t["github"], t["github_pat"], t["aws_id"]):
-            self.assertNotIn(raw, out)  # 값은 앞 4글자 + 길이만
-            self.assertIn(f"{raw[:4]}…({len(raw)}자)", out)
+        self.assertEqual(out.count("(개인 키 머리글)"), 2)  # PEM·PGP 둘 다, 머리글 글자는 보이지 않음
+        for raw, shown in ((t["github"], "ghp_…"), (t["github_pat"], "github_pat_…"), (t["aws_id"], "AKIA…"),
+                           (t["anthropic"], "sk-ant-…"), (t["slack"], "xoxb-…"), (t["stripe"], "sk_live_…"),
+                           (t["gitlab"], "glpat-…"), (t["jwt"], "eyJ…")):
+            self.assertNotIn(raw, out)
+            self.assertNotIn(raw[len(shown) - 1:][:6], out)  # 접두어 뒤의 글자는 한 글자도 보이지 않음
+            self.assertIn(shown, out)  # 공개된 접두어만
+
+    def test_names_json_defaults_and_hidden_values(self):
+        t = self.t
+        v, pw = t["api_key"], t["db_password"]
+        lines = [f'{{"api_key": "{v}"}}', f"cfg = {{'password': '{v}'}}", f'API_KEY = os.getenv("API_KEY", "{v}")',
+                 f"pw = os.environ.get('DB_PASSWORD', '{v}')", f"const k = process.env.API_TOKEN || '{v}'",
+                 f"DB_PASS={pw}", f"MYSQL_PWD={v}", f"DATABASE_URL=postgres://app:{t['url_password']}@db:5432/x",
+                 f"Authorization: Bearer {t['bearer']}"]
+        for line in lines:
+            with self.subTest(line=line[:20]):
+                self.assertEqual(len(eg.find_secrets(line)), 1, line[:20])
+        negatives = ['API_KEY = os.getenv("API_KEY")', 'API_KEY = os.getenv("API_KEY", "")', '{"api_key": "<your key>"}',
+                     "postgres://user:password@localhost/db", "Authorization: Bearer $TOKEN", 'author = "Some Person Name"']
+        self.assertEqual([eg.find_secrets(n) for n in negatives], [[]] * len(negatives))
+        cfg = self.write("settings.json", "\n".join(lines) + "\n")
+        code, out = tool("scan", str(cfg))
+        self.assertEqual(code, 1)
+        self.assertEqual(out.count("(값 숨김 #"), len(lines))
+        for raw in (v, pw, t["url_password"], t["bearer"]):
+            self.assertNotIn(raw[:4], out)  # 앞 글자도 보이지 않음(실행마다 바뀌는 HMAC 표시만)
+
+    def test_utf16_big_binary_reported(self):
+        d = self.repo / "mixed"
+        d.mkdir()
+        (d / "ps51.env").write_bytes("\ufeff".encode("utf-16-le") + f"API_KEY={self.t['api_key']}\r\n".encode("utf-16-le"))
+        (d / "big.js").write_bytes(b"x" * (1024 * 1024 + 1))
+        (d / "blob.bin").write_bytes(b"\0\1\2" * 10)
+        code, out = tool("scan", str(d))
+        self.assertEqual(code, 1)  # UTF-16(BOM)으로 쓴 .env도 읽어서 잡음
+        self.assertIn("ps51.env:1", out)
+        self.assertIn("2개 건너뜀", out)
+        self.assertIn("1 MiB 초과 1", out)
+        self.assertIn("바이너리(NUL 포함) 1", out)
 
     def test_placeholders_and_references_not_flagged(self):
         text = ("API_KEY=<여기에 API 키>\nDB_PASSWORD=changeme\nTOKEN=${TOKEN}\nSECRET_KEY=\n"  # envguard: allow
@@ -94,6 +134,22 @@ class Hook(Base):
         self.assertIn("GitHub 토큰", out)
 
 
+class InstallHook(Base):
+    def test_existing_hook_is_kept(self):
+        hooks = self.repo / ".git" / "hooks"
+        hooks.mkdir(parents=True, exist_ok=True)
+        other = hooks / "pre-commit"
+        other.write_text("#!/bin/sh\n# 팀의 형식 검사 훅\nexit 0\n", encoding="utf-8", newline="\n")
+        code, out = tool("install-hook", "--repo", str(self.repo))
+        self.assertEqual(code, 2, out)  # 다른 훅은 덮어쓰지 않음
+        self.assertIn("팀의 형식 검사 훅", other.read_text(encoding="utf-8"))
+        code, out = tool("install-hook", "--repo", str(self.repo), "--force")
+        self.assertEqual(code, 0, out)
+        self.assertIn("팀의 형식 검사 훅", (hooks / "pre-commit.bak").read_text(encoding="utf-8"))  # 옮겨 둠
+        self.assertIn(eg.MARK, other.read_text(encoding="utf-8"))
+        self.assertEqual(tool("install-hook", "--repo", str(self.repo))[0], 0)  # 내 훅 위에는 다시 설치 가능
+
+
 class EnvFiles(Base):
     def check(self) -> tuple[int, str]:
         return tool("check-env", "--example", str(self.repo / ".env.example"), "--env", str(self.repo / ".env"),
@@ -114,6 +170,7 @@ class EnvFiles(Base):
         code, out = self.check()
         self.assertEqual(code, 1)
         self.assertIn("이미 Git에 추적되고 있음", out)  # .gitignore가 있어도 추적 중이면 소용없음
+        self.assertIn("먼저 값을 폐기·회전하고", out)  # 순서: 회전이 먼저
         scenario.git(self.repo, "rm", "-q", "--cached", ".env")
         self.assertEqual(self.check()[0], 0)
 
@@ -126,8 +183,8 @@ class EnvFiles(Base):
         self.assertEqual((code, out.split()), (0, ["32", "True", "False"]))  # 지정한 키와 시스템 변수만
 
     def test_parse_env_formats_and_errors(self):
-        env = eg.parse_env('export A=1\nB="두 줄\\n값"  # 주석\nC=\'$HOME 그대로\'\n# 주석\nD = 공백 \n')
-        self.assertEqual(env, {"A": "1", "B": "두 줄\n값", "C": "$HOME 그대로", "D": "공백"})
+        env = eg.parse_env('export A=1\nB="두 줄\\n값"  # 주석\nC=\'$HOME 그대로\'\n# 주석\nD = 공백 \nP=abc#123\nQ=abc #주석\n')
+        self.assertEqual(env, {"A": "1", "B": "두 줄\n값", "C": "$HOME 그대로", "D": "공백", "P": "abc#123", "Q": "abc"})
         bad = self.write(".env.bad", f"API_KEY {self.t['api_key']}\n")
         code, out = tool("run", "--env", str(bad), "--", sys.executable, "-c", "pass")
         self.assertEqual(code, 2)
