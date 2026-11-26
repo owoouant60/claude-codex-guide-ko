@@ -259,8 +259,8 @@
 | 순번 | ID | 제목 | 난이도 | 상태 | 공통 실습 | Claude Code | Codex | 출처 URL | 증거 |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | SW-006 | REST API 설계·구현·테스트 (`rest-api-design-test`) | 중급 | **published** | passed | not-run | blocked | 12 | `docs/practice/SW-006/evidence/run-2026-11-26.txt` |
-| 2 | AU-011 | 로컬 파일 인덱스와 검색 (`local-file-index-search`) | 고급 | in_review | passed | not-run | blocked | 9 | `docs/practice/AU-011/evidence/run-2026-11-26.txt` |
-| 3 | DA-015 | A/B 실험 해석 기초 (`ab-test-interpretation`) | 전문가 | in_review | passed | not-run | blocked | 12 | `docs/practice/DA-015/evidence/run-2026-11-26.txt` |
+| 2 | AU-011 | 로컬 파일 인덱스와 검색 (`local-file-index-search`) | 고급 | **published** | passed | not-run | blocked | 9 | `docs/practice/AU-011/evidence/run-2026-11-26.txt` |
+| 3 | DA-015 | A/B 실험 해석 기초 (`ab-test-interpretation`) | 전문가 | **published** | passed | not-run | blocked | 12 | `docs/practice/DA-015/evidence/run-2026-11-26.txt` |
 | 4 | AI-006 | 검색·답변 품질 평가셋 (`retrieval-answer-eval-set`) | 중급 | in_review | passed | not-run | blocked | 12 | `docs/practice/AI-006/evidence/run-2026-11-26.txt` |
 | 5 | EN-004 | 실험 센서 로그 분석 (`sensor-log-analysis`) | 입문 | in_review | passed | not-run | blocked | 9 | `docs/practice/EN-004/evidence/run-2026-11-26.txt` |
 
@@ -393,3 +393,13 @@
 - 도구 지원 분류: 두 도구 `integration`(Python 실행).
 - 확인 못 한 것: 실제 센서·보드(하드웨어 없음, not-run) / Claude Code 절차(not-run) / Codex 절차(blocked) / Codex 샌드박스의 임시 폴더 쓰기(검증 필요) / Python 3.10 이하 / 큰 창에서 튀는 값을 놓치는 경우(시험 안 함).
 - 검사: `npm run check:content` 오류 0·경고 0(문서 13개) · `npm run check:render` 13개 · `npm run build` 통과(공개 9개, EN-004는 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.
+
+### AU-011·DA-015 승인·공개 전환 (2026-11-26)
+
+- 근거: 사용자 승인 "둘 다 공개"(2026-11-26, 총괄 전달).
+  - AU-011: 검토 재확인 review/step02 `ed8f8d0` '승인 가능' + R-1 반영 `761fd82`(총괄 확인).
+  - DA-015: 검토 review/step02 `ef89b95` '승인 가능' + 낮음 5건 반영 `412fc8f`(총괄이 diff 대조·재실행 passed).
+  - 두 글 모두 그 커밋 이후 글·실습 자료 변경 없음(`git diff` 확인).
+- 반영: `editorial_status: 'published'`, `approved_by: '관리자'`, `approved_at: 2026-11-26`, 변경 이력 '관리자 승인(…) - 근거: …'·'공개 빌드 대상(미리보기 배포, noindex)', 본문 끝 변경 이력 줄은 기존 문장을 두고 '관리자 승인·공개'를 덧붙임(검토 대기 표시만 뗌). 날짜는 바꾸지 않음.
+- 커밋: 두 글과 이 기록만. AI-006(`1356ae4`)·EN-004(`0130e8b`)는 그 앞 커밋이며 in_review라 공개 빌드에 안 들어감.
+- 참고: AU-011 본문의 Codex 요금 문장은 아직 예전 문장(DA-015 L-5 이전 형식) — 공통 정정은 총괄 결정 대기.

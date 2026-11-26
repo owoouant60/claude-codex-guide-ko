@@ -40,10 +40,14 @@ hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
   codex: 'blocked'
-editorial_status: 'in_review'
-approved_by: null
-approved_at: null
+editorial_status: 'published'
+approved_by: '관리자'
+approved_at: 2026-11-26
 changelog:
+  - date: 2026-11-26
+    summary: '공개 빌드 대상(미리보기 배포, noindex)'
+  - date: 2026-11-26
+    summary: '관리자 승인(사용자 승인 "둘 다 공개", 총괄 전달) - 근거: 검토 재확인(2026-11-26, `docs/reviews/2026-11-26-round02-AU-011.md` 재확인 절, 검토 ed8f8d0, 승인 가능) 및 R-1 반영 761fd82 총괄 확인'
   - date: 2026-11-26
     summary: '재확인(2026-11-26-round02-AU-011 재확인 절) 낮음 R-1 반영 - 필요 Python 3.12 이상과 이유(os.path.isjunction)를 준비물·적용 버전·환경 구성에 적고, 낮은 버전이면 안내 후 종료 코드 2, 시험 14개로 재실행'
   - date: 2026-11-26
@@ -329,4 +333,4 @@ python run_practice.py --save
 
 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AU-011/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
-변경 이력: 2026-11-26 2라운드 초안 작성(검토 대기, 관리자 승인 전). 2026-11-26 검토 반영 — 링크·연결 미추적, 읽기 오류 건너뜀, 숨김 속성, 나눠 저장, 성능 반복 측정(검토 대기). 2026-11-26 재확인 반영 — 필요 Python 3.12 이상과 이유 명시(검토 대기).
+변경 이력: 2026-11-26 2라운드 초안 작성(검토 대기, 관리자 승인 전). 2026-11-26 검토 반영 — 링크·연결 미추적, 읽기 오류 건너뜀, 숨김 속성, 나눠 저장, 성능 반복 측정(검토 대기). 2026-11-26 재확인 반영 — 필요 Python 3.12 이상과 이유 명시. 2026-11-26 관리자 승인·공개.

@@ -41,10 +41,14 @@ hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
   codex: 'blocked'
-editorial_status: 'in_review'
-approved_by: null
-approved_at: null
+editorial_status: 'published'
+approved_by: '관리자'
+approved_at: 2026-11-26
 changelog:
+  - date: 2026-11-26
+    summary: '공개 빌드 대상(미리보기 배포, noindex)'
+  - date: 2026-11-26
+    summary: '관리자 승인(사용자 승인 "둘 다 공개", 총괄 전달) - 근거: 검토(2026-11-26, `docs/reviews/2026-11-26-round02-DA-015.md`, 검토 ef89b95, 승인 가능) 및 낮음 5건 반영 412fc8f 총괄 확인(diff 대조·재실행 passed)'
   - date: 2026-11-26
     summary: '검토(2026-11-26-round02-DA-015) 낮음 5건 반영 - 시드 7 주장 정정(시드 전수 조사), 신뢰구간 해석 표현, 시뮬레이션 20,000회와 몬테카를로 오차, 검정·구간 경계 사례 주의, Codex 요금 문장, 시험 19개로 재실행'
   - date: 2026-11-26
@@ -338,4 +342,4 @@ python run_practice.py --save
 
 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/DA-015/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
-변경 이력: 2026-11-26 2라운드 초안 작성(검토 대기, 관리자 승인 전). 2026-11-26 검토 낮음 5건 반영(검토 대기).
+변경 이력: 2026-11-26 2라운드 초안 작성(검토 대기, 관리자 승인 전). 2026-11-26 검토 낮음 5건 반영. 2026-11-26 관리자 승인·공개.
