@@ -35,6 +35,8 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
   const [detail, setDetail] = useState<AccountDetail | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /** 로그아웃 직후 눈에 보이는 안내(사용자 결정 2026-11-26 '남기고 안내 표시'). 화면 읽기 프로그램에는 announce로 한 번 알린다 */
+  const [notice, setNotice] = useState('');
   const [name, setName] = useState('');
   const [wipeOnLogout, setWipeOnLogout] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -75,6 +77,7 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError('');
+    setNotice('');
     try {
       await fn();
     } finally {
@@ -102,9 +105,14 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
   const signOut = (everywhere = false) =>
     run(async () => {
       await (await auth()).signOut(wipeOnLogout, everywhere);
-      announce(
-        `${everywhere ? '모든 기기에서 로그아웃했습니다.' : '로그아웃했습니다.'} ${wipeOnLogout ? '이 브라우저의 기록도 지웠습니다.' : '이 브라우저의 기록은 남아 있습니다.'}`,
-      );
+      // 기본(지우지 않음)은 그대로 — 로그아웃해도 기록이 남는 것이 고장으로 보이지 않게 계정 칸에 보이도록 알린다
+      const msg = `${everywhere ? '모든 기기에서 로그아웃했습니다.' : '로그아웃했습니다.'} ${
+        wipeOnLogout
+          ? '이 브라우저의 기록도 지웠습니다(계정의 기록은 그대로).'
+          : "즐겨찾기·학습 기록·내 프롬프트는 이 브라우저에 남아 있습니다(계정의 기록은 그대로). 공용 PC라면 아래 '이 브라우저의 내 데이터 삭제'로 지우세요."
+      }`;
+      setNotice(msg);
+      announce(msg);
     });
   const resync = () =>
     run(async () => {
@@ -132,6 +140,12 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
       <h2 id="me-account" className="font-semibold text-lg flex flex-wrap items-center gap-2">
         계정 <span className="demo-badge">{user ? '로그인됨 · 동기화' : '로컬 모드'}</span>
       </h2>
+
+      {!user && notice && (
+        <p className="notice mt-3 text-sm" data-testid="account-notice">
+          {notice}
+        </p>
+      )}
 
       {!user && (
         <p className="mt-2 text-sm">
@@ -196,16 +210,20 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
             {LIMITS.promptTotal.toLocaleString('ko-KR')}자). 넘는 기록은 이 브라우저에만 저장됩니다.
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="btn" onClick={() => signOut()} disabled={busy}>
+            <button type="button" className="btn" onClick={() => signOut()} disabled={busy} aria-describedby="logout-help">
               로그아웃
             </button>
-            <button type="button" className="btn" onClick={() => signOut(true)} disabled={busy}>
+            <button type="button" className="btn" onClick={() => signOut(true)} disabled={busy} aria-describedby="logout-help">
               모든 기기에서 로그아웃
             </button>
             <label className="text-sm flex items-center gap-1">
               <input type="checkbox" checked={wipeOnLogout} onChange={(e) => setWipeOnLogout(e.target.checked)} disabled={busy} />이 브라우저의 기록도 지우기(공용 PC)
             </label>
           </div>
+          <p id="logout-help" className="text-xs text-muted">
+            로그아웃해도 즐겨찾기·학습 기록·내 프롬프트는 이 브라우저에 남습니다(다시 로그인하면 계정과 합쳐짐). 공용 PC라면 &lsquo;이 브라우저의 기록도 지우기&rsquo;를
+            체크한 뒤 로그아웃하세요.
+          </p>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="btn" onClick={exportAccount} disabled={busy}>
               계정 데이터 내보내기
