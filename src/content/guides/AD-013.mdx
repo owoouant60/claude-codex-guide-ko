@@ -18,6 +18,9 @@ applicability: 'Windows 11 Pro 10.0.26200 · Git 2.56.0.windows.4(실행 확인,
 source_urls:
   - 'https://git-scm.com/docs/git-worktree'
   - 'https://git-scm.com/docs/git-merge-tree'
+  - 'https://git-scm.com/docs/git-fsck'
+  - 'https://git-scm.com/docs/git-gc'
+  - 'https://git-scm.com/docs/git-reflog'
   - 'https://code.claude.com/docs/en/worktrees'
   - 'https://code.claude.com/docs/en/common-workflows'
   - 'https://learn.chatgpt.com/codex/environments/git-worktrees'
@@ -28,7 +31,8 @@ source_checked_at: 2026-11-26
 content_updated_at: 2026-11-26
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
-  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Git 2.56.0.windows.4 · python docs/practice/AD-013/run_practice.py --save → 단위 테스트 7개 통과, 시연(같은 브랜치 두 번 거부, stash 공유, 사전 점검으로 task-a·task-b 충돌을 미리 찾음·점검 뒤 참조 그대로, 충돌 없는 것부터 병합 뒤 task-b 재점검, 깨끗하지 않은 worktree 지우기 거부, prune) 기대값 일치, 결함 사본 2종 검출, 출력 캡처(cp949) 중단 없음 · 기록: docs/practice/AD-013/evidence/run-2026-11-26.txt'
+  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Git 2.56.0.windows.4 · python docs/practice/AD-013/run_practice.py --save → 단위 테스트 11개 통과, 시연(같은 브랜치 두 번 거부, stash 공유, 사전 점검으로 task-a·task-b 충돌을 미리 찾음·점검 뒤 참조 그대로, 충돌 없는 것부터 병합 뒤 task-b 재점검, 깨끗하지 않은 worktree 지우기 거부, prune, 지우기 전 점검 --cleanup, 무시된 파일을 remove가 함께 지움, detached 커밋은 지운 뒤 fsck --lost-found로만 찾아 되살림, 잠긴 worktree는 unlock 뒤 지움) 기대값 일치, 결함 사본 3종 검출, 출력 캡처(cp949) 중단 없음 · 기록: docs/practice/AD-013/evidence/run-2026-11-26.txt'
+  - '[검토 반영 2026-11-26] 검토(2026-11-26-round02-AD-013) M-1 remove가 무시된 파일(.env 등)을 경고 없이 지움, M-2 detached HEAD 커밋을 remove 뒤 잃음, L-1 -p가 남긴 잠금 — 세 동작을 이 PC에서 재현해 시험·시연으로 고정하고, 지우기 전 점검(wtplan.py --cleanup)과 되살리기(git fsck --lost-found → git branch), unlock 단계를 본문에 넣음'
   - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음 — claude --worktree는 실행하지 않음'
   - '[Codex 절차 blocked] Codex(ChatGPT 데스크톱 앱·CLI) 미설치 — 앱이 관리하는 worktree는 확인하지 않음'
 hands_on_by_tool:
@@ -39,6 +43,8 @@ editorial_status: 'in_review'
 approved_by: null
 approved_at: null
 changelog:
+  - date: 2026-11-26
+    summary: '검토(2026-11-26-round02-AD-013) 중간 2·낮음 1 반영 - remove가 무시된 파일을 지우는 점과 확인 방법, detached 커밋을 잃는 점과 브랜치 먼저·fsck로 되살리기, 잠긴 worktree의 unlock, 지우기 전 점검(--cleanup), 시험 11개로 재실행'
   - date: 2026-11-26
     summary: '2라운드 초안 — git-worktree·git-merge-tree·Claude Code worktrees·Codex worktrees 문서 확인, worktree 동작 시연·병합 사전 점검 도구·결함 검출 시험 실행(passed)'
 license_notes:
@@ -52,6 +58,7 @@ search_aliases: ['git worktree', 'worktree', '워크트리', '병렬 작업', 'p
 - **만드는 것:** Git worktree로 병렬 작업할 때 꼭 알아야 할 동작을 실제로 확인하고, `wtplan.py`를 만듭니다. `wtplan.py`는 여러 worktree에서 진행한 브랜치를 합치기 **전에** 충돌을 미리 알려 주는 도구입니다.
   - 기준과 합칠 때, 그리고 브랜치끼리 둘씩 합칠 때의 충돌을 봅니다.
   - 함께 고친 파일과 그 브랜치를 쓰는 worktree도 보여 줍니다.
+  - `--cleanup`: worktree를 **지우기 전에** 잃을 수 있는 것을 알려 줍니다. git이 무시하는 파일(`.env` 등), detached HEAD에서 만든 브랜치 없는 커밋, 잠금, 저장 안 한 변경을 봅니다.
   - 작업 트리·브랜치는 바꾸지 않습니다.
 - **대상:** Claude Code·Codex 세션을 여러 개 동시에 돌려 기능을 나눠 만드는 사람. 병렬 작업의 결과를 합치다 충돌로 시간을 쓰고 있다면 이 가이드가 맞습니다.
 - **도구 지원:** Claude Code·Codex 모두 `official` — Claude Code 문서는 `claude --worktree`로 worktree마다 격리된 세션을 여는 기능을 설명하고, Codex 문서는 ChatGPT 데스크톱 앱이 worktree를 만들어 대화마다 따로 작업하게 하는 기능을 설명합니다. 이 가이드의 실습(Git 동작·사전 점검)은 두 도구 없이 Git과 Python으로 합니다.
@@ -90,7 +97,11 @@ $ python wtplan.py --repo <임시>/main task-a task-b task-c
 4. 겹치지 않는 브랜치만 주면 "충돌 예상 없음"(종료 코드 0).
 5. 한 브랜치를 합친 뒤 다른 브랜치를 다시 점검하면 새 기준과의 충돌로 나온다.
 6. 추적하지 않는 파일이 있는 worktree는 `git worktree remove`가 거부하고, 폴더만 지운 worktree는 `git worktree prune`으로 기록이 정리된다.
-7. 종료 코드: 0 충돌 예상 없음, 1 충돌 예상 있음, 2 입력 오류(저장소 아님·없는 브랜치·같은 브랜치 중복·merge-tree --write-tree 미지원), 3 실행 오류.
+7. **지우기 전 점검:** `wtplan.py --cleanup`이 다음 세 가지를 알리고 종료 코드 1로 끝난다. 무시된 파일(`.env`·`local.db`)이 있는 worktree, 브랜치 없는 커밋이 있는 detached worktree, 잠긴 worktree다. 잃을 것이 없는 worktree는 그렇다고 표시한다.
+8. git이 무시하는 파일만 있는 worktree는 `git status`가 비어 보이지만, `git worktree remove`(--force 없이)가 종료 코드 0으로 그 파일까지 지운다(재현).
+9. detached HEAD worktree에서 만든 커밋은 지운 뒤 기준 저장소의 `git reflog --all`에 없고, `git fsck --lost-found`의 dangling commit으로만 찾아 `git branch`로 되살릴 수 있다(재현).
+10. 잠긴 worktree는 `remove --force`도 거부하고, `git worktree unlock` 뒤에 지워진다(재현).
+11. 종료 코드: 0 충돌 예상 없음(--cleanup: 주의할 worktree 없음), 1 충돌 예상 있음(--cleanup: 주의할 worktree 있음), 2 입력 오류(저장소 아님·없는 브랜치·같은 브랜치 중복·merge-tree --write-tree 미지원), 3 실행 오류.
 
 **하지 못하는 것:**
 
@@ -112,7 +123,10 @@ main(기준 저장소)
   둘씩        git merge-tree --write-tree --name-only <A> <B>
   함께 고친 파일  git diff --name-only main...<브랜치> 의 교집합
 합치기:  충돌 없는 것부터 → 남은 브랜치는 새 기준 위에서 다시 점검 → 기준 위로 다시 올리거나(rebase) 충돌 해결
-정리:    git worktree remove <경로>   (깨끗할 때만) / 폴더를 직접 지웠다면 git worktree prune
+지우기 전: python wtplan.py --repo main --cleanup
+          → 무시된 파일 옮기기 · detached면 git branch로 커밋 남기기 · 잠김이면 이유 확인 뒤 git worktree unlock
+정리:    git worktree remove <경로>   (깨끗할 때만 — 단, git이 무시하는 파일은 '깨끗함' 판정에 안 들어가 함께 지워짐)
+          폴더를 직접 지웠다면 git worktree prune
 ```
 
 (모식도이며 실제 화면이 아닙니다.)
@@ -123,7 +137,14 @@ main(기준 저장소)
 
 **충돌을 미리 보기 — `git merge-tree --write-tree`:** git-merge-tree 문서에 따르면 이 명령은 병합을 해 보지만 새 커밋을 만들지 않고 작업 트리나 인덱스를 읽거나 쓰지 않습니다. 충돌이 없으면 종료 코드 0, 있으면 1입니다. 출력은 트리 OID, 충돌 파일 정보, 안내 문구 순서입니다. `wtplan.py`는 이것을 기준 대 브랜치, 브랜치 대 브랜치로 돌립니다. 실행 전후에 참조와 `git status`가 같은지도 실습에서 확인했습니다.
 
-**정리 규칙:** 문서에 따르면 `git worktree remove`는 깨끗한 worktree(추적하지 않는 파일·고친 파일이 없음)만 지우고, 그렇지 않으면 `--force`가 필요합니다. 폴더를 직접 지우면 관리 기록이 남는데, `git worktree prune`이 정리합니다. 이동식 디스크처럼 항상 연결돼 있지 않은 곳의 worktree는 `lock`으로 자동 정리를 막습니다.
+**정리 규칙:** 문서에 따르면 `git worktree remove`는 깨끗한 worktree(추적하지 않는 파일·고친 파일이 없음)만 지우고, 그렇지 않으면 `--force`가 필요합니다. 폴더를 직접 지우면 관리 기록이 남는데, `git worktree prune`이 정리합니다. 이동식 디스크처럼 항상 연결돼 있지 않은 곳의 worktree는 `lock`으로 자동 정리를 막습니다. 다만 '깨끗함'에는 다음 세 가지 함정이 있습니다(모두 이 PC의 Git 2.56.0에서 재현).
+
+- **무시된 파일은 경고 없이 지워집니다.** `.gitignore`에 있는 `.env`·로컬 DB만 남은 worktree는 `git status`가 비어 보입니다. 그래서 `remove`가 `--force` 없이도 종료 코드 0으로 폴더째 지웁니다. `remove` 문서는 무시된 파일을 따로 언급하지 않습니다. 지우기 전에 `git -C <worktree> status --ignored --short`로 `!!` 줄을 확인하고, 필요한 것은 옮겨 두세요. `.worktreeinclude`로 복사한 `.env`, 그 worktree에서 새로 만든 실험 결과가 여기에 해당합니다.
+- **detached HEAD에서 만든 커밋은 지우면 닿지 않게 됩니다.** git-reflog 문서에 따르면 reflog는 브랜치 등 참조의 끝이 바뀐 기록입니다. 지우기 전에는 그 커밋이 그 worktree의 `git -C <worktree> reflog`에 남아 있었습니다. 하지만 worktree를 지우자 기준 저장소의 `git reflog --all` 어디에도 없었습니다(이 PC에서 확인).
+  - **찾는 방법:** git-fsck 문서의 `--lost-found`는 어디에도 쓰이지 않는(dangling) 객체를 `.git/lost-found/commit/`에 써 줍니다. 실습에서 `dangling commit <해시>`로 찾아 `git branch rescue <해시>`로 되살렸습니다.
+  - **시간이 지나면 사라질 수 있음:** git-gc 문서에 따르면 `git gc`는 기본으로 2주가 지난 닿지 않는 객체를 지웁니다(`gc.pruneExpire`). 되살리기는 빠를수록 좋습니다.
+  - **가장 좋은 방법:** 지우기 전에 `git -C <worktree> log --oneline HEAD --not --branches`로 브랜치에 없는 커밋을 확인하고, 있으면 `git -C <worktree> branch <이름>`으로 먼저 남기세요.
+- **잠긴 worktree는 `--force`로도 안 지워집니다.** 문서에 따르면 잠긴 worktree는 `--force`를 두 번 줘야 지워집니다. 실습에서도 `remove --force`가 `cannot remove a locked working tree`로 거부했고, `git worktree unlock` 뒤에 지워졌습니다. `-f -f`로 밀어붙이기보다 왜 잠겼는지(다른 세션이 쓰는 중인지) 먼저 확인하세요.
 
 ## Windows 환경 구성
 
@@ -145,7 +166,10 @@ python -m unittest -v test_wtplan
 1. **worktree마다 세션 하나:** Claude Code 문서는 `claude --worktree feature-auth`처럼 이름을 주어 격리된 세션을 열고, 다른 터미널에서 다른 이름으로 같은 명령을 실행해 병렬 세션을 만드는 방법을 설명합니다. 직접 만들려면 `git worktree add ../project-feature-a -b feature-a`를 쓰는 방법도 있습니다.
 2. **환경은 worktree마다 새로:** 문서에 따르면 worktree는 새로 체크아웃한 것이라 의존성 설치 등 개발 환경을 그 안에서 다시 준비해야 합니다. `.env`처럼 Git이 무시하는 파일을 새 worktree마다 가져가려면 `.worktreeinclude` 파일을 씁니다.
 3. **합치기 전 점검:** 세션들이 끝나면 기준 저장소에서 `wtplan.py`로 충돌을 먼저 보고, 충돌 없는 것부터 합칩니다.
-4. **정리:** 문서에 따르면 `-p`로 돌린 비대화형 실행은 끝날 때 worktree를 정리하지 않으므로, `git worktree remove`(고친 파일·추적 안 하는 파일이 있으면 `--force`)로 직접 정리합니다.
+4. **정리:** 문서에 따르면 `-p`로 돌린 비대화형 실행은 끝날 때 worktree를 정리하지 않고, 만들 때 건 잠금도 그대로 남깁니다. 그래서 다음 순서로 직접 정리합니다.
+   - `python wtplan.py --cleanup`으로 잃을 것을 확인합니다.
+   - 잠겨 있으면(`git worktree list`에 `locked`) 그 세션이 끝났는지 확인한 뒤 `git worktree unlock <경로>`를 실행합니다.
+   - `git worktree remove`로 지웁니다. 고친 파일·추적 안 하는 파일이 있으면 `--force`가 필요합니다. 무시된 파일은 `--force` 없이도 지워지니 먼저 옮기세요.
 
 **복사해서 쓰는 요청문 (Claude Code, worktree 세션마다):**
 
@@ -156,6 +180,8 @@ python -m unittest -v test_wtplan
 - 맡은 기능에 필요한 파일만 고친다. 공통 파일(<예: app.py의 설정 부분>)은 고치지 말고, 필요하면 마지막 보고에 적는다.
 - git stash를 쓰지 않는다(stash는 모든 worktree가 공유한다). 임시 저장은 이 브랜치의 커밋으로 한다.
 - 브랜치를 바꾸거나 다른 worktree의 파일을 건드리지 않는다. 푸시하지 않는다.
+- detached HEAD라면 커밋하기 전에 git switch -c <이름>으로 브랜치를 만든다(지우면 잃지 않게).
+- git이 무시하는 파일(.env·로컬 DB·결과 파일)에 남겨야 할 것이 있으면 마지막 보고에 경로를 적는다.
 [출력 형식] 1) 고친 파일 목록 2) 커밋 해시 3) 시험 결과 요약
 [검증] 기준 저장소에서 python docs/practice/AD-013/wtplan.py --repo . <이 브랜치> <다른 브랜치> 결과를 붙인다.
 ```
@@ -164,6 +190,8 @@ python -m unittest -v test_wtplan
 
 1. Codex 문서에 따르면 ChatGPT 데스크톱 앱은 `$CODEX_HOME/worktrees`에 worktree를 만들고, 대화를 시작할 때 고른 브랜치의 HEAD 커밋에서 **detached HEAD**로 시작합니다. 대화마다 따로 작업하므로 서로 방해하지 않지만, worktree마다 파일·의존성·빌드 캐시가 따로 생깁니다.
 2. 앱의 worktree는 브랜치가 아니므로 결과를 합치려면 브랜치로 만들거나 커밋을 가져와야 합니다. 그 과정은 이 PC에 앱이 없어 확인하지 못했습니다(**검증 필요**).
+   - **앱이 관리하는 worktree는 앱에서 정리하세요.** Codex 문서에 따르면 앱은 자기가 관리하는 worktree를 지우기 전에 작업의 스냅숏을 저장하고, 그 대화를 다시 열면 복원할 수 있게 합니다.
+   - `git worktree list`에는 이 worktree들도 `detached`로 보입니다. Git으로 직접 `remove`하면 그 보호가 없고, 브랜치에 없는 커밋은 위 '정리 규칙'처럼 잃을 수 있습니다.
 3. CLI를 쓴다면 위 Git 명령으로 worktree를 직접 만들고, 계획 단계는 `--sandbox read-only`로 시작합니다. 보안 문서에 따르면 CLI는 기본으로 쓰기를 작업 폴더 안으로 제한하므로, worktree 폴더에서 시작하면 그 worktree 안에서만 고칩니다.
 
 ```powershell
@@ -214,17 +242,25 @@ python run_practice.py --save
 
 - **CI·스크립트에서:** `wtplan.py`는 충돌 예상이면 종료 코드 1이라, 여러 브랜치를 한꺼번에 합치는 스크립트의 앞단에 둘 수 있습니다.
 - **결함 사본:** 실행기는 `wtplan.py` 사본을 일부러 틀리게 고친 뒤 시험이 잡는지 봅니다. 고친 내용은 merge-tree 종료 코드 무시, 둘씩 점검 빼기 2가지이고, 두 사본 모두 시험이 실패했습니다. 특히 둘씩 점검을 빼면 세 브랜치가 "각각은 충돌 없음"으로만 나와 위험을 놓칩니다.
-- **정리 습관:** 병렬 작업이 끝나면 `git worktree list`로 남은 worktree를 확인하고 `git worktree remove`로 정리하세요. 폴더를 탐색기에서 지웠다면 `git worktree prune`을 실행합니다.
+- **정리 습관(순서):** 병렬 작업이 끝나면 다음 순서로 정리하세요. 폴더를 탐색기에서 지웠다면 `git worktree prune`을 실행합니다.
+  1. `git worktree list`로 남은 worktree를 확인합니다.
+  2. `python wtplan.py --repo . --cleanup`으로 잃을 것을 봅니다.
+  3. 무시된 파일 중 남길 것을 옮깁니다(예: `Copy-Item <worktree>\.env <보관 폴더>`).
+  4. detached worktree의 브랜치 없는 커밋은 `git -C <worktree> branch <이름>`으로 남깁니다.
+  5. 잠금은 이유를 확인한 뒤 `git worktree unlock`합니다.
+  6. `git worktree remove`로 지웁니다.
+- **잃었다면:** `git fsck --lost-found`로 dangling commit을 찾아 `git branch <이름> <해시>`로 되살립니다. 기본 2주 뒤 gc가 지울 수 있으니 빨리 하세요.
 
 ## 실행 결과 검증
 
 | 검증 항목 | 상태 | 증거 |
 |---|---|---|
-| 단위 테스트 7개(둘씩 충돌 예측·점검 뒤 상태 그대로, 겹치지 않는 브랜치, 병합 뒤 재점검, 같은 브랜치 두 번 거부, stash 공유, remove 거부·prune, 입력 오류) | passed | `docs/practice/AD-013/evidence/run-2026-11-26.txt` 1단계 |
+| 단위 테스트 11개(둘씩 충돌 예측·점검 뒤 상태 그대로, 겹치지 않는 브랜치, 병합 뒤 재점검, 같은 브랜치 두 번 거부, stash 공유, remove 거부·prune, 지우기 전 점검, 무시된 파일 삭제, detached 커밋 되살리기, 잠금·unlock, 입력 오류) | passed | `docs/practice/AD-013/evidence/run-2026-11-26.txt` 1단계 |
 | worktree 시연(목록, 같은 브랜치 거부, stash 공유) | passed | 같은 파일 2단계 |
 | 사전 점검(task-a·task-b 충돌, 점검 뒤 참조·작업 트리 그대로) | passed | 같은 파일 3단계 |
 | 충돌 없는 것부터 병합 뒤 재점검 | passed | 같은 파일 4단계 |
 | 정리(remove 거부, prune) | passed | 같은 파일 5단계 |
+| 지우기 전 점검·무시된 파일 삭제·detached 커밋 되살리기·unlock | passed | 같은 파일 5-2단계 |
 | 결함 사본 2종에서 시험 실패 | passed(둘 다 검출) | 같은 파일 6단계 |
 | 출력 캡처(cp949)에서 중단 없음 | passed | 같은 파일 7단계 |
 | `claude --worktree` 병렬 세션 | not-run | 이 PC에 claude CLI 없음 |
@@ -246,6 +282,9 @@ python run_practice.py --save
 | 하나씩 합칠 때는 괜찮았는데 마지막 브랜치에서 충돌 | 브랜치끼리 같은 줄을 고침 | 합치기 전에 둘씩 점검(`wtplan.py`), 하나 합칠 때마다 재점검 | 재현(task-a·task-b) |
 | `fatal: '…' contains modified or untracked files, use --force to delete it` | 지우려는 worktree에 저장 안 한 변경 | 필요한 것을 커밋하거나 옮긴 뒤 지우기, 버려도 되면 `--force` | 재현 |
 | `git worktree list`에 지운 폴더가 남음(prunable) | 폴더를 직접 지움 | `git worktree prune` | 재현 |
+| 지운 worktree의 `.env`·로컬 데이터가 사라짐 | git이 무시하는 파일은 '깨끗함' 판정에 안 들어가 `remove`가 함께 지움 | 지우기 전에 `status --ignored`(또는 `--cleanup`)로 확인하고 옮기기 | 재현(`--force` 없이 종료 코드 0) |
+| detached worktree에서 한 커밋이 어디에도 없음 | 브랜치 없이 커밋한 뒤 worktree를 지움 — 그 worktree의 reflog도 함께 사라짐 | 먼저 `git branch`로 남기기, 잃었으면 `git fsck --lost-found` → `git branch <이름> <해시>` | 재현(되살림까지) |
+| `fatal: cannot remove a locked working tree, lock reason: …` | 잠긴 worktree(예: `claude -p`가 남긴 잠금) | 이유를 확인하고 `git worktree unlock` 뒤 remove | 재현 |
 | 새 worktree에서 프로그램이 안 돌아감 | 의존성·`.env` 등이 새 worktree에 없음 | worktree마다 설치, Claude Code는 `.worktreeinclude` | 미재현(문서 확인만) |
 
 ## Claude Code와 Codex 차이
@@ -261,7 +300,8 @@ python run_practice.py --save
 ## 안전·개인정보·라이선스
 
 - `wtplan.py`는 점검만 하고 작업 트리·인덱스·브랜치를 바꾸지 않습니다(실습에서 참조·`git status` 전후 비교로 확인). `git merge-tree --write-tree`는 결과 트리 객체를 저장소에 쓸 수 있지만 새 커밋·참조는 만들지 않습니다.
-- `git worktree remove --force`와 `prune`은 저장하지 않은 변경을 지울 수 있습니다. 실행 전에 `git -C <worktree> status`로 확인하세요.
+- `git worktree remove`는 `--force` 없이도 git이 무시하는 파일(`.env`·로컬 DB 등)을 함께 지웁니다. `--force`와 `prune`은 저장하지 않은 변경까지 지울 수 있습니다. 실행 전에 `git -C <worktree> status --ignored --short`나 `wtplan.py --cleanup`으로 확인하세요.
+- detached HEAD worktree를 지우기 전에는 브랜치에 없는 커밋을 브랜치로 남기세요. 지운 뒤에는 `git fsck --lost-found`로만 찾을 수 있습니다.
 - `.worktreeinclude`로 `.env` 같은 비밀 파일을 복사하면 worktree 수만큼 비밀이 늘어납니다. 필요한 worktree에만 두고, 끝나면 worktree와 함께 지우세요.
 - 실습 저장소·작성자 이름·메일은 모두 만들어 낸 것입니다. 실행기는 사용자 Git 설정을 읽거나 바꾸지 않습니다.
 - 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AD-013/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
@@ -274,11 +314,14 @@ python run_practice.py --save
 |---|---|
 | Git — git-worktree (2.56.0 판) | OPTIONS `--force`(다른 worktree가 체크아웃한 브랜치), REFS(의사 참조는 worktree마다, `refs/`는 공유, 예외 refs/bisect·refs/worktree·refs/rewritten), `remove`(깨끗할 때만, `--force`), `prune`, `lock`, CONFIGURATION FILE(설정 공유, `worktreeConfig`·`--worktree`) |
 | Git — git-merge-tree (2.52.0 판) | DESCRIPTION(커밋을 만들지 않고 작업 트리·인덱스를 읽거나 쓰지 않음), EXIT STATUS(충돌 시 1), OUTPUT(트리 OID·충돌 파일 정보·안내 문구) — `--write-tree`가 들어온 버전은 문서에 없음 |
-| Claude Code Docs — Run parallel sessions with worktrees / Common workflows | `claude --worktree <이름>`, 수동 `git worktree add`, worktree마다 환경 준비, `.worktreeinclude`, `-p` 실행은 정리하지 않음, `git worktree remove`(`--force`) |
-| ChatGPT Learn — Codex Worktrees (`learn.chatgpt.com/codex/environments/git-worktrees`) | 대화마다 독립된 worktree, `$CODEX_HOME/worktrees`, detached HEAD, 한 브랜치는 한 곳에서만, worktree마다 의존성·빌드 캐시, `.worktreeinclude`의 적용 범위 |
+| Claude Code Docs — Run parallel sessions with worktrees / Common workflows | `claude --worktree <이름>`, 수동 `git worktree add`, worktree마다 환경 준비, `.worktreeinclude`, `-p` 실행은 정리하지 않고 잠금을 남김, 잠겨 있으면 `git worktree unlock` 먼저, `git worktree remove`(`--force`) |
+| ChatGPT Learn — Codex Worktrees (`learn.chatgpt.com/codex/environments/git-worktrees`) | 대화마다 독립된 worktree, `$CODEX_HOME/worktrees`, detached HEAD, 한 브랜치는 한 곳에서만, worktree마다 의존성·빌드 캐시, `.worktreeinclude`의 적용 범위, Worktree cleanup(앱이 지우기 전 스냅숏 저장, 대화를 다시 열면 복원) |
+| Git — git-reflog (2.51.1 판) | 참조 끝이 바뀐 기록, 만료 기본값(90일, 닿지 않는 항목 30일) |
+| Git — git-fsck (2.53.0 판) | `--lost-found`(dangling 객체를 `.git/lost-found/commit/`에), `--unreachable`, dangling의 뜻 |
+| Git — git-gc (2.52.0 판) | `gc.pruneExpire`(기본 2주 전보다 오래된 닿지 않는 객체를 정리) |
 | ChatGPT Learn — Agent approvals & security (`learn.chatgpt.com/docs/agent-approvals-security`) | Sandbox and approvals(작업 폴더 쓰기 제한, `--sandbox read-only`) |
 | Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / 맨 위 포함 플랜 문장, Pricing options(Free·Go·Plus·API Key 항목의 CLI 언급) — 30초 요약 '비용' 줄의 근거 |
 
 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AD-013/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
-변경 이력: 2026-11-26 2라운드 초안 작성(검토 대기, 관리자 승인 전).
+변경 이력: 2026-11-26 2라운드 초안 작성(검토 대기, 관리자 승인 전). 2026-11-26 검토 중간 2·낮음 1 반영(검토 대기).
