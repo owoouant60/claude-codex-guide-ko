@@ -104,24 +104,29 @@ npx wrangler login
 npx wrangler d1 create claude-codex-guide
 ```
    **완료(2026-11-26)**: D1 `claude-codex-guide` 생성됨(지역 APAC). ID는 `wrangler.jsonc`에 반영, 바인딩 이름은 `DB` 그대로. 로컬 시험(`npm run e2e:worker`)은 `--remote`·원격 바인딩을 거절하고 로컬 D1만 쓴다.
-3. 원격 D1에 표 만들기(`migrations/0001_init.sql`, `0002_abuse_limits.sql` 차례로):
+3. 원격 D1에 표 만들기(`migrations/0001_init.sql`, `0002_abuse_limits.sql`, `0003_publications.sql` 차례로 — 이미 적용한 것은 건너뜀. `0003`은 관리자 워크플로용, 2026-11-26 추가):
 ```powershell
 npx wrangler d1 migrations apply DB --remote
 ```
 
-### B-2. 빌드·배포 (새 버전마다)
+### B-2. 빌드·배포 (새 버전마다) — `npm run deploy` 한 명령(2026-11-26부터)
 ```powershell
 $env:SITE_URL = 'https://claude-codex-guide-ko.owoouant60.workers.dev'
 ```
 ```powershell
-npm run build:worker:deploy
-```
-```powershell
-npx wrangler deploy
+npm run deploy
 ```
 ```powershell
 Remove-Item Env:SITE_URL
 ```
+`scripts/deploy.mjs` 순서(어느 단계든 실패하면 거기서 멈춤):
+1. `SITE_URL` 확인, `src/content/guides`에 커밋하지 않은 변경이 없는지(승인·공개는 커밋된 내용 기준).
+2. 운영 D1에 적용 안 된 마이그레이션이 없는지 — 있으면 멈춘다. 스키마 변경은 따로 확인하고 `npx wrangler d1 migrations apply DB --remote`.
+3. 관리자 화면용 가이드 목록을 운영 D1에 올림(목록만 통째로 바꿈, 승인 기록은 그대로).
+4. **공개 게이트**: 공개(published·approved) 상태 글마다 그 내용 판의 유효한 승인 기록이 D1 `publications`에 있어야 한다. 없거나, 승인 취소·반려됐거나, 승인 뒤 내용이 바뀌었으면 멈춘다(§B-8).
+5. `build:worker:deploy`(아래 검사 그대로) → 6. `wrangler deploy`.
+- `npm run deploy -- --check-only`: 1·2·4만(쓰기·배포 없음). `npm run deploy -- --sync-only`: 1~3만(새 글을 관리자 화면에 올려 검토받을 때).
+- 예전 방식(`npm run build:worker:deploy` → `npx wrangler deploy`)은 공개 게이트를 건너뛰므로 쓰지 않는다(급한 되돌리기는 §B-5의 대시보드 Rollback).
 - `build:worker:deploy`는 경로 A와 같은 검사(주소·비공개 노출·비밀 키 — Worker 번들 포함)를 통과해야 끝난다. 마지막 줄 `Worker 빌드 완료`.
 - `build:worker:deploy`는 Worker 설정도 검사한다: `preview_urls: false`(버전·미리보기 주소 끔 — 옛 버전 코드가 운영 D1을 쓰지 않게, 공식 문서: 버전 URL은 운영 자원으로 실행), `vars.SITE_ORIGIN`이 `SITE_URL`과 같음(패스키 rpID·origin 고정), 정기 정리 Cron 있음. 주소(Worker 이름·계정 하위 도메인)를 바꾸면 `wrangler.jsonc`의 `SITE_ORIGIN`도 같이 바꾼다(개발 담당 커밋).
 - `wrangler deploy`는 빌드가 남긴 `.wrangler/deploy/config.json` → `dist-worker/server/wrangler.json`을 따른다. 같은 이름의 기존 Worker에 새 버전으로 올라가 주소는 그대로다.
@@ -147,7 +152,7 @@ Remove-Item Env:SITE_URL
 ```powershell
 npx wrangler d1 execute DB --remote --command "UPDATE users SET role='admin' WHERE id='여기에-ID'"
 ```
-3. API로 관리자를 지정하는 경로는 없다(의도). 지금 관리자 API는 감사 로그 조회(`/api/admin/audit`)뿐이고, `/admin/` 화면은 아직 DEMO다.
+3. API로 관리자를 지정하는 경로는 없다(의도). 관리자는 `/admin/`에서 가이드를 검토·승인·반려·승인 취소하고 감사 기록을 본다(§B-8).
 
 ### B-5. 되돌리기·장애
 - 코드·자산: §1-8과 같은 Rollback. 경로 A 버전으로 되돌리면 로그인 칸이 '준비 중'으로 돌아간다(데이터는 D1에 남음).
@@ -182,6 +187,17 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 - 교체하면 **그날의 IP별 가입 수가 새로 시작된다**(IP 하루 가명을 서명 키로 만들기 때문). 하루 전체 가입 상한(30명)은 그대로라 영향은 작다 — 교체는 한국 시간 오전 9시(UTC 0시) 직후가 가장 깔끔하다.
 - 교체 뒤 `/api/health`의 `signingKey`가 `secret`인지 확인한다(§B-3).
 - 비밀 값을 `vars`에 넣으면 Worker 빌드가 실패한다(검사).
+
+### B-8. 가이드 한 개 공개(관리자 워크플로, ADR-003 §8 단계 3)
+원천: **글 내용 = 저장소 MDX, 승인 결정 = D1 `publications`**(관리자 화면에서만 기록). MDX의 `editorial_status: published`·`approved_by: '관리자'`·`approved_at`은 공개 화면용 복사본이고 `publish:apply`가 D1에서 맞춘다(ADR-003 §4(c)). `approved_by`에는 사람 이름을 쓰지 않는다(공개 화면에 보임).
+1. 콘텐츠 담당: 글을 `in_review`로 올림 → 검토 담당 확인 → 총괄이 통합 브랜치에 병합.
+2. 총괄(이 PC): `npm run deploy -- --sync-only` — 관리자 화면 목록에 그 글과 검토용 원문이 올라온다.
+3. 관리자(사용자): `/admin/`에서 원문을 보고 **승인**(그 내용 판에 묶임) 또는 사유와 함께 **반려**. 반려 사유는 콘텐츠 담당에게 전달.
+4. 총괄: `npm run publish:apply -- --remote`(그 글의 MDX를 `published`·`관리자`·승인일로) → `git diff` 확인 → 커밋 → `npm run deploy`(게이트 통과 → 공개).
+5. 공개 내리기: 관리자가 `/admin/`에서 **승인 취소**(사유 필수) → `npm run publish:apply -- --remote`(그 글을 `in_review`로) → 커밋 → `npm run deploy`.
+- 승인 뒤 글을 고치면 내용 판이 바뀌어 게이트가 막는다 → 2부터 다시(다시 승인).
+- **처음 한 번(2026-11-26 이전에 공개한 8개):** 이 방식 전에 공개된 글에는 D1 승인 기록이 없어 첫 `npm run deploy`가 게이트에서 멈춘다. 그 전에 마이그레이션 `0003` 적용 → `npm run deploy -- --sync-only` → 관리자가 `/admin/`에서 '배포 막힘' 8개를 확인하고 승인 → `npm run publish:apply -- --remote`(승인일이 오늘로 바뀜) → 커밋 → `npm run deploy`.
+- `npm run publish:gate -- --remote`: 게이트만 따로 확인(읽기만).
 
 ## 3. 나중에 할 일
 - **새 버전 올리는 경로 확정**(§1-4) — 첫 재업로드 때 사용자가 화면에서 확인해 기록.

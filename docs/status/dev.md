@@ -3,6 +3,51 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-26 (13) — ADR-003 §8 단계 3: 관리자 워크플로 + `npm run deploy` 한 명령 (로컬)
+
+배정: 총괄(사용자 승인 2026-11-26 '1, 2 진행'), 기준 통합 `984dae8`(운영 버전 8223b8c0). 시작: `git merge --ff-only 984dae8` → `7f01974..984dae8` 빨리 감기 성공.
+배포·원격 wrangler 명령·푸시 없음. 원격 명령이 든 스크립트(`npm run deploy`·`publish:* -- --remote`)는 만들기만 하고 실행은 총괄. 시험은 모두 로컬 D1.
+
+### 원천 결정(ADR-003 §4(c)에 기록)
+- 글 **내용** = 저장소 MDX. **승인 결정**(승인·반려·승인 취소, 누가·언제·어느 내용 판) = D1 `publications`(관리자 화면에서만, 추가만).
+- MDX의 `editorial_status: published`·`approved_by`·`approved_at` = 공개 화면용 **복사본**. `npm run publish:apply`가 D1에서 맞추고, `npm run deploy`의 게이트가 어긋남을 막는다(D1이 이김).
+- 승인은 **내용 판 해시**에 묶음: 원문에서 위 세 줄을 뺀 것 + `media` 이미지 바이트. 승인 뒤 고치면 다시 승인.
+- `approved_by`는 역할 이름 `관리자`만(공개 페이지에 보임 — 표시 이름은 비공개 약속). 실제 결정한 계정·이름은 D1에만.
+- 관리자 화면 목록·공개 전 원문은 D1 `guide_manifest`(배포 때 올림). 정적 산출물·Worker 번들에는 넣지 않는다 — Worker 번들에 넣으면 기존 빌드 검사(비공개 문장 탐지)에도 걸리고 번들·첫 요청 CPU도 커진다.
+- Cloudflare Access는 쓰지 않음(사용자 결정).
+
+### 한 일
+| 영역 | 파일 | 내용 |
+|---|---|---|
+| DB | `migrations/0003_publications.sql` | `guide_manifest`(목록·검토용 원문), `publications`(결정, 추가만, `actor_id` 외래 키 없음 — 관리자 계정을 지워도 근거 유지) |
+| 규칙(공용) | `src/lib/publishRules.ts` | 공개 판정(`guideGate`: ok·blocked·approved-pending·rejected·changed·review·not-ready), 결정 규칙(승인=검토 중·승인됨·공개 / 반려=공개 전 / 취소=승인된 글, 같은 판 두 번 승인 거절), 사유 500자 |
+| 파이프라인(Node) | `src/lib/pipeline/publish.ts` | 내용 해시, 목록 SQL(공개 전 글만 원문, D1 한 문장 상한 안으로 60 KB까지), 게이트, MDX 반영(세 필드만 줄 단위로 — 다른 줄·CRLF 그대로) |
+| API | `src/server/admin.ts`, `api.ts` | `GET /api/admin/guides`·`/detail?id=`·`POST /decision`·`GET /audit`. 모두 서버가 세션 → `users.role = 'admin'` 확인, 상태 변경은 같은 출처 + JSON, 본 적 없는 판이면 409 `stale-content`, `publications` + 감사 로그(`guide-*`, 대상 글) 한 묶음, 쓰기 예산(`data_writes` 2행) |
+| 화면 | `src/components/AdminPanel.tsx`, `src/pages/admin.astro` | DEMO 제거. 처리할 글(검토 대기·반려·승인됨·막힘) 카드: 상태·실습·출처 확인일·갱신일·내용 판·공개 판정·마지막 결정, 검토용 원문·결정 이력, 승인(확인 단계)·반려·승인 취소(사유 필수), 감사 기록 표. 서버 없음·로그인 필요·권한 없음 안내. 빌드 시점 현황 표(숫자만)와 '한 개 공개 순서' 안내 |
+| 스크립트 | `scripts/deploy.mjs`(`npm run deploy`), `publish-gate.mjs`(`publish:gate`), `publish-apply.mjs`(`publish:apply`), `guide-manifest.mjs`, `lib/d1.mjs`·`lib/publish.mjs` | deploy: SITE_URL·가이드 폴더 커밋 확인 → 운영 D1 미적용 마이그레이션 있으면 멈춤 → 목록 올리기 → 게이트 → `build:worker:deploy` → `wrangler deploy`. `--check-only`·`--sync-only`. 기본 대상은 로컬 D1(`--remote`를 줘야 운영) |
+| 시험 서버 | `scripts/e2e-worker-server.mjs` | 시작 때 픽스처 목록을 로컬 D1에 올림(배포와 같은 SQL) |
+| 문서 | ADR-003 §4(c)·§8, `docs/DEPLOY_CLOUDFLARE.md` §B-1·B-2·B-4·**B-8**(한 개 공개 순서, 처음 한 번 기존 8개 승인), `docs/SECURITY_DATA_MODEL.md` §1·3·4-3·5·6, `/privacy/` | |
+| 정리 | `src/components/AdminDemo.tsx` 삭제 | 저장소 키 `cxg:admin-demo`는 '내 데이터 삭제'로 지워지게 남김(안내 문구 갱신) |
+
+### 시험
+| 명령 | 결과 |
+|---|---|
+| `npx vitest run tests/unit/publish.test.ts` | 1차 11/12 — 승인 필드가 없는 파일에 넣을 때 `approved_at`이 `approved_by` 앞에 들어감(내 코드 실수) → 앞 필드 뒤에 넣게 고친 뒤 **12/12** |
+| 로컬 D1(임시 폴더)에 마이그레이션 → 픽스처 목록 올리기 → `publish-gate --local` | 공개 픽스처 5개 '승인 기록 없음'으로 종료 1(기대대로). `migrations list`의 '적용할 것 없음' 문구를 deploy 검사와 대조 |
+| `npx playwright test -c playwright.worker.config.ts tests/e2e-worker/admin.spec.ts` | **3/3**: API 권한·출처·입력·결정 규칙·기록 / 화면(원문 보기·반려·승인·권한 없음·로그인 필요) / 배포 게이트(막힘 → 모두 승인 후 통과 → 취소 후 막힘, `publish:apply --dry-run`은 파일 그대로) |
+| `npm run test:all` | 1차: Worker E2E만 **36/38** — `abuse` H-1 재현 1과 `account` 흐름 시험이 30초 시간 초과(둘 다 새 관리자 시험보다 먼저 도는 시험, 그 실행 전체가 7.8분으로 평소보다 느림 → 부하로 봄). 같은 빌드로 `npm run e2e:worker`만 다시 → **38/38**(5.1분). 2차 `npm run test:all` **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 20파일 **216/216**, 렌더 검사 8/8, 운영 빌드 검사 통과(Worker 번들 비공개 노출 0), 정적 E2E **140/140**, Worker E2E **38/38** |
+
+### 총괄·사용자가 할 일(운영 반영 순서, §B-8)
+1. `npx wrangler d1 migrations apply DB --remote`(0003 — 스키마 변경, 확인 후)
+2. `$env:SITE_URL=…; npm run deploy -- --sync-only`(목록 올리기)
+3. 관리자(사용자)가 `/admin/`에서 '배포 막힘' 8개(이 방식 전에 공개된 글)를 확인하고 승인
+4. `npm run publish:apply -- --remote` → 커밋(승인일이 오늘로) → `npm run deploy`
+
+### 확인 못 한 것
+- 원격 경로 전부(운영 D1 읽기·목록 올리기·`migrations list --remote` 문구·`d1 execute --remote --file --yes`) — 로컬과 같은 명령이라 같게 동작할 것으로 보지만 실행하지 않았다.
+- 관리자 화면 실기기(휴대폰 폭) — 시험은 데스크톱 폭에서 가로 넘침 없음만 확인.
+- 120개 규모의 목록 CPU(관리자 API) — 지금 픽스처 6개. 행 수가 작아 문제는 없을 것으로 봄(배포 후 `wrangler tail`).
+
 ## 2026-11-26 (12) — 즐겨찾기 미동기화(실기기 보고) 재현·수정, 로그아웃 뒤 안내 표시
 
 배정 1(총괄, 낮음): 실기기 첫 시도 '즐겨찾기가 막힘', 그동안 서버에 `PUT /api/sync/favorites` 0건. 가설 — 계정 힌트가 없는 탭은 서버에 묻지 않아 보내지 않고, 다음 페이지는 `unchanged`라 그대로(조용한 불일치).
