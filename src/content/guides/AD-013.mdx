@@ -1,0 +1,284 @@
+---
+id: AD-013
+slug: git-worktree-parallel-agents
+category: advanced
+level: expert
+project_title: 'Git worktree 병렬 작업'
+summary: 'Claude Code·Codex를 여러 개 동시에 돌릴 때 쓰는 Git worktree의 동작을 실제로 확인합니다. 같은 브랜치를 두 곳에서 쓸 수 없는 규칙, 모든 worktree가 공유하는 브랜치·stash, 지우기와 정리의 규칙을 다룹니다. 그리고 병렬로 진행한 브랜치들을 합치기 전에 git merge-tree로 충돌을 미리 찾아 합칠 순서를 정하는 도구를 만듭니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: official
+  codex: official
+supported_os: ['windows']
+prerequisites: ['Git 기본(브랜치·커밋·병합, IN-002)', 'Python 기초', 'Claude Code 또는 Codex를 한 번 이상 써 본 경험']
+duration_estimate: '약 90~120분 (작성자 추정, 실측 아님)'
+paid_requirements: false
+external_dependencies: ['Git (merge-tree --write-tree를 지원하는 버전 — 이 가이드는 2.56.0.windows.4로 실행)', 'Python 3.11 이상 (표준 라이브러리만, 실행기가 locale.getencoding을 씀 — 이 가이드는 3.14.7로만 실행)']
+applicability: 'Windows 11 Pro 10.0.26200 · Git 2.56.0.windows.4(실행 확인, git-worktree 문서 2.56.0·git-merge-tree 문서 2.52.0 판) · Python 3.14.7 · Claude Code worktrees 문서·Codex(ChatGPT 데스크톱 앱) worktrees 문서 2026-11-26 확인(두 도구는 이 PC에 없어 도구 버전 미고정)'
+source_urls:
+  - 'https://git-scm.com/docs/git-worktree'
+  - 'https://git-scm.com/docs/git-merge-tree'
+  - 'https://code.claude.com/docs/en/worktrees'
+  - 'https://code.claude.com/docs/en/common-workflows'
+  - 'https://learn.chatgpt.com/codex/environments/git-worktrees'
+  - 'https://code.claude.com/docs/en/setup'
+  - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+  - 'https://learn.chatgpt.com/docs/pricing'
+source_checked_at: 2026-11-26
+content_updated_at: 2026-11-26
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Git 2.56.0.windows.4 · python docs/practice/AD-013/run_practice.py --save → 단위 테스트 7개 통과, 시연(같은 브랜치 두 번 거부, stash 공유, 사전 점검으로 task-a·task-b 충돌을 미리 찾음·점검 뒤 참조 그대로, 충돌 없는 것부터 병합 뒤 task-b 재점검, 깨끗하지 않은 worktree 지우기 거부, prune) 기대값 일치, 결함 사본 2종 검출, 출력 캡처(cp949) 중단 없음 · 기록: docs/practice/AD-013/evidence/run-2026-11-26.txt'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음 — claude --worktree는 실행하지 않음'
+  - '[Codex 절차 blocked] Codex(ChatGPT 데스크톱 앱·CLI) 미설치 — 앱이 관리하는 worktree는 확인하지 않음'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-26
+    summary: '2라운드 초안 — git-worktree·git-merge-tree·Claude Code worktrees·Codex worktrees 문서 확인, worktree 동작 시연·병합 사전 점검 도구·결함 검출 시험 실행(passed)'
+license_notes:
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/AD-013/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
+related_guides: ['IN-002', 'AD-003']
+search_aliases: ['git worktree', 'worktree', '워크트리', '병렬 작업', 'parallel sessions', '에이전트 병렬', 'merge-tree', '충돌 예측', 'stash 공유', 'detached HEAD', 'claude --worktree']
+---
+
+## 30초 요약
+
+- **만드는 것:** Git worktree로 병렬 작업할 때 꼭 알아야 할 동작을 실제로 확인하고, `wtplan.py`를 만듭니다. `wtplan.py`는 여러 worktree에서 진행한 브랜치를 합치기 **전에** 충돌을 미리 알려 주는 도구입니다.
+  - 기준과 합칠 때, 그리고 브랜치끼리 둘씩 합칠 때의 충돌을 봅니다.
+  - 함께 고친 파일과 그 브랜치를 쓰는 worktree도 보여 줍니다.
+  - 작업 트리·브랜치는 바꾸지 않습니다.
+- **대상:** Claude Code·Codex 세션을 여러 개 동시에 돌려 기능을 나눠 만드는 사람. 병렬 작업의 결과를 합치다 충돌로 시간을 쓰고 있다면 이 가이드가 맞습니다.
+- **도구 지원:** Claude Code·Codex 모두 `official` — Claude Code 문서는 `claude --worktree`로 worktree마다 격리된 세션을 여는 기능을 설명하고, Codex 문서는 ChatGPT 데스크톱 앱이 worktree를 만들어 대화마다 따로 작업하게 하는 기능을 설명합니다. 이 가이드의 실습(Git 동작·사전 점검)은 두 도구 없이 Git과 Python으로 합니다.
+- **전제:** Git(이 가이드는 2.56.0), Python 3.11 이상.
+- **비용(무료 범위):** 이 가이드의 실습은 무료입니다(Git, Python 표준 라이브러리). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex는 요금 안내 맨 위 문장에 따르면 ChatGPT Free·Go·Plus·Pro·Business·Edu·Enterprise 플랜에 포함됩니다. 다만 플랜별 항목에서 **CLI**가 적힌 것은 Plus($20/월)부터이고, Free($0/월)·Go($8/월) 항목에는 데스크톱 앱만 적혀 있어 두 플랜에서 CLI를 쓸 수 있는지는 문서로 확인하지 못했습니다. API 키로 쓰면 API 요금이 따로 듭니다(2026-11-26 확인).
+
+## 완성 결과물
+
+이 PC에서 실제로 실행한 출력입니다(임시 폴더 경로는 `<임시>`로 가림). 실행기는 임시 저장소에 worktree 3개를 만들고 세 사람(또는 세 에이전트)이 동시에 일한 상황을 흉내 냅니다. `task-a`는 할인율을 0.15로, `task-b`는 같은 줄을 0.20으로 바꾸고, `task-c`는 README만 고쳤습니다.
+
+```text
+$ python wtplan.py --repo <임시>/main task-a task-b task-c
+기준 main · 점검할 브랜치 3개 (작업 트리·인덱스·브랜치는 바꾸지 않음)
+브랜치별(기준과 합치면)
+  task-a: 바꾼 파일 1개 · worktree <임시>/wt-a -> 충돌 없음
+  task-b: 바꾼 파일 1개 · worktree <임시>/wt-b -> 충돌 없음
+  task-c: 바꾼 파일 1개 · worktree <임시>/wt-c -> 충돌 없음
+둘씩(둘 다 합치면)
+  task-a + task-b: 함께 고친 파일 app.py -> 충돌 app.py
+  task-a + task-c: 함께 고친 파일 없음 -> 겹치는 파일 없음
+  task-b + task-c: 함께 고친 파일 없음 -> 겹치는 파일 없음
+결과: 충돌 예상 있음 -> 충돌하는 브랜치는 하나씩 합치고, 다음 브랜치는 새 기준 위에서 다시 점검하세요(종료 코드 1).
+```
+
+세 브랜치 모두 **각각은** 기준과 충돌하지 않습니다. 그래서 하나씩만 보면 문제가 없어 보입니다. 둘씩 보면 `task-a`와 `task-b`가 같은 줄을 다르게 고쳤다는 것이 드러납니다. 실제로 `task-a`·`task-c`를 먼저 합친 뒤 다시 점검하자 `task-b`가 새 기준과 `app.py`에서 충돌했습니다.
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** 에이전트 세션을 여러 개 동시에 돌리면 작업은 빨라지지만, 합칠 때 문제가 생깁니다. 서로 다른 세션이 같은 파일을 고쳐 충돌이 나고, worktree가 무엇을 공유하는지 몰라 사고가 납니다(예: 다른 worktree의 stash를 꺼냄). 이 가이드는 그 규칙을 실행으로 확인하고, 합치기 전에 충돌을 미리 보는 도구를 만듭니다.
+
+**성공 기준 (테스트·실행기로 확인):**
+
+1. 이미 다른 worktree가 쓰는 브랜치를 또 체크아웃하려 하면 Git이 거부한다(`already used by worktree`).
+2. 한 worktree에서 만든 stash가 다른 worktree의 `git stash list`에 보인다(공유됨).
+3. `wtplan.py`가 브랜치별·둘씩의 충돌과 함께 고친 파일을 보여 주고, 충돌 예상이 있으면 종료 코드 1이다. 점검 전후로 HEAD·작업 트리·모든 참조가 같다.
+4. 겹치지 않는 브랜치만 주면 "충돌 예상 없음"(종료 코드 0).
+5. 한 브랜치를 합친 뒤 다른 브랜치를 다시 점검하면 새 기준과의 충돌로 나온다.
+6. 추적하지 않는 파일이 있는 worktree는 `git worktree remove`가 거부하고, 폴더만 지운 worktree는 `git worktree prune`으로 기록이 정리된다.
+7. 종료 코드: 0 충돌 예상 없음, 1 충돌 예상 있음, 2 입력 오류(저장소 아님·없는 브랜치·같은 브랜치 중복·merge-tree --write-tree 미지원), 3 실행 오류.
+
+**하지 못하는 것:**
+
+- 충돌을 자동으로 해결하지 않습니다.
+- `claude --worktree`, Codex 앱의 worktree 관리는 이 PC에 두 도구가 없어 실행하지 않았습니다.
+- 서브모듈이 있는 저장소, 아주 큰 저장소에서의 점검 시간은 시험하지 않았습니다.
+
+## 작업 흐름과 원리
+
+```text
+main(기준 저장소)
+ ├─ git worktree add -b task-a ../wt-a   → wt-a/  (task-a 체크아웃, 자기 HEAD·인덱스·작업 파일)
+ ├─ git worktree add -b task-b ../wt-b   → wt-b/
+ └─ git worktree add -b task-c ../wt-c   → wt-c/
+      ↑ 커밋·브랜치·stash(refs/로 시작하는 참조)와 설정 파일은 모두 공유, HEAD는 worktree마다 따로
+
+합치기 전:  python wtplan.py --repo main task-a task-b task-c
+  브랜치마다  git merge-tree --write-tree --name-only main <브랜치>   (충돌이면 종료 코드 1, 충돌 파일 목록)
+  둘씩        git merge-tree --write-tree --name-only <A> <B>
+  함께 고친 파일  git diff --name-only main...<브랜치> 의 교집합
+합치기:  충돌 없는 것부터 → 남은 브랜치는 새 기준 위에서 다시 점검 → 기준 위로 다시 올리거나(rebase) 충돌 해결
+정리:    git worktree remove <경로>   (깨끗할 때만) / 폴더를 직접 지웠다면 git worktree prune
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+**무엇이 공유되나:** git-worktree 문서(REFS 절)에 따르면 일반적으로 의사 참조(HEAD 등)는 worktree마다 따로이고, `refs/`로 시작하는 참조는 모두 공유됩니다. 예외는 `refs/bisect`, `refs/worktree`, `refs/rewritten`입니다. 브랜치(`refs/heads/…`)와 stash(`refs/stash`)도 공유됩니다. 실습에서 `wt-c`가 만든 stash가 main의 `git stash list`에 나왔습니다. 그러니 병렬 세션이 각자 `git stash pop`을 하면 남의 변경을 꺼낼 수 있습니다. 같은 문서의 설정 절에 따르면 저장소 설정 파일도 기본적으로 모든 worktree가 공유합니다. worktree마다 다른 설정이 필요하면 `worktreeConfig` 확장을 켜고 `git config --worktree`를 씁니다.
+
+**같은 브랜치는 한 곳에서만:** 문서는 `add`가 이미 다른 worktree가 체크아웃한 브랜치로는 기본적으로 새 worktree를 만들지 않는다고 적습니다(`--force`로 넘을 수 있음). Codex 문서도 Git은 한 브랜치를 한 번에 한 곳에서만 체크아웃하게 한다고 적고, Codex 앱이 만드는 worktree는 브랜치가 아니라 detached HEAD 상태로 시작한다고 설명합니다. 실습에서 `task-a`를 한 번 더 체크아웃하자 `fatal: 'task-a' is already used by worktree at '<임시>/wt-a'`가 나왔습니다.
+
+**충돌을 미리 보기 — `git merge-tree --write-tree`:** git-merge-tree 문서에 따르면 이 명령은 병합을 해 보지만 새 커밋을 만들지 않고 작업 트리나 인덱스를 읽거나 쓰지 않습니다. 충돌이 없으면 종료 코드 0, 있으면 1입니다. 출력은 트리 OID, 충돌 파일 정보, 안내 문구 순서입니다. `wtplan.py`는 이것을 기준 대 브랜치, 브랜치 대 브랜치로 돌립니다. 실행 전후에 참조와 `git status`가 같은지도 실습에서 확인했습니다.
+
+**정리 규칙:** 문서에 따르면 `git worktree remove`는 깨끗한 worktree(추적하지 않는 파일·고친 파일이 없음)만 지우고, 그렇지 않으면 `--force`가 필요합니다. 폴더를 직접 지우면 관리 기록이 남는데, `git worktree prune`이 정리합니다. 이동식 디스크처럼 항상 연결돼 있지 않은 곳의 worktree는 `lock`으로 자동 정리를 막습니다.
+
+## Windows 환경 구성
+
+```powershell
+git --version
+python --version
+cd <이 저장소>\docs\practice\AD-013
+python -m unittest -v test_wtplan
+```
+
+이 PC 결과: `git version 2.56.0.windows.4`, `Python 3.14.7`, `Ran 7 tests … OK`(Git을 여러 번 부르는 시험이라 약 20초).
+
+- 시험과 실행기는 사용자의 Git 전역·시스템 설정을 읽지 않게 합니다(`GIT_CONFIG_GLOBAL`을 빈 파일로, `GIT_CONFIG_NOSYSTEM=1`). 작성자는 가상의 이름·메일을 씁니다. 그래서 내 Git 설정이 바뀌거나 실습 결과에 섞이지 않습니다.
+- Windows에서는 `core.autocrlf` 때문에 줄끝이 바뀌어 차이가 생길 수 있어, 실습 저장소는 `core.autocrlf=false`로 만듭니다(IN-002 참고).
+- 사용 중인 Git이 `merge-tree --write-tree`를 지원하지 않으면 `wtplan.py`가 입력 오류로 알립니다. 이 옵션이 들어온 Git 버전은 문서에서 확인하지 못했습니다.
+
+## Claude Code 절차
+
+1. **worktree마다 세션 하나:** Claude Code 문서는 `claude --worktree feature-auth`처럼 이름을 주어 격리된 세션을 열고, 다른 터미널에서 다른 이름으로 같은 명령을 실행해 병렬 세션을 만드는 방법을 설명합니다. 직접 만들려면 `git worktree add ../project-feature-a -b feature-a`를 쓰는 방법도 있습니다.
+2. **환경은 worktree마다 새로:** 문서에 따르면 worktree는 새로 체크아웃한 것이라 의존성 설치 등 개발 환경을 그 안에서 다시 준비해야 합니다. `.env`처럼 Git이 무시하는 파일을 새 worktree마다 가져가려면 `.worktreeinclude` 파일을 씁니다.
+3. **합치기 전 점검:** 세션들이 끝나면 기준 저장소에서 `wtplan.py`로 충돌을 먼저 보고, 충돌 없는 것부터 합칩니다.
+4. **정리:** 문서에 따르면 `-p`로 돌린 비대화형 실행은 끝날 때 worktree를 정리하지 않으므로, `git worktree remove`(고친 파일·추적 안 하는 파일이 있으면 `--force`)로 직접 정리합니다.
+
+**복사해서 쓰는 요청문 (Claude Code, worktree 세션마다):**
+
+```text
+[배경] 이 세션은 worktree <이름>에서 <기능>만 맡는다. 다른 worktree에서 다른 세션이 <다른 기능>을 맡고 있다.
+[목표] <기능>을 구현하고 시험을 추가한다.
+[제약]
+- 맡은 기능에 필요한 파일만 고친다. 공통 파일(<예: app.py의 설정 부분>)은 고치지 말고, 필요하면 마지막 보고에 적는다.
+- git stash를 쓰지 않는다(stash는 모든 worktree가 공유한다). 임시 저장은 이 브랜치의 커밋으로 한다.
+- 브랜치를 바꾸거나 다른 worktree의 파일을 건드리지 않는다. 푸시하지 않는다.
+[출력 형식] 1) 고친 파일 목록 2) 커밋 해시 3) 시험 결과 요약
+[검증] 기준 저장소에서 python docs/practice/AD-013/wtplan.py --repo . <이 브랜치> <다른 브랜치> 결과를 붙인다.
+```
+
+## Codex 절차
+
+1. Codex 문서에 따르면 ChatGPT 데스크톱 앱은 `$CODEX_HOME/worktrees`에 worktree를 만들고, 대화를 시작할 때 고른 브랜치의 HEAD 커밋에서 **detached HEAD**로 시작합니다. 대화마다 따로 작업하므로 서로 방해하지 않지만, worktree마다 파일·의존성·빌드 캐시가 따로 생깁니다.
+2. 앱의 worktree는 브랜치가 아니므로 결과를 합치려면 브랜치로 만들거나 커밋을 가져와야 합니다. 그 과정은 이 PC에 앱이 없어 확인하지 못했습니다(**검증 필요**).
+3. CLI를 쓴다면 위 Git 명령으로 worktree를 직접 만들고, 계획 단계는 `--sandbox read-only`로 시작합니다. 보안 문서에 따르면 CLI는 기본으로 쓰기를 작업 폴더 안으로 제한하므로, worktree 폴더에서 시작하면 그 worktree 안에서만 고칩니다.
+
+```powershell
+git worktree add ..\proj-task-b -b task-b
+cd ..\proj-task-b
+codex --sandbox read-only --ask-for-approval on-request
+```
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 쓰고, 첫 줄에 "지금은 read-only 샌드박스다. 고칠 파일 목록과 다른 worktree와 겹칠 수 있는 파일을 먼저 제시하라"를 넣습니다.
+
+## 단계별 실습
+
+### 입문: 시나리오 만들고 살펴보기
+
+```powershell
+cd <이 저장소>\docs\practice\AD-013
+python scenario.py $env:TEMP\wt-demo
+cd $env:TEMP\wt-demo\main
+$env:GIT_CONFIG_GLOBAL = "$env:TEMP\wt-demo\empty.gitconfig"; $env:GIT_CONFIG_NOSYSTEM = "1"
+git worktree list
+git worktree add ..\wt-a2 task-a
+```
+
+체크리스트:
+
+- [ ] `git worktree add ..\wt-a2 task-a`가 왜 거부되는지 설명할 수 있다.
+- [ ] `wt-c`에서 `git stash push`한 뒤 main에서 `git stash list`로 보이는 것을 확인했다.
+- [ ] 각 worktree의 HEAD(`git -C ..\wt-a rev-parse --abbrev-ref HEAD`)가 서로 다른 것을 확인했다.
+
+### 중급: 합치기 전에 점검하고 순서 정하기
+
+```powershell
+python <이 저장소>\docs\practice\AD-013\wtplan.py --repo . task-a task-b task-c
+git merge --no-edit task-a
+git merge --no-edit task-c
+python <이 저장소>\docs\practice\AD-013\wtplan.py --repo . task-b
+```
+
+- 첫 점검에서 `task-a + task-b`가 충돌로 나옵니다. 충돌이 없는 `task-a`·`task-c`를 먼저 합친 뒤 다시 점검하면 `task-b`가 새 기준과 충돌합니다.
+- `task-b`는 `wt-b`에서 새 기준 위로 다시 올리고(`git rebase main`) 충돌을 해결한 뒤 시험하고 합치세요. 이 가이드의 실행기는 그 해결 과정은 자동으로 하지 않습니다.
+- 에이전트에게 일을 나눌 때부터 "같은 파일을 두 세션이 고치지 않게" 나누면 이 단계가 짧아집니다. `wtplan.py`의 '함께 고친 파일'이 그 나눔이 지켜졌는지 보여 줍니다.
+
+### 고급·전문가 확장: 점검을 자동 흐름에 넣기
+
+```powershell
+python run_practice.py --save
+```
+
+- **CI·스크립트에서:** `wtplan.py`는 충돌 예상이면 종료 코드 1이라, 여러 브랜치를 한꺼번에 합치는 스크립트의 앞단에 둘 수 있습니다.
+- **결함 사본:** 실행기는 `wtplan.py` 사본을 일부러 틀리게 고친 뒤 시험이 잡는지 봅니다. 고친 내용은 merge-tree 종료 코드 무시, 둘씩 점검 빼기 2가지이고, 두 사본 모두 시험이 실패했습니다. 특히 둘씩 점검을 빼면 세 브랜치가 "각각은 충돌 없음"으로만 나와 위험을 놓칩니다.
+- **정리 습관:** 병렬 작업이 끝나면 `git worktree list`로 남은 worktree를 확인하고 `git worktree remove`로 정리하세요. 폴더를 탐색기에서 지웠다면 `git worktree prune`을 실행합니다.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 단위 테스트 7개(둘씩 충돌 예측·점검 뒤 상태 그대로, 겹치지 않는 브랜치, 병합 뒤 재점검, 같은 브랜치 두 번 거부, stash 공유, remove 거부·prune, 입력 오류) | passed | `docs/practice/AD-013/evidence/run-2026-11-26.txt` 1단계 |
+| worktree 시연(목록, 같은 브랜치 거부, stash 공유) | passed | 같은 파일 2단계 |
+| 사전 점검(task-a·task-b 충돌, 점검 뒤 참조·작업 트리 그대로) | passed | 같은 파일 3단계 |
+| 충돌 없는 것부터 병합 뒤 재점검 | passed | 같은 파일 4단계 |
+| 정리(remove 거부, prune) | passed | 같은 파일 5단계 |
+| 결함 사본 2종에서 시험 실패 | passed(둘 다 검출) | 같은 파일 6단계 |
+| 출력 캡처(cp949)에서 중단 없음 | passed | 같은 파일 7단계 |
+| `claude --worktree` 병렬 세션 | not-run | 이 PC에 claude CLI 없음 |
+| Codex 앱이 관리하는 worktree | blocked | ChatGPT 데스크톱 앱·Codex CLI 미설치 — 검증 필요 |
+
+## 실무 변형과 최적화
+
+1. **나누는 단위:** 세션마다 맡을 파일·폴더를 미리 정하고 요청문 [제약]에 적으세요. 같은 설정 파일·공통 모듈은 한 세션만 고치게 하거나, 마지막에 사람이 합칩니다.
+2. **합치는 순서:** 충돌이 없는 브랜치 → 작은 브랜치 → 큰 브랜치 순으로 합치고, 하나를 합칠 때마다 남은 브랜치를 다시 점검하세요. 기준이 바뀌면 충돌 결과도 바뀝니다(실습 4단계).
+3. **의존성 캐시:** worktree마다 의존성을 새로 설치하면 시간이 들고 디스크를 씁니다. 병렬 세션 수를 정할 때 함께 고려하세요.
+4. **AI와 함께 쓰기:** `wtplan.py` 출력(충돌 파일 목록)을 다음 세션의 요청문에 넣어 "이 파일은 다른 브랜치와 충돌한다, 기준 위로 다시 올린 뒤 해결하라"처럼 지시할 수 있습니다. 충돌 해결 결과는 사람이 확인하세요.
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| `fatal: '<브랜치>' is already used by worktree at '…'` | 그 브랜치를 다른 worktree가 체크아웃 중 | 다른 이름의 새 브랜치로 worktree를 만들거나, 그 worktree에서 작업 | 재현 |
+| 다른 세션의 변경이 내 작업에 섞임 | stash는 모든 worktree가 공유 — 남의 stash를 `pop` | 병렬 작업에서는 stash 대신 각 브랜치에 커밋 | 재현(main에서 wt-c의 stash가 보임) |
+| 하나씩 합칠 때는 괜찮았는데 마지막 브랜치에서 충돌 | 브랜치끼리 같은 줄을 고침 | 합치기 전에 둘씩 점검(`wtplan.py`), 하나 합칠 때마다 재점검 | 재현(task-a·task-b) |
+| `fatal: '…' contains modified or untracked files, use --force to delete it` | 지우려는 worktree에 저장 안 한 변경 | 필요한 것을 커밋하거나 옮긴 뒤 지우기, 버려도 되면 `--force` | 재현 |
+| `git worktree list`에 지운 폴더가 남음(prunable) | 폴더를 직접 지움 | `git worktree prune` | 재현 |
+| 새 worktree에서 프로그램이 안 돌아감 | 의존성·`.env` 등이 새 worktree에 없음 | worktree마다 설치, Claude Code는 `.worktreeinclude` | 미재현(문서 확인만) |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| worktree 만들기 | `claude --worktree <이름>` 또는 직접 `git worktree add` | ChatGPT 데스크톱 앱이 `$CODEX_HOME/worktrees`에 만듦, CLI는 직접 `git worktree add` |
+| 만드는 위치·시작 상태 | 저장소의 `.claude/worktrees/` 아래(문서) | 고른 브랜치의 HEAD에서 detached HEAD(문서) |
+| 무시된 파일 가져가기 | `.worktreeinclude` | 앱이 관리하는 worktree에 `.worktreeinclude` 적용(직접 만든 worktree에는 적용 안 됨 — 문서) |
+| 이 가이드에서 실행 | not-run | blocked |
+| 충돌 사전 점검 | 도구와 무관 — `git merge-tree`로 같음 | 같음 |
+
+## 안전·개인정보·라이선스
+
+- `wtplan.py`는 점검만 하고 작업 트리·인덱스·브랜치를 바꾸지 않습니다(실습에서 참조·`git status` 전후 비교로 확인). `git merge-tree --write-tree`는 결과 트리 객체를 저장소에 쓸 수 있지만 새 커밋·참조는 만들지 않습니다.
+- `git worktree remove --force`와 `prune`은 저장하지 않은 변경을 지울 수 있습니다. 실행 전에 `git -C <worktree> status`로 확인하세요.
+- `.worktreeinclude`로 `.env` 같은 비밀 파일을 복사하면 worktree 수만큼 비밀이 늘어납니다. 필요한 worktree에만 두고, 끝나면 worktree와 함께 지우세요.
+- 실습 저장소·작성자 이름·메일은 모두 만들어 낸 것입니다. 실행기는 사용자 Git 설정을 읽거나 바꾸지 않습니다.
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AD-013/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-26에 직접 열어 해당 섹션을 확인했습니다.
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| Git — git-worktree (2.56.0 판) | OPTIONS `--force`(다른 worktree가 체크아웃한 브랜치), REFS(의사 참조는 worktree마다, `refs/`는 공유, 예외 refs/bisect·refs/worktree·refs/rewritten), `remove`(깨끗할 때만, `--force`), `prune`, `lock`, CONFIGURATION FILE(설정 공유, `worktreeConfig`·`--worktree`) |
+| Git — git-merge-tree (2.52.0 판) | DESCRIPTION(커밋을 만들지 않고 작업 트리·인덱스를 읽거나 쓰지 않음), EXIT STATUS(충돌 시 1), OUTPUT(트리 OID·충돌 파일 정보·안내 문구) — `--write-tree`가 들어온 버전은 문서에 없음 |
+| Claude Code Docs — Run parallel sessions with worktrees / Common workflows | `claude --worktree <이름>`, 수동 `git worktree add`, worktree마다 환경 준비, `.worktreeinclude`, `-p` 실행은 정리하지 않음, `git worktree remove`(`--force`) |
+| ChatGPT Learn — Codex Worktrees (`learn.chatgpt.com/codex/environments/git-worktrees`) | 대화마다 독립된 worktree, `$CODEX_HOME/worktrees`, detached HEAD, 한 브랜치는 한 곳에서만, worktree마다 의존성·빌드 캐시, `.worktreeinclude`의 적용 범위 |
+| ChatGPT Learn — Agent approvals & security (`learn.chatgpt.com/docs/agent-approvals-security`) | Sandbox and approvals(작업 폴더 쓰기 제한, `--sandbox read-only`) |
+| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / 맨 위 포함 플랜 문장, Pricing options(Free·Go·Plus·API Key 항목의 CLI 언급) — 30초 요약 '비용' 줄의 근거 |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AD-013/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+변경 이력: 2026-11-26 2라운드 초안 작성(검토 대기, 관리자 승인 전).

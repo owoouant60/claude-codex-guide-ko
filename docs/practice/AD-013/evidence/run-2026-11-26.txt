@@ -1,0 +1,81 @@
+# AD-013 실습 실행 기록 - 2026-11-26T16:21:19+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · git version 2.56.0.windows.4
+
+## 1. 단위 테스트
+test_after_merging_one_the_other_conflicts_with_base (test_wtplan.Worktrees.test_after_merging_one_the_other_conflicts_with_base) ... ok
+test_input_errors (test_wtplan.Worktrees.test_input_errors) ... ok
+test_no_conflict_for_disjoint_branches (test_wtplan.Worktrees.test_no_conflict_for_disjoint_branches) ... ok
+test_predicts_pair_conflict_without_touching_anything (test_wtplan.Worktrees.test_predicts_pair_conflict_without_touching_anything) ... ok
+test_remove_refuses_unclean_worktree_and_prune_cleans_missing (test_wtplan.Worktrees.test_remove_refuses_unclean_worktree_and_prune_cleans_missing) ... ok
+test_same_branch_cannot_be_checked_out_twice (test_wtplan.Worktrees.test_same_branch_cannot_be_checked_out_twice) ... ok
+test_stash_is_shared_between_worktrees (test_wtplan.Worktrees.test_stash_is_shared_between_worktrees) ... ok
+Ran 7 tests in <시간>s
+OK
+  - 기대: 단위 테스트 7개 통과 -> OK
+
+## 2. worktree 시연 (임시 저장소: main + wt-a·wt-b·wt-c)
+$ git worktree list   (종료 코드 0)
+<임시>/main 42c2111 [main]
+<임시>/wt-a 9d88e32 [task-a]
+<임시>/wt-b 1e68341 [task-b]
+<임시>/wt-c 623bd5b [task-c]
+$ git worktree add <임시>/wt-a2 task-a   (같은 브랜치를 한 번 더, 종료 코드 128)
+Preparing worktree (checking out 'task-a')
+fatal: 'task-a' is already used by worktree at '<임시>/wt-a'
+  - 기대: 이미 다른 worktree가 쓰는 브랜치는 거부 -> OK
+$ git stash list   (main에서, wt-c가 만든 stash, 종료 코드 0)
+stash@{0}: On task-c: wt-c-temp
+  - 기대: stash는 모든 worktree가 공유 -> OK
+
+## 3. 병합 전 사전 점검 (python wtplan.py)
+$ python wtplan.py --repo <임시>/main task-a task-b task-c   (종료 코드 1)
+기준 main · 점검할 브랜치 3개 (작업 트리·인덱스·브랜치는 바꾸지 않음)
+브랜치별(기준과 합치면)
+  task-a: 바꾼 파일 1개 · worktree <임시>/wt-a -> 충돌 없음
+  task-b: 바꾼 파일 1개 · worktree <임시>/wt-b -> 충돌 없음
+  task-c: 바꾼 파일 1개 · worktree <임시>/wt-c -> 충돌 없음
+둘씩(둘 다 합치면)
+  task-a + task-b: 함께 고친 파일 app.py -> 충돌 app.py
+  task-a + task-c: 함께 고친 파일 없음 -> 겹치는 파일 없음
+  task-b + task-c: 함께 고친 파일 없음 -> 겹치는 파일 없음
+결과: 충돌 예상 있음 -> 충돌하는 브랜치는 하나씩 합치고, 다음 브랜치는 새 기준 위에서 다시 점검하세요(종료 코드 1).
+  - 기대: task-a와 task-b의 충돌을 미리 찾음 -> OK
+  - 기대: 점검 뒤 참조·작업 트리 그대로 -> OK
+
+## 4. 충돌 없는 것부터 합치고 다시 점검
+$ git merge --no-edit task-a   (종료 코드 0)
+  - 기대: task-a 병합 성공 -> OK
+$ git merge --no-edit task-c   (종료 코드 0)
+  - 기대: task-c 병합 성공 -> OK
+$ python wtplan.py --repo <임시>/main task-b   (종료 코드 1)
+기준 main · 점검할 브랜치 1개 (작업 트리·인덱스·브랜치는 바꾸지 않음)
+브랜치별(기준과 합치면)
+  task-b: 바꾼 파일 1개 · worktree <임시>/wt-b -> 충돌 app.py
+둘씩(둘 다 합치면)
+결과: 충돌 예상 있음 -> 충돌하는 브랜치는 하나씩 합치고, 다음 브랜치는 새 기준 위에서 다시 점검하세요(종료 코드 1).
+  - 기대: task-b는 새 기준과 충돌 -> 기준 위로 다시 올린 뒤 합쳐야 함 -> OK
+
+## 5. 정리
+$ git worktree remove <임시>/wt-c   (추적 안 되는 파일이 있음, 종료 코드 128)
+fatal: '<임시>\wt-c' contains modified or untracked files, use --force to delete it
+  - 기대: 깨끗하지 않은 worktree는 지우지 않음 -> OK
+$ (wt-b 폴더를 직접 지운 뒤) git worktree prune -v   (종료 코드 0)
+Removing worktrees/wt-b: gitdir file points to non-existent location
+  - 기대: prune 뒤 목록에서 wt-b가 사라짐 -> OK
+
+## 6. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest test_predicts_pair_conflict_without_touching_anything   (결함 사본: merge-tree 종료 코드 무시, 종료 코드 1) -> FAILED (failures=1)
+  - 기대: 결함 사본(merge-tree 종료 코드 무시)에서 시험이 실패한다 -> OK
+$ python -m unittest test_predicts_pair_conflict_without_touching_anything   (결함 사본: 둘씩 점검 빼기, 종료 코드 1) -> FAILED (failures=1)
+  - 기대: 결함 사본(둘씩 점검 빼기)에서 시험이 실패한다 -> OK
+
+## 7. 출력 캡처 상태(UTF-8 모드 없이)
+$ python wtplan.py --repo <임시>/main task-b   (출력 캡처, 인코딩 cp949, 종료 코드 1)
+기준 main · 점검할 브랜치 1개 (작업 트리·인덱스·브랜치는 바꾸지 않음)
+브랜치별(기준과 합치면)
+  task-b: 바꾼 파일 1개 -> 충돌 app.py
+둘씩(둘 다 합치면)
+결과: 충돌 예상 있음 -> 충돌하는 브랜치는 하나씩 합치고, 다음 브랜치는 새 기준 위에서 다시 점검하세요(종료 코드 1).
+  - 기대: 중단 없이 결과 출력 -> OK
+
+결과: 모든 기대값 일치 (passed)

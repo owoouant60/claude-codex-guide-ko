@@ -41,10 +41,14 @@ hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
   codex: 'blocked'
-editorial_status: 'in_review'
-approved_by: null
-approved_at: null
+editorial_status: 'published'
+approved_by: '관리자'
+approved_at: 2026-11-26
 changelog:
+  - date: 2026-11-26
+    summary: '공개 빌드 대상(미리보기 배포, noindex)'
+  - date: 2026-11-26
+    summary: '관리자 승인(사용자 승인 "승인하고 공개", 총괄 전달) - 근거: 검토 재확인(2026-11-26, `docs/reviews/2026-11-26-round02-AI-006.md` 재확인 절, 검토 8769bf8·27b7345, 승인 가능 — 선택 낮음 1건은 손대지 않음)'
   - date: 2026-11-26
     summary: '검토(2026-11-26-round02-AI-006) 중간 1·낮음 3 반영 - 개발용·보고용 평가셋 분리와 누수 시연, 요청문 정정, 답 정규화 설명·범위, 빠진 답 0점, Codex 요금 문장, 시험 16개로 재실행'
   - date: 2026-11-26
@@ -349,4 +353,4 @@ python run_practice.py --save
 
 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AI-006/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
-변경 이력: 2026-11-26 2라운드 초안 작성(검토 대기, 관리자 승인 전). 2026-11-26 검토 중간 1·낮음 3 반영(검토 대기).
+변경 이력: 2026-11-26 2라운드 초안 작성(검토 대기, 관리자 승인 전). 2026-11-26 검토 중간 1·낮음 3 반영. 2026-11-26 관리자 승인·공개.

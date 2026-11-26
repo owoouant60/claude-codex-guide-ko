@@ -84,6 +84,20 @@ class OnSampleLog(unittest.TestCase):
                          {"ok": 588, "spike": 3, "saturated": 4, "duplicate": 2, "backwards": 1})
         self.assertEqual(run([str(self.csv), "--strict"])[0], 1)
 
+    def test_reference_point_check(self):
+        code, text = run([str(self.csv), "--check", "2048:50"])  # 실습 보정은 직선이라 중간점에서 맞는다
+        self.assertEqual(code, 0)
+        self.assertIn("차이 +0.02°C -> 통과", text)
+        self.assertIn("결과: 문제 11건", text)
+        code, text = run([str(self.csv), "--check", "1500:50", "--strict"])  # 가상의 휘는 센서: 중간점이 크게 어긋남
+        self.assertEqual(code, 1)
+        self.assertIn("차이 -16.71°C -> 허용치 ±0.5°C 초과", text)
+        self.assertIn("결과: 문제 12건", text)
+
+    def test_reference_point_format_errors(self):
+        self.assertEqual(run([str(self.csv), "--check", "2048"])[0], 2)
+        self.assertEqual(run([str(self.csv), "--check", "2048:50", "--check-tol", "-1"])[0], 2)
+
     def test_sample_is_reproducible(self):
         again = sample_data.make_all(self.dir / "again")["sensor"]
         self.assertEqual(self.csv.read_bytes(), again.read_bytes())

@@ -1,0 +1,79 @@
+# IN-012 실습 실행 기록 - 2026-11-26T16:02:42+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · SQLite 3.50.4
+
+## 1. 단위 테스트
+기본(LEGACY) 트랜잭션 제어에서 BEGIN 뒤 executescript를 부르면 먼저 COMMIT 되어, 실패해도 앞부분이 남는다. ... ok
+test_apply_all_and_rebuild_keeps_data (test_migrate.Migrations.test_apply_all_and_rebuild_keeps_data) ... ok
+test_backup_holds_previous_version (test_migrate.Migrations.test_backup_holds_previous_version) ... ok
+test_bad_file_names_and_gaps (test_migrate.Migrations.test_bad_file_names_and_gaps) ... ok
+test_dry_run_and_to (test_migrate.Migrations.test_dry_run_and_to) ... ok
+test_edited_applied_migration_is_refused (test_migrate.Migrations.test_edited_applied_migration_is_refused) ... ok
+test_failed_migration_rolls_back_everything (test_migrate.Migrations.test_failed_migration_rolls_back_everything) ... ok
+test_foreign_key_violation_rolls_back (test_migrate.Migrations.test_foreign_key_violation_rolls_back) ... ok
+Ran 8 tests in 0.791s
+OK
+  - 기대: 단위 테스트 8개 통과 -> OK
+
+## 2. 마이그레이션 시연
+$ python migrate.py status --db <임시>/app.sqlite --dir <임시>/migrations   (처음 상태, 종료 코드 0)
+DB 버전 0 · 파일 4개 · 적용 대기 4개
+  대기   0001_init.sql  sha256 b2a30f1546ab
+  대기   0002_add_phone.sql  sha256 81867eff2d4a
+  대기   0003_rename_amount.sql  sha256 823f95da0caa
+  대기   0004_customers_email_required.sql  sha256 8299e65b4951
+  - 기대: 처음 상태: 종료 코드 0, DB 버전 0 · 적용 대기 4개 -> OK
+$ python migrate.py up --dry-run --db <임시>/app.sqlite --dir <임시>/migrations   (드라이런, 종료 코드 0)
+드라이런: DB 버전 0 -> 4, 적용할 파일 4개(아무것도 바꾸지 않음)
+  0001_init.sql  sha256 b2a30f1546ab
+  0002_add_phone.sql  sha256 81867eff2d4a
+  0003_rename_amount.sql  sha256 823f95da0caa
+  0004_customers_email_required.sql  sha256 8299e65b4951
+  - 기대: 드라이런: 종료 코드 0, 아무것도 바꾸지 않음 -> OK
+$ python migrate.py up --to 2 --db <임시>/app.sqlite --dir <임시>/migrations   (2까지만, 종료 코드 0)
+백업: app.sqlite.bak-v0
+적용: 0001_init.sql -> 버전 1
+적용: 0002_add_phone.sql -> 버전 2
+완료: DB 버전 2
+  - 기대: 2까지만: 종료 코드 0, 백업: app.sqlite.bak-v0 · 완료: DB 버전 2 -> OK
+$ python migrate.py up --db <임시>/app.sqlite --dir <임시>/migrations   (나머지, 종료 코드 0)
+백업: app.sqlite.bak-v2
+적용: 0003_rename_amount.sql -> 버전 3
+적용: 0004_customers_email_required.sql -> 버전 4
+완료: DB 버전 4
+  - 기대: 나머지: 종료 코드 0, 백업: app.sqlite.bak-v2 · 완료: DB 버전 4 -> OK
+$ python migrate.py up --db <임시>/app.sqlite --dir <임시>/migrations   (다시 실행, 종료 코드 0)
+적용할 것 없음 (DB 버전 4)
+  - 기대: 다시 실행: 종료 코드 0, 적용할 것 없음 (DB 버전 4) -> OK
+customers: [(1, '김가상', 'kim@example.com'), (2, '이가상', 'lee@example.com'), (3, '박가상', 'unknown-3@example.invalid')] · foreign_key_check: []
+  - 기대: 표를 다시 만든 뒤에도 데이터 3행·외래 키 위반 0 -> OK
+$ python migrate.py up --no-backup --db <임시>/app.sqlite --dir <임시>/migrations   (중간에 실패하는 파일, 종료 코드 1)
+실패 -> 되돌림: 0005_test.sql: NOT NULL constraint failed: customers.email
+DB 버전 4에서 멈춤(이 파일의 변경은 하나도 남지 않음)
+  - 기대: 중간에 실패하는 파일: 종료 코드 1, 실패 -> 되돌림 · NOT NULL · DB 버전 4에서 멈춤 -> OK
+$ python migrate.py up --no-backup --db <임시>/app.sqlite --dir <임시>/migrations   (외래 키를 어기는 파일, 종료 코드 1)
+실패 -> 되돌림: 0005_test.sql: 외래 키 위반 1건(예: 표 orders rowid 4 -> customers)
+DB 버전 4에서 멈춤(이 파일의 변경은 하나도 남지 않음)
+  - 기대: 외래 키를 어기는 파일: 종료 코드 1, 외래 키 위반 1건 · DB 버전 4에서 멈춤 -> OK
+  - 기대: 실패한 파일이 남긴 것 없음(audit_log 표 없음, 고객 999 주문 0) -> OK
+$ python migrate.py status --db <임시>/app.sqlite --dir <임시>/migrations   (적용한 파일을 고친 뒤, 종료 코드 2)
+입력 오류: 이미 적용한 0002_add_phone.sql의 내용이 바뀌었습니다(sha256 불일치). 적용한 파일은 고치지 말고 새 번호로 추가하세요.
+  - 기대: 적용한 파일을 고친 뒤: 종료 코드 2, 0002_add_phone.sql의 내용이 바뀌었습니다 -> OK
+
+## 3. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest test_failed_migration_rolls_back_everything   (결함 사본: 기본(LEGACY) 트랜잭션 제어로 열기, 종료 코드 1) -> AssertionError: 3 != 1 / FAILED (failures=1)
+  - 기대: 결함 사본(기본(LEGACY) 트랜잭션 제어로 열기)에서 시험이 실패한다 -> OK
+$ python -m unittest test_foreign_key_violation_rolls_back   (결함 사본: 외래 키 점검 빼기, 종료 코드 1) -> AssertionError: 0 != 1 / FAILED (failures=1)
+  - 기대: 결함 사본(외래 키 점검 빼기)에서 시험이 실패한다 -> OK
+$ python -m unittest test_edited_applied_migration_is_refused   (결함 사본: 체크섬 비교 빼기, 종료 코드 1) -> AssertionError: 0 != 2 / FAILED (failures=1)
+  - 기대: 결함 사본(체크섬 비교 빼기)에서 시험이 실패한다 -> OK
+
+## 4. 출력 캡처 상태(UTF-8 모드 없이)
+$ python migrate.py status --db <임시>/app.sqlite --dir <임시>/migrations   (출력 캡처, 인코딩 cp949, 종료 코드 0)
+DB 버전 4 · 파일 4개 · 적용 대기 0개
+  적용됨 0001_init.sql  sha256 b2a30f1546ab
+  적용됨 0002_add_phone.sql  sha256 81867eff2d4a
+  적용됨 0003_rename_amount.sql  sha256 823f95da0caa
+  적용됨 0004_customers_email_required.sql  sha256 8299e65b4951
+  - 기대: 중단 없이 결과 출력 -> OK
+
+결과: 모든 기대값 일치 (passed)

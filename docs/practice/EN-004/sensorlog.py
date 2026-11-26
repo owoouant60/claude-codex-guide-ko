@@ -2,9 +2,12 @@ r"""실험 센서 로그 점검·정리 도구 (가이드 EN-004 실습 자료, 
 
 Python 표준 라이브러리(csv·datetime·statistics)만 쓴다.
 
-    python sensorlog.py <log.csv> [--cal 409:0 3686:100] [--adc-bits 12] [--window 31] [--z 3.5] [--out cleaned.csv] [--strict]
+    python sensorlog.py <log.csv> [--cal 409:0 3686:100] [--check 2048:50 ...] [--check-tol 0.5] [--adc-bits 12] [--window 31]
+                                  [--z 3.5] [--out cleaned.csv] [--strict]
 
 입력 CSV: 머리글 time,raw — time은 ISO 8601(예: 2026-11-26T09:00:00+09:00), raw는 ADC 원시값(정수).
+두 점 보정은 raw와 물리값이 그 범위에서 직선 관계일 때만 맞다. --check로 보정에 쓰지 않은 기준점(예: 기준 온도계와 함께 읽은 값)을
+넣으면 보정값과의 차이를 보여 주고, --check-tol을 넘으면 문제로 센다.
 점검: 시각 형식·시간대 섞임, 거꾸로 가는 시각, 같은 시각 중복, 빠진 구간(간격이 기준의 1.5배 초과),
       ADC 포화(0 또는 최댓값), 튀는 값(이동 창 안에서 수정 Z 점수 |M| > 3.5).
 
@@ -58,11 +61,32 @@ def modified_z(x: float, values: list[float]) -> float | None:
     return None if d == 0 else K * (x - statistics.median(values)) / d
 
 
+def parse_point(text: str) -> tuple[float, float]:
+    try:
+        raw, value = map(float, text.split(":"))
+    except ValueError:
+        raise InputError(f"'원시값:물리값' 형식이 아닙니다: {text!r}") from None
+    return raw, value
+
+
+def check_points(points: list[str], slope: float, intercept: float, tol: float, unit: str) -> int:
+    """보정에 쓰지 않은 기준점에서 보정값과 기준값의 차이를 보여 준다. 허용치를 넘은 개수를 돌려준다."""
+    over = 0
+    for text in points:
+        raw, ref = parse_point(text)
+        got = slope * raw + intercept
+        bad = abs(got - ref) > tol
+        over += bad
+        print(f"  기준점 확인: raw {raw:g} -> 보정 {got:.2f}{unit} · 기준 {ref:g}{unit} · 차이 {got - ref:+.2f}{unit} -> "
+              + (f"허용치 ±{tol:g}{unit} 초과(이 범위에서 센서가 직선이 아닐 수 있음 - 여러 점 보정이나 제조사 식 필요)" if bad else "통과"))
+    return over
+
+
 def parse_cal(pairs: list[str]) -> tuple[float, float]:
     """두 점 보정 '원시값:물리값' 두 개 -> (기울기, 절편)."""
     try:
-        (r1, v1), (r2, v2) = (tuple(map(float, p.split(":"))) for p in pairs)
-    except ValueError:
+        (r1, v1), (r2, v2) = (parse_point(p) for p in pairs)
+    except InputError:
         raise InputError("--cal은 '원시값:물리값' 두 개입니다(예: --cal 409:0 3686:100).") from None
     if r1 == r2:
         raise InputError("--cal의 두 원시값이 같습니다.")
@@ -167,7 +191,7 @@ def write_clean(rep: Report, out: Path) -> None:
             w.writerow([r.time.isoformat(), r.raw, f"{r.value:.3f}", r.flag])
 
 
-def print_report(rep: Report, unit: str) -> int:
+def print_report(rep: Report, unit: str, checks: list[str], slope: float, intercept: float, tol: float) -> int:
     n = len(rep.rows)
     clean = [r.value for r in rep.rows if r.flag == "ok"]
     first, last = rep.rows[0].time, max(r.time for r in rep.rows)
@@ -181,6 +205,8 @@ def print_report(rep: Report, unit: str) -> int:
     print(f"  튀는 값(이동 창 수정 Z 점수): {len(rep.spikes)}개"
           + "".join(f" [{r.line}행 {r.value:.2f}{unit}, M={m:+.1f}]" for r, m in rep.spikes))
     problems = len(rep.backwards) + len(rep.duplicates) + len(rep.gaps) + len(rep.saturated) + len(rep.spikes)
+    if checks:
+        problems += check_points(checks, slope, intercept, tol, unit)
     if clean:
         print(f"깨끗한 표본 {len(clean)}개: 최소 {min(clean):.2f}{unit} · 중앙값 {statistics.median(clean):.2f}{unit} "
               f"· 평균 {statistics.fmean(clean):.2f}{unit} · 최대 {max(clean):.2f}{unit}")
@@ -193,6 +219,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="실험 센서 로그 점검·정리 (시각·빠진 구간·포화·튀는 값)")
     ap.add_argument("csv", type=Path)
     ap.add_argument("--cal", nargs=2, default=["409:0", "3686:100"], help="두 점 보정 '원시값:물리값' (기본 실습용 값)")
+    ap.add_argument("--check", action="append", default=[], help="보정에 쓰지 않은 기준점 '원시값:물리값'(여러 번 가능)")
+    ap.add_argument("--check-tol", type=float, default=0.5, help="기준점 허용 차이(물리값 단위, 기본 0.5)")
     ap.add_argument("--unit", default="°C")
     ap.add_argument("--adc-bits", type=int, default=12)
     ap.add_argument("--window", type=int, default=31, help="튀는 값 판정 이동 창 크기(홀수). 31은 실습 표본으로 11·21·31·61을 비교해 고른 값")
@@ -205,7 +233,11 @@ def main(argv: list[str] | None = None) -> int:
             raise InputError("--adc-bits는 1~32입니다.")
         slope, intercept = parse_cal(a.cal)
         rep = check(load(a.csv), slope, intercept, a.adc_bits, a.window, a.z)
-        problems = print_report(rep, a.unit)
+        if a.check_tol < 0:
+            raise InputError("--check-tol은 0 이상이어야 합니다.")
+        for c in a.check:
+            parse_point(c)  # 형식 오류는 점검 전에 알린다
+        problems = print_report(rep, a.unit, a.check, slope, intercept, a.check_tol)
         if a.out:
             write_clean(rep, a.out)
             print(f"저장: {a.out.name} (flag 열: ok·duplicate·backwards·saturated·spike)")

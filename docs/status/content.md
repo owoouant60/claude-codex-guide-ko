@@ -261,8 +261,10 @@
 | 1 | SW-006 | REST API 설계·구현·테스트 (`rest-api-design-test`) | 중급 | **published** | passed | not-run | blocked | 12 | `docs/practice/SW-006/evidence/run-2026-11-26.txt` |
 | 2 | AU-011 | 로컬 파일 인덱스와 검색 (`local-file-index-search`) | 고급 | **published** | passed | not-run | blocked | 9 | `docs/practice/AU-011/evidence/run-2026-11-26.txt` |
 | 3 | DA-015 | A/B 실험 해석 기초 (`ab-test-interpretation`) | 전문가 | **published** | passed | not-run | blocked | 12 | `docs/practice/DA-015/evidence/run-2026-11-26.txt` |
-| 4 | AI-006 | 검색·답변 품질 평가셋 (`retrieval-answer-eval-set`) | 중급 | in_review | passed | not-run | blocked | 12 | `docs/practice/AI-006/evidence/run-2026-11-26.txt` |
+| 4 | AI-006 | 검색·답변 품질 평가셋 (`retrieval-answer-eval-set`) | 중급 | **published** | passed | not-run | blocked | 12 | `docs/practice/AI-006/evidence/run-2026-11-26.txt` |
 | 5 | EN-004 | 실험 센서 로그 분석 (`sensor-log-analysis`) | 입문 | in_review | passed | not-run | blocked | 9 | `docs/practice/EN-004/evidence/run-2026-11-26.txt` |
+| 6 | IN-012 | DB 스키마·마이그레이션 (`sqlite-schema-migrations`) | 고급 | in_review | passed | not-run | blocked | 8 | `docs/practice/IN-012/evidence/run-2026-11-26.txt` |
+| 7 | AD-013 | Git worktree 병렬 작업 (`git-worktree-parallel-agents`) | 전문가 | in_review | passed | not-run | blocked | 8 | `docs/practice/AD-013/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -403,3 +405,40 @@
 - 반영: `editorial_status: 'published'`, `approved_by: '관리자'`, `approved_at: 2026-11-26`, 변경 이력 '관리자 승인(…) - 근거: …'·'공개 빌드 대상(미리보기 배포, noindex)', 본문 끝 변경 이력 줄은 기존 문장을 두고 '관리자 승인·공개'를 덧붙임(검토 대기 표시만 뗌). 날짜는 바꾸지 않음.
 - 커밋: 두 글과 이 기록만. AI-006(`1356ae4`)·EN-004(`0130e8b`)는 그 앞 커밋이며 in_review라 공개 빌드에 안 들어감.
 - 참고: AU-011 본문의 Codex 요금 문장은 아직 예전 문장(DA-015 L-5 이전 형식) — 공통 정정은 총괄 결정 대기.
+
+### IN-012 기록
+
+- 선정 이유: 2라운드 중급·고급·전문가·중급·입문 다음이라 **고급**(백로그 IN-012 'DB 스키마·마이그레이션'). Python 표준 라이브러리와 내장 SQLite 3.50.4만으로 이 PC에서 끝까지 검증 가능.
+- 출처(2026-11-26 직접 확인 8개): SQLite ALTER TABLE(ADD COLUMN 제약, 8절 다시 만들기 절차와 순서 경고)·PRAGMA(user_version)·Transaction, Python 3.14 sqlite3(executescript의 LEGACY 암묵 COMMIT, isolation_level, autocommit 3.12, backup), Claude Code·Codex 문서 4개. **문서에서 못 찾은 것:** 스키마 변경을 되돌릴 수 있다는 명시 문장, RENAME/DROP COLUMN 도입 버전 → 앞의 것은 실행으로 확인, 뒤의 것은 본문에 쓰지 않음.
+- 실습: `python run_practice.py --save` → 단위 테스트 8개 통과, 시연(상태·드라이런·--to 2·나머지·다시 실행·중간 실패 되돌림·외래 키 위반 되돌림·적용한 파일 변경 거부) 기대값 일치, 결함 사본 3종 검출, cp949 캡처 중단 없음.
+- 눈여겨볼 결과: 연결을 기본(LEGACY)으로 연 결함 사본을 직접 돌리니, 실패한 파일의 `audit_log` 표와 1행이 남고 버전은 4 그대로, ROLLBACK은 `cannot rollback - no transaction is active`(종료 코드 3) → 본문 '함정'과 흔한 오류 표에 그대로. `PRAGMA foreign_keys`는 트랜잭션 안에서 바꿔도 그대로(실행 확인), 행이 있는 표에 기본값 없는 NOT NULL 열 추가는 `Cannot add a NOT NULL column with default value NULL`, 빈 표는 오류 없음(실행 확인).
+- 도구 지원 분류: 두 도구 `integration`(Python 실행).
+- 확인 못 한 것: Python 3.11 이하 안내(낮은 버전 없음, not-run) / Claude Code 절차(not-run) / Codex 절차(blocked) / Codex 샌드박스의 임시 폴더 쓰기(검증 필요) / 큰 표 다시 만들기 시간·동시 적용 잠금·다른 DB(범위 밖).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 14개) · `npm run check:render` 14개 · `npm run build` 통과(공개 11개, IN-012는 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.
+
+### EN-004 검토 반영 (`89e32f1`, 보고서 `docs/reviews/2026-11-26-round02-EN-004.md`, review/step02 `0ff375c` — '수정 후 승인', 중간 1·낮음 1)
+
+| 항목 | 처리 | 내용 | 확인 |
+|---|---|---|---|
+| M-1 두 점 선형 보정의 전제 | **고침(코드+본문)** | "그 범위에서 센서가 직선일 때만 맞음", 휘는 센서는 제조사 표·식(Steinhart-Hart 등)이나 여러 점 보정 안내, 검토의 NTC 계산 예(+21.8°C)는 '검토 보고서의 계산'으로 표시. 확인 방법으로 `--check 원시값:기준값`·`--check-tol` 추가(보정에 쓰지 않은 기준점 차이, 초과면 문제로 셈), 체크리스트·흔한 오류 표 | 시험 2개 추가(10개): 실습 센서 50°C 점 +0.02°C 통과, 가상의 휘는 센서 −16.71°C 초과·`--strict` 종료 코드 1 |
+| L-1 끓는 물 기준점의 기압 | **고침(본문)** | 끓는점은 표준 대기압일 때 100°C, 기압이 낮으면 낮아짐, 얼음물은 얼음·물이 함께, 가능하면 기준 온도계 | — |
+
+- 원문으로 확인하지 못한 것: 서미스터 식의 제조사 원문(TDK 응용 노트 PDF는 받았지만 글자 추출 불가, Vishay·TDK 제품 페이지 404, MKS 노트 인증서 오류), 기압별 끓는점 자료(USGS 404, Britannica 403) → 식·수치는 본문에 싣지 않고 그 사실을 적음.
+- 재실행: 단위 테스트 10개 통과, 기대값 모두 일치(passed). `check:content` 0·0, `check:render` 14개. 상태 `in_review`.
+- AI-006 재확인(review/step02 `8769bf8`·`27b7345`) '승인 가능' — 새 낮음 1건(보고용 평가셋이 이미 만점이라 누수 시연의 대비가 약함)은 선택 사항이라 **그대로 둠**(본문에 그 한계를 이미 적어 둠).
+
+### AD-013 기록
+
+- 선정 이유: 2라운드 중급·고급·전문가·중급·입문·고급 다음이라 **전문가**(백로그 AD-013 'Git worktree 병렬 작업'). Claude Code·Codex CLI 없이도 Git 2.56.0으로 worktree 규칙과 병합 사전 점검을 이 PC에서 검증 가능.
+- 출처(2026-11-26 직접 확인 8개): git-worktree(2.56.0 판: --force, REFS 공유 규칙, remove·prune·lock, worktreeConfig), git-merge-tree(2.52.0 판: --write-tree는 작업 트리·인덱스를 건드리지 않음, 충돌 시 종료 코드 1, 출력 형식), Claude Code worktrees·common-workflows(`claude --worktree`, 환경 준비, `.worktreeinclude`, `-p`는 정리 안 함), Codex Worktrees(`$CODEX_HOME/worktrees`, detached HEAD, 한 브랜치 한 곳), Codex 보안·요금, Claude Code 설정.
+- 도구 지원 분류: 두 도구 `official`(Claude Code는 `--worktree`, Codex는 데스크톱 앱이 worktree를 관리한다고 문서가 설명). 실습 자체는 Git·Python.
+- 실습: `python run_practice.py --save` → 단위 테스트 7개 통과, 같은 브랜치 두 번 거부(`already used by worktree`), stash 공유, `wtplan.py`가 각각은 충돌 없는 세 브랜치 중 task-a·task-b의 둘씩 충돌을 미리 찾음(점검 전후 참조·status 같음), 충돌 없는 것부터 병합 뒤 task-b 재점검 충돌, remove 거부·prune, 결함 사본 2종 검출, cp949 캡처 중단 없음. 실습은 사용자 Git 설정을 읽지 않게 격리(`GIT_CONFIG_GLOBAL` 빈 파일, `GIT_CONFIG_NOSYSTEM=1`).
+- 확인 못 한 것: `claude --worktree`(not-run) / Codex 앱의 worktree(blocked, 검증 필요) / `merge-tree --write-tree`가 들어온 Git 버전(문서에 없음) / 서브모듈·큰 저장소.
+- 검사: `npm run check:content` 오류 0·경고 0(문서 15개) · `npm run check:render` 15개 · `npm run build` 통과(공개 11개, AD-013은 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.
+
+### AI-006 승인·공개 전환 (2026-11-26)
+
+- 근거: 사용자 승인 "승인하고 공개"(2026-11-26, 총괄 전달) · 검토 재확인 review/step02 `8769bf8`·`27b7345` '승인 가능'. `1356ae4` 이후 AI-006 글·실습 자료 변경 없음(`git diff` 확인).
+- 재확인의 선택 낮음 1건(보고용 평가셋이 이미 만점이라 누수 시연의 대비가 약함)은 총괄 지시대로 손대지 않음(고쳐 둔 변경 없음).
+- 반영: `editorial_status: 'published'`, `approved_by: '관리자'`, `approved_at: 2026-11-26`, 변경 이력 '관리자 승인(…) - 근거: …'·'공개 빌드 대상(미리보기 배포, noindex)', 본문 끝 변경 이력 줄에 '관리자 승인·공개'를 덧붙임(검토 대기 표시만 뗌). 날짜는 바꾸지 않음.
+- 커밋: AI-006 파일과 이 기록만. 그 앞의 IN-012(`92cc7d8`)·EN-004 수정(`89e32f1`)·AD-013(`9c76482`)은 in_review라 공개 빌드에 안 들어감.
