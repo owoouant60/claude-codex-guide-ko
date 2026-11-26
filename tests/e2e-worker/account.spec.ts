@@ -126,3 +126,34 @@ test('이 브라우저 데이터 삭제는 서버 기록을 지우지 않고 이
   await expect(a.page.getByTestId('fav-list')).toContainText('SW-001');
   await a.ctx.close();
 });
+
+test('로그아웃 뒤 안내가 보이고 이 브라우저 기록이 남는다 · 체크하면 지운다(좁은 화면)', async ({ browser }) => {
+  // 사용자 결정 2026-11-26 '남기고 안내 표시': 기본(지우지 않음)은 그대로, 로그아웃 뒤 그 사실을 계정 칸에 보이게
+  const a = await newDevice(browser);
+  await a.page.setViewportSize({ width: 375, height: 812 });
+  await a.page.goto('/me/');
+  await a.page.evaluate(() => localStorage.setItem('cxg:favorites', JSON.stringify(['AU-001'])));
+  await signUpUi(a.page, '로그아웃 안내');
+  await expect(a.page.getByText(/로그아웃해도 즐겨찾기·학습 기록·내 프롬프트는 이 브라우저에 남습니다/)).toBeVisible();
+  await expect(a.page.getByRole('button', { name: '로그아웃', exact: true })).toHaveAccessibleDescription(/이 브라우저에 남습니다/);
+
+  await a.page.getByRole('button', { name: '로그아웃', exact: true }).click();
+  await expect(panel(a.page)).toHaveAttribute('data-state', 'signed-out');
+  const notice = a.page.getByTestId('account-notice');
+  await expect(notice).toBeVisible();
+  await expect(notice).toHaveText(/^로그아웃했습니다\. 즐겨찾기·학습 기록·내 프롬프트는 이 브라우저에 남아 있습니다\(계정의 기록은 그대로\)/);
+  await expect(a.page.getByTestId('fav-list')).toContainText('AU-001');
+  expect(await a.page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+  // 다시 로그인하면 안내는 사라진다. 체크하고 모든 기기에서 로그아웃 → 이 브라우저 기록도 지움
+  await signInUi(a.page);
+  await expect(a.page.getByTestId('account-notice')).toHaveCount(0);
+  await a.page.getByLabel('이 브라우저의 기록도 지우기(공용 PC)').check();
+  await a.page.getByRole('button', { name: '모든 기기에서 로그아웃' }).click();
+  await expect(panel(a.page)).toHaveAttribute('data-state', 'signed-out');
+  await expect(notice).toHaveText('모든 기기에서 로그아웃했습니다. 이 브라우저의 기록도 지웠습니다(계정의 기록은 그대로).');
+  await expect(a.page.getByTestId('fav-list')).toHaveCount(0);
+  expect(await a.page.evaluate(() => localStorage.getItem('cxg:favorites'))).toBeNull();
+  expect(await a.page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await a.ctx.close();
+});
