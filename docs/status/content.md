@@ -249,3 +249,23 @@
 | `npm run build` | **날짜 검사에서 차단**(위와 같은 8건). 개발 담당이 한국 시간 기준으로 고치는 중(총괄 안내) — 날짜는 바꾸지 않고 기록만 함 |
 | `npm run build`와 같은 단계(`check-content --today 2026-11-26` → `astro build` → `build-search-index` → `write-deploy-files` → `verify-build --allow-local-site`) | 통과. **가이드 페이지 8개, 검색 인덱스 페이지 8개**, 사이트맵 주소 23개, noindex 페이지 12개, 색인 정책 "공개 전(모든 페이지 noindex)", 비공개 노출 0건, 비밀 키 0건, dist 파일 93개 |
 | `npx astro check` | 109 files · 0 errors · 0 warnings |
+
+## 14. 2라운드 진행 (브랜치 `content/round-02`, 2026-11-26 시작)
+
+- 배정: 총괄(사용자 지시 2026-11-26) — 남은 120개를 한 건씩 작성·공개. 분야 순서 SW → AU → DA → AI → EN → IN → AD → CR, 2라운드는 분야별 3건·난이도 혼합, 이 PC 무료 환경에서 실습 검증 가능한 주제 우선.
+- 브랜치: 통합 `feature/step02-prototype` `984dae8`(1라운드 `99300a0`까지 포함 확인)에서 `content/round-02` 생성, `npm install` 정상.
+- 개발 요청 7(날짜 기준 시간대)은 해결됨: `check:content`가 "기준일 2026-11-26 (Asia/Seoul)"로 표시.
+
+| 순번 | ID | 제목 | 난이도 | 상태 | 공통 실습 | Claude Code | Codex | 출처 URL | 증거 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | SW-006 | REST API 설계·구현·테스트 (`rest-api-design-test`) | 중급 | in_review | passed | not-run | blocked | 12 | `docs/practice/SW-006/evidence/run-2026-11-26.txt` |
+
+### SW-006 기록
+
+- 선정 이유: 1라운드 SW-001이 입문이라 중급으로 섞음. Node.js 26 내장 모듈(`node:http`, `node:test`, 전역 `fetch`)만으로 이 PC에서 끝까지 검증 가능, 외부 패키지·계정 불필요.
+- 출처(2026-11-26 직접 확인 12개): Node v26.13.1 Test runner·Globals·Net, RFC 9110·5789·7396·9457, OpenAPI 3.1.1, Claude Code permission-modes·setup, Codex agent-approvals-security·pricing.
+- 실습: `node run_practice.mjs --save` → 테스트 17개 통과(실패 0), 시연 8개 요청(201·422·200·415·200·405+Allow·204·404), **의도적 결함 사본**(405의 Allow 헤더 제거)에서 테스트 1개 실패로 검출. `npx eslint docs/practice/SW-006` 오류 0.
+- 설계 판단: 오류는 RFC 9457 problem+json, 404·405·415 등은 `about:blank`(title = 상태 문구), 필드별 `errors`가 붙는 검증 오류만 `/problems/validation-error` 유형(서버가 그 주소에 HTML 설명 제공). PATCH는 RFC 5789에 맞춰 `application/merge-patch+json`(RFC 7396)만 받음.
+- 도구 지원 분류: 두 도구 `integration`(서버·테스트 실행은 별도 설치한 Node.js — 1라운드 §3-1 기준과 같음).
+- 확인 못 한 것: Claude Code 절차(not-run, CLI 없음) / Codex 절차(blocked, 미설치) / **Codex 샌드박스가 127.0.0.1 루프백 연결을 허용하는지**(검증 필요로 본문 표시) / `--allowedTools "Bash(node --test)"` 패턴 적용 예는 실행 안 함 / 응답 본문의 JSON Schema 검사는 외부 패키지가 필요해 다루지 않음.
+- 검사: `npm run check:content` 오류 0·경고 0(문서 9개) · `npm run check:render` 9개 렌더 · `npm run build` 통과(공개 8개만 빌드, SW-006은 in_review라 제외) · `npx astro check` 149 files 0 errors · `npm run lint` 통과.
