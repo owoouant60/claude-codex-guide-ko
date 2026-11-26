@@ -272,6 +272,7 @@
 | 12 | AI-012 | MCP 서버 기초 구현 (`mcp-server-stdio-basics`) | 고급 | in_review | passed | not-run | blocked | 16 | `docs/practice/AI-012/evidence/run-2026-11-26.txt` |
 | 13 | EN-007 | STL 메시 유효성 검사 (`stl-mesh-validity-check`) | 중급 | in_review | passed | not-run | blocked | 9 | `docs/practice/EN-007/evidence/run-2026-11-26.txt` |
 | 14 | IN-006 | 환경 변수와 비밀정보 관리 (`env-vars-secrets-management`) | 중급 | in_review | passed | not-run | blocked | 15 | `docs/practice/IN-006/evidence/run-2026-11-26.txt` |
+| 15 | AD-009 | Claude Code Hooks 활용 (`claude-code-hooks-guard-audit`) | 고급 | in_review | passed | not-run | blocked | 7 | `docs/practice/AD-009/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -486,6 +487,8 @@
 | AU-007 | `e895ee5` | review/step02 `27a3a30` **승인 가능**(낮음 1) → L-1 반영 | 3.14.7 robotparser가 이름 일부만 겹치는 그룹을 * 보다 먼저 씀(재현: collector 그룹·Crawl-delay 9 사용) → `select_group_lines`로 이름이 같은 그룹만 남김. 자기 점검 12개·시험 9개·결함 사본 5종 | in_review |
 | DA-010 | `1b8f932` | review/step02 `5e635e8` **승인 가능**(낮음 3) → 반영 | L-1 순열 검정도 표와 같은 겹(5겹 × 3회, 원래 점수 = 표의 평균, 기본 순열 100회), L-2 무한대 특성은 입력 오류(2), L-3 NumPy·SciPy의 Python 3.12 요건·SciPy 판·판 고정 설치 명령. 참고 중 순열 횟수 부족 차단·UndefinedMetricWarning만 숨김·± 뜻·ID 열 안내도 반영 | in_review |
 | AI-012 | `f551c5d` | review/step02 `ed92ff4` **수정 후 승인**(중간 1·낮음 2) → 반영 | M-1 처리하지 못한 예외에서 서버가 죽음(읽을 수 없는 메모·서로게이트·깊은 중첩) → 도구 실패는 isError, CallToolRequest 형식 오류·모르는 도구 -32602, 예상 못 한 예외 -32603, 깊은 중첩 -32700, 서버는 계속(시험 3개·결함 사본 2개). L-1 8.3 짧은 이름·대체 데이터 스트림·하드 링크 차단(시험·결함 사본 3개). L-2 보안 MUST 4개·Streamable HTTP 규칙 안내. 본문에 도구 오류와 프로토콜 오류 구분을 명세(server/tools 오류 처리·schema) 근거로 정리 | in_review |
+| AI-012 | `b0d431e` | 재확인 review/step02 `b6f7224` **승인 가능**(새 낮음 1) → R-1 반영 | 4,300자리를 넘는 정수가 든 줄(파이썬 정수 문자열 변환 한도의 ValueError)에서 서버가 죽음 → 읽기 단계에서 ValueError 전체를 -32700으로, 시험 2줄·결함 사본 1개(12종) | in_review |
+| EN-007 | `692e520` | review/step02 `d6c9dd3` **수정 후 승인**(중간 2·낮음 3) → 반영 | M-1 빈 메시 실패, M-2 덩어리별 포함 깊이(반직선 홀짝)로 안팎 판정·수정(속 빈 정육면체 7000 유지), L-1 원본·기존 파일 보호(--force), L-2 --weld 검사·쓰기 실패 종료 코드 2, L-3 endsolid 뒤 내용 입력 오류·비다양체 꼭짓점·32비트 퇴화 기준. 메시 7종·시험 4개·결함 사본 5개 추가(11종) | in_review |
 
 - AD-013 실습 첫 실행은 저장 전 실패(임시 폴더 정리 중 Windows 파일 잠금으로 추정, 확인 안 함) → `ignore_cleanup_errors=True`로 바꾸고 다시 실행해 passed.
 - 운영 방식 변경 안내(총괄, 2026-11-26): 관리자 워크플로가 운영에 올라가면 published 전환은 사용자가 `/admin/`에서 승인하고 총괄이 `publish:apply`로 맞춘다. **콘텐츠 담당은 in_review까지만 올린다.**
@@ -556,3 +559,14 @@
 - 도구 지원 분류: 두 도구 `integration`(Git·Python 실행).
 - 확인 못 한 것: GitHub 푸시 보호·실제 키 폐기·회전(not-run) / 전용 비밀 검사 도구 / OWASP 뒷부분 원문 / Claude Code 절차(not-run) / Codex 절차·shell_environment_policy 동작(blocked).
 - 검사: `npm run check:content` 오류 0·경고 0(문서 22개) · `npm run check:render` 22개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과.
+
+### AD-009 기록 (2라운드 두 번째 순환 일곱째 글)
+
+- 선정 이유: AD 분야 2라운드 두 번째 글이라 AD-013(전문가)·AD-003(입문)과 다른 **고급**(백로그 AD-009 'Claude Code Hooks 활용'). 훅 스크립트는 문서의 입력 JSON을 넣어 이 PC에서 검증 가능. Claude Code·Codex 문서 모두 훅을 기능으로 설명해 tool_support는 둘 다 `official`.
+- 출처(2026-11-26 직접 확인 7개): Claude Code Hooks 참조·가이드·권한, Codex Hooks·설정 참조, 비용 문장 근거 2개. Claude Code Hooks 참조의 PostToolUse 결정 절은 요약으로만 확인(본문 표시). Codex 훅의 다른 종료 코드·시간 초과 동작과 Windows 셸은 문서에서 찾지 못함 → 본문 표시.
+- 실습: `python run_practice.py --save` → 단위 테스트 8개 통과, 판정 표(위험 25 막음·안전 10 허용·ask 2), 판단할 수 없는 입력 3종 종료 코드 2, 비교로 종료 코드 1·시간 초과 훅은 도구를 막지 못함(문서 규칙 흉내), Codex용 --no-ask, 감사 기록(토큰·KEY 가림, Write는 경로만), 결함 사본 6종 검출, UTF-8 모드 없이 UTF-8 JSON. 실습 폴더·본문을 IN-006 envguard로 검사해 0건.
+- 작성 중 발견·수정: ① 손 시험에서 Git Bash가 /bin/rm 같은 인자를 Windows 경로로 바꿈(MSYS 경로 변환) → 시험은 Python에서 JSON 입력으로만 판정 ② Windows PowerShell 5.1이 인자 속 큰따옴표를 전달하지 않아 입문 예시가 깨짐 → 작은따옴표로 바꾸고 이 PC에서 다섯 줄 결과 확인 ③ envguard가 정규식 이름(TOKENS·SECRET_FILE)을 비밀 대입으로 잡음 → envguard: allow 표시.
+- 도구 지원 분류: 두 도구 `official`(훅 기능).
+- 확인 못 한 것: Claude Code·Codex 실제 연결(not-run·blocked) / onFailure 세부 / Codex의 Windows 셸·상대 경로 동작 / 변수·스크립트 파일 속 명령 우회(하지 못하는 것에 표시).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 23개) · `npm run check:render` 23개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과.
+- 총괄 지시(2026-11-26): 사용자의 /admin/ 승인 대기 글이 쌓여, 이 글 뒤로는 새 글을 쓰지 않고 총괄의 다음 연락을 기다림.
