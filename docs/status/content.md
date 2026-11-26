@@ -274,6 +274,7 @@
 | 14 | IN-006 | 환경 변수와 비밀정보 관리 (`env-vars-secrets-management`) | 중급 | in_review | passed | not-run | blocked | 15 | `docs/practice/IN-006/evidence/run-2026-11-26.txt` |
 | 15 | AD-009 | Claude Code Hooks 활용 (`claude-code-hooks-guard-audit`) | 고급 | in_review | passed | not-run | blocked | 7 | `docs/practice/AD-009/evidence/run-2026-11-26.txt` |
 | 16 | CR-016 | 문서 링크·일관성 자동 감사 (`docs-link-consistency-audit`) | 전문가 | in_review | passed | not-run | blocked | 17 | `docs/practice/CR-016/evidence/run-2026-11-26.txt` |
+| 17 | SW-010 | 전자상거래 데모(결제 모의) (`ecommerce-mock-payment-idempotency`) | 고급 | in_review | passed | not-run | blocked | 12 | `docs/practice/SW-010/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -608,3 +609,11 @@
 - AD-009 재확인 반영(`167ce5b`)도 AD-009 파일만 담은 별도 커밋(총괄: 승인 뒤에 고치면 다시 승인이 필요해 지금 반영). 실습 재실행 passed, `check:content`·`check:render`·build·astro check·lint 통과.
   - 작성 중 발견: ① `for … else`에 넣은 PowerShell 판정이 `-EncodedCommand` 검사를 가려 손 시험에서 3건이 빠짐 → 순서를 고침 ② 복사의 원본·쓰는 곳을 가를 때 두 가지로 쪼갠 낱말을 섞어 `cp .env.example .env`가 계속 막힘 → Windows 경로가 있을 때만 그쪽 낱말을 씀 ③ 감사 기록에서 `Bearer` 규칙이 닫는 따옴표까지 먹어 뒤의 주소가 함께 가려짐(비밀이 새지는 않음) → 따옴표 앞에서 멈춤.
 - 다음: 2라운드 세 번째 순환(SW부터, 분야별 세 번째 글).
+
+### SW-010 기록 (2라운드 세 번째 순환 첫 글)
+
+- 선정 이유: SW-006(중급)·SW-015(전문가)·SW-001(입문)과 다른 **고급**(백로그 SW-010). Python 표준 라이브러리·모의 결제로 이 PC에서 끝까지 검증 가능.
+- 출처(2026-11-26 직접 확인 12개): Stripe 멱등 요청·웹훅, IETF Idempotency-Key 초안 09, SQLite 트랜잭션, Python sqlite3·hmac·decimal·wsgiref, Claude Code 권한 모드, Codex 보안, 비용 문장 근거 2개.
+- 실습: 단위 테스트 12개, 멱등 키(재시도·422·400·409), 재고 5개에 20명 동시(순진한 방식 20건 판매 vs 5건), 웹훅 서명·시각·중복·순서·금액, 만료, HTTP, 결함 사본 13종 검출, cp949 캡처 — passed.
+- 작성 중 발견: 데모의 빼기 기호(U+2212)가 cp949 캡처에서 ?로 바뀜 → ASCII 하이픈.
+- 검사: check:content 오류 0·경고 0(문서 25개) · check:render 25개.

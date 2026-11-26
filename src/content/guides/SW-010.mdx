@@ -1,0 +1,372 @@
+---
+id: SW-010
+slug: ecommerce-mock-payment-idempotency
+category: software
+level: advanced
+project_title: '전자상거래 데모(결제 모의)'
+summary: '작은 상점 API와 모의 결제 회사를 Python 표준 라이브러리(sqlite3·wsgiref·hmac)로 만들고, 실제 결제 연동에서 사고가 나는 지점을 시험으로 고정합니다. 다루는 것은 원 단위 정수 금액과 반올림 규칙, 재시도해도 주문이 하나만 생기는 Idempotency-Key, 동시에 몰려도 더 팔지 않는 재고 차감, 웹훅 서명·시각 확인, 중복·순서가 바뀐 이벤트, 금액이 다른 결제, 만료와 늦게 온 성공입니다. 실제 돈과 카드 정보는 다루지 않습니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: integration
+  codex: integration
+supported_os: ['windows']
+prerequisites: ['Python 기초(클래스·예외·스레드)', 'HTTP 메서드·상태 코드', 'SQL 기초(UPDATE·트랜잭션)', 'REST API 설계·구현·테스트(SW-006, 있으면 좋음)', '비밀정보 관리(IN-006, 있으면 좋음)']
+duration_estimate: '약 120~150분 (작성자 추정, 실측 아님)'
+paid_requirements: false
+external_dependencies: ['Python 3.11 이상 (표준 라이브러리만, 실행기가 locale.getencoding을 씀 — 이 가이드는 3.14.7로만 실행, SQLite는 Python에 들어 있는 것)']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7(실행 확인) · Stripe 멱등 요청·웹훅 문서, IETF Idempotency-Key 초안 09, SQLite 트랜잭션 문서 2026-11-26 확인(실제 결제 회사에 연결하지 않음 — 모의 결제만, Claude Code·Codex CLI는 이 PC에 없음)'
+source_urls:
+  - 'https://docs.stripe.com/api/idempotent_requests'
+  - 'https://docs.stripe.com/webhooks'
+  - 'https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/'
+  - 'https://www.sqlite.org/lang_transaction.html'
+  - 'https://docs.python.org/3/library/sqlite3.html'
+  - 'https://docs.python.org/3/library/hmac.html'
+  - 'https://docs.python.org/3/library/decimal.html'
+  - 'https://docs.python.org/3/library/wsgiref.html'
+  - 'https://code.claude.com/docs/en/permission-modes'
+  - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+  - 'https://code.claude.com/docs/en/setup'
+  - 'https://learn.chatgpt.com/docs/pricing'
+source_checked_at: 2026-11-26
+content_updated_at: 2026-11-26
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · python docs/practice/SW-010/run_practice.py --save → 단위 테스트 12개 통과, 돈 계산(float 함정, 12,345원의 10%가 반올림 규칙에 따라 1,234원 또는 1,235원, 가격·합계는 본문에서 받지 않음), 멱등 키(재시도는 저장한 응답·다른 본문 422·키 없음과 256자 키 400·처리 중 409·검증 실패는 저장 안 함), 재고 5개에 20명 동시 주문(순진한 방식은 20건 판매, 이 상점은 정확히 5건), 같은 키 10번 동시에도 주문 1개, 웹훅 서명(다른 비밀·본문 변조·301초 차이·머리글 없음·다시 직렬화한 본문은 400), 중복 이벤트 한 번만·늦게 온 실패 무시·금액 다름은 결제 완료로 보지 않음, 만료 시 재고 반환·만료 뒤 성공은 환불 필요, 127.0.0.1 HTTP 끝에서 끝까지, 결함 사본 13종 검출, 출력 캡처(cp949) 끝까지 · 기록: docs/practice/SW-010/evidence/run-2026-11-26.txt'
+  - '[작성 중 발견] 데모 출력의 빼기 기호(U+2212)가 UTF-8 모드 없이 cp949로 캡처하면 ?로 바뀜 → 콘솔에 찍는 글은 ASCII 하이픈으로'
+  - '[실제 결제 회사 연결 not-run] 모의 결제 회사(mockpay.py)만 사용 — 실제 API 키·카드 정보 없음'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
+  - '[Codex 절차 blocked] Codex CLI 미설치'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-26
+    summary: '2라운드 세 번째 순환 초안 — Stripe 멱등 요청·웹훅, IETF Idempotency-Key 초안 09, SQLite 트랜잭션, Python sqlite3·hmac·decimal·wsgiref 문서 확인, 상점 API·모의 결제·동시성·웹훅 시험과 결함 사본 실행(passed)'
+license_notes:
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/SW-010/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
+related_guides: ['SW-006', 'SW-015', 'IN-006', 'IN-012']
+search_aliases: ['결제', 'payment', '모의 결제', 'mock payment', 'Idempotency-Key', '멱등', 'idempotency', '웹훅', 'webhook', '서명', 'HMAC', '재고', 'inventory', 'race condition', '경쟁 상태', 'BEGIN IMMEDIATE', 'sqlite3', '중복 결제', '반올림', 'ROUND_HALF_UP']
+---
+
+## 30초 요약
+
+- **만드는 것:** 작은 상점 API(`shop.py`)와 모의 결제 회사(`mockpay.py`)입니다. Python 표준 라이브러리만 씁니다.
+  1. **돈:** 원 단위 정수로만 다룹니다. 할인율은 `Decimal`과 `ROUND_HALF_UP`(0.5원은 올림)으로 계산합니다. 가격·합계는 서버가 정하고, 요청 본문에 든 가격은 받지 않습니다.
+  2. **주문(`POST /orders`):** `Idempotency-Key` 머리글이 꼭 있어야 합니다. 같은 키로 다시 보내면 처음 응답을 그대로 돌려줘서, 네트워크가 끊겨 재시도해도 주문이 하나만 생깁니다.
+  3. **재고:** 거래(`BEGIN IMMEDIATE`) 안에서 '재고 ≥ 수량'일 때만 줄입니다. 동시에 몰려도 더 팔지 않습니다.
+  4. **결제 결과(웹훅):** 서명과 시각을 확인하고, 같은 이벤트는 한 번만 처리합니다. 순서가 바뀐 이벤트와 금액이 다른 이벤트도 걸러냅니다.
+  5. **만료:** 결제를 기다리는 주문은 15분 뒤 재고를 돌려줍니다. 그 뒤에 성공이 오면 '환불 필요'로 둡니다.
+- **핵심 교훈:** 이 PC에서 재고 5개에 20명이 동시에 주문하자, '읽고 → 계산 → 덮어쓰기' 방식은 20건을 팔았습니다. 거래 안의 조건부 차감은 정확히 5건만 팔았습니다.
+- **대상:** 결제가 있는 서비스를 만들거나, AI 에이전트에게 결제 코드를 맡기면서 무엇을 시험해야 하는지 알고 싶은 사람(고급 단계).
+- **도구 지원:** Claude Code·Codex 모두 `integration`입니다. 결제 기능이 내장된 것이 아니라 Python 코드와 시험을 실행하게 합니다. 이 PC에는 두 CLI가 없어 절차는 실행하지 못했습니다(`not-run`·`blocked`).
+- **전제:** Python 3.11 이상(표준 라이브러리만). 실제 결제 회사·카드 정보는 쓰지 않습니다.
+- **비용(무료 범위):** 이 가이드의 실습은 무료입니다(Python 표준 라이브러리, 모의 결제). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex는 요금 안내 맨 위 문장에 따르면 ChatGPT Free·Go·Plus·Pro·Business·Edu·Enterprise 플랜에 포함됩니다. 다만 플랜별 항목에서 **CLI**가 적힌 것은 Plus($20/월)부터이고, Free($0/월)·Go($8/월) 항목에는 데스크톱 앱만 적혀 있어 두 플랜에서 CLI를 쓸 수 있는지는 문서로 확인하지 못했습니다. API 키로 쓰면 API 요금이 따로 듭니다(2026-11-26 확인).
+
+## 완성 결과물
+
+이 PC에서 실행한 결과 일부입니다(전체는 증거 파일 3·4·6단계).
+
+```text
+  처음 요청(키 A) → 201 주문 ord_0001 · 결제 pay_0001
+  같은 키·같은 본문으로 재시도 → 201 주문 ord_0001 · 결제 pay_0001
+  같은 키·다른 본문(수량 2) → 422 같은 Idempotency-Key를 다른 본문에 다시 씀
+  키 없음 → 400 Idempotency-Key 머리글이 필요함
+  순진한 방식(읽고 → 계산 → 덮어쓰기): 판매 20건, 남은 재고 4 → 실제로는 15개를 더 팖
+  이 상점(BEGIN IMMEDIATE + 'stock >= 수량'일 때만 줄임): {201: 5, 409: 15}, 남은 재고 0, 주문 5개
+  ord_0001 성공 [evt_0002] → 200 paid
+  ord_0001 성공(같은 이벤트를 또 보냄) [evt_0002] → 200 duplicate
+  ord_0001 실패(먼저 만들어졌지만 늦게 도착) [evt_0001] → 200 ignored:paid
+  ord_0003 성공인데 금액 1원 [evt_0005] → 200 needs_review:amount-mismatch
+```
+
+- **멱등 키:** 재시도는 같은 주문 번호를 받습니다. 같은 키를 다른 내용에 다시 쓰면 422로 거절합니다.
+- **재고:** 순진한 방식은 남은 재고가 4로 보이는데 20건이 팔렸습니다. 모두 같은 '5'를 읽고 '4'를 썼기 때문입니다(잃어버린 갱신).
+- **웹훅:** 같은 이벤트는 두 번째부터 `duplicate`입니다. 늦게 온 옛 실패는 이미 결제된 주문을 바꾸지 못합니다.
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** 결제 연동에서 생기는 사고는 대부분 '한 번'이 깨질 때입니다.
+
+- **두 번 주문:** 응답을 못 받은 클라이언트가 다시 보내 주문·결제가 두 번 생깁니다.
+- **더 팔기:** 동시에 들어온 주문이 같은 재고를 읽어, 있는 것보다 많이 팝니다.
+- **가짜·옛 결제 알림:** 누구나 웹훅 주소로 '결제 성공'을 보낼 수 있습니다. 옛 알림을 다시 보내거나(replay), 순서가 뒤바뀐 알림이 오기도 합니다.
+- **금액 사고:** 실수(float)나 변조로 금액이 어긋납니다.
+
+**성공 기준 (테스트·실행기로 확인):**
+
+1. **돈:**
+   - 금액은 원 단위 정수다. 12,345원의 10%(1,234.5원)는 `ROUND_HALF_UP`으로 1,235원이다. `Decimal` 기본 규칙(`ROUND_HALF_EVEN`)이면 1,234원이 된다.
+   - 정액 할인은 합계를 넘지 않는다.
+   - 수량은 1~99의 정수만 받는다(`2.0`·`true` 거절). 본문에 `total`·`price` 같은 모르는 필드가 있으면 400이다.
+2. **멱등 키:**
+   - 같은 키 + 같은 내용(키 순서가 달라도)이면 저장한 응답을 그대로 준다. 주문·결제는 하나다.
+   - 같은 키 + 다른 내용 422, 같은 키를 아직 처리 중 409, 키 없음·256자 이상 키 400이다.
+   - 검증에 실패한 요청은 저장하지 않는다. 그래서 본문을 고쳐 같은 키로 다시 보낼 수 있다.
+   - 결제 회사 호출이 실패한 응답(502)은 저장한다. 재시도에서 결제 회사를 다시 부르지 않는다.
+3. **동시성:**
+   - 재고 5개에 20개 스레드가 동시에 주문하면 정확히 201 다섯·409(재고 부족) 열다섯이다. 재고는 0이다.
+   - 같은 키로 10번 동시에 보내도 주문은 하나다.
+4. **웹훅 서명:**
+   - 서명은 HMAC-SHA256('시각.' + 본문 원문)이다.
+   - 다른 비밀, 본문 변조, ±300초를 넘는 시각, 머리글 없음, 다시 직렬화한 본문은 400이다.
+   - 서명(`v1`)이 여럿이면 하나만 맞아도 된다.
+5. **이벤트 처리:**
+   - 같은 이벤트 ID는 한 번만 처리한다(두 번째부터 `duplicate`).
+   - 결제된 뒤 늦게 온 실패는 무시한다. 실패 뒤 다시 결제해 성공하면 결제 완료다.
+   - 금액·통화가 주문과 다르면 결제 완료로 보지 않고 `needs_review`로 둔다.
+6. **만료:** 900초가 지나면 재고를 돌려주고 `expired`다. 그 뒤에 성공이 오면 `needs_refund`다.
+7. **HTTP:** 127.0.0.1의 서버에서도 재시도는 같은 주문이다(`Idempotent-Replayed: true`). 웹훅은 첫 전달이 실패해 다시 보내도 한 번만 처리한다.
+8. **결함 사본 13개가 시험에 잡힌다:**
+   1. 반올림을 기본(`ROUND_HALF_EVEN`)으로
+   2. 본문의 모르는 필드(가격·합계)를 받아들임
+   3. 멱등 키 없이도 주문을 받음
+   4. 같은 키·다른 본문을 확인하지 않음
+   5. 저장한 응답 대신 새로 처리
+   6. 재고 조건(`stock >= 수량`) 없이 줄임
+   7. 서명 확인 끔
+   8. 시각 허용 범위 확인 끔
+   9. 같은 이벤트를 다시 처리
+   10. 금액·통화 확인 끔
+   11. 결제된 뒤 늦게 온 실패도 반영
+   12. 만료 때 재고를 돌려주지 않음
+   13. 웹훅 본문을 다시 직렬화해 서명 확인
+
+**하지 못하는 것:**
+
+- **실제 결제 회사가 아님:** `mockpay.py`는 이 가이드가 만든 모의 회사입니다. 서명 머리글 이름(`Mockpay-Signature`)과 이벤트 모양도 이 가이드가 정했습니다. 실제 회사에 붙일 때는 그 회사 문서의 형식·라이브러리를 쓰세요.
+- **한 프로세스·한 파일 DB:** SQLite 파일 하나를 한 서버가 쓰는 구성만 시험했습니다. 서버가 여러 대면 같은 원리(조건부 차감, 키의 유일성)를 공용 DB에서 다시 시험해야 합니다.
+- **멱등 키 정리 없음:** 키를 지우지 않습니다. Stripe 문서는 24시간 이상 지난 키를 지울 수 있다고 적습니다. 또 처리하다 멈춘 키(`processing`)는 계속 409를 냅니다. 일정 시간이 지나면 정리하는 작업이 따로 필요합니다(구현하지 않음).
+- **환불·부분 취소·세금 계산 없음:** `needs_refund`는 표시만 합니다. 가격은 부가세 포함 금액으로 봤습니다.
+- **인증 없음:** 주문 API에 로그인·권한이 없습니다(SW-005 범위). 웹훅만 서명으로 지킵니다.
+- **운영 서버 아님:** `wsgiref`는 참조 구현이라 운영용으로 권하지 않는다고 Python 문서가 적습니다.
+
+## 작업 흐름과 원리
+
+```text
+클라이언트 ──POST /orders (Idempotency-Key: <UUID>)──▶ 상점
+  1단계(거래 하나, BEGIN IMMEDIATE): 키 확인(없으면 processing으로 기록) → 본문 검증·금액 계산
+          → 재고 차감(UPDATE … WHERE stock >= 수량) → 주문 pending_payment(만료 900초 뒤)
+          ※ 검증 실패·재고 부족이면 거래를 되돌림(키 기록도 함께 사라짐)
+  2단계(거래 밖): 모의 결제 회사에 결제 만들기(주문 번호를 결제 회사용 멱등 키로)
+  3단계(거래 하나): 결제 번호 저장, 키를 done으로 바꾸고 응답 저장 → 201
+모의 결제 회사 ──POST /webhooks/mockpay (Mockpay-Signature: t=…,v1=…)──▶ 상점
+  서명 형식 확인 → |지금 − t| ≤ 300초 → HMAC-SHA256('t.' + 본문 원문)과 상수 시간 비교
+  → 이벤트 ID를 한 번만 기록(INSERT OR IGNORE) → 상태 전이(paid·payment_failed·needs_review·needs_refund) → 200
+주기 작업: expire_orders() — 만료된 pending_payment·payment_failed 주문의 재고를 돌려주고 expired
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+**멱등 키(Stripe 멱등 요청 문서, IETF 초안 09):**
+
+- **저장과 재생:** Stripe 문서는 같은 키의 첫 요청에 대해, 처리를 시작한 뒤의 상태 코드와 본문을 저장한다고 적습니다. 같은 키로 재시도하면 저장한 응답을 돌려주고, 500 오류도 그대로 돌려줍니다.
+  - 매개변수 검증에 실패했거나 동시에 처리 중인 다른 요청과 충돌하면 결과를 저장하지 않습니다.
+  - 이 가이드도 검증 실패는 저장하지 않고, 결제 회사 오류(502)는 저장합니다.
+- **다른 내용:** Stripe는 들어온 매개변수를 처음 요청과 비교해, 다르면 오류로 돌려준다고 적습니다.
+- **상태 코드:** IETF 'Idempotency-Key' 초안(draft-ietf-httpapi-idempotency-key-header-09, 2026-11-21, 아직 표준이 아닌 Internet-Draft)은 다음 응답을 권합니다(SHOULD).
+  - 같은 키를 다른 내용에 다시 쓰면 422
+  - 같은 키의 요청을 아직 처리 중이면 409
+  - 꼭 있어야 하는 키가 없으면 400
+- **키 길이·모양:** Stripe 문서는 키가 최대 255자이고, V4 UUID처럼 충분히 무작위인 값을 권합니다. 키는 POST에만 쓰고 GET·DELETE에는 보내지 말라고 적습니다.
+- **같은 내용인지 판단:** 이 가이드는 본문을 키 순서와 공백을 정규화한 JSON으로 바꿔 SHA-256 지문을 저장합니다. 그래서 `{"qty":1,"product_id":"mug"}`와 `{"product_id":"mug","qty":1}`는 같은 요청입니다.
+- **재생 표시:** 재시도 응답에 붙는 `Idempotent-Replayed: true` 머리글은 이 가이드가 정한 것입니다.
+
+**재고와 트랜잭션(SQLite 문서, Python sqlite3 문서):**
+
+- **IMMEDIATE:** SQLite 문서에 따르면 `IMMEDIATE`는 쓰기 문장을 기다리지 않고 곧바로 쓰기 거래를 시작합니다. 다른 연결의 쓰기 거래가 이미 있으면 SQLITE_BUSY로 실패할 수 있습니다. 기본은 `DEFERRED`이고, 이때 거래는 DB에 처음 접근할 때 시작합니다.
+- **Python 쪽 설정:**
+  - `connect`의 `timeout`은 잠긴 표를 만나 `OperationalError`를 내기 전에 기다리는 시간이고, 기본 5초입니다.
+  - 지금 판의 `autocommit` 기본값은 예전 방식(`LEGACY_TRANSACTION_CONTROL`)이고, 앞으로 바뀔 예정이라고 문서는 적습니다.
+  - 이 가이드는 `isolation_level=None`(자동 커밋)으로 열고 `BEGIN IMMEDIATE`를 직접 씁니다. 연결을 만든 스레드가 아닌 곳에서 쓰면 기본으로 오류가 나므로(`check_same_thread`), 요청마다 연결을 엽니다.
+- **조건부 차감:** `UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?`는 한 문장 안에서 확인과 차감을 함께 합니다. 바뀐 행이 없으면 재고 부족(409)입니다. 표에도 `CHECK(stock >= 0)`을 두어 마지막 방어선으로 씁니다.
+- **결제 회사 호출은 거래 밖:** 외부 호출이 오래 걸려도 다른 주문의 쓰기를 막지 않게 했습니다. 대신 1단계와 3단계 사이에 프로세스가 죽으면 키가 `processing`으로 남습니다(위 '하지 못하는 것').
+
+**웹훅(Stripe 웹훅 문서):**
+
+- **서명 형식:** Stripe는 `Stripe-Signature` 머리글에 시각(`t`, 유닉스 초)과 하나 이상의 서명(`v1`)을 쉼표로 이어 보냅니다.
+- **서명 대상과 계산:** 서명할 글은 '시각 문자열 + `.` + 고치지 않은 HTTP 요청 본문'입니다. SHA-256 해시 함수로 HMAC을 계산합니다.
+  - 그래서 상점은 JSON을 파싱해 다시 만든 글이 아니라 **받은 원문 바이트**로 확인해야 합니다(실습 5단계·결함 사본 13).
+- **시각 허용 범위:** 재전송 공격을 줄이려고 시각을 넣고, 라이브러리의 기본 허용 차이는 5분이라고 적습니다. 이 가이드도 ±300초입니다.
+- **비교 방법:** 기대한 서명과 머리글의 모든 `v1` 서명을 상수 시간 문자열 비교로 비교하라고 적습니다. Python 문서는 `hmac.compare_digest`가 내용에 따라 일찍 끝나지 않게 만들어 타이밍 분석을 막으며, `==` 대신 쓰라고 권합니다.
+- **중복과 순서:** 같은 이벤트가 두 번 이상 올 수 있고, 만들어진 순서대로 도착한다는 보장이 없다고 적습니다. 그래서 이벤트 ID를 한 번만 처리하고, 상태 전이 규칙으로 늦게 온 이벤트를 걸러냅니다.
+  - 결제된 주문에 늦게 온 실패: 무시
+  - 실패한 주문에 온 성공: 결제 완료
+  - 만료된 주문에 온 성공: 환불 필요
+- **빨리 응답:** 복잡한 처리 전에 2xx를 빨리 돌려주라고 권합니다. 이 실습의 처리는 짧아서 같은 요청 안에서 합니다. 오래 걸리면 기록만 하고 따로 처리하세요.
+- **금액 확인:** 이벤트의 금액·통화가 주문과 다르면 결제 완료로 보지 않는 것은 이 가이드의 규칙입니다. 서명이 맞아도 주문과 다른 결제가 연결되는 실수를 막습니다.
+
+**돈과 반올림(Python decimal 문서):**
+
+- **기본 규칙:** 기본 문맥의 반올림은 `ROUND_HALF_EVEN`입니다.
+- **이 상점의 규칙:** `ROUND_HALF_UP`은 가운데 값을 0에서 먼 쪽으로 보냅니다. 어느 쪽이든 정하고 시험으로 고정하는 것이 중요합니다.
+- **float을 쓰지 않는 이유:** 이 PC에서 `0.1 + 0.2 == 0.3`은 `False`였습니다(2단계).
+
+## Windows 환경 구성
+
+```powershell
+python --version
+cd <이 저장소>\docs\practice\SW-010
+python -B -m unittest -v test_sw010
+python -B shop.py
+```
+
+이 PC 결과: `Python 3.14.7`, `Ran 12 tests … OK`(약 3초). `python -B shop.py`는 임시 DB로 '주문 → 같은 키 재시도 → 결제 성공 웹훅 → 같은 웹훅 한 번 더'를 보여 주고 끝에 `중복=True`를 출력합니다.
+
+- **멱등 키 만들기:** 클라이언트는 요청마다 새 키를 만들고, 재시도할 때만 같은 키를 씁니다. Python에서는 `uuid.uuid4()`로 만듭니다.
+- **웹훅 비밀:** 실습은 실행할 때 `secrets.token_bytes(32)`로 만들고 저장소에 두지 않습니다. 실제 서비스에서는 환경 변수 등으로 받으세요(IN-006).
+- **콘솔 출력:** UTF-8 모드 없이 cp949로 캡처하면 빼기 기호(U+2212) 같은 글자가 `?`로 바뀝니다(작성 중 겪음). 콘솔에 찍는 글은 ASCII 기호로 썼습니다.
+
+## Claude Code 절차
+
+1. **계획부터:** `claude --permission-mode plan`으로 시작해 "코드를 고치기 전에 바꿀 상태 전이와 더할 시험을 먼저 보여 달라"는 계획을 받습니다(권한 모드 문서: plan은 승인 전 편집하지 않음).
+2. **불변식은 시험으로:** 결제 코드는 '한 번만'과 '더 팔지 않음'이 깨지기 쉽습니다. 에이전트에게 맡길 때는 이 가이드의 시험과 결함 사본을 지우거나 약하게 바꾸지 말라고 적습니다.
+3. **진짜 키 금지:** 실제 결제 회사의 키·카드 정보는 대화에도 파일에도 넣지 않습니다. 모의 결제로 시험한 뒤, 실제 연동은 사람이 그 회사의 시험 환경 문서를 보고 합니다.
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] docs/practice/SW-010 의 상점에 '환불' 기능을 더하려 한다. 지금은 needs_refund 표시만 있다.
+[목표] 결제된(paid) 주문과 needs_refund 주문을 환불하는 API와, 결제 회사의 refund.succeeded 웹훅 처리를 더한다.
+[제약]
+- 환불 요청도 Idempotency-Key가 필요하다. 같은 키 재시도는 저장한 응답, 다른 내용은 422.
+- 환불 금액은 결제 금액을 넘을 수 없다. 금액은 원 단위 정수.
+- 웹훅은 서명·시각·중복·순서 규칙을 그대로 따른다(늦게 온 이벤트가 환불된 주문을 되돌리지 않게).
+- test_sw010.py의 기존 시험과 run_practice.py의 결함 사본은 지우거나 약하게 바꾸지 않는다. 새 시험과 결함 사본을 더한다.
+- 실제 결제 회사·API 키는 쓰지 않는다(mockpay.py에 refund를 더한다).
+[출력 형식] 1) 상태 전이 표(전/후) 2) 코드 diff 3) 더한 시험 4) python -B -m unittest -v test_sw010 결과
+[검증] python docs/practice/SW-010/run_practice.py 의 마지막 '결과' 줄을 붙인다.
+```
+
+## Codex 절차
+
+1. 보안 문서에 따르면 CLI 기본값은 네트워크 없음이고, **쓰기는 작업 폴더 안으로 제한**됩니다. 이 실습은 127.0.0.1의 시험 서버와 임시 폴더만 쓰므로 외부 네트워크가 필요 없습니다(Codex로 실행해 보지는 못함).
+2. 계획 단계는 `--sandbox read-only`로 시작합니다.
+
+```powershell
+codex --sandbox read-only --ask-for-approval on-request
+```
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 씁니다. 첫 줄에는 "지금은 read-only 샌드박스다. 상태 전이 표와 더할 시험 목록만 제시하라"를 넣습니다.
+
+## 단계별 실습
+
+### 입문: 데모와 상태 읽기
+
+```powershell
+cd <이 저장소>\docs\practice\SW-010
+python -B shop.py
+```
+
+- **확인할 것:** 할인 계산(24,690원의 10% = 2,469원), 같은 키 재시도가 저장한 응답인지(`True`), 웹훅 뒤 주문이 `paid`인지, 같은 웹훅이 `중복=True`인지 봅니다.
+
+체크리스트:
+
+- [ ] 재시도에 같은 `Idempotency-Key`를 써야 하는 이유와, 새 주문에는 새 키를 써야 하는 이유를 설명할 수 있다.
+- [ ] 결제 결과를 클라이언트가 아니라 서명된 웹훅으로 믿는 이유를 설명할 수 있다.
+
+### 중급: 동시성과 멱등 시험 읽기
+
+```powershell
+python -B -m unittest -v test_sw010.Concurrency test_sw010.Idempotency
+```
+
+- **`test_no_oversell`:** 20개 스레드를 `Barrier`로 한꺼번에 출발시켜, 201 다섯·409 열다섯을 확인합니다.
+- **`test_key_rules_400_422_409`:** 처리하다 멈춘 키를 직접 기록해 409를 재현합니다.
+- **순진한 방식 비교:** 실행기 4단계의 순진한 방식은 일부러 '읽기 → 잠깐 쉼 → 계산한 값으로 덮어쓰기'를 합니다. 쉬는 시간이 없어도 경쟁 상태는 생길 수 있고, 다만 덜 자주 보일 뿐입니다.
+
+### 고급 확장: 웹훅 규칙과 HTTP
+
+```powershell
+python -B -m unittest -v test_sw010.Webhook test_sw010.Http
+```
+
+- **서명 시험:** 다른 비밀, 본문 변조, 시각 ±301초, 머리글 없음, 다시 직렬화한 본문이 모두 400인지 봅니다.
+- **HTTP 시험:** `serve()`로 127.0.0.1에 서버를 열고, 첫 웹훅 전달을 503으로 실패시킵니다. 결제 회사의 재전송 뒤 한 번만 처리되는 것을 확인합니다.
+
+### 전문가 확장: 결함 사본으로 지키기
+
+```powershell
+python -B run_practice.py --save
+```
+
+- **결함 사본:** 9단계는 13종을 만들고, 13종 모두 시험이 실패하는 것을 확인합니다. 새 규칙(예: 환불)을 더하면 '그 규칙을 끈 사본'도 함께 더하세요.
+- **출력 인코딩:** 10단계는 UTF-8 모드 없이 `shop.py`를 실행해 cp949로 읽어도 끝까지 출력되는지 확인합니다.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 단위 테스트 12개(돈·본문 규칙, 멱등 재시도·키 규칙·결제 회사 실패, 동시 주문·같은 키 동시, 서명·시각, 중복·순서, 실패 뒤 성공·금액 불일치, 만료, HTTP) | passed | `docs/practice/SW-010/evidence/run-2026-11-26.txt` 1단계 |
+| 돈 계산(float 함정, 반올림 규칙, 가격은 서버가) | passed | 같은 파일 2단계 |
+| 멱등 키(재시도·422·400·409·검증 실패는 저장 안 함) | passed | 같은 파일 3단계 |
+| 재고 동시성(순진한 방식 20건 판매 vs 이 상점 5건, 같은 키 동시 10번에 주문 1개) | passed | 같은 파일 4단계 |
+| 웹훅 서명·시각(6종 400, 맞는 서명만 paid) | passed | 같은 파일 5단계 |
+| 중복·순서가 바뀐 이벤트·실패 뒤 성공·금액 다름 | passed | 같은 파일 6단계 |
+| 만료 시 재고 반환, 만료 뒤 성공은 환불 필요 | passed | 같은 파일 7단계 |
+| HTTP 끝에서 끝까지(127.0.0.1) | passed | 같은 파일 8단계 |
+| 결함 사본 13종에서 시험 실패 | passed(열셋 다 검출) | 같은 파일 9단계 |
+| UTF-8 모드 없이 출력 캡처(cp949) | passed | 같은 파일 10단계 |
+| 실제 결제 회사 연결 | not-run | 모의 결제만 사용 |
+| Claude Code에서 기능 추가 | not-run | 이 PC에 claude CLI 없음 |
+| Codex에서 기능 추가 | blocked | Codex CLI 미설치 |
+
+## 실무 변형과 최적화
+
+1. **실제 결제 회사로 옮길 때:** 서명 확인은 그 회사의 공식 라이브러리 함수를 쓰고, 시험 환경 키로 먼저 연결합니다. 이 가이드의 시험(중복·순서·금액·만료)은 그대로 옮겨 쓸 수 있습니다.
+2. **키 정리 작업:** 멱등 키와 이벤트 기록은 보관 기간을 정해 지웁니다. `processing`으로 오래 남은 키는 주문 상태를 확인해 정리하는 작업을 따로 둡니다.
+3. **여러 서버:** 공용 DB에서는 키 표의 유일성 제약과 조건부 `UPDATE`가 같은 역할을 합니다. 결제 회사 호출 결과는 결제 회사의 멱등 키(이 가이드는 주문 번호)로 다시 맞춥니다.
+4. **오래 걸리는 처리:** 웹훅은 기록 후 2xx로 빨리 답하고, 무거운 일(메일·배송 요청)은 작업 대기열로 넘깁니다.
+5. **AI와 함께 쓰기:** 결제 코드를 맡길 때는 위 요청문처럼 '상태 전이 표 먼저', '시험은 더하기만', '진짜 키 금지'를 제약으로 둡니다. 결함 사본이 하나라도 살아남으면 그 규칙을 지키는 시험이 없다는 뜻입니다.
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| 재고보다 많이 팔림 | 읽고 계산해 덮어쓰는 경쟁 상태(잃어버린 갱신) | 거래 안에서 `UPDATE … WHERE stock >= 수량`, `CHECK(stock >= 0)` | 재현(4단계 순진한 방식), 결함 사본 검출 |
+| 결제 버튼을 두 번 누르면 주문이 둘 | 재시도를 새 요청으로 처리 | `Idempotency-Key` + 저장한 응답 재생 | 재현(3단계), 결함 사본 검출 |
+| 같은 키로 다른 주문이 조용히 처리됨 | 키만 보고 내용을 비교하지 않음 | 본문 지문을 저장해 다르면 422 | 결함 사본 검출 |
+| 서명이 맞는 웹훅도 거절됨 | JSON을 파싱해 다시 만든 글로 서명 확인 | 받은 원문 바이트로 확인 | 재현(5단계), 결함 사본 검출 |
+| 결제된 주문이 '실패'로 바뀜 | 늦게 온 옛 이벤트를 그대로 반영 | 상태 전이 규칙으로 무시 | 재현(6단계), 결함 사본 검출 |
+| 1원이 안 맞음 | float 계산, 반올림 규칙이 정해지지 않음 | 정수 원 + `Decimal` 반올림 규칙을 시험으로 고정 | 재현(2단계), 결함 사본 검출 |
+| 만료된 주문의 재고가 묶여 있음 | 만료 처리에서 재고를 돌려주지 않음 | 만료 시 주문 항목만큼 재고 반환 | 재현(7단계), 결함 사본 검출 |
+| 같은 키 요청이 계속 409 | 처리 중에 프로세스가 죽어 `processing`이 남음 | 정리 작업으로 확인 후 해제(구현 안 함) | 재현(3단계 흉내) |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 도구 지원 | `integration`(Python 실행) | `integration`(같음) |
+| 계획부터 받기 | `--permission-mode plan`(승인 전 편집하지 않음) | `--sandbox read-only` |
+| 네트워크 | 이 가이드에서 확인 못 함 | 기본은 네트워크 없음(보안 문서) — 이 실습은 127.0.0.1만 씀 |
+| 실제 실행 | not-run(CLI 없음) | blocked(CLI 미설치) |
+
+## 안전·개인정보·라이선스
+
+- **실제 돈·카드 정보 없음:** 이 실습은 카드 정보를 전혀 다루지 않습니다. 모의 결제는 금액과 결과만 주고받습니다. 실제 연동에서도 카드 번호를 상점 서버의 기록·DB에 남기지 마세요.
+- **비밀 관리:** 웹훅 비밀·결제 회사 키는 코드와 저장소에 두지 말고 환경 변수 등으로 받습니다(IN-006). 기록에 서명 머리글이나 비밀을 찍지 마세요.
+- **웹훅 주소는 공개됨:** 누구나 보낼 수 있다고 보고 서명·시각·금액을 확인합니다.
+- **실습 범위:** 실습은 임시 폴더의 SQLite 파일과 127.0.0.1의 시험 서버만 씁니다. 웹훅 비밀은 실행할 때 만들고 저장하지 않습니다. 실습 폴더는 IN-006의 `envguard.py scan`으로 검사해 0건입니다.
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/SW-010/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-26에 직접 열어 해당 섹션을 확인했습니다.
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| Stripe Docs — Idempotent requests | 첫 요청의 상태 코드·본문 저장(500 포함), 검증 실패·동시 충돌은 저장 안 함, 매개변수가 다르면 오류, 키 최대 255자, 24시간 이상 지난 키 정리, V4 UUID 권장, POST에만(GET·DELETE는 효과 없음) |
+| Stripe Docs — Webhooks | `Stripe-Signature`의 `t`·`v1`, 서명할 글(시각 + `.` + 고치지 않은 본문), HMAC-SHA256, 라이브러리 기본 허용 차이 5분(재전송 공격 완화), 상수 시간 비교, 같은 이벤트가 두 번 이상 올 수 있음, 순서 보장 없음, 복잡한 처리 전에 2xx |
+| IETF — draft-ietf-httpapi-idempotency-key-header-09 (2026-11-21, Internet-Draft) | 다른 내용으로 키 재사용 422, 처리 중 409, 꼭 있어야 하는 키가 없으면 400(모두 SHOULD) |
+| SQLite — Transaction | `IMMEDIATE`는 곧바로 쓰기 거래 시작(다른 쓰기 거래가 있으면 SQLITE_BUSY 가능), 기본은 `DEFERRED` |
+| Python 문서 — sqlite3 / hmac / decimal / wsgiref (3.x 최신판, 3.15.2로 표시) | `timeout` 기본 5초, `autocommit` 기본과 `isolation_level`, `check_same_thread` / `compare_digest`(타이밍 분석 방지, `==` 대신) / 기본 반올림 `ROUND_HALF_EVEN`·`ROUND_HALF_UP`·`quantize` / `wsgiref`는 참조 구현이라 운영용으로 권하지 않음 |
+| Claude Code Docs — Permission modes / ChatGPT Learn — Agent approvals & security | plan 모드(승인 전 편집 없음) / Codex CLI 기본값(네트워크 없음, 쓰기는 작업 폴더 안) |
+| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / 맨 위 포함 플랜 문장, Pricing options(Free·Go·Plus·API Key 항목의 CLI 언급) — 30초 요약 '비용' 줄의 근거 |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/SW-010/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+변경 이력: 2026-11-26 2라운드 세 번째 순환 초안 작성(검토 대기, 관리자 승인 전).
