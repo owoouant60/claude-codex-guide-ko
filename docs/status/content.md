@@ -273,6 +273,7 @@
 | 13 | EN-007 | STL 메시 유효성 검사 (`stl-mesh-validity-check`) | 중급 | in_review | passed | not-run | blocked | 9 | `docs/practice/EN-007/evidence/run-2026-11-26.txt` |
 | 14 | IN-006 | 환경 변수와 비밀정보 관리 (`env-vars-secrets-management`) | 중급 | in_review | passed | not-run | blocked | 15 | `docs/practice/IN-006/evidence/run-2026-11-26.txt` |
 | 15 | AD-009 | Claude Code Hooks 활용 (`claude-code-hooks-guard-audit`) | 고급 | in_review | passed | not-run | blocked | 7 | `docs/practice/AD-009/evidence/run-2026-11-26.txt` |
+| 16 | CR-016 | 문서 링크·일관성 자동 감사 (`docs-link-consistency-audit`) | 전문가 | in_review | passed | not-run | blocked | 17 | `docs/practice/CR-016/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -579,3 +580,13 @@
 - 이 브랜치의 여섯 파일은 아직 in_review 그대로(통합에서만 바뀜). 여섯 파일을 고칠 일이 생기면 통합 `ffd9f5c`를 먼저 받아 와 충돌을 피함.
 - 대기 해제: 두 번째 순환을 CR부터 이어 감(CR → SW → …).
 - IN-006 검토 반영은 총괄 지시대로 IN-006 파일만 담은 별도 커밋(`fc4f33d`), 이 기록은 따로 커밋.
+
+### CR-016 기록 (2라운드 두 번째 순환 여덟째 글)
+
+- 선정 이유: CR 분야 2라운드 두 번째 글이라 CR-005(중급)·CR-003(입문)과 다른 **전문가**(백로그 CR-016 '문서 링크·일관성 자동 감사'). Python 표준 라이브러리와 Git, 127.0.0.1 시험 서버로 이 PC에서 끝까지 검증 가능.
+- 출처(2026-11-26 직접 확인 17개): GitHub 작성 문법(절 링크 앵커 규칙·상대 링크·그림·대체 텍스트), CommonMark 0.31.2(닫는 펜스·코드 스팬 이스케이프·참조 이름 접기·먼저 나온 정의·`<…>` 주소·자동 링크 — 닫히지 않은 펜스(4.5)와 코드 스팬 우선순위(6.1)는 요약으로만 → 본문 표시), markdownlint MD051, git-config `core.ignoreCase`(2.56.1), Microsoft 파일 이름 규칙(대소문자, 백슬래시 — 슬래시 허용 문장은 찾지 못함), RFC 9110(HEAD·301·308·405와 Allow), RFC 6585(429·Retry-After), Python urllib.parse·urllib.request·http.server·difflib·str.casefold, lychee README(`--offline`), Claude Code 권한 모드, Codex 보안(기본 네트워크 없음), 비용 문장 근거 2개.
+- 실습: `python run_practice.py --save` → 단위 테스트 14개 통과(ResourceWarning을 오류로), 대소문자 함정(이 PC에서 `exists()` True, `git init` 직후 `core.ignoreCase=true`, docaudit는 case-mismatch), 예제 묶음 감사 오류 7·경고 9·정보 1(넣어 둔 문제 14종), 앵커 규칙, 코드 안 링크 제외·참조 이름 접기, 시험 서버로 외부 링크(기본 요청 0건, 상태별 판정, HEAD 405 → GET, 같은 주소 한 번, `--delay 0.3`에 측정 최소 0.28초), 패치 3곳 `git apply`, 펜스를 닫자 숨은 링크 발견 → 다 고친 뒤 `--strict` 0, 결함 사본 14종 검출, cp949 캡처 같은 결과.
+- 작성 중 발견·수정: ① 이 저장소 `docs` 폴더(문서 37개)에 써 보니 오류 0·경고 37이 모두 고아 문서(문서끼리 백틱 경로로 가리킴) → `--ignore-rule` 추가, 뺀 규칙의 고침은 패치에도 넣지 않음(시험 추가) ② 시험 서버의 HTTPError 응답을 닫지 않아 ResourceWarning → 닫고 시험은 `-W error::ResourceWarning` ③ 시험의 요청 간격 하한을 서버 쪽 시각으로 재다 흔들림 → `--delay 0.2`·하한 0.15초로 여유 ④ GitHub 문서가 밑줄(`_`) 처리를 적지 않아 이 도구는 밑줄을 남기고 본문에 **검증 필요** 표시.
+- 도구 지원 분류: 두 도구 `integration`(Python 스크립트 실행).
+- 확인 못 한 것: GitHub에 올린 실제 렌더링(not-run) / 다른 렌더러의 앵커 규칙 / CRLF 파일의 패치 적용 / lychee·markdownlint 실행 / Claude Code 절차(not-run) / Codex 절차·샌드박스에서의 `--external`(blocked).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 24개) · `npm run check:render` 24개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과 · 실습 폴더·본문 envguard 0건.

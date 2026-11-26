@@ -1,0 +1,166 @@
+# CR-016 실습 실행 기록 - 2026-11-26T21:09:09+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · git version 2.56.0.windows.4
+
+## 1. 단위 테스트
+test_exit_codes_json_and_diff (test_cr016.Cli.test_exit_codes_json_and_diff) ... ok
+test_no_network_by_default (test_cr016.External.test_no_network_by_default) ... ok
+test_statuses_with_local_server (test_cr016.External.test_statuses_with_local_server) ... ok
+test_anchors_cross_file (test_cr016.Files.test_anchors_cross_file) ... ok
+test_bom_and_non_utf8 (test_cr016.Files.test_bom_and_non_utf8) ... ok
+test_case_backslash_absolute_outside_percent (test_cr016.Files.test_case_backslash_absolute_outside_percent) ... ok
+test_orphan_terms_and_alt (test_cr016.Files.test_orphan_terms_and_alt) ... ok
+test_autolink_html_bare (test_cr016.Links.test_autolink_html_bare) ... ok
+test_inline_forms (test_cr016.Links.test_inline_forms) ... ok
+test_references (test_cr016.Links.test_references) ... ok
+test_fences_spans_and_unclosed (test_cr016.Masking.test_fences_spans_and_unclosed) ... ok
+test_front_matter_and_setext (test_cr016.Masking.test_front_matter_and_setext) ... ok
+test_duplicates_get_numbers (test_cr016.Slug.test_duplicates_get_numbers) ... ok
+test_github_rules (test_cr016.Slug.test_github_rules) ... ok
+Ran 14 tests in <시간>s
+OK
+  - 기대: 단위 테스트 14개 통과 -> OK
+
+## 2. 예제 문서 묶음(일부러 문제를 넣음)
+  guide/faq.md  (131 바이트)
+  guide/usage.md  (652 바이트)
+  guide/설치.md  (527 바이트)
+  img/logo.png  (8 바이트)
+  my notes.md  (44 바이트)
+  notes/unclosed.md  (107 바이트)
+  orphan.md  (54 바이트)
+  README.md  (701 바이트)
+  용어 표기 파일 terms.json: {"GitHub": ["Github"], "Claude Code": ["claude code", "ClaudeCode"]}
+
+## 3. 대소문자 함정 - Windows에서는 열리는 링크
+  README.md의 링크: guide/Usage.md · 실제 폴더 내용: ['faq.md', 'usage.md', '설치.md']
+  Path('guide/Usage.md').exists() → True   (이 PC의 NTFS는 대소문자를 가리지 않음)
+  git init 직후 core.ignoreCase → true
+$ python docaudit.py docs   (대소문자 줄만)
+README.md:3:29  오류  case-mismatch  guide/Usage.md — 실제 이름은 guide/usage.md(대소문자만 다름: Windows에서는 열리지만 GitHub·Linux에서는 깨짐)  → 제안: guide/usage.md
+  - 기대: exists()는 True라 순진한 검사는 통과시키지만, docaudit는 실제 이름과 비교해 case-mismatch로 잡음 -> OK
+
+## 4. 전체 감사(용어 표기 포함, 외부 링크는 요청하지 않음)
+$ python docaudit.py docs --terms terms.json   (종료 코드 1)
+README.md:3:29  오류  case-mismatch  guide/Usage.md — 실제 이름은 guide/usage.md(대소문자만 다름: Windows에서는 열리지만 GitHub·Linux에서는 깨짐)  → 제안: guide/usage.md
+README.md:4:17  경고  backslash-path  guide\faq.md — 역슬래시 경로는 Windows에서만 통함, / 로 쓸 것  → 제안: guide/faq.md
+README.md:5:37  오류  anchor-case  #Quick-Start — 이 문서의 앵커는 #quick-start(대소문자만 다름)  → 제안: #quick-start
+README.md:6:8  오류  local-absolute-path  이 PC의 절대 경로 — 다른 사람에게는 열리지 않고 폴더 이름이 드러남
+README.md:6:44  오류  outside-root  ../../outside.md — 감사 폴더(저장소) 밖을 가리킴
+README.md:11:21  경고  term-variant  'Github' → 'GitHub'(용어 표기 통일)  → 제안: GitHub
+guide/usage.md:11:39  경고  undefined-reference  참조 [없음]의 정의가 없음 — 링크가 아니라 글자 그대로 보임
+guide/usage.md:13:1  경고  image-no-alt  이미지 대체 텍스트가 비어 있음
+guide/usage.md:15:1  경고  image-no-alt  이미지에 alt 속성이 없음(꾸밈용이면 alt="")
+guide/usage.md:15:11  오류  missing-file  ../img/banner.png — 파일 없음
+guide/usage.md:18:1  경고  term-variant  'claude code' → 'Claude Code'(용어 표기 통일)  → 제안: Claude Code
+guide/usage.md:22:1  경고  duplicate-definition  참조 [설치] 정의가 또 있음 — 먼저 나온 정의(줄 20)가 쓰임
+guide/usage.md:23:1  정보  unused-definition  쓰이지 않는 참조 정의 [안 쓰는 정의]
+guide/설치.md:13:52  오류  missing-anchor  #설치-방법-2 — 이 문서에 그런 제목·앵커가 없음  → 제안: #설치-방법-1 (확인 필요)
+guide/설치.md:16:37  오류  missing-anchor  #설정 — guide/usage.md에 그런 제목·앵커가 없음
+notes/unclosed.md:3:1  경고  unclosed-fence  닫히지 않은 코드 블록 — 문서 끝까지 코드로 보임(아래 제목·링크는 검사하지 못함)
+orphan.md:1:1  경고  orphan  다른 문서에서 링크하지 않는 문서(찾아 들어올 길이 없음)
+문서 7개 · 링크 32개 · 외부 1개는 확인하지 않음(--external로 확인) · 오류 7 · 경고 9 · 정보 1
+  - 기대: 오류 7·경고 9·정보 1, 오류가 있으므로 종료 코드 1 -> OK
+  - 기대: 넣어 둔 문제 14종을 모두 찾음 -> OK
+
+## 5. 제목 → 앵커(GitHub 규칙)
+  README.md: #문서-모음, #빠른-시작, #quick-start
+  guide/설치.md: #설치, #설치-방법, #설치-방법-1, #python-311-설치-windows
+  guide/faq.md: #자주-묻는-질문, #설정-바꾸기
+  - 기대: 같은 제목은 -1, 문장부호(.+()) 제거, 한글 유지, 밑줄 제목(setext)도 앵커가 됨 -> OK
+
+## 6. 코드 안의 링크와 참조 링크
+  guide/usage.md에서 찾은 링크: ref:설치, ref:setup guide, ref:없음, ref:logo, image:../img/logo.png, image:../img/logo.png, html-img:../img/banner.png, html-img:../img/logo.png, definition:./설치.md, definition:설치.md#설치-방법, definition:./설치.md, definition:../img/logo.png
+  - 기대: 코드 블록·코드 스팬(백틱 두 겹 포함) 안의 [..](..)는 링크로 세지 않음 -> OK
+  - 기대: [SETUP  GUIDE]는 대소문자·공백을 접어 [setup guide]와 맞고, 같은 이름의 정의는 먼저 나온 것이 쓰임(뒤의 없는 파일은 검사하지 않음) -> OK
+
+## 7. 외부 링크 - 127.0.0.1의 시험용 서버로만
+$ python docaudit.py ext   (기본: 요청하지 않음, 종료 코드 0)
+문서 1개 · 링크 11개 · 외부 11개는 확인하지 않음(--external로 확인) · 오류 0 · 경고 0 · 정보 0
+$ python docaudit.py ext --external --timeout 1 --delay 0.3   (종료 코드 1)
+README.md:4:12  경고  external-moved  http://127.0.0.1:<포트>/moved — 영구 이동(301)  → 제안: http://127.0.0.1:<포트>/ok
+README.md:5:14  경고  external-moved  http://127.0.0.1:<포트>/perm308 — 영구 이동(308)  → 제안: http://127.0.0.1:<포트>/new-home
+README.md:6:11  정보  external-redirect  http://127.0.0.1:<포트>/temp — 임시 이동(302), 주소는 그대로 둠
+README.md:7:11  오류  external-broken  http://127.0.0.1:<포트>/gone — 응답 404
+README.md:9:14  경고  external-unchecked  http://127.0.0.1:<포트>/limited — 요청 제한(429, Retry-After 120): 깨졌다고 단정하지 않음
+README.md:10:14  경고  external-unchecked  http://127.0.0.1:<포트>/private — 접근 거부(봇 차단일 수 있음)(403): 깨졌다고 단정하지 않음
+README.md:11:11  경고  external-unchecked  http://127.0.0.1:<포트>/slow — 연결하지 못함(TimeoutError): 링크가 깨졌다는 뜻은 아님, 나중에 다시
+README.md:13:14  오류  external-broken  http://127.0.0.1:<포트>/gone — 응답 404
+문서 1개 · 링크 11개 · 외부 11개 중 9개 주소 확인 · 오류 2 · 경고 5 · 정보 1
+  시험 서버가 받은 요청(순서대로): HEAD /ok, HEAD /moved, HEAD /perm308, HEAD /temp, HEAD /gone, HEAD /nohead, GET /nohead, HEAD /limited, HEAD /private, HEAD /slow
+  같은 호스트 요청 간격: 최소 0.28초 · User-Agent: ['docaudit/1.0 (link check)']
+  - 기대: --external이 없으면 네트워크 요청 0건 -> OK
+  - 기대: 404는 오류(두 곳), 301·308은 영구 이동 경고, 302는 정보, 403·429·시간 초과는 '확인 못 함' 경고 -> OK
+  - 기대: HEAD에 405면 GET으로 다시 묻고, 같은 주소는 한 번만 요청 -> OK
+  - 기대: 같은 호스트에는 --delay(0.3초) 간격을 둠 -> OK
+
+## 8. 확실한 고침만 패치로 - git apply로 적용
+$ python docaudit.py docs --terms terms.json --diff fix.patch   (종료 코드 1, 마지막 두 줄)
+문서 7개 · 링크 32개 · 외부 1개는 확인하지 않음(--external로 확인) · 오류 7 · 경고 9 · 정보 1
+패치: 3곳 → <임시>\fix.patch(문서는 고치지 않음)
+  감사 직후 git status --porcelain: (변경 없음)
+$ type fix.patch
+--- a/README.md
++++ b/README.md
+@@ -1,8 +1,8 @@
+ # 문서 모음
+ 
+-[설치 안내](guide/설치.md)와 [사용법](guide/Usage.md)을 먼저 읽으세요.
+-자주 묻는 질문은 [FAQ](guide\faq.md)에, 메모는 [메모 모음](notes/unclosed.md)에 있습니다.
+-[빠른 시작](#빠른-시작)으로 바로 가도 됩니다. [영문 절](#Quick-Start)은 대소문자가 틀린 예입니다.
++[설치 안내](guide/설치.md)와 [사용법](guide/usage.md)을 먼저 읽으세요.
++자주 묻는 질문은 [FAQ](guide/faq.md)에, 메모는 [메모 모음](notes/unclosed.md)에 있습니다.
++[빠른 시작](#빠른-시작)으로 바로 가도 됩니다. [영문 절](#quick-start)은 대소문자가 틀린 예입니다.
+ [내 메모](file:///C:/work/notes.md) · [바깥 문서](../../outside.md)
+ [공백 이름 1](<my notes.md>) · [공백 이름 2](my%20notes.md) · [문서 사이트](https://example.invalid/docs)
+$ git apply --check fix.patch → 종료 코드 0 · git apply fix.patch → 종료 코드 0
+ README.md | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+$ python docaudit.py docs --terms terms.json   (적용 뒤, 마지막 줄)
+문서 7개 · 링크 32개 · 외부 1개는 확인하지 않음(--external로 확인) · 오류 5 · 경고 8 · 정보 1
+  - 기대: 감사는 문서를 고치지 않고, 패치 3곳(대소문자·역슬래시·앵커 대소문자)을 git apply로 적용하면 오류 2·경고 1이 줄어듦 -> OK
+
+## 9. 나머지를 사람이 고친 뒤 다시 감사
+(1) notes/unclosed.md의 펜스를 네 개로 닫음 → 숨어 있던 링크가 드러남
+notes/unclosed.md:6:25  오류  missing-file  없음.md — 파일 없음
+  - 기대: 펜스를 닫자 그동안 코드로 보이던 깨진 링크가 새로 잡힘 -> OK
+(2) 남은 문제(패치 뒤 오류 5·경고 8·정보 1, 새로 드러난 1건)를 고친 뒤
+$ python docaudit.py docs --terms terms.json --strict   (종료 코드 0)
+문서 7개 · 링크 29개 · 외부 1개는 확인하지 않음(--external로 확인) · 오류 0 · 경고 0 · 정보 0
+  - 기대: --strict(경고도 실패)로 종료 코드 0, 오류·경고·정보 0 -> OK
+
+## 10. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest Slug.test_github_rules   (결함 사본: 앵커에서 문장부호를 지우지 않음, 종료 코드 1) -> AssertionError: 'python-3.11+-설치-(windows)' != 'python-311-설치-windows' / FAILED (failures=1)
+  - 기대: 결함 사본(앵커에서 문장부호를 지우지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Slug.test_duplicates_get_numbers   (결함 사본: 같은 제목에 번호를 붙이지 않음, 종료 코드 1) -> AssertionError: {'설치': 5, '설치-1': 7} != {'설치': 1, '설치-1': 3, '설치-2': 5, '설치-1-1': 7} / FAILED (failures=1)
+  - 기대: 결함 사본(같은 제목에 번호를 붙이지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Masking.test_fences_spans_and_unclosed   (결함 사본: 펜스 코드 블록을 가리지 않음, 종료 코드 1) -> AssertionError: Lists differ: ['b.md', 'e.md'] != ['e.md'] / FAILED (failures=1)
+  - 기대: 결함 사본(펜스 코드 블록을 가리지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Masking.test_fences_spans_and_unclosed   (결함 사본: 짧은 펜스로도 닫힘, 종료 코드 1) -> AssertionError: Lists differ: ['a.md', 'e.md'] != ['e.md'] / FAILED (failures=1)
+  - 기대: 결함 사본(짧은 펜스로도 닫힘)에서 시험이 실패한다 -> OK
+$ python -m unittest Files.test_orphan_terms_and_alt   (결함 사본: 코드 스팬을 가리지 않음, 종료 코드 1) -> AssertionError: Lists differ: ['Github', 'Github', 'Github', 'claude code', 'ClaudeCode'] != ['Github', 'Github', 'claud …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(코드 스팬을 가리지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Links.test_references   (결함 사본: 참조 이름의 대소문자를 가림, 종료 코드 1) -> AssertionError: Lists differ: [('ref', 'Setup Guide'), ('ref', '나'), ('ref', '다')[25 chars]'마')] != [('ref', 'setup guid …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(참조 이름의 대소문자를 가림)에서 시험이 실패한다 -> OK
+$ python -m unittest Links.test_references   (결함 사본: 나중 정의가 먼저 정의를 덮어씀, 종료 코드 1) -> AssertionError: 'second.md' != 'first.md' / FAILED (failures=1)
+  - 기대: 결함 사본(나중 정의가 먼저 정의를 덮어씀)에서 시험이 실패한다 -> OK
+$ python -m unittest Files.test_case_backslash_absolute_outside_percent   (결함 사본: 대소문자를 exists()로 확인, 종료 코드 1) -> AssertionError: Lists differ: [('backslash-path', 'guide/intro.md'), ('loc[119 chars]요)')] != [('case-mismatch', 'guide/ …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(대소문자를 exists()로 확인)에서 시험이 실패한다 -> OK
+$ python -m unittest Files.test_case_backslash_absolute_outside_percent   (결함 사본: 퍼센트 인코딩을 풀지 않음, 종료 코드 1) -> AssertionError: Lists differ: [('ca[170 chars]e', 'my doc.md (확인 필요)'), ('missing-file', 'gu[18 chars]요)')] != [('ca[170 …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(퍼센트 인코딩을 풀지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest External.test_statuses_with_local_server   (결함 사본: HEAD 405에서 GET으로 다시 묻지 않음, 종료 코드 1) -> AssertionError: {'/mo[156 chars]), '/nohead': ('error', 'external-broken'), '/[130 chars]ed')} != {'/mo[156 chars]), '/l …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(HEAD 405에서 GET으로 다시 묻지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest External.test_statuses_with_local_server   (결함 사본: 리디렉션을 따라감, 종료 코드 1) -> AssertionError: {'/perm308': ('error', 'external-broken'), '[170 chars]ed')} != {'/moved': ('warning', 'external-moved') …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(리디렉션을 따라감)에서 시험이 실패한다 -> OK
+$ python -m unittest External.test_statuses_with_local_server   (결함 사본: 429를 깨진 링크로 봄, 종료 코드 1) -> AssertionError: {'/mo[168 chars]': ('error', 'external-broken'), '/private': ([72 chars]ed')} != {'/mo[168 chars]': ('wa …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(429를 깨진 링크로 봄)에서 시험이 실패한다 -> OK
+$ python -m unittest Files.test_orphan_terms_and_alt   (결함 사본: 빈 대체 텍스트를 넘어감, 종료 코드 1) -> AssertionError: 'image-no-alt' not found in ['term-variant', 'term-variant'] / FAILED (failures=1)
+  - 기대: 결함 사본(빈 대체 텍스트를 넘어감)에서 시험이 실패한다 -> OK
+$ python -m unittest External.test_no_network_by_default   (결함 사본: 기본으로 외부 링크를 요청함, 종료 코드 1) -> AssertionError: Lists differ: [(1043642.7859734, 'HEAD', '/ok', 'docaudi[612 chars]k)')] != [] / FAILED (failures=1)
+  - 기대: 결함 사본(기본으로 외부 링크를 요청함)에서 시험이 실패한다 -> OK
+
+## 11. 출력 캡처 상태(UTF-8 모드 없이)
+$ (UTF-8 모드 없이) python docaudit.py docs --terms terms.json   (종료 코드 1, cp949로 읽은 마지막 줄)
+문서 7개 · 링크 32개 · 외부 1개는 확인하지 않음(--external로 확인) · 오류 7 · 경고 9 · 정보 1
+  - 기대: 콘솔 인코딩으로 캡처해도 중단·깨짐 없이 같은 결과 -> OK
+
+결과: 모든 기대값 일치 (passed)
