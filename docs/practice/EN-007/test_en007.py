@@ -117,6 +117,48 @@ class Meshes(unittest.TestCase):
         self.assertEqual((r["problems"], r["faces"]), ([], 19800))
         self.assertLess(abs(r["volume"] / (4 / 3 * math.pi * 1000) - 1), 0.002)  # 다면체라 조금 작음
 
+    def test_empty_meshes_fail(self):
+        for name in ("empty_binary.stl", "empty_ascii.stl"):
+            _, r = check(self.m[name])
+            self.assertTrue(any("빈 메시" in p for p in r["problems"]), name)  # 삼각형 0개는 통과가 아님
+            self.assertEqual(cli([str(self.m[name])]), 1, name)
+
+    def test_shells_and_cavities(self):
+        _, ok = check(self.m["hollow_cube.stl"])
+        self.assertEqual(ok["problems"], [])  # 속 빈 공간의 면이 안쪽을 향하는 것은 바름
+        self.assertAlmostEqual(ok["volume"], 7000.0, places=2)
+        for name, vol in (("hollow_cube.stl", 7000.0), ("hollow_wrong.stl", 7000.0), ("two_shells_one_inverted.stl", 8125.0)):
+            if name != "hollow_cube.stl":
+                self.assertEqual(check(self.m[name])[1]["inverted_shells"], 1, name)
+            out = self.d / f"fixed_{name}"
+            sc.write_binary(out, sc.fix(sc.read_stl(self.m[name].read_bytes())[1]))
+            _, r = check(out)
+            self.assertEqual(r["problems"], [], name)
+            self.assertAlmostEqual(r["volume"], vol, places=2, msg=name)  # 속 빈 공간을 메우지 않음
+
+    def test_corner_touch_and_near_collinear(self):
+        self.assertEqual(check(self.m["corner_touch.stl"])[1]["nonmanifold_vertices"], 1)
+        self.assertEqual(check(self.m["nonmanifold.stl"])[1]["nonmanifold_vertices"], 0)  # 모서리 공유는 모서리 문제로
+        _, nc = check(self.m["near_collinear.stl"])
+        self.assertEqual((nc["degenerate"], nc["boundary_edges"], nc["nonmanifold_edges"]), (1, 0, 0))
+
+    def test_cli_guards(self):
+        src = self.d / "guard.stl"
+        src.write_bytes(self.m["inside_out.stl"].read_bytes())
+        before = src.read_bytes()
+        self.assertEqual(cli([str(src), "--fix", str(src)]), 2)  # 원본 덮어쓰기 거부
+        self.assertEqual(cli([str(src), "--fix", str(src), "--force"]), 2)  # --force여도 원본은 거부
+        self.assertEqual(src.read_bytes(), before)
+        other = self.d / "other.stl"
+        other.write_bytes(b"x")
+        self.assertEqual(cli([str(src), "--fix", str(other)]), 2)  # 이미 있는 파일은 --force 없이 거부
+        self.assertEqual(cli([str(src), "--fix", str(other), "--force"]), 1)  # 원본 메시에 문제가 있어 1
+        self.assertEqual(check(other)[1]["problems"], [])
+        for w in ("nan", "inf", "-1", "1e-310"):
+            self.assertEqual(cli([str(self.m["cube_binary.stl"]), "--weld", w]), 2, w)
+        self.assertEqual(cli([str(self.m["cube_binary.stl"]), "--fix", str(self.d / "no_dir" / "x.stl")]), 2)  # 쓰기 실패
+        self.assertEqual(cli([str(self.m["two_solids.stl"])]), 2)  # 첫 endsolid 뒤 내용을 조용히 버리지 않음
+
 
 if __name__ == "__main__":
     unittest.main()

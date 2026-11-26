@@ -71,12 +71,12 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "11", "단위 테스트 11개 통과")
+    expect(code == 0 and ran is not None and ran.group(1) == "15", "단위 테스트 15개 통과")
 
     with tempfile.TemporaryDirectory(prefix="en007-", ignore_cleanup_errors=True) as tmp:
         t = Path(tmp)
         m = make_meshes.make_all(t)
-        mask = lambda s: s.replace(str(t), "<임시>")
+        mask = lambda s: s.replace(str(t).replace("\\", "\\\\"), "<임시>").replace(str(t), "<임시>")  # 오류 메시지의 '\\' 표기도
 
         log("")
         log("## 2. 정상 메시(한 변 20, 좌표 10~30)")
@@ -90,18 +90,22 @@ def main() -> int:
         log("")
         log("## 3. 함정 메시")
         want = {"hole.stl": "열린 모서리 3개", "tjunction.stl": "열린 모서리 3개", "flipped_face.stl": "방향 불일치 모서리 3개",
-                "inside_out.stl": "부호 있는 부피가 음수", "bad_normals.stl": "반대인 삼각형 12개",
-                "nonmanifold.stl": "비다양체 모서리 1개", "degenerate.stl": "퇴화 삼각형(넓이 0) 1개",
-                "duplicate.stl": "중복 삼각형 1개", "nan.stl": "유한하지 않은 좌표", "attr.stl": "속성 바이트 수가 0이 아닌",
-                "origin_cube.stl": "양수 팔분공간"}
+                "inside_out.stl": "안팎이 뒤집힌 닫힌 덩어리 1개", "bad_normals.stl": "반대인 삼각형 12개",
+                "nonmanifold.stl": "비다양체 모서리 1개", "corner_touch.stl": "비다양체 꼭짓점 1개",
+                "degenerate.stl": "퇴화 삼각형(넓이가 거의 0) 1개", "near_collinear.stl": "퇴화 삼각형(넓이가 거의 0) 1개",
+                "duplicate.stl": "중복 삼각형 1개", "nan.stl": "유한하지 않은 좌표",
+                "empty_binary.stl": "빈 메시", "empty_ascii.stl": "빈 메시",
+                "hollow_wrong.stl": "안팎이 뒤집힌 닫힌 덩어리 1개", "two_shells_one_inverted.stl": "안팎이 뒤집힌 닫힌 덩어리 1개",
+                "hollow_cube.stl": "속 빈 공간 1개", "attr.stl": "속성 바이트 수가 0이 아닌", "origin_cube.stl": "양수 팔분공간"}
+        passing = ("attr.stl", "origin_cube.stl", "hollow_cube.stl")
         for name, needle in want.items():
             code, text = run([TOOL, str(m[name])])
             body = [ln for ln in text.splitlines()[2:]]
             log(f"$ python stlcheck.py <임시>/{name}   (종료 코드 {code})")
             for ln in body:
                 log(ln)
-            expect(needle in text and code == (0 if name in ("attr.stl", "origin_cube.stl") else 1),
-                   f"{name}: '{needle}' · 종료 코드 {0 if name in ('attr.stl', 'origin_cube.stl') else 1}")
+            expect(needle in text and code == (0 if name in passing else 1),
+                   f"{name}: '{needle}' · 종료 코드 {0 if name in passing else 1}")
 
         log("")
         log("## 4. 꼭짓점 용접(한 꼭짓점이 약 0.000004 어긋난 near_weld.stl)")
@@ -116,24 +120,45 @@ def main() -> int:
 
         log("")
         log("## 5. 고치기(--fix: 퇴화·중복 제거, 방향 맞추기, 안팎 뒤집기, 법선 다시 계산)")
-        for name in ("flipped_face.stl", "inside_out.stl", "bad_normals.stl", "degenerate.stl", "hole.stl", "nonmanifold.stl"):
+        for name in ("flipped_face.stl", "inside_out.stl", "bad_normals.stl", "degenerate.stl", "hollow_cube.stl",
+                     "hollow_wrong.stl", "two_shells_one_inverted.stl", "hole.stl", "nonmanifold.stl"):
             fixed = t / f"fixed_{name}"
             code, text = run([TOOL, str(m[name]), "--fix", str(fixed)])
             line = [ln for ln in text.splitlines() if "고친 파일" in ln or "남은 문제:" in ln]
             log(f"$ python stlcheck.py <임시>/{name} --fix <임시>/fixed_{name}")
             for ln in line:
                 log(mask(ln))
-            rest = sc.analyze(sc.read_stl(fixed.read_bytes())[1])["problems"]
-            expect((not rest) == (name not in ("hole.stl", "nonmanifold.stl")),
-                   f"{name}: " + ("고친 뒤 문제 없음" if name not in ("hole.stl", "nonmanifold.stl") else "구멍·비다양체는 남음(메우지 않음)"))
+            after = sc.analyze(sc.read_stl(fixed.read_bytes())[1])
+            rest = after["problems"]
+            want_vol = {"hollow_cube.stl": 7000.0, "hollow_wrong.stl": 7000.0, "two_shells_one_inverted.stl": 8125.0}.get(name)
+            if want_vol:
+                log(f"  고친 뒤 부피 {after['volume']:g}(기대 {want_vol:g} — 속 빈 공간을 메우지 않음)")
+            expect((not rest) == (name not in ("hole.stl", "nonmanifold.stl"))
+                   and (want_vol is None or abs(after["volume"] - want_vol) < 1e-6),
+                   f"{name}: " + ("고친 뒤 문제 없음" if name not in ("hole.stl", "nonmanifold.stl") else "구멍·비다양체는 남음(메우지 않음)")
+                   + (f", 부피 {want_vol:g}" if want_vol else ""))
 
         log("")
-        log("## 6. 형식 오류(종료 코드 2)")
+        log("## 6. 형식 오류와 잘못된 인자(종료 코드 2)")
         (t / "empty.stl").write_bytes(b"")
-        for name in ("broken_ascii.stl", "truncated.stl", "empty.stl"):
+        for name in ("broken_ascii.stl", "truncated.stl", "empty.stl", "two_solids.stl"):
             code, text = run([TOOL, str(t / name)])
             log(f"$ python stlcheck.py <임시>/{name}   (종료 코드 {code}) → {mask(text)}")
             expect(code == 2, f"{name}: 입력 오류")
+        guard = t / "guard.stl"
+        guard.write_bytes(m["inside_out.stl"].read_bytes())
+        before = guard.read_bytes()
+        cases = [("--fix에 원본과 같은 경로", [str(guard), "--fix", str(guard)]),
+                 ("--fix에 이미 있는 파일(--force 없이)", [str(guard), "--fix", str(m["cube_binary.stl"])]),
+                 ("--weld nan", [str(m["cube_binary.stl"]), "--weld", "nan"]),
+                 ("--weld 1e-310", [str(m["cube_binary.stl"]), "--weld", "1e-310"]),
+                 ("--fix에 없는 폴더", [str(m["cube_binary.stl"]), "--fix", str(t / "no_dir" / "x.stl")])]
+        codes = []
+        for label, args in cases:
+            code, text = run([TOOL, *args])
+            codes.append(code)
+            log(f"$ ({label})   (종료 코드 {code}) → {mask(text.splitlines()[-1])}")
+        expect(codes == [2] * len(cases) and guard.read_bytes() == before, "모두 종료 코드 2, 원본은 그대로")
 
         log("")
         log("## 7. 큰 메시(구, 반지름 10, 삼각형 19,800개)")
@@ -161,8 +186,21 @@ def main() -> int:
              "    flipped = []", "test_en007.Meshes.test_orientation_and_normals"),
             ("퇴화 삼각형을 위상 분석에 넣음", "            degenerate.append(idx)\n            continue",
              "            degenerate.append(idx)", "test_en007.Meshes.test_degenerate_duplicate_nonfinite"),
-            ("고치기가 부피 부호를 보지 않음", "        if closed and vol < 0:  # 닫힌 덩어리가 안쪽을 향하면 통째로 뒤집는다",
+            ("고치기가 덩어리 안팎을 보지 않음",
+             "        if sh[\"ok\"] is False:  # 포함 깊이에 맞지 않는 덩어리만 통째로 뒤집는다(속 빈 공간은 그대로 둠)",
              "        if False:  # (결함)", "test_en007.Meshes.test_fix"),
+            ("빈 메시를 통과시킴", "    if not tris:  # 쓸 수 있는 삼각형이 0개(빈 파일·머리말만 쓴 파일·모두 퇴화)",
+             "    if False:  # (결함)", "test_en007.Meshes.test_empty_meshes_fail"),
+            ("포함 깊이 무시(모든 덩어리가 바깥을 향해야 한다고 봄)",
+             "        sh[\"expected\"] = 1 if depth % 2 == 0 else -1", "        sh[\"expected\"] = 1",
+             "test_en007.Meshes.test_shells_and_cavities"),
+            ("비다양체 꼭짓점 검사 끔", "        if len(components(len(ts), list(by_edge.values()))) > 1:",
+             "        if False:", "test_en007.Meshes.test_corner_touch_and_near_collinear"),
+            ("퇴화 기준을 대각선 기준(너무 작음)으로", "    return longest2 == 0 or cr <= longest2 * DEGENERATE_REL",
+             "    return longest2 == 0 or cr <= 1e-30", "test_en007.Meshes.test_corner_touch_and_near_collinear"),
+            ("--fix가 원본 경로를 막지 않음",
+             "            if a.fix.resolve() == a.stl.resolve() or os.path.samefile(a.fix, a.stl):",
+             "            if False:", "test_en007.Meshes.test_cli_guards"),
         ]
         for label, old, new, test in mutants:
             mm = t / "결함사본"
