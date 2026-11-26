@@ -266,6 +266,7 @@
 | 6 | IN-012 | DB 스키마·마이그레이션 (`sqlite-schema-migrations`) | 고급 | in_review | passed | not-run | blocked | 8 | `docs/practice/IN-012/evidence/run-2026-11-26.txt` |
 | 7 | AD-013 | Git worktree 병렬 작업 (`git-worktree-parallel-agents`) | 전문가 | in_review | passed | not-run | blocked | 8 | `docs/practice/AD-013/evidence/run-2026-11-26.txt` |
 | 8 | CR-005 | 접근성 높은 문서 템플릿 (`accessible-document-template`) | 중급 | in_review | passed | not-run | blocked | 7 | `docs/practice/CR-005/evidence/run-2026-11-26.txt` |
+| 9 | SW-015 | 버그 재현·자동 테스트 작성 (`bug-reproduction-bisect-tests`) | 전문가 | in_review | passed | not-run | blocked | 9 | `docs/practice/SW-015/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -479,3 +480,13 @@
 
 - AD-013 실습 첫 실행은 저장 전 실패(임시 폴더 정리 중 Windows 파일 잠금으로 추정, 확인 안 함) → `ignore_cleanup_errors=True`로 바꾸고 다시 실행해 passed.
 - 운영 방식 변경 안내(총괄, 2026-11-26): 관리자 워크플로가 운영에 올라가면 published 전환은 사용자가 `/admin/`에서 승인하고 총괄이 `publish:apply`로 맞춘다. **콘텐츠 담당은 in_review까지만 올린다.**
+
+### SW-015 기록 (2라운드 두 번째 순환 첫 글)
+
+- 선정 이유: SW 분야 2라운드 두 번째 글이라 SW-006(중급)·SW-001(입문)과 다른 **전문가**(백로그 SW-015 '버그 재현·자동 테스트 작성'). Git 2.56.0과 Python 표준 라이브러리만으로 이 PC에서 끝까지 검증 가능.
+- 출처(2026-11-26 직접 확인 9개): git-bisect(2.56.0 판: bisect run 종료 코드 0·1~127(125 제외)·125 건너뜀·그 밖 중단, reset·log·replay, 스크립트는 저장소 밖), Python unittest(expectedFailure·subTest)·Built-in round(짝수 반올림, round(2.675, 2))·random(재현성)·locale, Claude Code·Codex 문서 4개.
+- 실습: `python run_practice.py --save` → 단위 테스트 6개 통과, 판정 스크립트 v1.0 0·WIP 125·HEAD 1, `git bisect run`이 3단계로 "나누기 단순화"를 첫 나쁜 커밋으로 찾고 작업 트리 깨끗, 속성 시험이 (17611, 37) → 가장 작은 반례 (1, 2)=[0, 0]으로 축소, 고친 뒤 회귀 시험 2개·속성 시험·판정 통과, 결함 사본 2종 검출, cp949 캡처 중단 없음.
+- 작성 중 발견·수정: 처음 축소기는 반으로만 줄여 (2201, 2)에서 멈춤(홀수를 반으로 줄이면 짝수가 되어 반례가 사라짐) → 후보를 넓혀 (1, 2). 이번 bisect는 WIP 커밋을 들르지 않아 125는 단독 실행으로만 확인(건너뛴 커밋이 경계에 걸린 경우는 시험 안 함). 시드 2·3 결과는 작성 중 확인이고 증거 파일에는 시드 1만.
+- 도구 지원 분류: 두 도구 `integration`(Git·Python 실행).
+- 확인 못 한 것: Claude Code 절차(not-run) / Codex 절차(blocked, 저장소 밖 쓰기 승인 검증 필요) / 건너뛴 커밋이 경계인 bisect / pathspec으로 좁히는 bisect.
+- 검사: `npm run check:content` 오류 0·경고 0(문서 17개) · `npm run check:render` 17개 · `npm run build` 통과(공개 12개, SW-015는 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.

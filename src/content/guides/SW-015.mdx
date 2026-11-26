@@ -1,0 +1,307 @@
+---
+id: SW-015
+slug: bug-reproduction-bisect-tests
+category: software
+level: expert
+project_title: '버그 재현·자동 테스트 작성'
+summary: '"10,000원을 3명이 나누면 합이 9,999원"이라는 버그 보고 하나에서 출발합니다. 재현 스크립트를 만들고, git bisect run으로 버그가 들어온 커밋을 자동으로 찾고, 속성 기반 무작위 시험으로 가장 작은 반례(1원을 2명이 나누면 [0, 0])까지 줄인 뒤, 회귀 시험과 함께 고칩니다. 시험할 수 없는 커밋(종료 코드 125)과 판정 스크립트가 작업 트리를 더럽히는 함정도 다룹니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: integration
+  codex: integration
+supported_os: ['windows']
+prerequisites: ['Git 기본(커밋·브랜치, IN-002)', 'Python unittest 기초', '버그 보고를 받아 본 경험']
+duration_estimate: '약 90~120분 (작성자 추정, 실측 아님)'
+paid_requirements: false
+external_dependencies: ['Git (이 가이드는 2.56.0.windows.4로 실행)', 'Python 3.11 이상 (표준 라이브러리만, 실행기가 locale.getencoding을 씀 — 이 가이드는 3.14.7로만 실행)']
+applicability: 'Windows 11 Pro 10.0.26200 · Git 2.56.0.windows.4(실행 확인, git-bisect 문서 2.56.0 판) · Python 3.14.7(문서는 3.14.10 판) · Claude Code·Codex 공식 문서 2026-11-26 확인(두 CLI는 이 PC에 없어 도구 버전 미고정)'
+source_urls:
+  - 'https://git-scm.com/docs/git-bisect'
+  - 'https://docs.python.org/3.14/library/unittest.html'
+  - 'https://docs.python.org/3.14/library/functions.html'
+  - 'https://docs.python.org/3.14/library/random.html'
+  - 'https://docs.python.org/3.14/library/locale.html'
+  - 'https://code.claude.com/docs/en/permission-modes'
+  - 'https://code.claude.com/docs/en/setup'
+  - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+  - 'https://learn.chatgpt.com/docs/pricing'
+source_checked_at: 2026-11-26
+content_updated_at: 2026-11-26
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Git 2.56.0.windows.4 · python docs/practice/SW-015/run_practice.py --save → 단위 테스트 6개 통과, 판정 스크립트 종료 코드(v1.0 0·WIP 125·HEAD 1), git bisect run이 "나누기 단순화"를 첫 나쁜 커밋으로 찾음(3단계)·뒤에 작업 트리 깨끗함, 속성 시험이 가장 작은 반례 split_amount(1, 2) = [0, 0]으로 축소, 고친 뒤 회귀 시험·속성 시험·판정 스크립트 통과, 결함 사본 2종 검출, 출력 캡처(cp949) 중단 없음 · 기록: docs/practice/SW-015/evidence/run-2026-11-26.txt'
+  - '[작성 중 발견·수정] ① 처음 축소기는 반으로 줄이기만 해서 split_amount(2201, 2)에서 멈춤(홀수를 반으로 줄이면 짝수가 되어 반례가 사라짐) → total//2+1·total-1·total-2 등 후보를 넓혀 (1, 2)까지 줄임 ② 이번 bisect는 WIP 커밋을 들르지 않아, 125(건너뜀)는 판정 스크립트를 그 커밋에서 단독 실행해 확인'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
+  - '[Codex 절차 blocked] Codex CLI 미설치'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-26
+    summary: '2라운드 두 번째 순환 초안 — git-bisect(2.56.0)·Python unittest/round/random·두 도구 문서 확인, 가상 저장소·판정 스크립트·bisect run·속성 시험과 반례 축소·회귀 시험·결함 검출 시험 실행(passed)'
+license_notes:
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/SW-015/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
+related_guides: ['SW-006', 'IN-002', 'AD-013']
+search_aliases: ['버그 재현', 'bug reproduction', 'git bisect', 'bisect run', '회귀 시험', 'regression test', '속성 기반 시험', 'property-based testing', '반례 축소', 'shrinking', '최소 재현', 'banker rounding', '짝수 반올림']
+---
+
+## 30초 요약
+
+- **만드는 것:** 버그 보고 하나("10,000원을 3명이 나누면 합이 9,999원")를 다음 순서로 처리하는 도구 세트입니다.
+  1. **재현 스크립트 `check_split.py`:** 종료 코드 0은 좋음, 1은 나쁨, 125는 시험할 수 없음입니다.
+  2. **`git bisect run`:** 버그가 들어온 커밋을 자동으로 찾습니다.
+  3. **`propcheck.py`:** 속성 기반 무작위 시험으로 반례를 찾고, 가장 작은 반례로 줄입니다.
+  4. **회귀 시험과 수정:** 찾은 반례를 시험으로 고정하고 고칩니다.
+- **대상:** 버그를 "고쳤다"고 했는데 다시 나타나거나, 어디서부터 망가졌는지 몰라 커밋을 하나씩 되돌려 보던 개발자. Claude Code·Codex에 버그 수정을 맡기면서 **재현과 검증을 먼저** 하게 하고 싶은 사람(전문가 단계).
+- **도구 지원:** Claude Code·Codex 모두 `integration` — 두 도구는 코드 작성·실행을 공식 지원하고, 재현·탐색은 Git과 Python이 합니다.
+- **전제:** Git, Python 3.11 이상(표준 라이브러리만).
+- **비용(무료 범위):** 이 가이드의 실습은 무료입니다(Git, Python 표준 라이브러리). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex는 요금 안내 맨 위 문장에 따르면 ChatGPT Free·Go·Plus·Pro·Business·Edu·Enterprise 플랜에 포함됩니다. 다만 플랜별 항목에서 **CLI**가 적힌 것은 Plus($20/월)부터이고, Free($0/월)·Go($8/월) 항목에는 데스크톱 앱만 적혀 있어 두 플랜에서 CLI를 쓸 수 있는지는 문서로 확인하지 못했습니다. API 키로 쓰면 API 요금이 따로 듭니다(2026-11-26 확인).
+
+## 완성 결과물
+
+이 PC에서 실제로 실행한 출력입니다(임시 폴더 경로는 `<임시>`, 실습 폴더는 `<실습>`으로 가림, 첫 나쁜 커밋 줄 뒤의 커밋 정보는 생략 — 전체는 증거 파일 4단계). 가상 저장소에는 커밋 10개가 있고, 사용자는 `v1.0`(3번째 커밋) 때는 정상이었다고 기억합니다.
+
+```text
+$ git bisect start HEAD v1.0
+$ git bisect run python -X utf8 -B <실습>/check_split.py
+running 'python' '-X' 'utf8' '-B' '<실습>/check_split.py'
+좋음
+Bisecting: 1 revision left to test after this (roughly 1 step)
+[d84b090c24b343cde176b92e19448232b5bffe44] 요약 문장 함수 추가
+running 'python' '-X' 'utf8' '-B' '<실습>/check_split.py'
+나쁨: split_amount(10000, 3) = [3333, 3333, 3333] (합 9999); split_amount(10, 4) = [2, 2, 2, 2] (합 8); split_amount(1, 2) = [0, 0] (합 0)
+Bisecting: 0 revisions left to test after this (roughly 0 steps)
+[44e298c3f9b544c1745c54dc4e034f439f99fd34] 나누기 단순화
+running 'python' '-X' 'utf8' '-B' '<실습>/check_split.py'
+나쁨: split_amount(10000, 3) = [3333, 3333, 3333] (합 9999); split_amount(10, 4) = [2, 2, 2, 2] (합 8); split_amount(1, 2) = [0, 0] (합 0)
+44e298c3f9b544c1745c54dc4e034f439f99fd34 is the first 'bad' commit
+
+$ python propcheck.py <임시>/repo
+반례 발견: split_amount(17611, 37) -> 축소 -> 가장 작은 반례 split_amount(1, 2) = [0, 0]: 합 0 != total 1
+```
+
+커밋 7개 사이에서 판정을 세 번만 돌려 "나누기 단순화" 커밋을 찾았습니다. 무작위 시험은 (17611, 37)에서 처음 실패했고, 축소해서 "1원을 2명이 나누면 [0, 0]"이라는 가장 작은 반례가 나왔습니다. 그 커밋은 한 사람 몫을 `round(total / n)`으로 바꿨는데, Python의 `round(0.5)`는 0입니다(아래 '원리').
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** 버그 보고를 받으면 바로 코드를 고치고 싶어집니다. 하지만 재현 없이 고치면 다음 문제가 생깁니다.
+
+- 고쳤는지 확인할 수 없습니다.
+- 같은 버그가 다시 들어와도 모릅니다.
+- 원인이 된 변경(그리고 그 변경을 한 이유)을 모르고 넘어갑니다.
+
+에이전트에게 맡길 때도 같습니다. 이 가이드는 **재현 → 원인 커밋 찾기 → 가장 작은 반례 → 회귀 시험 → 수정** 순서를 도구로 고정합니다.
+
+**성공 기준 (테스트·실행기로 확인):**
+
+1. 판정 스크립트는 정상 커밋(`v1.0`)에서 0, 버그 커밋(`HEAD`)에서 1, 문법 오류로 시험할 수 없는 WIP 커밋에서 125로 끝난다(`money.py`가 없어도 125).
+2. `git bisect run`이 첫 나쁜 커밋으로 "나누기 단순화"를 찾고, 끝난 뒤 작업 트리가 깨끗하다(판정 스크립트가 `__pycache__` 등을 남기지 않음).
+3. 속성 시험은 고친 버전에서 무작위 2,000개(시험)·1,000개(실행기) 모두 통과하고, 버그 버전에서는 반례를 찾아 가장 작은 반례 `(1, 2)`로 줄인다(시드 1).
+4. 고친 뒤에는 버그 보고 사례와 가장 작은 반례를 담은 회귀 시험, 속성 시험, 판정 스크립트가 모두 통과한다.
+5. 일부러 틀리게 고친 사본이 시험에 잡힌다. 고친 내용은 시험할 수 없는 커밋을 1로 판정하기, 축소 끄기 두 가지다.
+
+**하지 못하는 것:**
+
+- **버그가 여러 번 들어왔다 나간 경우:** `git bisect`는 "좋음 → 나쁨"이 한 번 바뀌는 이력을 가정합니다. 이런 이력에서는 첫 나쁜 커밋이 기대와 다를 수 있습니다.
+- **가끔만 나는 버그:** 판정이 흔들리면 bisect 결과를 믿을 수 없습니다.
+- **건너뛴 커밋이 경계에 걸린 경우:** 범위로만 알려 줄 수 있습니다. 이번 실습에서는 그 경우가 나오지 않아 시험하지 않았습니다.
+- **속성 시험의 범위:** 이 도구의 속성 시험·축소는 정수 두 개를 입력으로 받는 이 예제용입니다. 일반 라이브러리 수준의 축소는 아닙니다.
+
+## 작업 흐름과 원리
+
+```text
+버그 보고: "10,000원을 3명이 나누면 합이 9,999원"
+ 1. 재현 스크립트(check_split.py, 저장소 밖에 둠)
+      money.py를 불러와 재현 사례 몇 개 → 합·개수·몫 차이 확인
+      종료 코드: 0 좋음 / 1 나쁨 / 125 시험할 수 없음(불러오기 실패)
+ 2. git bisect start HEAD v1.0 → git bisect run python -B check_split.py
+      → "<해시> is the first 'bad' commit" → git bisect log로 기록 → git bisect reset
+ 3. 속성 시험(propcheck.py): 무작위 입력 1,000개, 성질(개수=n, 합=total, 몫 차이 ≤ 1, 0 이상 정수)
+      → 깨지면 더 작은 입력으로 계속 줄이기 → 가장 작은 반례
+ 4. 회귀 시험: 버그 보고 사례 + 가장 작은 반례를 test_money.py에 → 실패 확인 → 고치기 → 통과
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+**`git bisect run`과 종료 코드:** git-bisect 문서(2.56.0 판)에 따르면, 현재 소스가 좋은지 나쁜지 판단하는 스크립트가 있으면 `git bisect run <명령>`으로 탐색을 자동으로 할 수 있습니다.
+
+- **종료 코드:** 좋은 소스면 0, 나쁜 소스면 1~127(125 제외)로 끝나야 합니다. 그 밖의 종료 코드는 bisect를 멈춥니다.
+- **125는 '시험할 수 없음':** 125는 현재 소스를 시험할 수 없을 때 쓰고, 그 커밋은 건너뜁니다. 문서는 126·127이 POSIX 셸의 특별한 오류 상태라서 125를 골랐다고 설명합니다.
+- **끝나면:** 첫 나쁜 커밋을 알려 주고 `refs/bisect/bad`를 그 커밋에 둡니다. `git bisect reset`은 시작 전에 체크아웃했던 커밋으로 돌아갑니다. `git bisect log`로 지금까지의 판정을 남겨 두면 `git bisect replay`로 다시 재생할 수 있습니다.
+
+**판정 스크립트를 깨끗하게:**
+
+- 문서의 예제는 판정 스크립트를 **저장소 밖에** 두는 편이 bisect·빌드·시험 과정과 섞이지 않아 안전하다고 적습니다.
+- 이 실습의 `check_split.py`는 실습 폴더에 있고, bisect가 체크아웃한 현재 폴더의 `money.py`를 불러옵니다.
+- Python이 `__pycache__`를 저장소에 쓰지 않도록 `-B`와 `sys.dont_write_bytecode`를 씁니다. 끝난 뒤 `git status --porcelain`이 비어 있는 것을 시험으로 확인했습니다.
+- 문법 오류로 불러올 수 없는 커밋(실습의 "WIP" 커밋)은 125로 끝내 건너뜁니다. 이것을 1(나쁨)로 판정하면 엉뚱한 커밋을 범인으로 지목할 수 있습니다. 결함 사본으로 이 판정을 시험이 잡는지 확인했습니다.
+
+**속성 기반 시험과 축소:** 버그 보고의 한 사례(10000, 3)만 고정하면 비슷한 다른 경우를 놓칩니다. 그래서 '항상 성립해야 하는 성질'을 적고, 무작위 입력으로 깨지는 경우를 찾습니다.
+
+- **성질:** 결과가 n개, 합이 total, 가장 큰 몫과 작은 몫의 차이가 1 이하, 모두 0 이상 정수입니다.
+- **재현성:** 입력은 `random.Random(시드)`로 만들어 같은 시드면 같은 순서가 나옵니다.
+- **축소:** 처음 찾은 반례는 (17611, 37)처럼 크고 복잡합니다. 그래서 여전히 실패하는 더 작은 입력으로 계속 줄입니다.
+- **작성 중 겪은 함정:** 처음 축소기는 total을 반으로만 줄여 (2201, 2)에서 멈췄습니다. 홀수를 반으로 줄이면 짝수가 되고, 짝수는 2명이 정확히 나눠져 반례가 사라지기 때문입니다. `total//2 + 1`, `total - 1`, `total - 2` 같은 후보를 함께 시도하자 (1, 2)까지 줄었습니다.
+
+**가장 작은 반례가 알려 준 원인:** Python 문서에 따르면 `round()`는 가장 가까운 값으로 반올림하되, 두 값이 똑같이 가까우면 **짝수 쪽**으로 반올림합니다. 문서의 예는 `round(0.5)`와 `round(-0.5)`가 0, `round(1.5)`가 2입니다. 그래서 "1원을 2명이" → `round(0.5)` = 0 → [0, 0]이 됩니다. 또 문서는 `round(2.675, 2)`가 2.68이 아니라 2.67이 되는 것처럼 부동소수점 때문에 결과가 놀라울 수 있다고 적습니다. 돈 계산에 `round(total / n)`을 쓰면 안 되는 이유입니다. 원래 코드처럼 정수 `divmod`로 몫과 나머지를 나누세요.
+
+## Windows 환경 구성
+
+```powershell
+git --version
+python --version
+cd <이 저장소>\docs\practice\SW-015
+python -m unittest -v test_sw015
+```
+
+이 PC 결과: `git version 2.56.0.windows.4`, `Python 3.14.7`, `Ran 6 tests … OK`.
+
+- 시험과 실행기는 사용자 Git 설정을 읽지 않게 격리합니다(`GIT_CONFIG_GLOBAL`을 빈 파일로, `GIT_CONFIG_NOSYSTEM=1`, 가상의 작성자). 내 Git 설정이 바뀌거나 결과에 섞이지 않습니다.
+- `git bisect run`에 Python을 넘길 때는 `-B`를 붙여 `.pyc`를 쓰지 않게 하세요. 경로에 공백이 있으면 따옴표로 감쌉니다.
+
+## Claude Code 절차
+
+1. **재현부터:** `claude --permission-mode plan`으로 시작해 "버그 보고를 재현하는 판정 스크립트(0·1·125)와 실패하는 시험을 먼저 만들고, 고치기 전에 실패를 보여 달라"는 계획을 받습니다(권한 모드 문서: plan은 승인 전 편집하지 않음).
+2. **bisect는 사람이 시작:** `git bisect`는 체크아웃을 계속 바꿉니다. 에이전트가 다른 작업을 하는 중이면 섞이므로, 별도 worktree(AD-013)나 복사본에서 실행하세요.
+3. **고친 뒤 증거:** 회귀 시험의 실패(고치기 전)와 통과(고친 뒤), 속성 시험 결과를 모두 붙이게 합니다.
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] 버그 보고: "<재현 방법과 기대·실제 결과>". 저장소 <경로>, 정상이던 판(<태그·커밋>)을 안다.
+[목표] 원인 커밋을 찾고, 가장 작은 반례를 회귀 시험으로 고정한 뒤 고친다.
+[제약]
+- 고치기 전에: 1) 저장소 밖에 판정 스크립트를 만든다(좋음 0, 나쁨 1, 시험할 수 없음 125). 2) 정상 판에서 0, HEAD에서 1인지 보인다.
+- git bisect run은 별도 worktree에서 하고, 끝나면 git bisect log를 붙이고 git bisect reset 한다.
+- 회귀 시험을 먼저 추가해 실패를 보인 뒤 고친다. 기존 시험을 지우거나 건너뛰지 않는다.
+- 판정 기준(성질)을 고쳐 시험을 통과시키지 않는다.
+[출력 형식] 1) 판정 스크립트 2) bisect 결과(첫 나쁜 커밋과 그 변경 내용) 3) 가장 작은 반례 4) 고친 코드 diff 5) 시험 결과(고치기 전 실패·고친 뒤 통과)
+[검증] python run_practice.py 의 마지막 '결과' 줄과 위 5가지를 붙인다.
+```
+
+## Codex 절차
+
+1. 보안 문서에 따르면 CLI 기본값은 네트워크 없음, **쓰기는 작업 폴더 안으로 제한**이고, 작업 폴더 밖 편집에는 승인을 요청합니다. 판정 스크립트를 저장소 밖에 두면 그 위치에 쓰기 승인이 필요할 수 있습니다(**검증 필요**).
+2. 계획 단계는 `--sandbox read-only`로 시작합니다.
+
+```powershell
+codex --sandbox read-only --ask-for-approval on-request
+```
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 쓰고, 첫 줄에 "지금은 read-only 샌드박스다. 판정 스크립트 초안과 bisect 계획만 제시하라"를 넣습니다.
+
+## 단계별 실습
+
+### 입문: 재현 스크립트로 판정해 보기
+
+```powershell
+cd <이 저장소>\docs\practice\SW-015
+python history.py $env:TEMP\bisect-demo
+$env:GIT_CONFIG_GLOBAL = "$env:TEMP\bisect-demo\empty.gitconfig"; $env:GIT_CONFIG_NOSYSTEM = "1"
+cd $env:TEMP\bisect-demo\repo
+git log --oneline
+python -B <이 저장소>\docs\practice\SW-015\check_split.py
+```
+
+체크리스트:
+
+- [ ] HEAD에서 판정 스크립트가 1로 끝나고, 어떤 사례가 틀렸는지 출력하는 것을 확인했다.
+- [ ] `git checkout v1.0` 뒤에는 0, WIP 커밋에서는 125가 나오는 것을 확인했다(확인 뒤 `git checkout main`).
+
+### 중급: git bisect run으로 원인 커밋 찾기
+
+```powershell
+git bisect start HEAD v1.0
+git bisect run python -B <이 저장소>\docs\practice\SW-015\check_split.py
+git bisect log
+git bisect reset
+git status --short
+```
+
+- "is the first 'bad' commit"으로 "나누기 단순화" 커밋이 나옵니다. `git show <그 해시>`로 무엇이 바뀌었는지 보세요.
+- 마지막 `git status --short`가 비어 있어야 합니다. 판정 스크립트가 파일을 남기면 다음 커밋으로 넘어갈 때 섞입니다.
+- 판정을 사람이 하나씩 하려면 `git bisect good`·`git bisect bad`·`git bisect skip`을 씁니다. `run`은 그것을 종료 코드로 대신합니다.
+
+### 고급·전문가 확장: 가장 작은 반례와 회귀 시험
+
+```powershell
+python <이 저장소>\docs\practice\SW-015\propcheck.py . --seed 1
+python <이 저장소>\docs\practice\SW-015\run_practice.py --save
+```
+
+- **속성 시험:** 작성 중 시드 2·3으로도 돌려 가장 작은 반례가 (1, 2)로 같았습니다(증거 파일에는 시드 1만 기록). 반례를 회귀 시험에 넣으면 "보고된 사례"와 "가장 단순한 사례" 둘 다 고정됩니다.
+- **알려진 버그를 먼저 기록하기:** 당장 고치지 못하면 시험에 `unittest.expectedFailure`를 붙여 둘 수 있습니다. unittest 문서에 따르면 이 표시는 시험을 '예상된 실패나 오류'로 표시하고, 시험이 통과하면 실패로 셉니다. 그래서 누군가 버그를 고치면 표시를 떼라는 신호가 됩니다.
+- **여러 사례를 한 시험에서:** `self.subTest(total=…, n=…)`로 감싸면 어떤 사례가 실패했는지 따로 보입니다(unittest 문서: 감싼 코드를 하위 시험으로 실행).
+- **결함 사본:** 실행기는 시험할 수 없는 커밋을 1로 판정하는 사본과 축소를 끈 사본을 만들어, 두 사본 모두 시험이 실패하는 것을 확인했습니다.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 단위 테스트 6개(고친 버전 반례 없음, 버그 버전 (1, 2)로 축소, round 짝수 반올림, 성질 위반 메시지, 판정 스크립트 0·1·125, bisect가 첫 나쁜 커밋을 찾고 작업 트리 깨끗함) | passed | `docs/practice/SW-015/evidence/run-2026-11-26.txt` 1단계 |
+| 판정 스크립트(v1.0 0·WIP 125·HEAD 1) | passed | 같은 파일 3단계 |
+| git bisect run(첫 나쁜 커밋 "나누기 단순화", 3단계), bisect log, 작업 트리 깨끗함 | passed | 같은 파일 4단계 |
+| 속성 시험·축소(가장 작은 반례 (1, 2)) | passed | 같은 파일 5단계 |
+| 고친 뒤 회귀 시험 2개·속성 시험·판정 스크립트 통과 | passed | 같은 파일 6단계 |
+| 결함 사본 2종에서 시험 실패 | passed(둘 다 검출) | 같은 파일 7단계 |
+| 출력 캡처(cp949)에서 중단 없음 | passed | 같은 파일 8단계 |
+| 건너뛴 커밋이 경계에 걸린 bisect | not-run | 이번 이력에서는 WIP 커밋을 들르지 않음 |
+| Claude Code 요청문 | not-run | 이 PC에 claude CLI 없음 |
+| Codex 요청문 | blocked | Codex CLI 미설치 |
+
+## 실무 변형과 최적화
+
+1. **판정 스크립트를 시험 스위트로:** 판정 스크립트 대신 `python -m unittest test_money`를 그대로 쓸 수도 있습니다. 다만 그 커밋에 시험 파일이 없거나 다른 시험이 실패하면 판정이 흐려집니다. 재현 사례만 보는 작은 스크립트가 bisect에는 더 정확합니다.
+2. **오래 걸리는 빌드:** 빌드가 실패하는 커밋은 125로 건너뛰고, 판정에 시간이 걸리면 `git bisect start`에 경로(pathspec)를 주어 관련 파일을 바꾼 커밋만 보게 할 수 있습니다(문서의 synopsis). 이 가이드에서는 시험하지 않았습니다.
+3. **반례를 보고서에:** 버그 보고서·커밋 메시지에 "가장 작은 반례"와 "첫 나쁜 커밋"을 적어 두면, 리뷰어가 원인과 수정 범위를 바로 이해합니다.
+4. **AI와 함께 쓰기:** 에이전트에게는 "재현 → 판정 스크립트 → 실패하는 시험"까지를 먼저 맡기고 결과를 확인한 뒤 수정을 맡기세요. 판정 기준을 바꿔 시험을 통과시키는 것을 막아야 합니다.
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| bisect가 엉뚱한 커밋(예: WIP)을 범인으로 지목 | 시험할 수 없는 커밋을 나쁨(1)으로 판정 | 불러오기·빌드 실패는 125로 끝내기 | 결함 사본으로 시험이 잡는 것 확인 |
+| `git bisect run`이 도중에 멈춤 | 판정 스크립트가 0·1~127 밖의 코드(예: 128 이상)로 끝남 | 예외를 잡아 정해진 코드로 끝내기 | 문서 확인(재현 안 함) |
+| bisect 도중 커밋이 바뀌지 않거나 이상한 결과 | 판정 스크립트가 저장소에 파일(`__pycache__` 등)을 남김 | 스크립트는 저장소 밖에, Python은 `-B` | 재현 방지 확인(뒤에 `git status` 비어 있음) |
+| 축소한 반례가 여전히 큼 | 반으로만 줄이면 홀수·짝수처럼 성질이 바뀌어 반례가 사라짐 | 여러 축소 후보(±1, 절반+1 등) | 작성 중 재현((2201, 2)에서 멈춤) |
+| 돈 나누기 합이 1원 모자람 | `round(total / n)` — 짝수 반올림·부동소수점 | 정수 `divmod`로 몫과 나머지 | 재현((10000, 3)·(1, 2)) |
+| bisect를 끝내지 않고 다른 작업 | `git bisect reset` 안 함 — 브랜치가 아닌 커밋에 있음 | `git bisect reset` | 실행기가 매번 reset |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 계획만 먼저 받기 | `--permission-mode plan` | `--sandbox read-only` |
+| 저장소 밖에 판정 스크립트 쓰기 | 권한 설정에 따름 — 이 가이드에서 확인하지 않음 | 작업 폴더 밖이라 승인 필요할 수 있음(**검증 필요**) |
+| bisect 결과의 정확성 | 도구와 무관 — 판정 스크립트와 이력이 결정 | 같음 |
+
+## 안전·개인정보·라이선스
+
+- `git bisect`는 작업 트리를 여러 커밋으로 바꿉니다. 시작 전에 저장 안 한 변경을 커밋하거나 옮기고, 끝나면 `git bisect reset`으로 돌아오세요. 가능하면 별도 worktree에서 하세요(AD-013).
+- 판정 스크립트·속성 시험은 저장소를 읽기만 합니다. 실행기는 임시 폴더에 가상 저장소를 만들고 끝나면 지우며, 사용자 Git 설정을 읽거나 바꾸지 않습니다.
+- 버그 보고에 개인정보(실제 금액·이름)가 있으면, AI 도구에 넘기기 전에 가상의 값으로 바꾸세요. 재현에는 가장 작은 반례면 충분한 경우가 많습니다.
+- 실습 저장소·작성자·금액은 모두 만들어 낸 것입니다.
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/SW-015/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-26에 직접 열어 해당 섹션을 확인했습니다.
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| Git — git-bisect (2.56.0 판) | Bisect run(종료 코드 0 좋음·1~127 중 125 제외 나쁨·125 건너뜀·그 밖은 중단, 125를 고른 이유), Bisect reset, Bisect log·replay, EXAMPLES(스크립트를 저장소 밖에), 첫 나쁜 커밋과 `refs/bisect/bad`, SYNOPSIS(pathspec) |
+| Python 3.14 — unittest (3.14.10 판) | `expectedFailure`(예상된 실패, 통과하면 실패로 셈), `subTest()`(하위 시험) |
+| Python 3.14 — Built-in Functions `round` (3.14.10 판) | 동점이면 짝수 쪽(`round(0.5)`·`round(-0.5)`는 0, `round(1.5)`는 2), `round(2.675, 2)`가 2.67 |
+| Python 3.14 — random (3.14.10 판) | Notes on Reproducibility(같은 시드에서 `random()` 순서 보장) |
+| Python 3.14 — locale (3.14.10 판) | `getencoding`(3.11에서 추가) |
+| Claude Code Docs — Choose a permission mode | Available modes(`plan`) |
+| ChatGPT Learn — Agent approvals & security (`learn.chatgpt.com/docs/agent-approvals-security`) | Sandbox and approvals(작업 폴더 쓰기 제한, 기본 네트워크 없음, `Auto` 프리셋) |
+| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / 맨 위 포함 플랜 문장, Pricing options(Free·Go·Plus·API Key 항목의 CLI 언급) — 30초 요약 '비용' 줄의 근거 |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/SW-015/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+변경 이력: 2026-11-26 2라운드 두 번째 순환 초안 작성(검토 대기, 관리자 승인 전).
