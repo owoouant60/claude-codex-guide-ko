@@ -106,7 +106,7 @@ def main() -> int:
         if line.endswith((" ok", " FAIL", " ERROR")) or line.startswith(("Ran ", "OK", "FAILED")):
             log(line)
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "13", "단위 테스트 13개 통과")
+    expect(code == 0 and ran is not None and ran.group(1) == "14", "단위 테스트 14개 통과")
     expect(not re.search(r"\.\.\. skipped|skipped=", text), "Windows 전용 시험(연결·잠금·숨김)도 건너뛰지 않고 실행됨")
 
     with tempfile.TemporaryDirectory(prefix="au011-") as tmp:
@@ -203,7 +203,8 @@ def main() -> int:
                 ms.append(float(re.search(r"([\d.]+) ms", text).group(1)))
                 head = text.splitlines()[0]
             timings[q] = ms
-            log(f"search '{q}': {re.sub(r' · [\d.]+ ms', '', head)} · 5회 {min(ms):.1f}~{max(ms):.1f} ms (중앙값 {statistics.median(ms):.1f})")
+            head = re.sub(r" · [\d.]+ ms", "", head)  # f-string 안에 역슬래시를 두면 Python 3.11 이하에서 구문 오류
+            log(f"search '{q}': {head} · 5회 {min(ms):.1f}~{max(ms):.1f} ms (중앙값 {statistics.median(ms):.1f})")
         expect(run(["findex.py", "--db", str(bdb), "search", "예산안을", "--limit", "100"])[1].startswith("6건"),
                "'예산안을'은 6개 파일(500개마다 1개)에서만 찾음")
         expect(max(timings["예산안을"]) < min(timings["예산"]), "3글자 이상(색인)이 2글자(전체 훑기)보다 5회 모두 빠름")

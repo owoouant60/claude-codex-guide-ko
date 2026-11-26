@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 import findex as fx
 import sample_corpus
@@ -190,6 +191,20 @@ class FindexTest(unittest.TestCase):
         finally:
             con.close()
         self.assertEqual([c.split(" · ")[1] for c in calls], ["2개 반영(저장됨)", "4개 반영(저장됨)"])
+
+
+class PythonVersion(unittest.TestCase):
+    def test_old_python_is_refused_with_reason(self):
+        self.assertIsNone(fx.python_problem((3, 12, 0)))
+        msg = fx.python_problem((3, 11, 9))
+        self.assertIn("3.12 이상", msg)
+        self.assertIn("isjunction", msg)
+        err = io.StringIO()
+        with mock.patch.object(fx, "MIN_PYTHON", (99, 0)), redirect_stdout(io.StringIO()), redirect_stderr(err):
+            code = fx.main(["--db", "unused.sqlite", "stats"])  # 지금 Python을 '낮은 버전'으로 흉내
+        self.assertEqual(code, 2)
+        self.assertIn("입력 오류: Python 99.0 이상이 필요합니다", err.getvalue())
+        self.assertFalse(Path("unused.sqlite").exists())  # DB를 만들기 전에 멈춘다
 
 
 class SqliteBuild(unittest.TestCase):
