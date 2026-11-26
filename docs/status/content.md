@@ -261,7 +261,7 @@
 | 1 | SW-006 | REST API 설계·구현·테스트 (`rest-api-design-test`) | 중급 | **published** | passed | not-run | blocked | 12 | `docs/practice/SW-006/evidence/run-2026-11-26.txt` |
 | 2 | AU-011 | 로컬 파일 인덱스와 검색 (`local-file-index-search`) | 고급 | **published** | passed | not-run | blocked | 9 | `docs/practice/AU-011/evidence/run-2026-11-26.txt` |
 | 3 | DA-015 | A/B 실험 해석 기초 (`ab-test-interpretation`) | 전문가 | **published** | passed | not-run | blocked | 12 | `docs/practice/DA-015/evidence/run-2026-11-26.txt` |
-| 4 | AI-006 | 검색·답변 품질 평가셋 (`retrieval-answer-eval-set`) | 중급 | in_review | passed | not-run | blocked | 12 | `docs/practice/AI-006/evidence/run-2026-11-26.txt` |
+| 4 | AI-006 | 검색·답변 품질 평가셋 (`retrieval-answer-eval-set`) | 중급 | **published** | passed | not-run | blocked | 12 | `docs/practice/AI-006/evidence/run-2026-11-26.txt` |
 | 5 | EN-004 | 실험 센서 로그 분석 (`sensor-log-analysis`) | 입문 | in_review | passed | not-run | blocked | 9 | `docs/practice/EN-004/evidence/run-2026-11-26.txt` |
 | 6 | IN-012 | DB 스키마·마이그레이션 (`sqlite-schema-migrations`) | 고급 | in_review | passed | not-run | blocked | 8 | `docs/practice/IN-012/evidence/run-2026-11-26.txt` |
 | 7 | AD-013 | Git worktree 병렬 작업 (`git-worktree-parallel-agents`) | 전문가 | in_review | passed | not-run | blocked | 8 | `docs/practice/AD-013/evidence/run-2026-11-26.txt` |
@@ -435,3 +435,10 @@
 - 실습: `python run_practice.py --save` → 단위 테스트 7개 통과, 같은 브랜치 두 번 거부(`already used by worktree`), stash 공유, `wtplan.py`가 각각은 충돌 없는 세 브랜치 중 task-a·task-b의 둘씩 충돌을 미리 찾음(점검 전후 참조·status 같음), 충돌 없는 것부터 병합 뒤 task-b 재점검 충돌, remove 거부·prune, 결함 사본 2종 검출, cp949 캡처 중단 없음. 실습은 사용자 Git 설정을 읽지 않게 격리(`GIT_CONFIG_GLOBAL` 빈 파일, `GIT_CONFIG_NOSYSTEM=1`).
 - 확인 못 한 것: `claude --worktree`(not-run) / Codex 앱의 worktree(blocked, 검증 필요) / `merge-tree --write-tree`가 들어온 Git 버전(문서에 없음) / 서브모듈·큰 저장소.
 - 검사: `npm run check:content` 오류 0·경고 0(문서 15개) · `npm run check:render` 15개 · `npm run build` 통과(공개 11개, AD-013은 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.
+
+### AI-006 승인·공개 전환 (2026-11-26)
+
+- 근거: 사용자 승인 "승인하고 공개"(2026-11-26, 총괄 전달) · 검토 재확인 review/step02 `8769bf8`·`27b7345` '승인 가능'. `1356ae4` 이후 AI-006 글·실습 자료 변경 없음(`git diff` 확인).
+- 재확인의 선택 낮음 1건(보고용 평가셋이 이미 만점이라 누수 시연의 대비가 약함)은 총괄 지시대로 손대지 않음(고쳐 둔 변경 없음).
+- 반영: `editorial_status: 'published'`, `approved_by: '관리자'`, `approved_at: 2026-11-26`, 변경 이력 '관리자 승인(…) - 근거: …'·'공개 빌드 대상(미리보기 배포, noindex)', 본문 끝 변경 이력 줄에 '관리자 승인·공개'를 덧붙임(검토 대기 표시만 뗌). 날짜는 바꾸지 않음.
+- 커밋: AI-006 파일과 이 기록만. 그 앞의 IN-012(`92cc7d8`)·EN-004 수정(`89e32f1`)·AD-013(`9c76482`)은 in_review라 공개 빌드에 안 들어감.
