@@ -271,6 +271,7 @@
 | 11 | DA-010 | 분류 모델 베이스라인 구축 (`classification-baseline-dummy-cv`) | 고급 | in_review | passed | not-run | blocked | 10 | `docs/practice/DA-010/evidence/run-2026-11-26.txt` |
 | 12 | AI-012 | MCP 서버 기초 구현 (`mcp-server-stdio-basics`) | 고급 | in_review | passed | not-run | blocked | 16 | `docs/practice/AI-012/evidence/run-2026-11-26.txt` |
 | 13 | EN-007 | STL 메시 유효성 검사 (`stl-mesh-validity-check`) | 중급 | in_review | passed | not-run | blocked | 9 | `docs/practice/EN-007/evidence/run-2026-11-26.txt` |
+| 14 | IN-006 | 환경 변수와 비밀정보 관리 (`env-vars-secrets-management`) | 중급 | in_review | passed | not-run | blocked | 15 | `docs/practice/IN-006/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -544,3 +545,14 @@
 - 도구 지원 분류: 두 도구 `integration`(Python 실행).
 - 확인 못 한 것: 실제 CAD·슬라이서에서 내보낸 STL(not-run) / 자기 교차 검사(구현 안 함) / 수백만 삼각형 성능 / 양수 팔분공간 규칙을 지금 프로그램들이 따르는지 / Claude Code 절차(not-run) / Codex 절차(blocked).
 - 검사: `npm run check:content` 오류 0·경고 0(문서 21개) · `npm run check:render` 21개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과.
+
+### IN-006 기록 (2라운드 두 번째 순환 여섯째 글)
+
+- 선정 이유: IN 분야 2라운드 두 번째 글이라 IN-012(고급)·IN-002(입문)와 다른 **중급**(백로그 IN-006 '환경 변수와 비밀정보 관리'). Git과 Python 표준 라이브러리로 임시 가상 저장소에서 끝까지 검증 가능하고, AI 에이전트와 일할 때 비밀 노출 범위를 다룸.
+- 출처(2026-11-26 직접 확인 15개): Git gitignore(2.55.0)·check-ignore(2.52.0)·githooks(2.54.0), GitHub 토큰 형식·민감 데이터 제거·푸시 보호, AWS IAM 식별자, OWASP 비밀 관리(회전 원문, 환경 변수 노출·유출 대응은 요약만 → 본문 표시), Twelve-Factor Config, Python os·subprocess, Claude Code 권한(Read 거부 규칙과 Bash·간접 읽기 범위), Codex 설정 참조(shell_environment_policy, ignore_default_excludes 기본 true → 자동 제외 목록은 문서에 없어 **검증 필요**), 비용 문장 근거 2개.
+- 실습: `python run_practice.py --save` → 단위 테스트 7개 통과, check-ignore(.env·.env.local 무시, .env.example 되살림), check-env 문제 없음, 작업 트리 5건·인덱스 3건 검사(값 가림), 훅이 커밋 막음·--no-verify 통과·지운 뒤에도 이력 검사에 남음, 이미 커밋한 .env를 check-env가 잡고 git rm --cached 뒤에도 이력에 값, 자식 환경(기본·--only·env 통째 교체 시 PATH가 사라져 git FileNotFoundError), 결함 사본 5종 검출, cp949 캡처 중단 없음.
+- 작성 중 발견·수정: ① 결함 사본(값 가리지 않음)의 실패 메시지가 가짜 토큰 원문·사용자 경로를 증거에 남김 → 실행기가 모든 기록을 한 번 더 가리고, 증거 파일을 도구로 다시 검사해 0건 ② 실습 폴더 자체 검사에서 시험 코드 f-문자열이 걸림 → {로 시작하는 값은 참조, .env 내용 문자열 두 줄은 envguard: allow ③ 5단계에서 설치한 훅이 6단계의 '실수 커밋'을 막아 재현이 안 됨 → 막히는 것을 보인 뒤 --no-verify로 실수를 흉내 ④ subprocess 문서의 SystemRoot 주의와 달리 이 PC의 Python은 SystemRoot 없이도 떴음 → 본문은 PATH가 사라지는 문제로 재현.
+- 토큰 모양 문자열은 저장소에 두지 않고 실행할 때 생성(저장소·증거·본문을 envguard로 검사해 0건).
+- 도구 지원 분류: 두 도구 `integration`(Git·Python 실행).
+- 확인 못 한 것: GitHub 푸시 보호·실제 키 폐기·회전(not-run) / 전용 비밀 검사 도구 / OWASP 뒷부분 원문 / Claude Code 절차(not-run) / Codex 절차·shell_environment_policy 동작(blocked).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 22개) · `npm run check:render` 22개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과.
