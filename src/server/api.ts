@@ -4,12 +4,13 @@
 //   POST /api/auth/register/options · register/verify · login/options · login/verify · logout · logout-all
 //   GET  /api/me · GET /api/me/export · DELETE /api/me
 //   GET  /api/sync[?rev=] · POST /api/sync/merge · PUT /api/sync/{favorites|progress|prompts}
-//   GET  /api/admin/audit (관리자)
+//   GET  /api/admin/guides · GET /api/admin/guides/detail?id= · POST /api/admin/guides/decision · GET /api/admin/audit (관리자, admin.ts)
 // 사이트 주소가 아닌 호스트(버전 URL·다른 도메인 등)로 온 요청은 health 말고 모두 거절한다(보안 검토 M-1).
+import { auditLog, decide, guideDetail, listGuides } from './admin';
 import { config, type ApiEnv, type Ctx } from './config';
 import { deleteMe, exportMe, getSync, logoutAll, mergeLocal, putKind } from './data';
 import { assertSameOrigin, HttpError, json } from './http';
-import { CLEAR_SESSION, currentUser, endSession, publicUser, requireAdmin } from './session';
+import { CLEAR_SESSION, currentUser, endSession, publicUser } from './session';
 
 export { json } from './http';
 export type { ApiEnv } from './config';
@@ -69,11 +70,10 @@ const ROUTES: Record<string, Handler> = {
   'PUT /api/sync/favorites': (ctx) => putKind(ctx, 'favorites'),
   'PUT /api/sync/progress': (ctx) => putKind(ctx, 'progress'),
   'PUT /api/sync/prompts': (ctx) => putKind(ctx, 'prompts'),
-  'GET /api/admin/audit': async ({ db, request }) => {
-    await requireAdmin(db, request);
-    const r = await db.prepare('SELECT id, actor_id, action, target, at FROM audit_log ORDER BY id DESC LIMIT 100').all();
-    return json({ audit: r.results });
-  },
+  'GET /api/admin/guides': listGuides,
+  'GET /api/admin/guides/detail': guideDetail,
+  'POST /api/admin/guides/decision': decide,
+  'GET /api/admin/audit': auditLog,
 };
 
 export async function handleApi(request: Request, env: ApiEnv): Promise<Response> {

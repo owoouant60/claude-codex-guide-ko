@@ -143,5 +143,5 @@ export async function runOnce(db: D1Database, statements: D1PreparedStatement[])
 }
 
 /** 감사 기록 문장(추가만). 묶음에 함께 넣는다 */
-export const auditStmt = (db: D1Database, actorId: string | null, action: string): D1PreparedStatement =>
-  db.prepare('INSERT INTO audit_log (actor_id, action, target, detail, at) VALUES (?, ?, NULL, NULL, ?)').bind(actorId, action, Date.now());
+export const auditStmt = (db: D1Database, actorId: string | null, action: string, target: string | null = null): D1PreparedStatement =>
+  db.prepare('INSERT INTO audit_log (actor_id, action, target, detail, at) VALUES (?, ?, ?, NULL, ?)').bind(actorId, action, target, Date.now());
