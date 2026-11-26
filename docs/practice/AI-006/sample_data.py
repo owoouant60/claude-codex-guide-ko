@@ -4,9 +4,12 @@
 
 만드는 것:
   corpus/*.md       문서 12개
-  qa.jsonl          평가셋 20문항 {"id","question","relevant":[문서 id],"answers":[참고 답]}
+  qa_dev.jsonl      개발용 평가셋 20문항 {"id","question","relevant":[문서 id],"answers":[참고 답]}
                     일부러 넣은 경우: 조사 붙은 낱말, 낱말이 겹치지 않는 바꿔 말하기, 영문 약어 소문자,
                     전각 문자(ＶＰＮ), 한글 자모가 분리된 NFD 문자열, 문서 두 개가 필요한 질문, 답이 없는 질문
+  qa_holdout.jsonl  보고용(held-out) 평가셋 9문항 — 개발용과 겹치지 않는 표현의 질문. 시스템을 고치기 전에 정해 두고,
+                    개선을 보고할 때만 본다(이 표본은 검색 결과를 보기 전에 작성함)
+  synonyms_from_dev.json  일부러 만든 '나쁜 예' — 개발용 q15의 실패 문구를 그대로 베낀 동의어 사전(평가셋 누수 시연용)
   answers_a.jsonl   가상 시스템 A의 답(짧게, 몇 개는 틀림)
   answers_b.jsonl   가상 시스템 B의 답(문장으로 길게, 답 없는 질문에 지어낸 답)
 """
@@ -55,6 +58,21 @@ QA = [
     ("q20", "VPN 연결이 끊기면 어떻게 하나요?", ["d08-vpn"], ["다시 접속하고 안 되면 헬프데스크에 문의"]),
 ]
 
+QA_HOLDOUT = [
+    ("h01", "자택 근무를 하려면 누구 허락이 있어야 하나요?", ["d05-remote-work"], ["팀장"]),
+    ("h02", "사무실에 안 나오고 일하는 날은 한 주에 며칠까지인가요?", ["d05-remote-work"], ["주 2회", "2일"]),
+    ("h03", "아파서 쉬는 날은 1년에 며칠까지 월급이 나오나요?", ["d02-sick-leave"], ["연 10일", "10일"]),
+    ("h04", "출장 다녀온 뒤 영수증은 며칠 안에 내야 하나요?", ["d03-travel-expense"], ["7일 안", "7일"]),
+    ("h05", "회사 카드로 상품권을 사도 되나요?", ["d04-corporate-card"], ["안 된다", "금지"]),
+    ("h06", "회사를 그만둘 때 출입증은 어떻게 하나요?", ["d12-resignation"], ["마지막 근무일에 반납", "반납"]),
+    ("h07", "외부 강의를 들으면 회사가 비용을 대 주나요?", ["d11-education"], ["연 100만 원까지 지원"]),
+    ("h08", "로그인 암호를 바꾸는 주기는 얼마인가요?", ["d07-password"], ["90일마다", "90일"]),
+    ("h09", "사내식당 메뉴는 어디서 보나요?", [], []),
+]
+
+# 나쁜 예: 개발용 q15('집에서 일하려면 누구에게 허락받나요?')의 문구를 그대로 열쇠로 쓴 동의어 사전
+SYNONYMS_FROM_DEV = {"집에서 일": ["재택근무"]}
+
 ANSWERS_A = {  # 짧은 답. q05·q13은 틀림, q17은 '모름'
     "q01": "15일", "q02": "3일 이상 연속으로 쓰면 필요", "q03": "7일 안", "q04": "금지", "q05": "주 3회",
     "q06": "반납", "q07": "12자", "q08": "필수", "q09": "사내 포털 자료실", "q10": "금지", "q11": "14일 전",
@@ -84,10 +102,14 @@ def make_all(out: Path) -> dict[str, Path]:
     corpus.mkdir(parents=True, exist_ok=True)
     for doc_id, text in DOCS.items():
         (corpus / f"{doc_id}.md").write_bytes((text + "\n").encode("utf-8"))
-    _jsonl(out / "qa.jsonl", [{"id": i, "question": q, "relevant": r, "answers": a} for i, q, r, a in QA])
+    _jsonl(out / "qa_dev.jsonl", [{"id": i, "question": q, "relevant": r, "answers": a} for i, q, r, a in QA])
+    _jsonl(out / "qa_holdout.jsonl", [{"id": i, "question": q, "relevant": r, "answers": a} for i, q, r, a in QA_HOLDOUT])
+    (out / "synonyms_from_dev.json").write_bytes(json.dumps(SYNONYMS_FROM_DEV, ensure_ascii=False).encode("utf-8"))
     _jsonl(out / "answers_a.jsonl", [{"id": k, "answer": v} for k, v in ANSWERS_A.items()])
     _jsonl(out / "answers_b.jsonl", [{"id": k, "answer": v} for k, v in ANSWERS_B.items()])
-    return {"corpus": corpus, "qa": out / "qa.jsonl", "answers_a": out / "answers_a.jsonl", "answers_b": out / "answers_b.jsonl"}
+    return {"corpus": corpus, "qa_dev": out / "qa_dev.jsonl", "qa_holdout": out / "qa_holdout.jsonl",
+            "synonyms_from_dev": out / "synonyms_from_dev.json",
+            "answers_a": out / "answers_a.jsonl", "answers_b": out / "answers_b.jsonl"}
 
 
 if __name__ == "__main__":

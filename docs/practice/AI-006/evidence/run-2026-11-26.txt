@@ -1,4 +1,4 @@
-# AI-006 실습 실행 기록 - 2026-11-26T15:24:28+09:00
+# AI-006 실습 실행 기록 - 2026-11-26T15:46:18+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · scikit-learn 1.9.1
 
 ## 1. 단위 테스트
@@ -9,20 +9,23 @@ test_answer_scoring (test_evalkit.OnSampleData.test_answer_scoring) ... ok
 test_bigram_beats_word_and_paraphrase_still_fails (test_evalkit.OnSampleData.test_bigram_beats_word_and_paraphrase_still_fails) ... ok
 test_gate_detects_regression_after_document_change (test_evalkit.OnSampleData.test_gate_detects_regression_after_document_change) ... ok
 test_input_errors (test_evalkit.OnSampleData.test_input_errors) ... ok
+test_leak_raises_dev_but_not_holdout (test_evalkit.OnSampleData.test_leak_raises_dev_but_not_holdout) ... ok
+test_missing_answer_is_zero_not_no_answer (test_evalkit.OnSampleData.test_missing_answer_is_zero_not_no_answer) ... ok
 test_normalization_matters (test_evalkit.OnSampleData.test_normalization_matters) ... ok
+test_punctuation_normalization_covers_ascii_symbols_and_unicode (test_evalkit.OnSampleData.test_punctuation_normalization_covers_ascii_symbols_and_unicode) ... ok
 test_sample_answer_files (test_evalkit.OnSampleData.test_sample_answer_files) ... ok
 test_ndcg_matches_sklearn_on_random_rankings (test_evalkit.SklearnCrossCheck.test_ndcg_matches_sklearn_on_random_rankings) ... ok
 test_bigrams_bridge_korean_particles (test_evalkit.Tokenize.test_bigrams_bridge_korean_particles) ... ok
 test_bm25_properties (test_evalkit.Tokenize.test_bm25_properties) ... ok
 test_nfkc_handles_fullwidth_and_nfd (test_evalkit.Tokenize.test_nfkc_handles_fullwidth_and_nfd) ... ok
-Ran 13 tests in 0.753s
+Ran 16 tests in 0.650s
 OK
-  - 기대: 단위 테스트 13개 통과 -> OK
+  - 기대: 단위 테스트 16개 통과 -> OK
   - 기대: scikit-learn 교차 확인 시험도 건너뛰지 않고 실행됨 -> OK
 
 ## 2. 검색 평가 (python evalkit.py evaluate <임시>/data)
 $ python evalkit.py evaluate <임시>/data   (종료 코드 0)
-평가셋: 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=3
+평가셋(개발용 qa_dev.jsonl): 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=3
   검색기          recall@3  precision@3        MRR@3       nDCG@3
   word            0.684        0.246        0.711        0.677
   bigram          0.947        0.351        0.921        0.928
@@ -41,7 +44,7 @@ $ python evalkit.py evaluate <임시>/data   (종료 코드 0)
   - 기대: recall@3: 낱말 0.684, 두 글자 조각 0.947 -> OK
   - 기대: 두 글자 조각도 바꿔 말한 질문(q15)은 놓침 -> OK
 $ python evalkit.py evaluate <임시>/data --retriever bigram --no-normalize   (NFKC 정규화를 끄면, 종료 코드 0)
-평가셋: 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=3
+평가셋(개발용 qa_dev.jsonl): 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=3
   검색기          recall@3  precision@3        MRR@3       nDCG@3
   bigram          0.895        0.333        0.868        0.875
 관련 문서를 다 찾지 못한 질문 (bigram): 2개
@@ -50,7 +53,7 @@ $ python evalkit.py evaluate <임시>/data --retriever bigram --no-normalize   (
   답이 없는 질문 q17: 받은 문서 d04-corporate-card, d05-remote-work, d03-travel-expense - 이 문서로 답을 만들면 지어낸 답이 될 수 있음
   - 기대: 정규화를 끄면 recall@3 0.895, NFD 질문(q18)을 놓침 -> OK
 $ python evalkit.py evaluate <임시>/data --retriever bigram --k 1   (k=1, 종료 코드 0)
-평가셋: 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=1
+평가셋(개발용 qa_dev.jsonl): 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=1
   검색기          recall@1  precision@1        MRR@1       nDCG@1
   bigram          0.842        0.895        0.895        0.895
 관련 문서를 다 찾지 못한 질문 (bigram): 4개
@@ -60,12 +63,34 @@ $ python evalkit.py evaluate <임시>/data --retriever bigram --k 1   (k=1, 종�
   q15 '집에서 일하려면 누구에게 허락받나요?' 정답 d05-remote-work | 받은 문서 d08-vpn
   답이 없는 질문 q17: 받은 문서 d04-corporate-card - 이 문서로 답을 만들면 지어낸 답이 될 수 있음
 $ python evalkit.py evaluate <임시>/data --retriever bigram --k 5   (k=5, 종료 코드 0)
-평가셋: 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=5
+평가셋(개발용 qa_dev.jsonl): 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=5
   검색기          recall@5  precision@5        MRR@5       nDCG@5
   bigram          0.947        0.211        0.921        0.928
 관련 문서를 다 찾지 못한 질문 (bigram): 1개
   q15 '집에서 일하려면 누구에게 허락받나요?' 정답 d05-remote-work | 받은 문서 d08-vpn, d02-sick-leave, d10-meeting-room, d09-privacy, d01-annual-leave
   답이 없는 질문 q17: 받은 문서 d04-corporate-card, d05-remote-work, d03-travel-expense, d10-meeting-room, d02-sick-leave - 이 문서로 답을 만들면 지어낸 답이 될 수 있음
+
+## 2-2. 보고용(held-out) 평가셋과 평가셋 누수 시연
+$ python evalkit.py evaluate <임시>/data --set holdout --retriever bigram   (종료 코드 0)
+평가셋(보고용 qa_holdout.jsonl): 9문항(검색 지표 대상 8 · 답이 없는 질문 1) · 문서 12개 · k=3
+  검색기          recall@3  precision@3        MRR@3       nDCG@3
+  bigram          1.000        0.333        0.792        0.845
+관련 문서를 다 찾지 못한 질문 (bigram): 0개
+  답이 없는 질문 h09: 받은 문서 d08-vpn - 이 문서로 답을 만들면 지어낸 답이 될 수 있음
+$ python evalkit.py evaluate <임시>/data --set both --retriever bigram --synonyms <임시>/data/synonyms_from_dev.json   (개발용 q15 문구를 베낀 나쁜 동의어, 종료 코드 0)
+평가셋(개발용 qa_dev.jsonl): 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=3
+  검색기          recall@3  precision@3        MRR@3       nDCG@3
+  bigram+syn        1.000        0.368        0.974        0.981
+관련 문서를 다 찾지 못한 질문 (bigram+syn): 0개
+  답이 없는 질문 q17: 받은 문서 d04-corporate-card, d05-remote-work, d03-travel-expense - 이 문서로 답을 만들면 지어낸 답이 될 수 있음
+평가셋(보고용 qa_holdout.jsonl): 9문항(검색 지표 대상 8 · 답이 없는 질문 1) · 문서 12개 · k=3
+  검색기          recall@3  precision@3        MRR@3       nDCG@3
+  bigram+syn        1.000        0.333        0.792        0.845
+관련 문서를 다 찾지 못한 질문 (bigram+syn): 0개
+  답이 없는 질문 h09: 받은 문서 d08-vpn - 이 문서로 답을 만들면 지어낸 답이 될 수 있음
+  dev: recall 0.947 -> 1.000 · precision 0.351 -> 0.368 · mrr 0.921 -> 0.974 · ndcg 0.928 -> 0.981
+  holdout: recall 1.000 -> 1.000 · precision 0.333 -> 0.333 · mrr 0.792 -> 0.792 · ndcg 0.845 -> 0.845
+  - 기대: 베낀 동의어로 개발용 점수만 오르고 보고용은 그대로 -> OK
 
 ## 3. scikit-learn ndcg_score 교차 확인 (무작위 순위 200개)
   최대 차이 2.22e-16
@@ -101,7 +126,7 @@ answers_b.jsonl: 20문항 · EM 0.0 · 낱말 F1 37.4 · 글자 F1 48.7
 
 ## 5. 회귀 게이트 (기준 저장 → 통과 → 문서 용어 변경 → 회귀)
 $ python evalkit.py gate <임시>/data --baseline <임시>/baseline.json --write   (기준 저장, 종료 코드 0)
-기준 저장: baseline.json [bigram@3] recall 0.947 · precision 0.351 · mrr 0.921 · ndcg 0.928
+기준 저장: baseline.json [dev:bigram@3] recall 0.947 · precision 0.351 · mrr 0.921 · ndcg 0.928
   - 기대: 기준 저장: 종료 코드 0 -> OK
 $ python evalkit.py gate <임시>/data --baseline <임시>/baseline.json   (바뀐 것 없음, 종료 코드 0)
   recall    기준 0.947 · 지금 0.947 · 차이 +0.000
@@ -128,7 +153,7 @@ $ python -m unittest test_hand_calculated_values   (결함 사본: recall을 k�
 
 ## 7. 출력 캡처 상태(UTF-8 모드 없이)
 $ python evalkit.py evaluate <임시>/data --retriever bigram   (출력 캡처, 인코딩 cp949, 종료 코드 0)
-평가셋: 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=3
+평가셋(개발용 qa_dev.jsonl): 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=3
   검색기          recall@3  precision@3        MRR@3       nDCG@3
   bigram          0.947        0.351        0.921        0.928
 관련 문서를 다 찾지 못한 질문 (bigram): 1개

@@ -79,7 +79,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(line)
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "13", "단위 테스트 13개 통과")
+    expect(code == 0 and ran is not None and ran.group(1) == "16", "단위 테스트 16개 통과")
     if sk_ver:
         expect(not re.search(r"\.\.\. skipped|skipped=", text), "scikit-learn 교차 확인 시험도 건너뛰지 않고 실행됨")
 
@@ -104,6 +104,24 @@ def main() -> int:
             log(mask(text))
             if "--no-normalize" in args:
                 expect(re.search(r"bigram\s+0\.895", text) and "q18" in text, "정규화를 끄면 recall@3 0.895, NFD 질문(q18)을 놓침")
+
+        log("")
+        log("## 2-2. 보고용(held-out) 평가셋과 평가셋 누수 시연")
+        code, text = run(["evalkit.py", "evaluate", str(data), "--set", "holdout", "--retriever", "bigram"])
+        log(f"$ python evalkit.py evaluate <임시>/data --set holdout --retriever bigram   (종료 코드 {code})")
+        log(mask(text))
+        args = ["--set", "both", "--retriever", "bigram", "--synonyms", str(data / "synonyms_from_dev.json")]
+        code, text = run(["evalkit.py", "evaluate", str(data), *args])
+        log(f"$ python evalkit.py evaluate <임시>/data --set both --retriever bigram --synonyms <임시>/data/synonyms_from_dev.json"
+            f"   (개발용 q15 문구를 베낀 나쁜 동의어, 종료 코드 {code})")
+        log(mask(text))
+        before = {s: ek.evaluate(data, "bigram", 3, qa_set=s)["means"] for s in ("dev", "holdout")}
+        syn = ek.load_synonyms(data / "synonyms_from_dev.json")
+        after = {s: ek.evaluate(data, "bigram", 3, qa_set=s, synonyms=syn)["means"] for s in ("dev", "holdout")}
+        for s in ("dev", "holdout"):
+            log(f"  {s}: " + " · ".join(f"{m} {before[s][m]:.3f} -> {after[s][m]:.3f}" for m in ek.METRICS))
+        expect(after["dev"]["recall"] > before["dev"]["recall"] and after["holdout"] == before["holdout"],
+               "베낀 동의어로 개발용 점수만 오르고 보고용은 그대로")
 
         log("")
         log("## 3. scikit-learn ndcg_score 교차 확인 (무작위 순위 200개)")

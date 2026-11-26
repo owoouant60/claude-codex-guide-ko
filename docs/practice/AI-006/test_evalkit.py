@@ -123,6 +123,32 @@ class OnSampleData(unittest.TestCase):
         right_b = next(p for p in b["per"] if p["id"] == "q05")  # B의 맞는 답 '주 2회까지 가능합니다'
         self.assertGreater(wrong_a["f1_word"], right_b["f1_word"])  # 낱말 겹침 지표는 틀린 짧은 답을 더 높게 줄 수 있다
 
+    def test_leak_raises_dev_but_not_holdout(self):
+        syn = ek.load_synonyms(self.files["synonyms_from_dev"])  # 개발용 q15 문구를 베낀 나쁜 예
+        dev0, dev1 = (ek.evaluate(self.dir, "bigram", 3, qa_set="dev", synonyms=s)["means"] for s in (None, syn))
+        ho0, ho1 = (ek.evaluate(self.dir, "bigram", 3, qa_set="holdout", synonyms=s)["means"] for s in (None, syn))
+        self.assertAlmostEqual(dev0["recall"], 18 / 19)
+        self.assertEqual(dev1["recall"], 1.0)  # 개발용 점수는 만점이 되지만
+        self.assertEqual(ho0, ho1)  # 보고용은 하나도 달라지지 않는다
+        code, text = run(["evaluate", str(self.dir), "--set", "both", "--retriever", "bigram"])
+        self.assertEqual(code, 0)
+        self.assertIn("평가셋(개발용 qa_dev.jsonl)", text)
+        self.assertIn("평가셋(보고용 qa_holdout.jsonl)", text)
+
+    def test_missing_answer_is_zero_not_no_answer(self):
+        rows = self.files["answers_b"].read_text(encoding="utf-8").splitlines()
+        cut = Path(self.tmp.name) / "answers_cut.jsonl"
+        cut.write_bytes(("\n".join(r for r in rows if '"q17"' not in r) + "\n").encode("utf-8"))
+        rep = ek.score_answers(self.dir, cut)
+        q17 = next(p for p in rep["per"] if p["id"] == "q17")
+        self.assertEqual((q17["em"], rep["missing"]), (0.0, ["q17"]))  # 빠진 줄이 '모름'처럼 만점이 되지 않는다
+        self.assertIn("0점으로 채점: q17", run(["answers", str(self.dir), str(cut)])[1])
+
+    def test_punctuation_normalization_covers_ascii_symbols_and_unicode(self):
+        self.assertEqual(ek.normalize_answer("$100"), "100")  # 공식 스크립트처럼 ASCII 기호도 지움
+        self.assertEqual(ek.normalize_answer("1+1"), "11")
+        self.assertEqual(ek.normalize_answer("「주 2회」…"), "주 2회")  # 유니코드 문장부호도 지움(이 도구의 추가)
+
     def test_gate_detects_regression_after_document_change(self):
         base = Path(self.tmp.name) / "baseline.json"
         self.assertEqual(run(["gate", str(self.dir), "--baseline", str(base), "--write"])[0], 0)
@@ -143,7 +169,7 @@ class OnSampleData(unittest.TestCase):
             (json.dumps({"id": "q1", "question": "x"}) + "\n", "항목이 없습니다"),
         ]
         for text, want in cases:
-            (bad / "qa.jsonl").write_bytes(text.encode("utf-8"))
+            (bad / "qa_dev.jsonl").write_bytes(text.encode("utf-8"))
             code, out = run(["evaluate", str(bad)])
             self.assertEqual(code, 2, want)
             self.assertIn(want, out)

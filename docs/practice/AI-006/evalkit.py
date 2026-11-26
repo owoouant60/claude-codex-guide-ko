@@ -1,12 +1,15 @@
 r"""검색·답변 품질 평가셋 도구 (가이드 AI-006 실습 자료, MIT — docs/practice/LICENSE).
 
-Python 표준 라이브러리만 쓴다. 데이터 폴더에는 corpus/*.md(문서)와 qa.jsonl(평가셋)이 있어야 한다.
+Python 표준 라이브러리만 쓴다. 데이터 폴더에는 corpus/*.md(문서)와 평가셋 두 개가 있어야 한다.
+  qa_dev.jsonl      개발용: 실패를 보고 시스템을 고치는 데 쓴다.
+  qa_holdout.jsonl  보고용(held-out): 바꾸기 전에 정해 두고, 개선을 보고할 때 한 번만 본다. 내용을 보고 고치지 않는다.
 
-    python evalkit.py evaluate <데이터 폴더> [--retriever word|bigram|both] [--k 3] [--no-normalize]
-    python evalkit.py answers <데이터 폴더> <답 파일.jsonl>
-    python evalkit.py gate <데이터 폴더> --baseline baseline.json [--retriever bigram] [--k 3] [--tolerance 0.02] [--write]
+    python evalkit.py evaluate <데이터 폴더> [--set dev|holdout|both] [--retriever word|bigram|both] [--k 3]
+                                            [--no-normalize] [--synonyms 동의어.json]
+    python evalkit.py answers <데이터 폴더> <답 파일.jsonl> [--set dev]
+    python evalkit.py gate <데이터 폴더> --baseline baseline.json [--set dev] [--retriever bigram] [--k 3] [--tolerance 0.02] [--write]
 
-qa.jsonl 한 줄: {"id": "q01", "question": "...", "relevant": ["문서 id", ...], "answers": ["참고 답", ...]}
+평가셋 한 줄: {"id": "q01", "question": "...", "relevant": ["문서 id", ...], "answers": ["참고 답", ...]}
   relevant가 빈 목록이면 '답이 없는 질문'이다. 검색 지표에서는 빼고 따로 센다.
 답 파일 한 줄: {"id": "q01", "answer": "..."}
 
@@ -18,6 +21,9 @@ qa.jsonl 한 줄: {"id": "q01", "question": "...", "relevant": ["문서 id", ...
   IDF는 음수가 되지 않는 log(1 + (N - n + 0.5)/(n + 0.5))를 쓴다(이 도구의 선택).
 - 답 채점: SQuAD v1.1 공식 평가 스크립트(Hugging Face evaluate에 있는 compute_score.py)의 방식 —
   정규화(소문자, 문장부호·영어 관사·여분 공백 제거) 뒤 완전 일치(EM), 낱말 겹침 F1. 여러 참고 답 중 가장 높은 값.
+  공식 스크립트는 ASCII 문장부호·기호(string.punctuation: $ + < = > 등 포함)를 지운다. 이 도구는 그것에 더해
+  유니코드 문장부호(P 범주: 「」 … 등)도 지운다(한국어 답에 쓰이는 문장부호 때문 — 이 도구의 추가).
+  답 파일에 빠진 문항은 0점이다(답을 거절하려면 "모름" 같은 답을 명시해야 한다).
   한국어는 조사가 낱말에 붙어 낱말 F1이 0이 되기 쉬워 글자 단위 F1도 함께 낸다(이 도구의 추가).
 - 문자열 정규화: unicodedata.normalize("NFKC") — 전각 문자(ＶＰＮ)와 자모가 분리된 한글(NFD)을 맞춘다.
 
@@ -29,6 +35,7 @@ import argparse
 import json
 import math
 import re
+import string
 import sys
 import traceback
 import unicodedata
@@ -76,6 +83,8 @@ def bigram_tokens(text: str, normalize: bool = True) -> list[str]:
 
 
 TOKENIZERS = {"word": word_tokens, "bigram": bigram_tokens}
+SETS = {"dev": "qa_dev.jsonl", "holdout": "qa_holdout.jsonl"}
+ASCII_PUNCT = set(string.punctuation)
 
 
 class BM25:
@@ -96,7 +105,10 @@ class BM25:
                 s += self.idf[t] * f * (self.k1 + 1) / (f + self.k1 * (1 - self.b + self.b * dl / self.avg))
         return s
 
-    def search(self, query: str, k: int) -> list[str]:
+    def search(self, query: str, k: int, synonyms: dict[str, list[str]] | None = None) -> list[str]:
+        if synonyms:  # 질문에 열쇠 문구가 있으면 동의어를 덧붙인다(질의 확장)
+            q = prepare(query, self.normalize)
+            query += "".join(" " + " ".join(v) for key, v in synonyms.items() if prepare(key, self.normalize) in q)
         terms = set(self.tokenizer(query, self.normalize))
         scored = [(self.score(terms, d), d) for d in self.tf]
         scored = [x for x in scored if x[0] > 0]
@@ -164,25 +176,38 @@ def load_jsonl(path: Path, need: tuple[str, ...]) -> list[dict]:
     return rows
 
 
-def load_qa(folder: Path, docs: dict[str, str]) -> list[dict]:
-    qa = load_jsonl(folder / "qa.jsonl", ("id", "question", "relevant", "answers"))
-    unknown = sorted({d for q in qa for d in q["relevant"] if d not in docs})
+def load_qa(folder: Path, docs: dict[str, str] | None, qa_set: str = "dev") -> list[dict]:
+    name = SETS[qa_set]
+    qa = load_jsonl(folder / name, ("id", "question", "relevant", "answers"))
+    unknown = sorted({d for q in qa for d in q["relevant"] if docs is not None and d not in docs})
     if unknown:
-        raise InputError(f"qa.jsonl의 relevant에 없는 문서 id: {', '.join(unknown)}")
+        raise InputError(f"{name}의 relevant에 없는 문서 id: {', '.join(unknown)}")
     return qa
+
+
+def load_synonyms(path: Path | None) -> dict[str, list[str]] | None:
+    if path is None:
+        return None
+    if not path.is_file():
+        raise InputError(f"동의어 파일이 없습니다: {path}")
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict) or not all(isinstance(v, list) for v in data.values()):
+        raise InputError('동의어 파일은 {"문구": ["동의어", ...]} 형식이어야 합니다.')
+    return data
 
 
 # ---------- 검색 평가 ----------
 
-def evaluate(folder: Path, retriever: str, k: int, normalize: bool = True) -> dict:
+def evaluate(folder: Path, retriever: str, k: int, normalize: bool = True, qa_set: str = "dev",
+             synonyms: dict[str, list[str]] | None = None) -> dict:
     if k < 1:
         raise InputError("--k는 1 이상이어야 합니다.")
     docs = load_corpus(folder)
-    qa = load_qa(folder, docs)
+    qa = load_qa(folder, docs, qa_set)
     index = BM25(docs, TOKENIZERS[retriever], normalize)
     per, no_answer = [], []
     for q in qa:
-        ranked = index.search(q["question"], k)
+        ranked = index.search(q["question"], k, synonyms)
         if not q["relevant"]:
             no_answer.append({"id": q["id"], "ranked": ranked})
             continue
@@ -190,14 +215,15 @@ def evaluate(folder: Path, retriever: str, k: int, normalize: bool = True) -> di
         per.append({"id": q["id"], "question": q["question"], "relevant": q["relevant"], "ranked": ranked,
                     **{m: METRIC_FN[m](ranked, rel, k) for m in METRICS}})
     means = {m: sum(p[m] for p in per) / len(per) for m in METRICS} if per else {m: 0.0 for m in METRICS}
-    return {"retriever": retriever, "k": k, "docs": len(docs), "questions": len(qa), "per": per,
-            "no_answer": no_answer, "means": means}
+    return {"retriever": retriever + ("+syn" if synonyms else ""), "set": qa_set, "k": k, "docs": len(docs),
+            "questions": len(qa), "per": per, "no_answer": no_answer, "means": means}
 
 
 def print_eval(reports: list[dict]) -> None:
     r0 = reports[0]
     k = r0["k"]
-    print(f"평가셋: {r0['questions']}문항(검색 지표 대상 {len(r0['per'])} · 답이 없는 질문 {len(r0['no_answer'])}) "
+    label = {"dev": "개발용", "holdout": "보고용"}[r0["set"]]
+    print(f"평가셋({label} {SETS[r0['set']]}): {r0['questions']}문항(검색 지표 대상 {len(r0['per'])} · 답이 없는 질문 {len(r0['no_answer'])}) "
           f"· 문서 {r0['docs']}개 · k={k}")
     print(f"  {'검색기':<8}" + "".join(f"{h:>13}" for h in (f"recall@{k}", f"precision@{k}", f"MRR@{k}", f"nDCG@{k}")))
     for r in reports:
@@ -217,9 +243,9 @@ def print_eval(reports: list[dict]) -> None:
 # ---------- 답 채점 ----------
 
 def normalize_answer(s: str) -> str:
-    """SQuAD v1.1 방식(소문자, 문장부호·영어 관사·여분 공백 제거)에 NFKC를 더한 정규화."""
+    """SQuAD v1.1 방식(소문자, ASCII 문장부호·기호·영어 관사·여분 공백 제거)에 NFKC와 유니코드 문장부호 제거를 더한 정규화."""
     s = unicodedata.normalize("NFKC", s).lower()
-    s = "".join(ch for ch in s if not unicodedata.category(ch).startswith("P"))
+    s = "".join(ch for ch in s if ch not in ASCII_PUNCT and not unicodedata.category(ch).startswith("P"))
     s = re.sub(r"\b(a|an|the)\b", " ", s)
     return " ".join(s.split())
 
@@ -246,17 +272,19 @@ def score_answer(pred: str, golds: list[str]) -> dict[str, float]:
     return best
 
 
-def score_answers(folder: Path, answers_path: Path) -> dict:
-    qa = load_jsonl(folder / "qa.jsonl", ("id", "question", "relevant", "answers"))
+def score_answers(folder: Path, answers_path: Path, qa_set: str = "dev") -> dict:
+    qa = load_qa(folder, None, qa_set)
     preds = {r["id"]: str(r["answer"]) for r in load_jsonl(answers_path, ("id", "answer"))}
     extra = sorted(set(preds) - {q["id"] for q in qa})
     if extra:
         raise InputError(f"평가셋에 없는 id의 답: {', '.join(extra)}")
     per, missing = [], []
     for q in qa:
-        if q["id"] not in preds:
+        if q["id"] not in preds:  # 빠진 답은 0점: 파이프라인 오류와 의도한 '답 거절'을 섞지 않는다
             missing.append(q["id"])
-        s = score_answer(preds.get(q["id"], ""), q["answers"])
+            s = {"em": 0.0, "f1_word": 0.0, "f1_char": 0.0}
+        else:
+            s = score_answer(preds[q["id"]], q["answers"])
         per.append({"id": q["id"], "pred": preds.get(q["id"], ""), "golds": q["answers"], **s})
     means = {m: sum(p[m] for p in per) / len(per) for m in ("em", "f1_word", "f1_char")}
     return {"per": per, "means": means, "missing": missing}
@@ -265,7 +293,7 @@ def score_answers(folder: Path, answers_path: Path) -> dict:
 def print_answers(name: str, rep: dict) -> None:
     m = rep["means"]
     print(f"{name}: {len(rep['per'])}문항 · EM {m['em'] * 100:.1f} · 낱말 F1 {m['f1_word'] * 100:.1f} · 글자 F1 {m['f1_char'] * 100:.1f}"
-          + (f" · 답 누락 {len(rep['missing'])}개(빈 답으로 채점)" if rep["missing"] else ""))
+          + (f" · 답 누락 {len(rep['missing'])}개(0점으로 채점: {', '.join(rep['missing'])})" if rep["missing"] else ""))
     for p in rep["per"]:
         if p["em"] < 1:
             gold = " / ".join(p["golds"]) or "(답 없음)"
@@ -274,10 +302,10 @@ def print_answers(name: str, rep: dict) -> None:
 
 # ---------- 회귀 게이트 ----------
 
-def gate(folder: Path, baseline: Path, retriever: str, k: int, tolerance: float, write: bool) -> int:
-    rep = evaluate(folder, retriever, k)
+def gate(folder: Path, baseline: Path, retriever: str, k: int, tolerance: float, write: bool, qa_set: str = "dev") -> int:
+    rep = evaluate(folder, retriever, k, qa_set=qa_set)
     now = {m: round(v, 4) for m, v in rep["means"].items()}
-    key = f"{retriever}@{k}"
+    key = f"{qa_set}:{retriever}@{k}"
     if write:
         data = json.loads(baseline.read_text(encoding="utf-8")) if baseline.is_file() else {}
         data[key] = now
@@ -311,9 +339,12 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--retriever", choices=["word", "bigram", "both"], default="both")
     e.add_argument("--k", type=int, default=3)
     e.add_argument("--no-normalize", action="store_true", help="NFKC 정규화를 끈다(비교 실험용)")
+    e.add_argument("--set", choices=["dev", "holdout", "both"], default="dev", help="평가셋(개발용·보고용)")
+    e.add_argument("--synonyms", type=Path, default=None, help='질의 확장용 동의어 JSON {"문구": ["동의어"]}')
     a = sub.add_parser("answers", help="답 채점(EM·F1)")
     a.add_argument("data", type=Path)
     a.add_argument("answers", type=Path, nargs="+")
+    a.add_argument("--set", choices=["dev", "holdout"], default="dev")
     g = sub.add_parser("gate", help="기준 대비 회귀 검사")
     g.add_argument("data", type=Path)
     g.add_argument("--baseline", type=Path, required=True)
@@ -321,19 +352,23 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--k", type=int, default=3)
     g.add_argument("--tolerance", type=float, default=0.02)
     g.add_argument("--write", action="store_true", help="지금 값을 기준으로 저장")
+    g.add_argument("--set", choices=["dev", "holdout"], default="dev")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "evaluate":
             names = ["word", "bigram"] if args.retriever == "both" else [args.retriever]
-            print_eval([evaluate(args.data, n, args.k, not args.no_normalize) for n in names])
+            sets = ["dev", "holdout"] if args.set == "both" else [args.set]
+            syn = load_synonyms(args.synonyms)
+            for s in sets:
+                print_eval([evaluate(args.data, n, args.k, not args.no_normalize, s, syn) for n in names])
             return EXIT_OK
         if args.cmd == "answers":
             for path in args.answers:
-                print_answers(path.name, score_answers(args.data, path))
+                print_answers(path.name, score_answers(args.data, path, args.set))
             return EXIT_OK
         if args.tolerance < 0:
             raise InputError("--tolerance는 0 이상이어야 합니다.")
-        return gate(args.data, args.baseline, args.retriever, args.k, args.tolerance, args.write)
+        return gate(args.data, args.baseline, args.retriever, args.k, args.tolerance, args.write, args.set)
     except InputError as e:
         print(f"입력 오류: {e}", file=sys.stderr)
         return EXIT_INPUT

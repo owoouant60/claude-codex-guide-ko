@@ -4,7 +4,7 @@ slug: retrieval-answer-eval-set
 category: ai
 level: intermediate
 project_title: '검색·답변 품질 평가셋'
-summary: '사내 문서 Q&A·RAG 시스템이 "좋아졌는지"를 감이 아니라 숫자로 판단하도록, 질문·정답 문서·참고 답으로 된 평가셋과 채점 도구를 만듭니다. 검색은 recall@k·MRR·nDCG로, 답은 완전 일치·F1로 재고, 기준보다 떨어지면 실패하는 회귀 게이트까지 갖춥니다. 한국어 조사, 전각·자모 분리 문자, 답이 없는 질문처럼 평가셋에 꼭 넣어야 할 경우를 실제로 재현합니다.'
+summary: '사내 문서 Q&A·RAG 시스템이 "좋아졌는지"를 감이 아니라 숫자로 판단하도록, 질문·정답 문서·참고 답으로 된 평가셋(개발용·보고용)과 채점 도구를 만듭니다. 검색은 recall@k·MRR·nDCG로, 답은 완전 일치·F1로 재고, 기준보다 떨어지면 실패하는 회귀 게이트까지 갖춥니다. 한국어 조사, 전각·자모 분리 문자, 답이 없는 질문처럼 평가셋에 꼭 넣어야 할 경우를 실제로 재현합니다.'
 tools: ['claude-code', 'codex']
 tool_support:
   claude-code: integration
@@ -32,8 +32,9 @@ source_checked_at: 2026-11-26
 content_updated_at: 2026-11-26
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
-  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · scikit-learn 1.9.1 · python docs/practice/AI-006/run_practice.py --save → 단위 테스트 13개 통과(scikit-learn 교차 확인 포함, 건너뜀 0), 검색 평가(recall@3 낱말 0.684·두 글자 조각 0.947, 정규화를 끄면 0.895), nDCG가 scikit-learn과 일치(무작위 순위 200개), 답 채점(A EM 90.0, B EM 0.0), 회귀 게이트(문서 용어 변경 뒤 종료 코드 1), 결함 사본 3종 모두 시험 실패로 검출, 출력 캡처(cp949)에서도 중단 없음 · 기록: docs/practice/AI-006/evidence/run-2026-11-26.txt'
+  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · scikit-learn 1.9.1 · python docs/practice/AI-006/run_practice.py --save → 단위 테스트 16개 통과(scikit-learn 교차 확인 포함, 건너뜀 0), 검색 평가(recall@3 낱말 0.684·두 글자 조각 0.947, 정규화를 끄면 0.895), 평가셋 누수 시연(개발용 실패 문구를 베낀 동의어로 개발용 recall 0.947→1.000, 보고용은 변화 없음), nDCG가 scikit-learn과 일치(무작위 순위 200개), 답 채점(A EM 90.0, B EM 0.0), 회귀 게이트(문서 용어 변경 뒤 종료 코드 1), 결함 사본 3종 모두 시험 실패로 검출, 출력 캡처(cp949)에서도 중단 없음 · 기록: docs/practice/AI-006/evidence/run-2026-11-26.txt'
   - '[작성 중 발견·수정] 처음 시험이 틀린 가정 3개를 잡음 ① 정규화를 끄면 전각 ＶＰＮ 질문(q09)도 놓칠 것으로 봤지만 "프로그램" 조각으로 찾음 ② BM25에서 짧은 문서가 늘 앞선다고 봤지만 낱말 횟수가 더 크면 긴 문서가 앞섬 ③ 회귀 시연으로 "연차휴가"를 바꿨지만 "휴가" 조각 때문에 검색이 그대로여서, 실제로 떨어지는 "비밀번호→패스워드"로 바꿈'
+  - '[검토 반영 2026-11-26] 검토(2026-11-26-round02-AI-006) M-1 평가셋 누수 — 개발용(qa_dev)·보고용(qa_holdout, 검색 결과를 보기 전에 작성) 평가셋으로 나누고, 요청문이 평가 문항 문구를 규칙으로 옮기지 않고 보고용으로 확인하게 바꿈. 베낀 동의어의 효과를 실행으로 재현. L-1 정규화 설명을 실제 동작(ASCII 문장부호·기호 + 유니코드 문장부호)에 맞추고 코드도 공식 스크립트의 ASCII 범위를 포함하게 함. L-2 답 파일에서 빠진 문항은 0점. L-3 Codex 요금 문장 정정'
   - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
   - '[Codex 절차 blocked] Codex CLI 미설치'
 hands_on_by_tool:
@@ -45,6 +46,8 @@ approved_by: null
 approved_at: null
 changelog:
   - date: 2026-11-26
+    summary: '검토(2026-11-26-round02-AI-006) 중간 1·낮음 3 반영 - 개발용·보고용 평가셋 분리와 누수 시연, 요청문 정정, 답 정규화 설명·범위, 빠진 답 0점, Codex 요금 문장, 시험 16개로 재실행'
+  - date: 2026-11-26
     summary: '2라운드 초안 — Anthropic 평가 문서·Elasticsearch 순위 평가·scikit-learn ndcg_score·SQLite FTS5 bm25·SQuAD v1.1 평가 스크립트·Python unicodedata/locale·두 도구 문서 확인, 평가 도구·회귀 게이트·교차 확인·결함 검출 시험 실행(passed)'
 license_notes:
   - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/AI-006/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
@@ -54,14 +57,14 @@ search_aliases: ['평가셋', 'eval set', '검색 평가', 'RAG 평가', 'recall
 
 ## 30초 요약
 
-- **만드는 것:** `evalkit.py`, 문서 검색·답변 시스템(사내 Q&A, RAG 등)의 품질을 숫자로 재는 도구입니다. 평가셋은 질문, 정답 문서, 참고 답으로 이루어집니다. 명령은 세 가지입니다.
+- **만드는 것:** `evalkit.py`, 문서 검색·답변 시스템(사내 Q&A, RAG 등)의 품질을 숫자로 재는 도구입니다. 평가셋은 질문, 정답 문서, 참고 답으로 이루어지고, 실패를 보고 고치는 **개발용**과 개선을 보고할 때만 보는 **보고용(held-out)**으로 나눕니다. 명령은 세 가지입니다.
   - `evaluate`: 검색 품질(recall@k, precision@k, MRR, nDCG)을 재고, 두 검색기를 비교하고, 놓친 질문을 보여 줍니다.
   - `answers`: 답을 완전 일치(EM), 낱말 F1, 글자 F1로 채점합니다.
   - `gate`: 저장해 둔 기준보다 떨어지면 종료 코드 1로 실패합니다. 자동 검사(CI)에 넣어 쓸 수 있습니다.
 - **대상:** 문서 검색·RAG를 만들어 놓고 "좋아졌나?"를 몇 가지 질문으로만 확인하던 개발자. AI-002(프롬프트 템플릿) 다음 단계입니다.
 - **도구 지원:** Claude Code·Codex 모두 `integration` — 두 도구는 코드 작성·실행을 공식 지원하고, 채점은 Python이 합니다.
 - **전제:** Python 3.11 이상(평가 도구는 표준 라이브러리만). scikit-learn은 교차 확인용 선택 사항입니다. **LLM API는 쓰지 않습니다.** 답 채점에는 미리 만든 가상 답 파일을 씁니다.
-- **비용(무료 범위):** 이 가이드의 실습은 무료입니다(Python 표준 라이브러리, 선택으로 오픈 소스 scikit-learn, API 호출 없음). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex CLI는 요금 안내에서 Plus($20/월) 이상 항목에 들어 있습니다(2026-11-26 확인).
+- **비용(무료 범위):** 이 가이드의 실습은 무료입니다(Python 표준 라이브러리, 선택으로 오픈 소스 scikit-learn, API 호출 없음). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex는 요금 안내 맨 위 문장에 따르면 ChatGPT Free·Go·Plus·Pro·Business·Edu·Enterprise 플랜에 포함됩니다. 다만 플랜별 항목에서 **CLI**가 적힌 것은 Plus($20/월)부터이고, Free($0/월)·Go($8/월) 항목에는 데스크톱 앱만 적혀 있어 두 플랜에서 CLI를 쓸 수 있는지는 문서로 확인하지 못했습니다. API 키로 쓰면 API 요금이 따로 듭니다(2026-11-26 확인).
 
 ## 완성 결과물
 
@@ -69,7 +72,7 @@ search_aliases: ['평가셋', 'eval set', '검색 평가', 'RAG 평가', 'recall
 
 ```text
 $ python evalkit.py evaluate <임시>/data
-평가셋: 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=3
+평가셋(개발용 qa_dev.jsonl): 20문항(검색 지표 대상 19 · 답이 없는 질문 1) · 문서 12개 · k=3
   검색기          recall@3  precision@3        MRR@3       nDCG@3
   word            0.684        0.246        0.711        0.677
   bigram          0.947        0.351        0.921        0.928
@@ -105,6 +108,7 @@ $ python evalkit.py gate <임시>/data --baseline <임시>/baseline.json
 - 고친 부분과 상관없어 보이는 질문이 나빠지는 경우
 - 한국어 조사("연차휴가를")처럼 늘 생기지만 눈으로는 잘 안 보이는 경우
 - 답이 문서에 없는데 그럴듯한 답을 지어내는 경우
+- 평가 질문의 문구에 맞춰 시스템을 고쳐 **점수만 오르고 실제 질문에는 나아지지 않는** 경우(평가셋 누수)
 
 Anthropic 평가 문서는 평가를 실제 작업 분포에 맞추고 **예외적인 경우(edge cases)를 빠뜨리지 말라**고 하며, 가능하면 문자열 일치·코드 채점처럼 **자동 채점**할 수 있게 문항을 만들라고 권합니다. 이 가이드는 그 원칙대로 평가셋과 채점기를 만듭니다.
 
@@ -114,10 +118,11 @@ Anthropic 평가 문서는 평가를 실제 작업 분포에 맞추고 **예외�
 2. MRR은 **첫** 관련 문서의 순위로 계산하고, 상위 k개에 관련 문서가 없으면 0이다.
 3. 두 검색기를 같은 평가셋으로 비교한다. 이 표본에서 recall@3은 낱말 0.684, 두 글자 조각 0.947이다. 놓친 질문은 질문·정답 문서·받은 문서와 함께 보여 준다.
 4. NFKC 정규화가 전각 문자(ＶＰＮ)와 자모가 분리된 한글(NFD)을 맞춘다. 정규화를 끄면 NFD 질문을 놓친다.
-5. 답이 없는 질문(정답 문서 없음)은 검색 지표에서 빼고 따로 보여 준다. 답 채점에서는 "모름" 같은 답만 맞게 본다.
-6. 답은 SQuAD v1.1 방식(정규화 → EM, 낱말 겹침 F1)에 글자 F1을 더해 채점하고, 참고 답이 여러 개면 가장 높은 값을 쓴다.
-7. 회귀 게이트: 바뀐 것이 없으면 종료 코드 0, 문서 용어를 바꿔 지표가 기준 − 0.02 아래로 떨어지면 종료 코드 1.
-8. 종료 코드: 0 정상, 1 회귀, 2 입력 오류(JSON 오류, 없는 문서 id, 겹치는 id, 빠진 항목, k < 1, 기준 파일 없음 등), 3 실행 오류.
+5. 답이 없는 질문(정답 문서 없음)은 검색 지표에서 빼고 따로 보여 준다. 답 채점에서는 "모름" 같은 답을 **명시한 경우만** 맞게 보고, 답 파일에서 빠진 문항은 0점이다.
+6. 답은 SQuAD v1.1 방식(정규화 → EM, 낱말 겹침 F1)에 글자 F1을 더해 채점하고, 참고 답이 여러 개면 가장 높은 값을 쓴다. 정규화는 공식 스크립트처럼 ASCII 문장부호·기호(`$`·`+` 등)를 지우고, 유니코드 문장부호(`「」`·`…` 등)도 함께 지운다.
+7. **평가셋을 개발용·보고용으로 나눈다.** 보고용은 시스템을 고치기 전에 정해 두고 결과를 본 뒤 바꾸지 않는다. 개발용 실패 질문의 문구를 베낀 동의어를 넣으면 개발용 점수만 오르고 보고용은 그대로임을 실행으로 보인다.
+8. 회귀 게이트: 바뀐 것이 없으면 종료 코드 0, 문서 용어를 바꿔 지표가 기준 − 0.02 아래로 떨어지면 종료 코드 1.
+9. 종료 코드: 0 정상, 1 회귀, 2 입력 오류(JSON 오류, 없는 문서 id, 겹치는 id, 빠진 항목, k < 1, 기준 파일 없음 등), 3 실행 오류.
 
 **하지 못하는 것:**
 
@@ -130,8 +135,9 @@ Anthropic 평가 문서는 평가를 실제 작업 분포에 맞추고 **예외�
 ```text
 데이터 폴더
   corpus/*.md                 문서(파일 이름이 문서 id)
-  qa.jsonl                    {"id","question","relevant":[문서 id],"answers":[참고 답]}
-evaluate
+  qa_dev.jsonl                개발용 {"id","question","relevant":[문서 id],"answers":[참고 답]} - 실패를 보고 고치는 데 씀
+  qa_holdout.jsonl            보고용(held-out) - 고치기 전에 정해 두고, 개선을 보고할 때 한 번만 봄
+evaluate [--set dev|holdout|both]
   NFKC 정규화·소문자 → 토큰화(word: 낱말 / bigram: 낱말 + 한글 두 글자 조각)
   → BM25(k1=1.2, b=0.75)로 상위 k개 → 질문마다 recall·precision·MRR·nDCG → 평균
   → 놓친 질문 목록, 답이 없는 질문에 돌아온 문서
@@ -143,6 +149,8 @@ gate --baseline 기준.json
 
 (모식도이며 실제 화면이 아닙니다.)
 
+**개발용과 보고용(held-out):** 실패한 질문을 보고 시스템을 고치면, 그 평가셋 점수가 오르는 것은 당연합니다. 문제를 보고 답을 외운 것과 같기 때문입니다. **점수를 평가셋에 맞춘 것은 개선이 아닙니다.** 그래서 평가셋을 둘로 나눕니다. 개발용은 마음껏 들여다보며 고치는 데 쓰고, 보고용은 고치기 전에 정해 두고 "개선됐다"를 보고할 때 한 번만 봅니다. 보고용의 실패 내용을 보고 다시 고치기 시작하면 보고용도 개발용이 되므로, 그때는 새 보고용 질문을 만들어야 합니다. 이 실습의 보고용 9문항은 검색 결과를 보기 전에 작성했고, 결과를 본 뒤 바꾸지 않았습니다.
+
 **검색 지표:** Elasticsearch Ranking evaluation API 문서는 precision@k를 상위 k개 결과 중 관련 결과의 비율로 설명합니다. MRR은 질문마다 첫 관련 문서 순위의 역수를 구해 평균한 값입니다. 상위 k개에 관련 문서가 없을 때 MRR을 어떻게 하는지는 그 문서에 없어서, 이 도구는 0으로 둡니다. recall@k는 정답 문서 중 상위 k개에 들어온 비율입니다. 정답 문서가 두 개인 질문(q06, q14)에서 precision과 recall이 왜 다르게 움직이는지 보세요. nDCG는 scikit-learn `ndcg_score` 문서의 설명대로 순위에 로그 할인을 적용해 더한 뒤, 가장 좋은 순서의 값(Ideal DCG)으로 나눠 0~1로 만듭니다.
 
 **BM25와 한국어:** 검색기는 BM25입니다. k1=1.2, b=0.75는 SQLite FTS5 문서의 `bm25()`가 쓰는 값과 같습니다. FTS5 문서의 IDF 식은 그림이라 글자로 확인하지 못했습니다. 그래서 이 도구는 모든 문서에 나오는 낱말도 음수가 되지 않는 log(1 + (N − n + 0.5)/(n + 0.5))를 씁니다(이 도구의 선택).
@@ -153,7 +161,7 @@ gate --baseline 기준.json
 
 **문자열 정규화:** Python `unicodedata.normalize("NFKC", …)`는 호환 분해 뒤 정규 결합을 합니다. 전각 "ＶＰＮ"은 "VPN"이 되고, 자모가 분리된 NFD 한글(macOS에서 온 파일 이름·복사한 글 등)은 완성형이 됩니다. 정규화를 끄면 NFD 질문(q18)은 토큰이 하나도 나오지 않아 놓칩니다. 이 PC에서 recall@3이 0.947에서 0.895로 떨어졌습니다. 전각 "ＶＰＮ" 질문(q09)은 "ＶＰＮ" 토큰이 사라졌는데도 "프로그램" 조각 덕분에 **우연히** 찾았습니다. 평가셋은 이런 우연까지 드러냅니다.
 
-**답 채점:** SQuAD v1.1 공식 평가 스크립트(Hugging Face evaluate의 `compute_score.py`)는 두 답을 정규화한 뒤 비교합니다. 정규화는 소문자, 문장부호·영어 관사·여분 공백 제거입니다.
+**답 채점:** SQuAD v1.1 공식 평가 스크립트(Hugging Face evaluate의 `compute_score.py`)는 두 답을 정규화한 뒤 비교합니다. 정규화는 소문자, 문장부호·영어 관사·여분 공백 제거입니다. 공식 스크립트의 문장부호는 Python `string.punctuation`(ASCII 문장부호와 `$ + < = > ^ | ~` 같은 기호)입니다. 이 도구는 그것을 그대로 지우고, 한국어 답에 쓰이는 `「」`·`…` 같은 유니코드 문장부호도 함께 지웁니다(이 도구의 추가). 답 파일에서 빠진 문항은 0점입니다. 빈 답을 '답 없음'으로 인정하면, 생성 단계의 오류로 줄이 빠진 것까지 정답이 되기 때문입니다. 답을 거절하려면 "모름" 같은 답을 명시해야 합니다.
 
 - **EM:** 정규화한 두 답이 완전히 같으면 1입니다.
 - **F1:** 낱말 겹침으로 정밀도·재현율을 구해 계산합니다.
@@ -168,7 +176,7 @@ python -m unittest -v test_evalkit
 python -c "import sklearn; print(sklearn.__version__)"
 ```
 
-이 PC 결과: `Python 3.14.7`, `Ran 13 tests … OK`, scikit-learn `1.9.1`.
+이 PC 결과: `Python 3.14.7`, `Ran 16 tests … OK`, scikit-learn `1.9.1`.
 
 - **Python 3.11 이상**을 쓰세요. 평가 도구(`evalkit.py`)는 표준 라이브러리만 쓰지만, 실행기(`run_practice.py`)는 Python UTF-8 모드와 관계없이 시스템 인코딩을 알아내려고 `locale.getencoding()`(3.11에서 추가)을 씁니다. 이 가이드는 3.14.7에서만 실행했고, 더 낮은 버전은 시험하지 않았습니다.
 - scikit-learn이 없으면 nDCG 교차 확인 시험 1개만 `skipped`로 건너뜁니다. 설치하려면 `python -m pip install scikit-learn`을 씁니다. 이 PC에는 이미 설치돼 있어 설치 명령은 실행하지 않았습니다.
@@ -178,20 +186,20 @@ python -c "import sklearn; print(sklearn.__version__)"
 
 1. **평가셋부터:** 검색기·프롬프트를 고치기 전에 `claude --permission-mode plan`으로 시작해, 평가셋에 넣을 질문 유형 계획부터 받습니다. 유형은 조사, 약어, 전각·NFD, 문서 두 개가 필요한 질문, 답이 없는 질문, 바꿔 말하기 등입니다(권한 모드 문서: plan은 승인 전 편집하지 않음).
 2. **기준을 먼저 저장:** 바꾸기 전 `python evalkit.py gate <데이터> --baseline baseline.json --write`로 기준을 남기고, 바꾼 뒤 같은 명령에서 `--write`만 빼고 돌려 결과를 붙이게 합니다.
-3. **평가셋은 고치지 않게:** "지표를 올리려고 qa.jsonl을 바꾸지 않는다"를 제약에 넣으세요. 평가셋을 고쳐 점수를 올리는 것은 개선이 아닙니다.
+3. **평가셋에 맞추지 않게:** "지표를 올리려고 평가셋을 바꾸지 않는다", "평가 질문의 문구를 동의어·규칙으로 그대로 옮기지 않는다"를 제약에 넣으세요. 평가셋을 고치는 것도, 시스템을 평가 문항에 맞추는 것도 개선이 아닙니다. 개선은 보고용 평가셋으로 보이게 합니다.
 
 **복사해서 쓰는 요청문 (Claude Code):**
 
 ```text
 [배경] docs/practice/AI-006/evalkit.py 는 BM25(낱말·두 글자 조각)로 문서를 찾고 recall@k·MRR·nDCG로 평가한다.
-       표본 평가셋에서 q15 '집에서 일하려면 누구에게 허락받나요?'(정답 d05-remote-work)를 놓친다.
-[목표] 동의어 사전(synonyms.json, 예: {"집에서 일": ["재택근무"]})으로 질문을 넓히는 검색기 'bigram+syn'을 추가해 q15를 찾게 한다.
+       개발용 평가셋(qa_dev.jsonl)에서 '바꿔 말한 질문'을 놓친다. 보고용 평가셋(qa_holdout.jsonl)은 열어 보지 않는다.
+[목표] 문서의 용어 목록(corpus의 제목과 본문 용어)에서 일반적인 동의어 사전을 만들어, 바꿔 말한 질문을 더 잘 찾게 한다.
 [제약]
-- qa.jsonl과 corpus는 바꾸지 않는다. 기존 테스트를 지우거나 건너뛰지 않는다. 외부 패키지를 추가하지 않는다.
-- 먼저 gate --write로 bigram@3 기준을 저장하고, 바꾼 뒤 gate로 bigram@3가 회귀하지 않았음을 보인다.
-- 새 검색기 테스트를 먼저 추가하고 실패를 확인한 뒤 구현한다.
-[출력 형식] 1) 추가한 테스트 이름 2) 바꾼 코드 diff 3) evaluate 결과 표(word·bigram·bigram+syn)
-[검증] python run_practice.py 의 마지막 '결과' 줄과 gate 출력을 붙인다.
+- 평가 질문의 문구를 동의어·규칙으로 그대로 옮기지 않는다(평가셋 누수). qa_dev.jsonl·qa_holdout.jsonl·corpus는 바꾸지 않는다.
+- 기존 테스트를 지우거나 건너뛰지 않는다. 외부 패키지를 추가하지 않는다. 새 동작의 테스트를 먼저 추가하고 실패를 확인한 뒤 구현한다.
+- 먼저 gate --write로 개발용 bigram@3 기준을 저장하고, 바꾼 뒤 gate로 개발용이 회귀하지 않았음을 보인다.
+[출력 형식] 1) 추가한 테스트 이름 2) 바꾼 코드 diff 3) 개발용 evaluate 결과 4) 마지막에 한 번만 돌린 보고용 evaluate --set holdout 결과(따로)
+[검증] python run_practice.py 의 마지막 '결과' 줄과 gate 출력, 개발용·보고용 결과를 따로 붙인다.
 ```
 
 ## Codex 절차
@@ -242,12 +250,25 @@ python evalkit.py gate $env:TEMP\evalkit-data --baseline $env:TEMP\baseline.json
 - **EM은 답의 모양에 민감합니다.** B는 대부분 맞게 답했지만 문장이라 EM이 0입니다. 답을 EM으로 채점하려면 시스템이 짧은 답을 내도록 형식을 정해야 합니다.
 - **낱말 겹침 F1은 틀린 짧은 답을 맞는 긴 답보다 높게 줄 수 있습니다.** A의 틀린 답 "주 3회"는 참고 답 "주 2회"와 낱말 F1이 0.50입니다. B의 맞는 답 "재택근무는 주 2회까지 가능합니다."는 0.33입니다. 숫자 하나가 틀린 답과 말이 많은 맞는 답을 구별하지 못하므로, 이런 문항은 사람이 확인하거나 다른 채점 방법(LLM 채점 등, 이 가이드 범위 밖)이 필요합니다.
 - **답이 없는 질문은 따로 봐야 합니다.** B가 q17에 지어낸 답은 0점입니다. 하지만 평균에 묻히면 눈에 띄지 않습니다. 답이 없는 질문의 정답률은 따로 보고하세요.
+- **빠진 답은 0점입니다.** 답 파일에서 q17 줄을 지우면 "답 누락 1개(0점으로 채점: q17)"가 나옵니다(시험으로 확인). 빈 답을 '답 없음'으로 인정하면 파이프라인 오류가 만점이 됩니다.
 
 ### 고급·전문가 확장: 평가셋 자체를 검증하기
 
 ```powershell
+python evalkit.py evaluate $env:TEMP\evalkit-data --set both --retriever bigram
+python evalkit.py evaluate $env:TEMP\evalkit-data --set both --retriever bigram --synonyms $env:TEMP\evalkit-data\synonyms_from_dev.json
 python run_practice.py --save
 ```
+
+**평가셋 누수 시연(`evidence` 2-2단계):** `synonyms_from_dev.json`은 일부러 만든 나쁜 예입니다. 개발용 q15("집에서 일하려면 …")의 실패 문구를 그대로 열쇠로 써서 `{"집에서 일": ["재택근무"]}`로 만들었습니다.
+
+| 평가셋 | 동의어 없음 | 베낀 동의어 넣음 |
+|---|---|---|
+| 개발용 recall@3 · MRR@3 | 0.947 · 0.921 | **1.000 · 0.974** |
+| 보고용 recall@3 · MRR@3 | 1.000 · 0.792 | 1.000 · 0.792(변화 없음) |
+
+개발용 점수는 만점이 됐지만, 같은 뜻을 다른 말로 쓴 보고용 질문("자택 근무를 하려면…", "사무실에 안 나오고 일하는 날은…")에는 아무 영향이 없습니다. 이 표본의 보고용은 원래 recall@3이 1.000이라 '나빠지지 않음'만 보이지만, 개발용 점수 상승이 일반화를 뜻하지 않는다는 점은 분명합니다. 보고용 9문항은 작성자가 결과를 보기 전에 쓴 것이라 대표성은 제한적입니다.
+
 
 - **교차 확인:** nDCG를 scikit-learn `ndcg_score`와 무작위 순위 200개로 비교합니다. 이 PC에서 최대 차이는 2.2×10⁻¹⁶(부동소수점 반올림 수준)이었습니다(`evidence` 3단계).
 - **결함 사본:** 실행기는 `evalkit.py` 사본을 일부러 틀리게 고친 뒤 시험이 잡는지 봅니다. 고친 내용은 nDCG를 Ideal DCG로 나누지 않기, NFKC 정규화 빼기, recall을 k로 나누기 3가지이고, 세 사본 모두 시험이 실패했습니다.
@@ -258,8 +279,9 @@ python run_practice.py --save
 
 | 검증 항목 | 상태 | 증거 |
 |---|---|---|
-| 단위 테스트 13개(손 계산, 첫 관련 문서·k 밖 MRR, 완전한 순위, scikit-learn nDCG, 조사·두 글자 조각, NFKC·NFD, BM25 성질, 표본 recall, 정규화 효과, 답 채점, 표본 답 파일, 회귀 게이트, 입력 오류) | passed(건너뜀 0) | `docs/practice/AI-006/evidence/run-2026-11-26.txt` 1단계 |
+| 단위 테스트 16개(손 계산, 첫 관련 문서·k 밖 MRR, 완전한 순위, scikit-learn nDCG, 조사·두 글자 조각, NFKC·NFD, BM25 성질, 표본 recall, 정규화 효과, 답 채점, 표본 답 파일, 평가셋 누수, 빠진 답 0점, 문장부호 정규화, 회귀 게이트, 입력 오류) | passed(건너뜀 0) | `docs/practice/AI-006/evidence/run-2026-11-26.txt` 1단계 |
 | 검색 평가(두 검색기, 정규화 끄기, k=1·5) | passed | 같은 파일 2단계 |
+| 보고용 평가셋, 평가셋 누수 시연(개발용만 오르고 보고용 그대로) | passed | 같은 파일 2-2단계 |
 | scikit-learn nDCG 교차 확인(무작위 순위 200개) | passed | 같은 파일 3단계 |
 | 답 채점(A EM 90.0, B EM 0.0) | passed | 같은 파일 4단계 |
 | 회귀 게이트(기준 저장 0, 그대로 0, 용어 변경 뒤 1) | passed | 같은 파일 5단계 |
@@ -271,7 +293,7 @@ python run_practice.py --save
 ## 실무 변형과 최적화
 
 1. **RAG에 붙이기:** 검색 단계는 지금처럼 `evaluate`로 따로 재고, 생성 단계의 답은 JSONL(`{"id","answer"}`)로 저장해 `answers`로 채점하세요. 검색과 생성을 나눠 재야 어디가 나빠졌는지 압니다.
-2. **CI에 넣기:** `gate`는 회귀면 종료 코드 1이므로, 검색기·문서·프롬프트를 바꾸는 작업의 자동 검사 단계에 넣을 수 있습니다. 기준을 바꾸는 일(`--write`)은 사람이 검토한 뒤에만 하세요.
+2. **CI에 넣기:** `gate`는 회귀면 종료 코드 1이므로, 검색기·문서·프롬프트를 바꾸는 작업의 자동 검사 단계에 넣을 수 있습니다. 기준을 바꾸는 일(`--write`)은 사람이 검토한 뒤에만 하세요. 매번 돌리는 게이트는 개발용(`--set dev`, 기본값)으로 하세요. 보고용으로도 게이트를 걸 수 있지만(`--set holdout`), 그때는 통과·실패만 보고, 실패한 보고용 문항의 내용은 개발에 쓰지 않는다는 규칙을 정하세요. 그 내용을 보고 고치기 시작하면 보고용도 개발용이 됩니다.
 3. **문서 담당과 함께:** 이 실습의 회귀는 코드가 아니라 **문서의 용어 변경**(비밀번호 → 패스워드)에서 왔습니다. 문서를 고치는 사람에게도 게이트 결과가 보이게 하세요.
 4. **AI와 함께 쓰기:** 질문 후보를 AI 도구로 늘릴 수는 있습니다. 하지만 정답 문서와 참고 답은 사람이 확인해야 평가셋이 기준 역할을 합니다.
 
@@ -281,11 +303,13 @@ python run_practice.py --save
 |---|---|---|---|
 | "연차휴가를"로 물으면 못 찾음 | 낱말 단위 검색은 조사가 붙은 낱말을 다른 낱말로 봄 | 한글 두 글자 조각(또는 형태소 분석) | 재현(낱말 검색기 q01 놓침) |
 | 화면에는 같은 글자인데 검색이 안 됨 | 자모가 분리된 NFD 한글, 전각 문자 | NFKC 정규화 | 재현(정규화 끄면 q18 놓침) |
+| 개발용 점수는 올랐는데 실제 질문은 그대로 | 실패한 평가 질문의 문구로 규칙·동의어를 만듦(평가셋 누수) | 개발용·보고용을 나누고, 개선은 보고용으로 한 번만 확인 | 재현(베낀 동의어: 개발용 recall 0.947→1.000, 보고용 변화 없음) |
+| 답 파일에서 빠진 '답 없는 질문'이 정답으로 채점됨(고치기 전) | 빈 답을 '답 없음'으로 인정 | 빠진 답은 0점, 거절은 "모름" 등으로 명시 | 검토에서 재현 → 수정 후 시험 passed |
 | 평균 지표는 올랐는데 특정 질문이 나빠짐 | 평균만 봄 | 놓친 질문 목록을 함께 보고, 회귀 게이트로 지표마다 비교 | 재현(문서 용어 변경 뒤 recall·MRR·nDCG −0.053) |
 | 맞는 답인데 EM 0 | 문장으로 답함 | 답 형식을 짧게 정하거나 F1·글자 F1을 함께 봄 | 재현(B EM 0.0) |
 | 틀린 답이 맞는 답보다 F1이 높음 | 낱말 겹침 지표의 한계 | 사람 확인, 다른 채점 방법 | 재현(q05: 틀린 A 0.50 > 맞는 B 0.33) |
 | 답이 없는 질문에 답을 지어냄 | 검색기가 관련 없는 문서도 돌려줌 | 답이 없는 질문을 평가셋에 넣고 따로 보고 | 재현(q17에 문서 3개가 돌아옴, B가 지어낸 답) |
-| `입력 오류: qa.jsonl의 relevant에 없는 문서 id` | 문서 파일 이름을 바꿈 | 평가셋의 id도 함께 고침 | 테스트로 재현 |
+| `입력 오류: qa_dev.jsonl의 relevant에 없는 문서 id` | 문서 파일 이름을 바꿈 | 평가셋의 id도 함께 고침 | 테스트로 재현 |
 | `입력 오류: 기준 파일이 없습니다` | 처음 실행 | `gate --write`로 먼저 기준 저장 | 테스트로 재현 |
 
 ## Claude Code와 Codex 차이
@@ -315,14 +339,14 @@ python run_practice.py --save
 | Elasticsearch — Ranking evaluation API | Available evaluation metrics(Precision at K, Recall at K, Mean reciprocal rank, DCG·normalize) — 관련 문서가 없을 때의 MRR은 적혀 있지 않음 |
 | scikit-learn 1.9.1 — `sklearn.metrics.ndcg_score` | 로그 할인 뒤 Ideal DCG로 나눔, 매개변수 `k` |
 | SQLite — FTS5 Extension 5.1.1 The bm25() function | k1=1.2, b=0.75 — IDF 식은 그림이라 글자로 확인 못 함 |
-| Hugging Face evaluate — `metrics/squad/compute_score.py` | 머리말(SQuAD v1.1 공식 평가 스크립트), `normalize_answer`(소문자, 문장부호·관사·여분 공백 제거), `f1_score`(낱말 겹침), `exact_match_score` |
+| Hugging Face evaluate — `metrics/squad/compute_score.py` | 머리말(SQuAD v1.1 공식 평가 스크립트), `normalize_answer`(소문자, `string.punctuation`·관사·여분 공백 제거), `f1_score`(낱말 겹침), `exact_match_score` |
 | Rajpurkar 외, SQuAD: 100,000+ Questions for Machine Comprehension of Text (arXiv 1606.05250 v3, 2016-10-11) | 초록(F1로 성능 보고) — EM·F1 정의는 위 평가 스크립트에서 확인 |
 | Python 3.14 — unicodedata (3.14.10 판) | `normalize`(NFC·NFKC) |
 | Python 3.14 — locale (3.14.10 판) | `getencoding`(3.11에서 추가, Python UTF-8 모드를 무시) |
 | Claude Code Docs — Choose a permission mode | Available modes(`plan`) |
 | ChatGPT Learn — Agent approvals & security (`learn.chatgpt.com/docs/agent-approvals-security`) | Sandbox and approvals(작업 폴더 쓰기 제한, 기본 네트워크 없음, `Auto` 프리셋) |
-| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / Pricing options(Free·Plus) — 30초 요약 '비용' 줄의 근거 |
+| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / 맨 위 포함 플랜 문장, Pricing options(Free·Go·Plus·API Key 항목의 CLI 언급) — 30초 요약 '비용' 줄의 근거 |
 
 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AI-006/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
-변경 이력: 2026-11-26 2라운드 초안 작성(검토 대기, 관리자 승인 전).
+변경 이력: 2026-11-26 2라운드 초안 작성(검토 대기, 관리자 승인 전). 2026-11-26 검토 중간 1·낮음 3 반영(검토 대기).
