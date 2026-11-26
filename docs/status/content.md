@@ -259,6 +259,7 @@
 | 순번 | ID | 제목 | 난이도 | 상태 | 공통 실습 | Claude Code | Codex | 출처 URL | 증거 |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | SW-006 | REST API 설계·구현·테스트 (`rest-api-design-test`) | 중급 | in_review | passed | not-run | blocked | 12 | `docs/practice/SW-006/evidence/run-2026-11-26.txt` |
+| 2 | AU-011 | 로컬 파일 인덱스와 검색 (`local-file-index-search`) | 고급 | in_review | passed | not-run | blocked | 7 | `docs/practice/AU-011/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -269,3 +270,14 @@
 - 도구 지원 분류: 두 도구 `integration`(서버·테스트 실행은 별도 설치한 Node.js — 1라운드 §3-1 기준과 같음).
 - 확인 못 한 것: Claude Code 절차(not-run, CLI 없음) / Codex 절차(blocked, 미설치) / **Codex 샌드박스가 127.0.0.1 루프백 연결을 허용하는지**(검증 필요로 본문 표시) / `--allowedTools "Bash(node --test)"` 패턴 적용 예는 실행 안 함 / 응답 본문의 JSON Schema 검사는 외부 패키지가 필요해 다루지 않음.
 - 검사: `npm run check:content` 오류 0·경고 0(문서 9개) · `npm run check:render` 9개 렌더 · `npm run build` 통과(공개 8개만 빌드, SW-006은 in_review라 제외) · `npx astro check` 149 files 0 errors · `npm run lint` 통과.
+
+### AU-011 기록
+
+- 선정 이유: SW-006(중급)·1라운드 AU-001(입문)과 난이도를 섞어 **고급**. Python 표준 라이브러리 `sqlite3`(SQLite 3.50.4, FTS5 trigram 포함)만으로 이 PC에서 끝까지 검증 가능.
+- 출처(2026-11-26 직접 확인 7개): SQLite FTS5(trigram·unicode61·문자열 규칙·rank·snippet), Python 3.14 sqlite3(자리표시자)·os(walk 가지치기·st_mtime_ns), Claude Code permission-modes·setup, Codex agent-approvals-security·pricing.
+- 핵심 발견(실행으로 확인): FTS5 기본 토크나이저는 `예산`으로 "예산안을"을 못 찾음, trigram도 **3글자 미만은 MATCH 불가**(문서 문구와 일치) → 2글자 이하 검색어는 LIKE 전체 훑기로 보완하는 설계.
+- 실습: `python run_practice.py --save` → 단위 테스트 8개 통과, 표본 시연 7단계, 3,000개 파일(첫 색인 29.9초, 변경 없는 재색인 0.6초, 3글자 검색 평균 3.1 ms·2글자 25.6 ms — 이 PC 참고 수치), 출력 캡처(cp949) 중단 없음.
+- 작성 중 발견·수정: ① SQLite 연결 미종료로 Windows에서 DB 파일 잠김(WinError 32, 실패 경로 포함) ② 색인되지 않는 `path` 열로 FTS 행 삭제 → 3,000개 첫 색인 79초, `rowid`로 바꿔 29.9초. 따옴표 없는 검색어의 FTS5 오류 3종(`fts5: syntax error near ""`, `no such column: body`, `unterminated string`)도 재현해 본문에 실음. PowerShell 5.1 확인 명령은 실제 실행으로 따옴표 문제를 확인해 고침.
+- 도구 지원 분류: 두 도구 `integration`(Python 실행).
+- 확인 못 한 것: Claude Code 절차(not-run) / Codex 절차(blocked) / **Codex 샌드박스에서 작업 폴더 밖 문서 폴더 읽기 허용 여부**(검증 필요) / FTS5·trigram이 없는 Python 환경의 오류 문구 / 2글자 검색용 bigram 색인(미구현) / 예약 작업 등록(시스템 설정 변경이라 미실행).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 10개) · `npm run check:render` 10개 렌더 · `npm run build` 통과(공개 8개만 빌드) · `npx astro check` 149 files 0 errors · `npm run lint` 통과.

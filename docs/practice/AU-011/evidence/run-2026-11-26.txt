@@ -1,0 +1,61 @@
+# AU-011 실습 실행 기록 - 2026-11-26T13:33:15+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · SQLite 3.50.4
+
+## 1. 단위 테스트
+test_case_insensitive_english_and_and (test_findex.FindexTest.test_case_insensitive_english_and_and) ... ok
+test_exit_codes (test_findex.FindexTest.test_exit_codes) ... ok
+test_first_index_counts_and_pruning (test_findex.FindexTest.test_first_index_counts_and_pruning) ... ok
+test_query_syntax_is_not_injected (test_findex.FindexTest.test_query_syntax_is_not_injected) ... ok
+test_reindex_reads_only_changed (test_findex.FindexTest.test_reindex_reads_only_changed) ... ok
+test_three_char_korean_uses_index (test_findex.FindexTest.test_three_char_korean_uses_index) ... ok
+test_two_char_korean_falls_back_to_like (test_findex.FindexTest.test_two_char_korean_falls_back_to_like) ... ok
+test_fts5_trigram_available (test_findex.SqliteBuild.test_fts5_trigram_available) ... ok
+Ran 8 tests in 0.742s
+OK
+  - 기대: 단위 테스트 8개 통과 -> OK
+
+## 2. 작은 표본 시연
+$ python findex.py index <임시>\표본 --max-kb 8   (종료 코드 0)
+색인: 추가 5 · 갱신 0 · 그대로 0 · 삭제 0 · 건너뜀(크기 1, 바이너리/해석 불가 1) · <시간> ms
+  - 기대: index <임시>\표본 -> '추가 5' 포함 -> OK
+$ python findex.py search 예산안   (종료 코드 0)
+1건 · 방식: 색인(trigram MATCH) · <시간> ms
+  docs/회의록-2026-11.md  |  ## 11월 회의록 [예산안]…
+  - 기대: search 예산안 -> '색인(trigram MATCH)' 포함 -> OK
+$ python findex.py search 예산   (종료 코드 0)
+3건 · 방식: 전체 훑기(LIKE, 3글자 미만 검색어) · <시간> ms
+  docs/legacy-cp949.txt  |  [예산] 집행 현황 보고(옛 Windows 한글 인…
+  docs/sub/plan.md  |  프로젝트 일정과 [예산] 계획
+  docs/회의록-2026-11.md  |  ## 11월 회의록 [예산]안을 검토했다. 다음 회의는 12월이다.
+  - 기대: search 예산 -> '전체 훑기(LIKE' 포함 -> OK
+$ python findex.py search budget   (종료 코드 0)
+1건 · 방식: 색인(trigram MATCH) · <시간> ms
+  docs/budget-notes.txt  |  …the [BUDGET] dra…
+  - 기대: search budget -> 'docs/budget-notes.txt' 포함 -> OK
+$ python findex.py search 예산 계획   (종료 코드 0)
+1건 · 방식: 전체 훑기(LIKE, 3글자 미만 검색어) · <시간> ms
+  docs/sub/plan.md  |  프로젝트 일정과 [예산] 계획
+  - 기대: search 예산 계획 -> 'docs/sub/plan.md' 포함 -> OK
+$ python findex.py index <임시>\표본 --max-kb 8   (종료 코드 0)
+색인: 추가 0 · 갱신 0 · 그대로 5 · 삭제 0 · 건너뜀(크기 1, 바이너리/해석 불가 1) · <시간> ms
+  - 기대: index <임시>\표본 -> '그대로 5' 포함 -> OK
+$ python findex.py stats   (종료 코드 0)
+파일 5개 · 마지막 색인 2026-11-26T13:33:20+09:00 · DB 40,960 bytes
+  - 기대: stats  -> '파일 5개' 포함 -> OK
+
+## 3. 3,000개 파일 성능 관찰 (이 PC 기준, 참고용)
+첫 색인: 색인: 추가 3000 · 갱신 0 · 그대로 0 · 삭제 0 · 건너뜀(크기 0, 바이너리/해석 불가 0) · 29882 ms
+바뀐 것 없이 다시 색인: 색인: 추가 0 · 갱신 0 · 그대로 3000 · 삭제 0 · 건너뜀(크기 0, 바이너리/해석 불가 0) · 577 ms
+  - 기대: 색인된 파일 3000개 (실제 3000) -> OK
+search '예산안을': 5건 · 방식: 색인(trigram MATCH) · 5회 평균 3.1 ms
+search '예산': 5건 · 방식: 전체 훑기(LIKE, 3글자 미만 검색어) · 5회 평균 25.6 ms
+  - 기대: '예산안을'은 6개 파일(500개마다 1개)에서만 찾음 -> OK
+관찰: 3글자 이상(색인) 3.1 ms vs 2글자(전체 훑기) 25.6 ms — 수치는 PC마다 다름
+
+## 4. 출력 캡처 상태(UTF-8 모드 없이)
+$ python findex.py --db <임시>/small.sqlite search 예산안   (출력 캡처, 인코딩 cp949, 종료 코드 0)
+1건 · 방식: 색인(trigram MATCH) · <시간> ms
+  docs/회의록-2026-11.md  |  ## 11월 회의록 [예산안]…
+  - 기대: 중단 없이 결과·강조 출력 -> OK
+
+결과: 모든 기대값 일치 (passed)
