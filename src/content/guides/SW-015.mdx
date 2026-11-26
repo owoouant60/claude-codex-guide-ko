@@ -29,8 +29,9 @@ source_checked_at: 2026-11-26
 content_updated_at: 2026-11-26
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
-  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Git 2.56.0.windows.4 · python docs/practice/SW-015/run_practice.py --save → 단위 테스트 6개 통과, 판정 스크립트 종료 코드(v1.0 0·WIP 125·HEAD 1), git bisect run이 "나누기 단순화"를 첫 나쁜 커밋으로 찾음(3단계)·뒤에 작업 트리 깨끗함, 속성 시험이 가장 작은 반례 split_amount(1, 2) = [0, 0]으로 축소, 고친 뒤 회귀 시험·속성 시험·판정 스크립트 통과, 결함 사본 2종 검출, 출력 캡처(cp949) 중단 없음 · 기록: docs/practice/SW-015/evidence/run-2026-11-26.txt'
+  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Git 2.56.0.windows.4 · python docs/practice/SW-015/run_practice.py --save → 단위 테스트 6개 통과, 판정 스크립트 종료 코드(v1.0 0·WIP 125·HEAD 1), git bisect run이 "나누기 단순화"를 첫 나쁜 커밋으로 찾음(3단계)·뒤에 작업 트리 깨끗함, 속성 시험이 가장 작은 반례 split_amount(1, 2) = [0, 0]으로 축소, 고친 뒤 회귀 시험·속성 시험·판정 스크립트 통과, 결함 사본 3종 검출, 출력 캡처(cp949) 중단 없음 · 기록: docs/practice/SW-015/evidence/run-2026-11-26.txt'
   - '[작성 중 발견·수정] ① 처음 축소기는 반으로 줄이기만 해서 split_amount(2201, 2)에서 멈춤(홀수를 반으로 줄이면 짝수가 되어 반례가 사라짐) → total//2+1·total-1·total-2 등 후보를 넓혀 (1, 2)까지 줄임 ② 이번 bisect는 WIP 커밋을 들르지 않아, 125(건너뜀)는 판정 스크립트를 그 커밋에서 단독 실행해 확인'
+  - '[검토 반영] review/step02 73158ec L-1: 판정 스크립트가 불러오기 중 일부 예외만 125로 보고 모듈 위쪽의 NameError 등은 1(나쁨)로 끝냄 → 불러오기 단계의 예외는 종류를 가리지 않고 125, 재현 단계의 예외만 1. 시험에 NameError(125)·재현 중 예외(1) 사례, 결함 사본(일부 예외만 125)을 추가하고 실습 재실행(passed)'
   - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
   - '[Codex 절차 blocked] Codex CLI 미설치'
 hands_on_by_tool:
@@ -43,6 +44,8 @@ approved_at: null
 changelog:
   - date: 2026-11-26
     summary: '2라운드 두 번째 순환 초안 — git-bisect(2.56.0)·Python unittest/round/random·두 도구 문서 확인, 가상 저장소·판정 스크립트·bisect run·속성 시험과 반례 축소·회귀 시험·결함 검출 시험 실행(passed)'
+  - date: 2026-11-26
+    summary: '검토(review/step02 73158ec) L-1 반영 — 판정 스크립트의 불러오기 단계 예외는 종류를 가리지 않고 125, 재현 단계 예외만 1. NameError 시험·결함 사본 추가, 실습 재실행(passed)'
 license_notes:
   - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/SW-015/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
 related_guides: ['SW-006', 'IN-002', 'AD-013']
@@ -71,14 +74,14 @@ $ git bisect run python -X utf8 -B <실습>/check_split.py
 running 'python' '-X' 'utf8' '-B' '<실습>/check_split.py'
 좋음
 Bisecting: 1 revision left to test after this (roughly 1 step)
-[d84b090c24b343cde176b92e19448232b5bffe44] 요약 문장 함수 추가
+[f2da388c187fb87f4804fbd60eb10a28c90cc06a] 요약 문장 함수 추가
 running 'python' '-X' 'utf8' '-B' '<실습>/check_split.py'
 나쁨: split_amount(10000, 3) = [3333, 3333, 3333] (합 9999); split_amount(10, 4) = [2, 2, 2, 2] (합 8); split_amount(1, 2) = [0, 0] (합 0)
 Bisecting: 0 revisions left to test after this (roughly 0 steps)
-[44e298c3f9b544c1745c54dc4e034f439f99fd34] 나누기 단순화
+[540304df27037c3d4a4ad222d8e7b0fca40f18dc] 나누기 단순화
 running 'python' '-X' 'utf8' '-B' '<실습>/check_split.py'
 나쁨: split_amount(10000, 3) = [3333, 3333, 3333] (합 9999); split_amount(10, 4) = [2, 2, 2, 2] (합 8); split_amount(1, 2) = [0, 0] (합 0)
-44e298c3f9b544c1745c54dc4e034f439f99fd34 is the first 'bad' commit
+540304df27037c3d4a4ad222d8e7b0fca40f18dc is the first 'bad' commit
 
 $ python propcheck.py <임시>/repo
 반례 발견: split_amount(17611, 37) -> 축소 -> 가장 작은 반례 split_amount(1, 2) = [0, 0]: 합 0 != total 1
@@ -98,11 +101,11 @@ $ python propcheck.py <임시>/repo
 
 **성공 기준 (테스트·실행기로 확인):**
 
-1. 판정 스크립트는 정상 커밋(`v1.0`)에서 0, 버그 커밋(`HEAD`)에서 1, 문법 오류로 시험할 수 없는 WIP 커밋에서 125로 끝난다(`money.py`가 없어도 125).
+1. 판정 스크립트는 정상 커밋(`v1.0`)에서 0, 버그 커밋(`HEAD`)에서 1, 문법 오류로 시험할 수 없는 WIP 커밋에서 125로 끝난다. `money.py`가 없거나 불러오는 중 다른 오류(예: 모듈 위쪽의 `NameError`)가 나도 125이고, 재현 사례를 돌리다 난 예외는 1이다.
 2. `git bisect run`이 첫 나쁜 커밋으로 "나누기 단순화"를 찾고, 끝난 뒤 작업 트리가 깨끗하다(판정 스크립트가 `__pycache__` 등을 남기지 않음).
 3. 속성 시험은 고친 버전에서 무작위 2,000개(시험)·1,000개(실행기) 모두 통과하고, 버그 버전에서는 반례를 찾아 가장 작은 반례 `(1, 2)`로 줄인다(시드 1).
 4. 고친 뒤에는 버그 보고 사례와 가장 작은 반례를 담은 회귀 시험, 속성 시험, 판정 스크립트가 모두 통과한다.
-5. 일부러 틀리게 고친 사본이 시험에 잡힌다. 고친 내용은 시험할 수 없는 커밋을 1로 판정하기, 축소 끄기 두 가지다.
+5. 일부러 틀리게 고친 사본이 시험에 잡힌다. 고친 내용은 시험할 수 없는 커밋을 1로 판정하기, 불러오기 오류 중 일부만 125로 보기, 축소 끄기 세 가지다.
 
 **하지 못하는 것:**
 
@@ -139,6 +142,7 @@ $ python propcheck.py <임시>/repo
 - 이 실습의 `check_split.py`는 실습 폴더에 있고, bisect가 체크아웃한 현재 폴더의 `money.py`를 불러옵니다.
 - Python이 `__pycache__`를 저장소에 쓰지 않도록 `-B`와 `sys.dont_write_bytecode`를 씁니다. 끝난 뒤 `git status --porcelain`이 비어 있는 것을 시험으로 확인했습니다.
 - 문법 오류로 불러올 수 없는 커밋(실습의 "WIP" 커밋)은 125로 끝내 건너뜁니다. 이것을 1(나쁨)로 판정하면 엉뚱한 커밋을 범인으로 지목할 수 있습니다. 결함 사본으로 이 판정을 시험이 잡는지 확인했습니다.
+- **불러오기 단계의 실패는 모두 125, 재현 단계의 실패만 1:** 처음 판은 `SyntaxError` 등 몇 가지 예외만 125로 보고, 모듈 위쪽에서 아직 없는 함수를 부르는 작업 중 커밋(`NameError`)은 1(나쁨)로 끝냈습니다(검토에서 재현). 지금은 `money.py`를 불러오고 `split_amount`를 찾는 단계의 예외는 종류를 가리지 않고 125, 재현 사례를 돌리다 난 예외만 1입니다. 두 경우를 시험에 넣고, 예전처럼 일부만 125로 보는 결함 사본도 시험이 잡는 것을 확인했습니다.
 
 **속성 기반 시험과 축소:** 버그 보고의 한 사례(10000, 3)만 고정하면 비슷한 다른 경우를 놓칩니다. 그래서 '항상 성립해야 하는 성질'을 적고, 무작위 입력으로 깨지는 경우를 찾습니다.
 
@@ -236,18 +240,18 @@ python <이 저장소>\docs\practice\SW-015\run_practice.py --save
 - **속성 시험:** 작성 중 시드 2·3으로도 돌려 가장 작은 반례가 (1, 2)로 같았습니다(증거 파일에는 시드 1만 기록). 반례를 회귀 시험에 넣으면 "보고된 사례"와 "가장 단순한 사례" 둘 다 고정됩니다.
 - **알려진 버그를 먼저 기록하기:** 당장 고치지 못하면 시험에 `unittest.expectedFailure`를 붙여 둘 수 있습니다. unittest 문서에 따르면 이 표시는 시험을 '예상된 실패나 오류'로 표시하고, 시험이 통과하면 실패로 셉니다. 그래서 누군가 버그를 고치면 표시를 떼라는 신호가 됩니다.
 - **여러 사례를 한 시험에서:** `self.subTest(total=…, n=…)`로 감싸면 어떤 사례가 실패했는지 따로 보입니다(unittest 문서: 감싼 코드를 하위 시험으로 실행).
-- **결함 사본:** 실행기는 시험할 수 없는 커밋을 1로 판정하는 사본과 축소를 끈 사본을 만들어, 두 사본 모두 시험이 실패하는 것을 확인했습니다.
+- **결함 사본:** 실행기는 시험할 수 없는 커밋을 1로 판정하는 사본, 불러오기 오류 중 일부만 125로 보는 사본, 축소를 끈 사본을 만들어, 세 사본 모두 시험이 실패하는 것을 확인했습니다.
 
 ## 실행 결과 검증
 
 | 검증 항목 | 상태 | 증거 |
 |---|---|---|
-| 단위 테스트 6개(고친 버전 반례 없음, 버그 버전 (1, 2)로 축소, round 짝수 반올림, 성질 위반 메시지, 판정 스크립트 0·1·125, bisect가 첫 나쁜 커밋을 찾고 작업 트리 깨끗함) | passed | `docs/practice/SW-015/evidence/run-2026-11-26.txt` 1단계 |
+| 단위 테스트 6개(고친 버전 반례 없음, 버그 버전 (1, 2)로 축소, round 짝수 반올림, 성질 위반 메시지, 판정 스크립트 0·1·125(불러오기 중 NameError는 125, 재현 중 예외는 1), bisect가 첫 나쁜 커밋을 찾고 작업 트리 깨끗함) | passed | `docs/practice/SW-015/evidence/run-2026-11-26.txt` 1단계 |
 | 판정 스크립트(v1.0 0·WIP 125·HEAD 1) | passed | 같은 파일 3단계 |
 | git bisect run(첫 나쁜 커밋 "나누기 단순화", 3단계), bisect log, 작업 트리 깨끗함 | passed | 같은 파일 4단계 |
 | 속성 시험·축소(가장 작은 반례 (1, 2)) | passed | 같은 파일 5단계 |
 | 고친 뒤 회귀 시험 2개·속성 시험·판정 스크립트 통과 | passed | 같은 파일 6단계 |
-| 결함 사본 2종에서 시험 실패 | passed(둘 다 검출) | 같은 파일 7단계 |
+| 결함 사본 3종에서 시험 실패 | passed(셋 다 검출) | 같은 파일 7단계 |
 | 출력 캡처(cp949)에서 중단 없음 | passed | 같은 파일 8단계 |
 | 건너뛴 커밋이 경계에 걸린 bisect | not-run | 이번 이력에서는 WIP 커밋을 들르지 않음 |
 | Claude Code 요청문 | not-run | 이 PC에 claude CLI 없음 |
@@ -264,7 +268,7 @@ python <이 저장소>\docs\practice\SW-015\run_practice.py --save
 
 | 증상 | 진단 | 해결 | 이 가이드에서 재현 |
 |---|---|---|---|
-| bisect가 엉뚱한 커밋(예: WIP)을 범인으로 지목 | 시험할 수 없는 커밋을 나쁨(1)으로 판정 | 불러오기·빌드 실패는 125로 끝내기 | 결함 사본으로 시험이 잡는 것 확인 |
+| bisect가 엉뚱한 커밋(예: WIP)을 범인으로 지목 | 시험할 수 없는 커밋을 나쁨(1)으로 판정 — 일부 예외만 125로 보면 `NameError` 같은 불러오기 실패가 1이 됨 | 불러오기·빌드 단계의 실패는 종류를 가리지 않고 125, 재현 단계의 실패만 1 | 결함 사본 2종(1로 판정·일부 예외만 125)으로 시험이 잡는 것 확인 |
 | `git bisect run`이 도중에 멈춤 | 판정 스크립트가 0·1~127 밖의 코드(예: 128 이상)로 끝남 | 예외를 잡아 정해진 코드로 끝내기 | 문서 확인(재현 안 함) |
 | bisect 도중 커밋이 바뀌지 않거나 이상한 결과 | 판정 스크립트가 저장소에 파일(`__pycache__` 등)을 남김 | 스크립트는 저장소 밖에, Python은 `-B` | 재현 방지 확인(뒤에 `git status` 비어 있음) |
 | 축소한 반례가 여전히 큼 | 반으로만 줄이면 홀수·짝수처럼 성질이 바뀌어 반례가 사라짐 | 여러 축소 후보(±1, 절반+1 등) | 작성 중 재현((2201, 2)에서 멈춤) |
@@ -304,4 +308,4 @@ python <이 저장소>\docs\practice\SW-015\run_practice.py --save
 
 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/SW-015/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
-변경 이력: 2026-11-26 2라운드 두 번째 순환 초안 작성(검토 대기, 관리자 승인 전).
+변경 이력: 2026-11-26 2라운드 두 번째 순환 초안 작성. 같은 날 검토(review/step02 `73158ec`) 낮음 1건 반영 — 판정 스크립트의 불러오기 단계 예외를 모두 125로(검토 대기, 관리자 승인 전).

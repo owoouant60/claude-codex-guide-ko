@@ -1,4 +1,4 @@
-# SW-015 실습 실행 기록 - 2026-11-26T17:23:32+09:00
+# SW-015 실습 실행 기록 - 2026-11-26T18:01:25+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · git version 2.56.0.windows.4
 
 ## 1. 단위 테스트
@@ -14,16 +14,16 @@ OK
 
 ## 2. 가상 저장소(버그 보고: "10,000원을 3명이 나누면 합이 9,999원")
 $ git log --oneline --reverse
-fd144d6 나누기 함수 추가
-3adda9a 금액 표시 함수 추가
-d9cf681 README 추가
-b6eae6b WIP: 입력 검사 작성 중
-26593b0 WIP 문법 오류 고침
-58a6b69 입력 검사 추가
-44e298c 나누기 단순화
-d84b090 요약 문장 함수 추가
-cc779f0 README에 사용법
-2b87867 표시 형식 다듬기
+05830ab 나누기 함수 추가
+30c014c 금액 표시 함수 추가
+e2b6c02 README 추가
+afbed62 WIP: 입력 검사 작성 중
+07a92c8 WIP 문법 오류 고침
+6ec9228 입력 검사 추가
+540304d 나누기 단순화
+f2da388 요약 문장 함수 추가
+c1da7a2 README에 사용법
+274a405 표시 형식 다듬기
 
 ## 3. 판정 스크립트를 커밋마다 돌려 보기(0 좋음 · 1 나쁨 · 125 시험할 수 없음)
 $ (git checkout v1.0(이때는 됐다)) python -B check_split.py   (종료 코드 0)
@@ -42,17 +42,17 @@ $ git bisect run python -X utf8 -B <실습>/check_split.py   (종료 코드 0)
 running 'python' '-X' 'utf8' '-B' '<실습>/check_split.py'
 좋음
 Bisecting: 1 revision left to test after this (roughly 1 step)
-[d84b090c24b343cde176b92e19448232b5bffe44] 요약 문장 함수 추가
+[f2da388c187fb87f4804fbd60eb10a28c90cc06a] 요약 문장 함수 추가
 running 'python' '-X' 'utf8' '-B' '<실습>/check_split.py'
 나쁨: split_amount(10000, 3) = [3333, 3333, 3333] (합 9999); split_amount(10, 4) = [2, 2, 2, 2] (합 8); split_amount(1, 2) = [0, 0] (합 0)
 Bisecting: 0 revisions left to test after this (roughly 0 steps)
-[44e298c3f9b544c1745c54dc4e034f439f99fd34] 나누기 단순화
+[540304df27037c3d4a4ad222d8e7b0fca40f18dc] 나누기 단순화
 running 'python' '-X' 'utf8' '-B' '<실습>/check_split.py'
 나쁨: split_amount(10000, 3) = [3333, 3333, 3333] (합 9999); split_amount(10, 4) = [2, 2, 2, 2] (합 8); split_amount(1, 2) = [0, 0] (합 0)
-44e298c3f9b544c1745c54dc4e034f439f99fd34 is the first 'bad' commit
-commit 44e298c3f9b544c1745c54dc4e034f439f99fd34
+540304df27037c3d4a4ad222d8e7b0fca40f18dc is the first 'bad' commit
+commit 540304df27037c3d4a4ad222d8e7b0fca40f18dc
 Author: 실습 작성자 <author@example.invalid>
-Date:   Thu Nov 26 17:23:40 2026 +0900
+Date:   Thu Nov 26 18:01:35 2026 +0900
 
     나누기 단순화
 
@@ -60,16 +60,16 @@ Date:   Thu Nov 26 17:23:40 2026 +0900
  1 file changed, 3 insertions(+), 3 deletions(-)
 bisect found first 'bad' commit
 $ git bisect log
-# bad: [2b878679fc4a3df0ee731c5fe6d21eabf64d18ce] 표시 형식 다듬기
-# good: [d9cf68102f23d46633bc7a61f0526b3092fc2341] README 추가
+# bad: [274a405562f2a4387dd8955df3fb976af134fca3] 표시 형식 다듬기
+# good: [e2b6c0215354bd1267f5166c5d32996616541181] README 추가
 git bisect start 'HEAD' 'v1.0'
-# good: [58a6b6906ac7fe237eafd947d1fd1bf48e451500] 입력 검사 추가
-git bisect good 58a6b6906ac7fe237eafd947d1fd1bf48e451500
-# bad: [d84b090c24b343cde176b92e19448232b5bffe44] 요약 문장 함수 추가
-git bisect bad d84b090c24b343cde176b92e19448232b5bffe44
-# bad: [44e298c3f9b544c1745c54dc4e034f439f99fd34] 나누기 단순화
-git bisect bad 44e298c3f9b544c1745c54dc4e034f439f99fd34
-# first 'bad' commit: [44e298c3f9b544c1745c54dc4e034f439f99fd34] 나누기 단순화
+# good: [6ec9228dca93ee1b770129af76145397d1a61deb] 입력 검사 추가
+git bisect good 6ec9228dca93ee1b770129af76145397d1a61deb
+# bad: [f2da388c187fb87f4804fbd60eb10a28c90cc06a] 요약 문장 함수 추가
+git bisect bad f2da388c187fb87f4804fbd60eb10a28c90cc06a
+# bad: [540304df27037c3d4a4ad222d8e7b0fca40f18dc] 나누기 단순화
+git bisect bad 540304df27037c3d4a4ad222d8e7b0fca40f18dc
+# first 'bad' commit: [540304df27037c3d4a4ad222d8e7b0fca40f18dc] 나누기 단순화
   - 기대: 첫 나쁜 커밋 = '나누기 단순화' -> OK
   - 기대: bisect 뒤 작업 트리 깨끗함(판정 스크립트가 __pycache__ 등을 남기지 않음) -> OK
 
@@ -94,6 +94,8 @@ $ python -B check_split.py   (종료 코드 0)
 ## 7. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
 $ python -m unittest test_exit_codes   (결함 사본: 시험할 수 없는 커밋을 나쁨(1)으로, 종료 코드 1) -> AssertionError: 1 != 125 / FAILED (failures=1)
   - 기대: 결함 사본(시험할 수 없는 커밋을 나쁨(1)으로)에서 시험이 실패한다 -> OK
+$ python -m unittest test_exit_codes   (결함 사본: 불러오기 오류 일부만 125로(NameError는 1), 종료 코드 1) -> AssertionError: 1 != 125 / FAILED (failures=1)
+  - 기대: 결함 사본(불러오기 오류 일부만 125로(NameError는 1))에서 시험이 실패한다 -> OK
 $ python -m unittest test_buggy_version_shrinks_to_smallest   (결함 사본: 반례 축소 끄기, 종료 코드 1) -> AssertionError: Tuples differ: (17611, 37) != (1, 2) / FAILED (failures=1)
   - 기대: 결함 사본(반례 축소 끄기)에서 시험이 실패한다 -> OK
 

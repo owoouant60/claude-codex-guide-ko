@@ -53,6 +53,8 @@ class BisectScript(unittest.TestCase):
         self.assertEqual(self.run_check(history.BUGGY), 1)
         self.assertEqual(self.run_check(history.CORRECT.replace("divmod(total, n)", "divmod(total, n")), 125)  # 시험할 수 없음
         self.assertEqual(self.run_check(None), 125)  # money.py가 없음
+        self.assertEqual(self.run_check("config = load_settings()\n" + history.CORRECT), 125)  # 불러오기 중 NameError
+        self.assertEqual(self.run_check("def split_amount(total, n):\n    return [total // 0] * n\n"), 1)  # 재현 중 예외 = 나쁨
 
 
 class Bisect(unittest.TestCase):
