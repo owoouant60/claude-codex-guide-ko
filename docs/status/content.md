@@ -281,3 +281,15 @@
 - 도구 지원 분류: 두 도구 `integration`(Python 실행).
 - 확인 못 한 것: Claude Code 절차(not-run) / Codex 절차(blocked) / **Codex 샌드박스에서 작업 폴더 밖 문서 폴더 읽기 허용 여부**(검증 필요) / FTS5·trigram이 없는 Python 환경의 오류 문구 / 2글자 검색용 bigram 색인(미구현) / 예약 작업 등록(시스템 설정 변경이라 미실행).
 - 검사: `npm run check:content` 오류 0·경고 0(문서 10개) · `npm run check:render` 10개 렌더 · `npm run build` 통과(공개 8개만 빌드) · `npx astro check` 149 files 0 errors · `npm run lint` 통과.
+
+### SW-006 검토 반영 (보고서 `docs/reviews/2026-11-26-round02-SW-006.md`, 검토 `a40ad23` — '승인 가능', 낮음 4)
+
+| 항목 | 처리 | 내용 | 확인 |
+|---|---|---|---|
+| L-1 PATCH 415에 `Accept-Patch` 없음 | **고침** | RFC 5789 재확인("Such a response SHOULD include an Accept-Patch response header"). PATCH 415에 `Accept-Patch: application/merge-patch+json`, 테스트에 헤더 검사 추가, `openapi.json` PATCH 415에 헤더 문서화, 결함 사본 대상에 추가(2종), 본문 근거 행·흔한 오류 표·체크리스트 반영 | 테스트 통과, 결함 사본(Accept-Patch 제거)에서 `ℹ fail 1` |
+| L-2 문제 유형 상대 URI | **고침(본문)** | RFC 9457 재확인(상대 URI는 혼란 가능, 절대 URI RECOMMENDED). '문제 유형 설계'에 "로컬 실습이라 상대 URI, 실제 서비스는 `https://<도메인>/problems/validation-error`" 추가. 코드는 그대로 | 렌더 |
+| L-3 완성 결과물 일부 생략 | **고침** | 시연 출력 전체(9개 요청, 본문 줄 포함)를 증거 파일에서 그대로 옮김 — "시각 값만 `…`로 줄임"으로 명시 | 증거와 대조(스크립트로 옮김) |
+| L-4 HEAD 미지원·성공 기준 6 | **고침(구현)** | RFC 9110 9.1(GET·HEAD 지원 MUST)·9.3.2(HEAD 본문 금지) 재확인. GET 경로에서 HEAD를 받아 같은 헤더(`Content-Length` 포함)만 보냄, `Allow`를 `GET, HEAD, POST`·`GET, HEAD, PATCH, DELETE`로. HEAD 테스트 추가, `openapi.json`에 head 작업 2개(계약 시험 7개 작업). 성공 기준 6을 "작업마다 문서 예시 요청이 문서에 적힌 상태 코드 중 하나로 응답(모든 경우를 검사하지는 않음)"으로 정정. `OPTIONS`는 다루지 않음을 '하지 못하는 것'에 명시 | HEAD 테스트 통과, 시연에서 `HEAD` 200 `content-length: 156`·본문 없음 |
+
+- 재실행: `node run_practice.mjs --save` → 테스트 18개 통과(실패 0), 시연 9개 요청, 결함 사본 2종 모두 검출 → `docs/practice/SW-006/evidence/run-2026-11-26.txt` 갱신(개인 경로 0건). `npx eslint docs/practice/SW-006` 오류 0.
+- 검사: `npm run check:content` 0·0, `npm run check:render` 10개, `npm run build` 통과(공개 8개), `npx astro check` 0 errors, `npm run lint` 통과. 상태는 `in_review` 유지.

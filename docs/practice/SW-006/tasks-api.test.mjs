@@ -105,9 +105,11 @@ describe('부분 수정·삭제 (PATCH·DELETE)', () => {
     assert.ok(r.data.updatedAt > c.data.updatedAt);
   });
 
-  test('PATCH를 application/json으로 보내면 415', async () => {
+  test('PATCH를 application/json으로 보내면 415와 Accept-Patch 헤더(RFC 5789 SHOULD)', async () => {
     const c = await call('POST', '/tasks', { json: { title: '장보기' } });
-    assertProblem(await call('PATCH', `/tasks/${c.data.id}`, { json: { done: true } }), 415);
+    const r = await call('PATCH', `/tasks/${c.data.id}`, { json: { done: true } });
+    assertProblem(r, 415);
+    assert.equal(r.res.headers.get('accept-patch'), 'application/merge-patch+json');
   });
 
   test('PATCH null·모르는 필드 → 422', async () => {
@@ -130,10 +132,22 @@ describe('라우팅 (405·404)', () => {
   test('지원하지 않는 메서드 → 405와 Allow 헤더(RFC 9110 MUST)', async () => {
     const a = await call('PUT', '/tasks', { json: { title: 'x' } });
     assertProblem(a, 405);
-    assert.equal(a.res.headers.get('allow'), 'GET, POST');
+    assert.equal(a.res.headers.get('allow'), 'GET, HEAD, POST');
     const b = await call('POST', '/tasks/1', { json: { title: 'x' } });
     assertProblem(b, 405);
-    assert.equal(b.res.headers.get('allow'), 'GET, PATCH, DELETE');
+    assert.equal(b.res.headers.get('allow'), 'GET, HEAD, PATCH, DELETE');
+  });
+
+  test('HEAD는 GET과 같은 상태·헤더, 본문 없음(RFC 9110 9.3.2)', async () => {
+    const get = await call('GET', '/tasks');
+    const head = await call('HEAD', '/tasks');
+    assert.equal(head.status, 200);
+    assert.equal(head.data, '', 'HEAD 응답에는 본문이 없어야 함');
+    assert.equal(head.ct, get.ct);
+    assert.equal(head.res.headers.get('content-length'), get.res.headers.get('content-length'));
+    const missing = await call('HEAD', '/tasks/999999');
+    assert.equal(missing.status, 404);
+    assert.equal(missing.data, '');
   });
 
   test('없는 경로 → 404 problem', async () => {
@@ -172,6 +186,6 @@ describe('설계 문서와 구현 일치 (openapi.json 계약 시험)', () => {
         checked.push(`${method.toUpperCase()} ${path} ${r.status}`);
       }
     }
-    assert.equal(checked.length, 5);
+    assert.equal(checked.length, 7); // GET·HEAD·POST /tasks, GET·HEAD·PATCH·DELETE /tasks/{id}
   });
 });

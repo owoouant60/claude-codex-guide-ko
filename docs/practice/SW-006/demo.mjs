@@ -13,7 +13,9 @@ async function show(method, path, json, type = 'application/json') {
     body: json === undefined ? undefined : JSON.stringify(json),
   });
   const text = await res.text();
-  const pick = ['content-type', 'location', 'allow'].filter((h) => res.headers.has(h)).map((h) => `${h}: ${res.headers.get(h)}`);
+  const pick = ['content-type', 'content-length', 'location', 'allow', 'accept-patch']
+    .filter((h) => res.headers.has(h) && (h !== 'content-length' || method === 'HEAD'))
+    .map((h) => `${h}: ${res.headers.get(h)}`);
   console.log(`> ${method} ${path}${json === undefined ? '' : ` (${type}) ${JSON.stringify(json)}`}`);
   console.log(`< ${res.status}${pick.length ? ' | ' + pick.join(' | ') : ''}`);
   if (text) console.log(`  ${text.replace(/"(createdAt|updatedAt)":"[^"]+"/g, '"$1":"…"')}`);
@@ -24,6 +26,7 @@ await show('POST', '/tasks', { title: '' });
 await show('PATCH', '/tasks/1', { done: true }, 'application/merge-patch+json');
 await show('PATCH', '/tasks/1', { done: true });
 await show('GET', '/tasks?done=true');
+await show('HEAD', '/tasks?done=true');
 await show('PUT', '/tasks', { title: 'x' });
 await show('DELETE', '/tasks/1');
 await show('GET', '/tasks/1');
