@@ -270,6 +270,7 @@
 | 10 | AU-007 | 허용된 웹페이지의 데이터 수집 (`polite-web-collection-robots`) | 중급 | in_review | passed | not-run | blocked | 14 | `docs/practice/AU-007/evidence/run-2026-11-26.txt` |
 | 11 | DA-010 | 분류 모델 베이스라인 구축 (`classification-baseline-dummy-cv`) | 고급 | in_review | passed | not-run | blocked | 10 | `docs/practice/DA-010/evidence/run-2026-11-26.txt` |
 | 12 | AI-012 | MCP 서버 기초 구현 (`mcp-server-stdio-basics`) | 고급 | in_review | passed | not-run | blocked | 16 | `docs/practice/AI-012/evidence/run-2026-11-26.txt` |
+| 13 | EN-007 | STL 메시 유효성 검사 (`stl-mesh-validity-check`) | 중급 | in_review | passed | not-run | blocked | 9 | `docs/practice/EN-007/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -483,6 +484,7 @@
 | SW-015 | `c0a8bd6` | review/step02 `73158ec` **승인 가능**(낮음 1) → L-1 반영 | 판정 스크립트의 불러오기 단계 예외는 종류를 가리지 않고 125, 재현 단계 예외만 1. 시험에 NameError(125)·재현 중 예외(1), 결함 사본 '일부 예외만 125' 추가(3종 검출), 증거 재생성으로 바뀐 커밋 해시를 본문에 반영 | in_review |
 | AU-007 | `e895ee5` | review/step02 `27a3a30` **승인 가능**(낮음 1) → L-1 반영 | 3.14.7 robotparser가 이름 일부만 겹치는 그룹을 * 보다 먼저 씀(재현: collector 그룹·Crawl-delay 9 사용) → `select_group_lines`로 이름이 같은 그룹만 남김. 자기 점검 12개·시험 9개·결함 사본 5종 | in_review |
 | DA-010 | `1b8f932` | review/step02 `5e635e8` **승인 가능**(낮음 3) → 반영 | L-1 순열 검정도 표와 같은 겹(5겹 × 3회, 원래 점수 = 표의 평균, 기본 순열 100회), L-2 무한대 특성은 입력 오류(2), L-3 NumPy·SciPy의 Python 3.12 요건·SciPy 판·판 고정 설치 명령. 참고 중 순열 횟수 부족 차단·UndefinedMetricWarning만 숨김·± 뜻·ID 열 안내도 반영 | in_review |
+| AI-012 | `f551c5d` | review/step02 `ed92ff4` **수정 후 승인**(중간 1·낮음 2) → 반영 | M-1 처리하지 못한 예외에서 서버가 죽음(읽을 수 없는 메모·서로게이트·깊은 중첩) → 도구 실패는 isError, CallToolRequest 형식 오류·모르는 도구 -32602, 예상 못 한 예외 -32603, 깊은 중첩 -32700, 서버는 계속(시험 3개·결함 사본 2개). L-1 8.3 짧은 이름·대체 데이터 스트림·하드 링크 차단(시험·결함 사본 3개). L-2 보안 MUST 4개·Streamable HTTP 규칙 안내. 본문에 도구 오류와 프로토콜 오류 구분을 명세(server/tools 오류 처리·schema) 근거로 정리 | in_review |
 
 - AD-013 실습 첫 실행은 저장 전 실패(임시 폴더 정리 중 Windows 파일 잠금으로 추정, 확인 안 함) → `ignore_cleanup_errors=True`로 바꾸고 다시 실행해 passed.
 - 운영 방식 변경 안내(총괄, 2026-11-26): 관리자 워크플로가 운영에 올라가면 published 전환은 사용자가 `/admin/`에서 승인하고 총괄이 `publish:apply`로 맞춘다. **콘텐츠 담당은 in_review까지만 올린다.**
@@ -532,3 +534,13 @@
 - 작성 중 발견·수정: ① stderr 기록을 콘솔 인코딩으로 써서 UTF-8로 읽으면 한국어가 깨짐(규칙은 UTF-8 문자열) → 바이트로 UTF-8, 결함 사본 추가 ② 입문 명령의 PowerShell 5.1 `Set-Content -Encoding utf8`이 BOM(EF BB BF)을 붙이는 것을 이 PC에서 확인 → 서버가 `utf-8-sig`로 읽고 시험 추가 ③ 시험의 ResourceWarning(파이프 미닫힘) → 클라이언트 close가 읽기 스레드를 기다린 뒤 파이프를 닫음.
 - 확인 못 한 것: Claude Code 연결(not-run, CLI 없음) / Codex 연결(blocked, CLI 미설치) / 2026-07-28의 subscriptions/listen·input_required·HTTP 전송 / 공식 SDK.
 - 검사: `npm run check:content` 오류 0·경고 0(문서 20개) · `npm run check:render` 20개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과.
+
+### EN-007 기록 (2라운드 두 번째 순환 다섯째 글)
+
+- 선정 이유: EN 분야 2라운드 두 번째 글이라 EN-004(입문)·EN-001(입문)과 다른 **중급**(백로그 EN-007 'STL 메시 유효성 검사'). 하드웨어·유료 프로그램 없이 코드로 만든 메시로 이 PC에서 끝까지 검증 가능.
+- 출처(2026-11-26 직접 확인 9개): 미국 의회도서관 STL 형식 문서 3개(2025-02-27 갱신 — 바이너리 배치·오른손 규칙·꼭짓점-꼭짓점 규칙·색 확장, 원래 명세는 사본 없음), Burns 'The StL Format'(원래 명세 내용 재수록 — 양수 팔분공간·축척 정보 없음·ASCII 세부 규칙·속성 바이트 0), Python struct, 두 도구 문서 4개. 바이너리 헤더가 'solid'로 시작하는 함정은 출처에 없어 실습으로 재현했다고 본문에 표시.
+- 실습: `python run_practice.py --save` → 단위 테스트 11개 통과, 정상 3종(ASCII·바이너리·solid 헤더 바이너리), 함정 11종 판정, 용접(32비트 간격 1.91e-6 계산, 기본 허용 오차는 닫힘·0이면 열린 모서리 4), 고치기 6종(4종 문제 0, 구멍·비다양체 남음), 형식 오류 3종 종료 코드 2, 구 19,800개 0.9초·부피 비율 0.9991, 결함 사본 6종 검출, cp949 캡처 중단 없음.
+- 작성 중 발견·수정: ① ASCII 6자리 출력이 0.0000004 어긋남을 지워 용접 시험이 아무것도 확인하지 못함 → 바이너리·32비트 간격 2칸으로 ② 격자 반올림만 하면 칸 경계 양쪽 점이 갈라짐 → 이웃 칸까지 찾는 용접 ③ 고정 허용 오차 1e-6이 좌표 30 근처 32비트 간격보다 작음 → 대각선 × 1e-6.
+- 도구 지원 분류: 두 도구 `integration`(Python 실행).
+- 확인 못 한 것: 실제 CAD·슬라이서에서 내보낸 STL(not-run) / 자기 교차 검사(구현 안 함) / 수백만 삼각형 성능 / 양수 팔분공간 규칙을 지금 프로그램들이 따르는지 / Claude Code 절차(not-run) / Codex 절차(blocked).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 21개) · `npm run check:render` 21개 · `npm run build` 통과 · `npx astro check` 0 errors · `npm run lint` 통과.
