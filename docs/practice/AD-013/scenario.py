@@ -42,6 +42,21 @@ def write(path: Path, text: str) -> None:
     path.write_bytes(text.encode("utf-8"))
 
 
+def add_cleanup_cases(paths: dict[str, Path], out: Path) -> dict[str, Path]:
+    """지우기 전 점검용: wt-c에 무시된 파일, detached worktree wt-d에 브랜치 없는 커밋, wt-a 잠금."""
+    main = paths["main"]
+    write(paths["wt-c"] / ".env", "API_KEY=실습용-가짜-값\n")
+    write(paths["wt-c"] / "local.db", "가상의 로컬 데이터\n")
+    wd = out / "wt-d"
+    git(main, "worktree", "add", "--detach", str(wd))
+    write(wd / "note.txt", "detached HEAD에서 한 작업\n")
+    git(wd, "add", "note.txt")
+    git(wd, "commit", "-m", "detached 작업")
+    git(main, "worktree", "lock", "--reason", "claude -p 실행 중(흉내)", str(paths["wt-a"]))
+    paths["wt-d"] = wd
+    return paths
+
+
 def build(out: Path) -> dict[str, Path]:
     out.mkdir(parents=True, exist_ok=True)
     isolate_git(out)
@@ -51,6 +66,7 @@ def build(out: Path) -> dict[str, Path]:
     git(main, "config", "core.autocrlf", "false")  # Windows 줄끝 변환 경고·차이를 없앰(IN-002 참고)
     write(main / "app.py", APP)
     write(main / "README.md", README)
+    write(main / ".gitignore", ".env\n*.db\n")  # 로컬 비밀·데이터는 커밋하지 않음
     git(main, "add", ".")
     git(main, "commit", "-m", "처음 버전")
     paths = {"main": main}

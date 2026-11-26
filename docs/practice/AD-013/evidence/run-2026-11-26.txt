@@ -1,24 +1,28 @@
-# AD-013 실습 실행 기록 - 2026-11-26T16:21:19+09:00
+# AD-013 실습 실행 기록 - 2026-11-26T17:06:40+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · git version 2.56.0.windows.4
 
 ## 1. 단위 테스트
 test_after_merging_one_the_other_conflicts_with_base (test_wtplan.Worktrees.test_after_merging_one_the_other_conflicts_with_base) ... ok
+test_cleanup_report_lists_what_remove_would_lose (test_wtplan.Worktrees.test_cleanup_report_lists_what_remove_would_lose) ... ok
+test_detached_commit_is_only_found_by_fsck_after_remove (test_wtplan.Worktrees.test_detached_commit_is_only_found_by_fsck_after_remove) ... ok
 test_input_errors (test_wtplan.Worktrees.test_input_errors) ... ok
+test_locked_worktree_needs_unlock (test_wtplan.Worktrees.test_locked_worktree_needs_unlock) ... ok
 test_no_conflict_for_disjoint_branches (test_wtplan.Worktrees.test_no_conflict_for_disjoint_branches) ... ok
 test_predicts_pair_conflict_without_touching_anything (test_wtplan.Worktrees.test_predicts_pair_conflict_without_touching_anything) ... ok
+test_remove_deletes_ignored_files_without_force (test_wtplan.Worktrees.test_remove_deletes_ignored_files_without_force) ... ok
 test_remove_refuses_unclean_worktree_and_prune_cleans_missing (test_wtplan.Worktrees.test_remove_refuses_unclean_worktree_and_prune_cleans_missing) ... ok
 test_same_branch_cannot_be_checked_out_twice (test_wtplan.Worktrees.test_same_branch_cannot_be_checked_out_twice) ... ok
 test_stash_is_shared_between_worktrees (test_wtplan.Worktrees.test_stash_is_shared_between_worktrees) ... ok
-Ran 7 tests in <시간>s
+Ran 11 tests in <시간>s
 OK
-  - 기대: 단위 테스트 7개 통과 -> OK
+  - 기대: 단위 테스트 11개 통과 -> OK
 
 ## 2. worktree 시연 (임시 저장소: main + wt-a·wt-b·wt-c)
 $ git worktree list   (종료 코드 0)
-<임시>/main 42c2111 [main]
-<임시>/wt-a 9d88e32 [task-a]
-<임시>/wt-b 1e68341 [task-b]
-<임시>/wt-c 623bd5b [task-c]
+<임시>/main cb3c2a6 [main]
+<임시>/wt-a 659b7c3 [task-a]
+<임시>/wt-b e426e39 [task-b]
+<임시>/wt-c bc6ba52 [task-c]
 $ git worktree add <임시>/wt-a2 task-a   (같은 브랜치를 한 번 더, 종료 코드 128)
 Preparing worktree (checking out 'task-a')
 fatal: 'task-a' is already used by worktree at '<임시>/wt-a'
@@ -63,11 +67,40 @@ $ (wt-b 폴더를 직접 지운 뒤) git worktree prune -v   (종료 코드 0)
 Removing worktrees/wt-b: gitdir file points to non-existent location
   - 기대: prune 뒤 목록에서 wt-b가 사라짐 -> OK
 
+## 5-2. 지우기 전 점검(--cleanup)과 지울 때 잃는 것
+$ python wtplan.py --repo <임시>/cleanup/main --cleanup   (종료 코드 1)
+정리 전 점검 (worktree 4개, 기준 저장소 제외 · 아무것도 지우지 않음)
+  <임시>/cleanup/wt-a [task-a] -> 잠김 - 잠근 까닭(다른 세션 실행 중 등)을 확인한 뒤 git worktree unlock
+  <임시>/cleanup/wt-b [task-b] -> 지워도 잃을 것 없음
+  <임시>/cleanup/wt-c [task-c] -> git이 무시하는 파일 2개(.env, local.db) - remove가 경고 없이 함께 지움, 필요하면 먼저 옮기세요
+  <임시>/cleanup/wt-d [detached] -> 브랜치에 없는 커밋 1개(94a5789 detached 작업) - 먼저 git -C <경로> branch <이름>으로 남기세요
+결과: 주의할 worktree 3곳 (종료 코드 1)
+  - 기대: 무시된 파일·브랜치 없는 커밋·잠금을 지우기 전에 알림 -> OK
+$ git -C <임시>/cleanup/wt-c status --short   -> '' (비어 있음)
+$ git -C <임시>/cleanup/wt-c status --ignored --short
+!! .env
+!! local.db
+$ git worktree remove <임시>/cleanup/wt-c   (--force 없음, 종료 코드 0) -> .env 남음: False
+  - 기대: 무시된 파일만 있으면 remove가 경고 없이 .env까지 지움 -> OK
+$ git worktree remove <임시>/cleanup/wt-d   (detached, 브랜치 없는 커밋 94a5789, 종료 코드 0)
+$ git reflog --all 에 94a5789 있음: False
+$ git fsck --lost-found   (종료 코드 0)
+dangling commit 94a5789d792a686cb29c61f6260b2d02794d8335
+$ git branch rescue 94a5789   (종료 코드 0) -> 94a5789 detached 작업
+  - 기대: 지운 뒤 reflog에는 없고 fsck --lost-found로만 찾아 브랜치로 되살림 -> OK
+$ git worktree remove --force <임시>/cleanup/wt-a   (잠김, 종료 코드 128)
+fatal: cannot remove a locked working tree, lock reason: claude -p 실행 중(흉내)
+use 'remove -f -f' to override or unlock first
+$ git worktree unlock <임시>/cleanup/wt-a   (종료 코드 0) -> 다시 remove --force   (종료 코드 0)
+  - 기대: 잠긴 worktree는 unlock 뒤에 지워짐 -> OK
+
 ## 6. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
 $ python -m unittest test_predicts_pair_conflict_without_touching_anything   (결함 사본: merge-tree 종료 코드 무시, 종료 코드 1) -> FAILED (failures=1)
   - 기대: 결함 사본(merge-tree 종료 코드 무시)에서 시험이 실패한다 -> OK
 $ python -m unittest test_predicts_pair_conflict_without_touching_anything   (결함 사본: 둘씩 점검 빼기, 종료 코드 1) -> FAILED (failures=1)
   - 기대: 결함 사본(둘씩 점검 빼기)에서 시험이 실패한다 -> OK
+$ python -m unittest test_cleanup_report_lists_what_remove_would_lose   (결함 사본: 정리 점검에서 무시된 파일 빼기, 종료 코드 1) -> FAILED (failures=1)
+  - 기대: 결함 사본(정리 점검에서 무시된 파일 빼기)에서 시험이 실패한다 -> OK
 
 ## 7. 출력 캡처 상태(UTF-8 모드 없이)
 $ python wtplan.py --repo <임시>/main task-b   (출력 캡처, 인코딩 cp949, 종료 코드 1)

@@ -72,10 +72,45 @@ class Worktrees(unittest.TestCase):
         sc.git(self.main, "worktree", "prune")
         self.assertNotIn("wt-b", sc.git(self.main, "worktree", "list").stdout)
 
+    def test_cleanup_report_lists_what_remove_would_lose(self):
+        sc.add_cleanup_cases(self.p, Path(self.tmp.name))
+        code, text = run(["--repo", str(self.main), "--cleanup"])
+        self.assertEqual(code, 1)
+        self.assertIn("git이 무시하는 파일 2개(.env, local.db)", text)
+        self.assertIn("[detached] -> 브랜치에 없는 커밋 1개", text)
+        self.assertIn("잠김 - 잠근 까닭", text)
+        self.assertRegex(text, r"wt-b \[task-b\] -> 지워도 잃을 것 없음")
+
+    def test_remove_deletes_ignored_files_without_force(self):
+        sc.add_cleanup_cases(self.p, Path(self.tmp.name))
+        self.assertEqual(sc.git(self.p["wt-c"], "status", "--short").stdout, "")  # 그냥 status에는 안 보인다
+        self.assertEqual(sc.git(self.main, "worktree", "remove", str(self.p["wt-c"]), check=False).returncode, 0)
+        self.assertFalse((self.p["wt-c"] / ".env").exists())  # .env·local.db도 함께 사라짐
+
+    def test_detached_commit_is_only_found_by_fsck_after_remove(self):
+        sc.add_cleanup_cases(self.p, Path(self.tmp.name))
+        wd = self.p["wt-d"]
+        sha = sc.git(wd, "rev-parse", "HEAD").stdout.strip()
+        self.assertIn(sha[:7], sc.git(wd, "reflog", "--format=%h").stdout)  # 지우기 전에는 그 worktree의 reflog에 있다
+        sc.git(self.main, "worktree", "remove", str(wd))
+        self.assertNotIn(sha[:7], sc.git(self.main, "reflog", "--all", "--format=%h").stdout)
+        self.assertIn(f"dangling commit {sha}", sc.git(self.main, "fsck", "--lost-found").stdout)
+        sc.git(self.main, "branch", "rescue", sha)  # 되살리기
+        self.assertEqual(sc.git(self.main, "rev-parse", "rescue").stdout.strip(), sha)
+
+    def test_locked_worktree_needs_unlock(self):
+        sc.add_cleanup_cases(self.p, Path(self.tmp.name))
+        r = sc.git(self.main, "worktree", "remove", "--force", str(self.p["wt-a"]), check=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("locked", r.stderr)
+        sc.git(self.main, "worktree", "unlock", str(self.p["wt-a"]))
+        self.assertEqual(sc.git(self.main, "worktree", "remove", "--force", str(self.p["wt-a"]), check=False).returncode, 0)
+
     def test_input_errors(self):
         self.assertEqual(run(["--repo", str(self.main), "task-z"])[0], 2)
         self.assertEqual(run(["--repo", str(self.main), "task-a", "task-a"])[0], 2)
         self.assertEqual(run(["--repo", str(Path(self.tmp.name) / "없음"), "task-a"])[0], 2)
+        self.assertEqual(run(["--repo", str(self.main)])[0], 2)  # 브랜치도 --cleanup도 없음
 
 
 if __name__ == "__main__":

@@ -67,9 +67,9 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "7", "단위 테스트 7개 통과")
+    expect(code == 0 and ran is not None and ran.group(1) == "11", "단위 테스트 11개 통과")
 
-    with tempfile.TemporaryDirectory(prefix="ad013-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ad013-", ignore_cleanup_errors=True) as tmp:
         t = Path(tmp)
         p = sc.build(t)  # 이 프로세스의 git 설정도 격리된다(자식 프로세스에 물려줌)
         mask = lambda s: s.replace(str(t), "<임시>").replace(str(t).replace("\\", "/"), "<임시>")
@@ -126,12 +126,46 @@ def main() -> int:
         expect("wt-b" not in text, "prune 뒤 목록에서 wt-b가 사라짐")
 
         log("")
+        log("## 5-2. 지우기 전 점검(--cleanup)과 지울 때 잃는 것")
+        t2 = t / "cleanup"
+        q = sc.add_cleanup_cases(sc.build(t2), t2)
+        m2 = q["main"]
+        code, text = run(["wtplan.py", "--repo", str(m2), "--cleanup"])
+        log(f"$ python wtplan.py --repo <임시>/cleanup/main --cleanup   (종료 코드 {code})\n{mask(text)}")
+        expect(code == 1 and "git이 무시하는 파일 2개(.env, local.db)" in text and "브랜치에 없는 커밋 1개" in text and "잠김" in text,
+               "무시된 파일·브랜치 없는 커밋·잠금을 지우기 전에 알림")
+        c1, s1 = g(q["wt-c"], "status", "--short")
+        c2, s2 = g(q["wt-c"], "status", "--ignored", "--short")
+        log(f"$ git -C <임시>/cleanup/wt-c status --short   -> '{s1}' (비어 있음)\n$ git -C <임시>/cleanup/wt-c status --ignored --short\n{s2}")
+        code, text = g(m2, "worktree", "remove", str(q["wt-c"]))
+        log(f"$ git worktree remove <임시>/cleanup/wt-c   (--force 없음, 종료 코드 {code}) -> .env 남음: {(q['wt-c'] / '.env').exists()}")
+        expect(code == 0 and not (q["wt-c"] / ".env").exists(), "무시된 파일만 있으면 remove가 경고 없이 .env까지 지움")
+        sha = sc.git(q["wt-d"], "rev-parse", "HEAD").stdout.strip()
+        code, text = g(m2, "worktree", "remove", str(q["wt-d"]))
+        log(f"$ git worktree remove <임시>/cleanup/wt-d   (detached, 브랜치 없는 커밋 {sha[:7]}, 종료 코드 {code})")
+        in_reflog = sha[:7] in sc.git(m2, "reflog", "--all", "--format=%h").stdout
+        code, text = g(m2, "fsck", "--lost-found")
+        log(f"$ git reflog --all 에 {sha[:7]} 있음: {in_reflog}\n$ git fsck --lost-found   (종료 코드 {code})\n{text}")
+        code2, _ = g(m2, "branch", "rescue", sha)
+        log(f"$ git branch rescue {sha[:7]}   (종료 코드 {code2}) -> {sc.git(m2, 'log', '--oneline', '-1', 'rescue').stdout.strip()}")
+        expect(not in_reflog and f"dangling commit {sha}" in text and code2 == 0, "지운 뒤 reflog에는 없고 fsck --lost-found로만 찾아 브랜치로 되살림")
+        code, text = g(m2, "worktree", "remove", "--force", str(q["wt-a"]))
+        log(f"$ git worktree remove --force <임시>/cleanup/wt-a   (잠김, 종료 코드 {code})\n{text}")
+        code2, _ = g(m2, "worktree", "unlock", str(q["wt-a"]))
+        code3, _ = g(m2, "worktree", "remove", "--force", str(q["wt-a"]))
+        log(f"$ git worktree unlock <임시>/cleanup/wt-a   (종료 코드 {code2}) -> 다시 remove --force   (종료 코드 {code3})")
+        expect(code != 0 and code2 == 0 and code3 == 0, "잠긴 worktree는 unlock 뒤에 지워짐")
+        g(m2, "worktree", "remove", "--force", str(q["wt-b"]))
+
+        log("")
         log("## 6. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가")
         mutants = [
             ("merge-tree 종료 코드 무시", "    if p.returncode == 0:\n        return []", "    if True:\n        return []",
              "test_wtplan.Worktrees.test_predicts_pair_conflict_without_touching_anything"),
             ("둘씩 점검 빼기", "    for a, b in itertools.combinations(branches, 2):", "    for a, b in []:",
              "test_wtplan.Worktrees.test_predicts_pair_conflict_without_touching_anything"),
+            ("정리 점검에서 무시된 파일 빼기", '            ignored = [ln[3:] for ln in lines if ln.startswith("!! ")]', "            ignored = []",
+             "test_wtplan.Worktrees.test_cleanup_report_lists_what_remove_would_lose"),
         ]
         for label, old, new, test in mutants:
             m = t / "결함사본"

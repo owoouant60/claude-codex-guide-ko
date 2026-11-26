@@ -19,6 +19,7 @@ source_urls:
   - 'https://www.sqlite.org/lang_altertable.html'
   - 'https://www.sqlite.org/pragma.html'
   - 'https://www.sqlite.org/lang_transaction.html'
+  - 'https://www.sqlite.org/howtocorrupt.html'
   - 'https://docs.python.org/3.14/library/sqlite3.html'
   - 'https://code.claude.com/docs/en/permission-modes'
   - 'https://code.claude.com/docs/en/setup'
@@ -28,8 +29,9 @@ source_checked_at: 2026-11-26
 content_updated_at: 2026-11-26
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
-  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · SQLite 3.50.4 · python docs/practice/IN-012/run_practice.py --save → 단위 테스트 8개 통과, 시연(상태·드라이런·2까지·나머지·다시 실행·중간 실패 되돌림·외래 키 위반 되돌림·적용한 파일 변경 거부) 기대값 일치, 결함 사본 3종(LEGACY 트랜잭션 제어·외래 키 점검 빼기·체크섬 비교 빼기) 모두 시험 실패로 검출, 출력 캡처(cp949)에서도 중단 없음 · 기록: docs/practice/IN-012/evidence/run-2026-11-26.txt'
+  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · SQLite 3.50.4 · python docs/practice/IN-012/run_practice.py --save → 단위 테스트 14개 통과, 시연(없는 경로 거부·새 DB는 --create·상태·드라이런 뒤 파일 바이트 그대로·나머지·다시 실행·인덱스·트리거·뷰 재생성·중간 실패/외래 키/SQLite 자체 되돌림은 실패로 되돌림·파일 안 COMMIT 거부·다시 만들기를 빠뜨린 0004 거부·적용한 파일 변경 거부·저널이 남은 복원 거부·백업 복원) 기대값 일치, 결함 사본 5종 모두 시험 실패로 검출, 출력 캡처(cp949)에서도 중단 없음 · 기록: docs/practice/IN-012/evidence/run-2026-11-26.txt'
   - '[작성 중 확인] SQLite 문서에서 "스키마 변경(CREATE·ALTER·DROP)을 되돌릴 수 있다"는 명시 문장은 찾지 못함 → 이 PC(SQLite 3.50.4)에서 실패한 마이그레이션이 만든 표까지 사라지는지 실행으로 확인(시험). LEGACY 결함 사본을 직접 돌려 보니 audit_log 표와 1행이 남고 ROLLBACK이 "cannot rollback - no transaction is active"로 실패(종료 코드 3)'
+  - '[검토 반영 2026-11-26] 검토(2026-11-26-round02-IN-012) 중간 2·낮음 3 — status·--dry-run이 DB에 기록 표를 만들고 없는 경로에 새 DB를 만들던 문제(읽기 전용 URI·--create·기록 표는 첫 적용 트랜잭션 안에서), 표 다시 만들기의 3·8·9단계(인덱스·트리거·뷰) 누락(본문 12단계·예제·사라진 객체 거부), 파일 안 트랜잭션 문 거부, SQLite가 스스로 되돌린 경우 실패로 판정, 백업 복원(restore)과 저널 확인'
   - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
   - '[Codex 절차 blocked] Codex CLI 미설치'
 hands_on_by_tool:
@@ -40,6 +42,8 @@ editorial_status: 'in_review'
 approved_by: null
 approved_at: null
 changelog:
+  - date: 2026-11-26
+    summary: '검토(2026-11-26-round02-IN-012) 중간 2·낮음 3 반영 - 읽기만 하는 명령은 읽기 전용, 없는 DB 경로는 오류(--create), 표 다시 만들기 12단계와 인덱스·트리거·뷰 재생성, 파일 안 트랜잭션 문 거부, SQLite 자체 되돌림 판정, restore와 저널 확인, 시험 14개로 재실행'
   - date: 2026-11-26
     summary: '2라운드 초안 — SQLite ALTER TABLE·PRAGMA·트랜잭션 문서, Python sqlite3 문서, 두 도구 문서 확인, 마이그레이션 도구·실패 되돌림·외래 키 점검·체크섬·결함 검출 시험 실행(passed)'
 license_notes:
@@ -54,7 +58,9 @@ search_aliases: ['마이그레이션', 'migration', '스키마 변경', 'schema 
   - **기록:** 지금 버전(`PRAGMA user_version`)과 적용 기록(파일 이름·sha256)을 DB에 남깁니다.
   - **바뀐 파일 거부:** 이미 적용한 파일의 내용이 바뀌면 멈춥니다.
   - **적용 전 백업:** 적용하기 전에 DB를 백업합니다.
-  - **파일마다 트랜잭션:** 파일 하나를 트랜잭션 하나로 실행하고, 오류나 외래 키 위반이 나면 그 파일의 변경을 **전부** 되돌립니다.
+  - **파일마다 트랜잭션:** 파일 하나를 트랜잭션 하나로 실행하고, 오류나 외래 키 위반, 다시 만들지 않고 사라진 인덱스·트리거·뷰가 있으면 그 파일의 변경을 **전부** 되돌립니다.
+  - **읽기만 하는 명령은 읽기 전용:** `status`와 `up --dry-run`은 DB 파일을 바꾸지 않습니다. 없는 경로는 오류입니다(새 DB는 `up --create`).
+  - **복원:** `restore`로 백업을 되돌리되, DB 옆에 저널 파일이 남아 있으면 거부합니다.
 - **대상:** 서비스·도구의 DB 구조를 바꿀 때 SQL을 손으로 실행하던 개발자. 운영 DB의 스키마 변경을 안전하게 하는 원리를 알고 싶은 고급 사용자입니다.
 - **도구 지원:** Claude Code·Codex 모두 `integration` — 두 도구는 코드 작성·실행을 공식 지원하고, DB 작업은 Python과 그 안의 SQLite가 합니다.
 - **전제:** Python 3.12 이상(표준 라이브러리만).
@@ -65,7 +71,7 @@ search_aliases: ['마이그레이션', 'migration', '스키마 변경', 'schema 
 이 PC에서 실제로 실행한 출력입니다(임시 폴더 경로는 `<임시>`로 가림). 고객·주문 표와 데이터는 실습용으로 만들어 낸 것입니다.
 
 ```text
-$ python migrate.py up --to 2 --db <임시>/app.sqlite --dir <임시>/migrations
+$ python migrate.py up --create --to 2 --db <임시>/app.sqlite --dir <임시>/migrations
 백업: app.sqlite.bak-v0
 적용: 0001_init.sql -> 버전 1
 적용: 0002_add_phone.sql -> 버전 2
@@ -82,7 +88,7 @@ $ python migrate.py up --no-backup --db <임시>/app.sqlite --dir <임시>/migra
 DB 버전 4에서 멈춤(이 파일의 변경은 하나도 남지 않음)
 ```
 
-세 번째 실행의 `0005_test.sql`은 일부러 틀리게 만든 파일입니다. 표(`audit_log`)를 하나 만들고 1행을 넣은 뒤 NOT NULL을 어깁니다. 도구는 그 파일 전체를 되돌렸고, 실행 뒤 `audit_log` 표는 없습니다. 같은 파일을 Python sqlite3의 기본 트랜잭션 제어로 실행하면 어떻게 되는지는 아래 '원리'에서 다룹니다.
+첫 실행은 DB 파일이 없어 `--create`로 새로 만들었습니다(없는 경로에 `--create` 없이 `status`를 하면 입력 오류). 세 번째 실행의 `0005_test.sql`은 일부러 틀리게 만든 파일입니다. 표(`audit_log`)를 하나 만들고 1행을 넣은 뒤 NOT NULL을 어깁니다. 도구는 그 파일 전체를 되돌렸고, 실행 뒤 `audit_log` 표는 없습니다. 같은 파일을 Python sqlite3의 기본 트랜잭션 제어로 실행하면 어떻게 되는지는 아래 '원리'에서 다룹니다.
 
 ## 문제 정의와 성공 기준
 
@@ -97,14 +103,15 @@ DB 버전 4에서 멈춤(이 파일의 변경은 하나도 남지 않음)
 
 **성공 기준 (테스트·실행기로 확인):**
 
-1. 빈 DB에 4개 파일을 적용하면 버전 4가 되고, 표를 다시 만든 뒤에도 고객 3행이 남고 `PRAGMA foreign_key_check` 위반이 0이다. 다시 실행하면 "적용할 것 없음".
-2. `--dry-run`은 DB를 바꾸지 않고 적용할 파일만 보여 준다. `--to 2`는 2까지만 적용하고, 지금보다 낮은 `--to`는 입력 오류다(되돌리기는 백업으로).
+1. 새 DB에 4개 파일을 적용하면 버전 4가 된다. 표를 다시 만든 뒤에도 고객 3행이 남고, `PRAGMA foreign_key_check` 위반이 0이며, 인덱스·트리거·뷰(`customers_name`·`customers_email_lower`·`v_customers`)가 다시 만들어져 트리거가 실제로 돈다. 다시 실행하면 "적용할 것 없음".
+2. `status`와 `--dry-run`은 DB 파일 바이트를 바꾸지 않는다(읽기 전용으로 열고, 이 도구로 관리한 적 없는 DB에도 기록 표를 만들지 않음). 없는 `--db` 경로는 입력 오류이고 파일을 만들지 않으며, 새 DB는 `up --create`로만 만든다. `--to 2`는 2까지만 적용하고, 지금보다 낮은 `--to`는 입력 오류다.
 3. 중간에 실패하는 파일은 그 안에서 만든 표까지 모두 되돌리고, 버전·적용 기록이 그대로다(종료 코드 1).
 4. 문법 오류는 없지만 외래 키를 어기는 파일도 `PRAGMA foreign_key_check`로 잡아 되돌린다(종료 코드 1).
-5. 이미 적용한 파일의 내용이 바뀌면 sha256 불일치로 멈춘다(종료 코드 2). 파일 이름 형식이 틀리거나 번호가 빠져도 입력 오류다.
-6. 적용 전 백업(`app.sqlite.bak-v2`)을 열면 이전 버전(2)의 구조가 있다.
-7. 기본(LEGACY) 트랜잭션 제어에서 `BEGIN` 뒤 `executescript()`를 부르면, 실패해도 앞부분이 남는다는 것을 시험으로 보인다.
-8. 종료 코드: 0 정상, 1 마이그레이션 실패(되돌림), 2 입력 오류(낮은 Python 포함), 3 실행 오류.
+5. 이미 적용한 파일의 내용이 바뀌면 sha256 불일치로 멈춘다(종료 코드 2). 파일 이름 형식이 틀리거나 번호가 빠져도, 파일 안에 트랜잭션 문(`BEGIN`·`COMMIT` 등)이 있어도 입력 오류다(트리거 본문의 `BEGIN … END`는 해당 안 됨).
+6. 적용 전 백업(`app.sqlite.bak-v2`)을 열면 이전 버전(2)의 구조가 있고, `restore`로 되돌리면 버전 2가 된다. DB 옆에 `-wal`·`-shm`·`-journal`이 남아 있으면 복원을 거부한다.
+7. 표를 다시 만들면서 인덱스·트리거 다시 만들기를 빠뜨린 파일은 "사라짐"으로 거부하고 되돌린다. SQLite가 오류 때 스스로 트랜잭션을 되돌린 경우(`INSERT OR ROLLBACK`)도 실행 오류가 아니라 실패·되돌림(종료 코드 1)으로 보고한다.
+8. 기본(LEGACY) 트랜잭션 제어에서 `BEGIN` 뒤 `executescript()`를 부르면, 실패해도 앞부분이 남는다는 것을 시험으로 보인다.
+9. 종료 코드: 0 정상, 1 마이그레이션 실패(되돌림), 2 입력 오류(낮은 Python 포함), 3 실행 오류.
 
 **하지 못하는 것:**
 
@@ -114,14 +121,16 @@ DB 버전 4에서 멈춤(이 파일의 변경은 하나도 남지 않음)
 ## 작업 흐름과 원리
 
 ```text
-migrate.py up --db app.sqlite --dir migrations
-  1. 파일 읽기: NNNN_설명.sql, 번호가 1부터 빠짐없는지, 파일마다 sha256
+migrate.py up --db app.sqlite --dir migrations [--create]
+  1. 파일 읽기: NNNN_설명.sql, 번호가 1부터 빠짐없는지, 파일 안 트랜잭션 문 없는지, 파일마다 sha256
   2. 상태 확인: 지금 버전 = PRAGMA user_version / 적용 기록(schema_migrations)의 sha256과 파일 비교 → 다르면 멈춤
   3. 백업: Connection.backup() → app.sqlite.bak-v<지금 버전>
   4. 대기 중인 파일마다(autocommit=True로 연 연결에서):
-       PRAGMA foreign_keys=OFF → BEGIN → 파일 실행 → PRAGMA foreign_key_check
-       → 적용 기록 + PRAGMA user_version = N → COMMIT → PRAGMA foreign_keys=ON
-       오류·위반이면 ROLLBACK하고 멈춤
+       PRAGMA foreign_keys=OFF → BEGIN → (처음이면 기록 표 만들기) → 파일 실행 → PRAGMA foreign_key_check
+       → 인덱스·트리거·뷰가 다시 만들어지지 않고 사라졌는지 → 적용 기록 + PRAGMA user_version = N → COMMIT → PRAGMA foreign_keys=ON
+       오류·위반·사라짐이면 ROLLBACK(SQLite가 이미 되돌렸으면 생략)하고 멈춤
+migrate.py status / up --dry-run   → 읽기 전용(file:…?mode=ro)으로 열어 읽기만, 없는 경로는 입력 오류
+migrate.py restore --from 백업      → -wal·-shm·-journal이 없을 때만 Connection.backup()으로 되돌림
 ```
 
 (모식도이며 실제 화면이 아닙니다.)
@@ -131,9 +140,27 @@ migrate.py up --db app.sqlite --dir migrations
 **ALTER TABLE의 한계와 표 다시 만들기:** SQLite ALTER TABLE 문서에 따르면 다음과 같은 제약이 있습니다.
 
 - **ADD COLUMN:** PRIMARY KEY·UNIQUE 열은 더할 수 없고, NOT NULL 열은 NULL이 아닌 기본값이 있어야 합니다.
-- **다시 만들기 절차:** 그 밖의 변경(예: 기존 열을 NOT NULL·UNIQUE로)은 8절 '다른 종류의 스키마 변경' 절차를 따릅니다. 외래 키 끄기 → 트랜잭션 시작 → 새 표(`new_X`) 만들기 → 데이터 복사 → 옛 표 삭제 → 새 표 이름을 X로 → `PRAGMA foreign_key_check` → 커밋 → 외래 키 다시 켜기 순서입니다.
+- **다시 만들기 절차(8절, 12단계):** 그 밖의 변경(예: 기존 열을 NOT NULL·UNIQUE로)은 8절 '다른 종류의 스키마 변경'을 따릅니다.
+  1. 외래 키가 켜져 있으면 `PRAGMA foreign_keys=OFF` *(도구)*
+  2. 트랜잭션 시작 *(도구)*
+  3. 표 X에 딸린 **인덱스·트리거·뷰의 정의를 기억**: `SELECT type, sql FROM sqlite_schema WHERE tbl_name='X'` *(파일을 쓰기 전에 사람이)*
+  4. 새 형식의 표 `new_X` 만들기 → 5. `INSERT INTO new_X SELECT … FROM X`로 옮기기 → 6. `DROP TABLE X` → 7. `ALTER TABLE new_X RENAME TO X` *(파일)*
+  8. **인덱스·트리거·뷰를 다시 만들기**(3단계에서 기억한 정의를 바탕으로) *(파일)*
+  9. 스키마 변경의 영향을 받는 **뷰는 지우고 다시 만들기** *(파일 — 실습은 6단계 전에 지우고 8단계 뒤에 다시 만듦)*
+  10. `PRAGMA foreign_key_check` → 11. 커밋 → 12. 외래 키 다시 켜기 *(도구)*
+  - 6단계에서 표를 지우면 딸린 인덱스·트리거도 함께 지워집니다. 8단계를 빠뜨려도 오류가 나지 않으므로, 도구는 파일 실행 전후의 인덱스·트리거·뷰 목록을 비교합니다. 파일에 `drop <종류> <이름>`으로 직접 지우지 않았는데 사라졌으면 되돌립니다. 실습에서 8·9단계를 뺀 `0004`는 "사라짐: index customers_name, trigger customers_email_lower"로 거부됐습니다.
 - **순서 경고:** 문서는 옛 표 이름을 먼저 바꾸는 순서가 트리거·뷰·외래 키 참조를 망가뜨릴 수 있다고 경고합니다. 실습의 `0004_customers_email_required.sql`은 문서가 권하는 순서(새 표 만들기 → 복사 → 옛 표 삭제 → 새 표 이름 바꾸기)로 썼습니다.
 - **빈 email:** 비어 있던 email은 `unknown-3@example.invalid`처럼 채웠습니다. 이런 값 정책은 사람이 정해야 합니다.
+
+**읽기만 하는 명령은 정말 읽기만:** 처음 버전은 `status`·`--dry-run`도 연결하자마자 기록 표를 만들었습니다. 그래서 "무엇이 적용될지 먼저 보기"가 이미 그 DB에 쓰기였고, 경로를 잘못 치면 그 자리에 빈 DB가 생겨 "버전 0 · 대기 4"로 보였습니다(검토에서 재현). 지금은 다음과 같습니다.
+
+- 기록 표는 첫 적용의 트랜잭션 안에서 만듭니다.
+- 읽기만 하는 명령은 SQLite 파일 URI(`file:…?mode=ro`, Python `sqlite3.connect(…, uri=True)`)로 읽기 전용으로 엽니다. 실수로 쓰는 코드가 생겨도 SQLite가 `attempt to write a readonly database`로 막습니다(이 PC에서 시험).
+- 없는 경로는 오류입니다. 새 DB는 `up --create`로만 만듭니다.
+
+**파일 안에는 트랜잭션 문을 쓰지 않습니다:** 8절을 그대로 옮기면 파일에 `BEGIN`·`COMMIT`이 같이 들어가기 쉽습니다. 파일 안의 `COMMIT`은 그 앞부분을 확정해 버려서, 뒤에서 실패하면 버전 기록과 실제 구조가 어긋난 DB가 남습니다(검토에서 재현). 그래서 도구는 파일을 읽을 때 문장의 첫 낱말이 `BEGIN`·`COMMIT`·`END`·`ROLLBACK`·`SAVEPOINT`·`RELEASE`이면 입력 오류로 거부합니다. 문장은 `sqlite3.complete_statement`로 나누므로 트리거 본문의 `BEGIN … END`는 걸리지 않습니다.
+
+**SQLite가 스스로 되돌린 경우:** `INSERT OR ROLLBACK` 충돌처럼 SQLite가 오류 때 트랜잭션을 이미 되돌리는 경우가 있습니다. 처음 버전은 그 뒤에 또 ROLLBACK을 해서 `cannot rollback - no transaction is active`로 '실행 오류(3)'가 됐습니다. 지금은 `Connection.in_transaction`이 참일 때만 되돌리고, '실패 -> 되돌림(1)'으로 보고합니다.
 
 **외래 키를 왜 끄고, 왜 다시 점검하나:** 표를 다시 만드는 동안 외래 키 검사가 켜져 있으면 옛 표 삭제 단계에서 막히거나 다른 표가 영향을 받습니다. 그래서 도구는 파일마다 `PRAGMA foreign_keys=OFF`를 **BEGIN 앞에서** 실행합니다. 이 PRAGMA는 트랜잭션 안에서 실행하면 바뀌지 않습니다(이 PC에서 확인: `BEGIN` 뒤 OFF로 바꿔도 값이 1 그대로). 대신 커밋 전에 `PRAGMA foreign_key_check`로 위반을 찾아, 있으면 되돌립니다. 실습의 `0005_orphan_order.sql`(없는 고객 999의 주문)이 그 경우입니다. 외래 키가 꺼져 있어 INSERT는 성공하지만, 점검에서 위반 1건이 잡혀 되돌려졌습니다.
 
@@ -172,8 +199,8 @@ python -m unittest -v test_migrate
        지금 마지막 파일은 0004_customers_email_required.sql 이다.
 [목표] 주문(orders)에 created_at(ISO 8601 문자열, NOT NULL) 열을 추가한다. 기존 주문에는 '2026-01-01T00:00:00+09:00'을 넣는다.
 [제약]
-- 이미 있는 0001~0004 파일은 고치지 않는다. 새 파일 0005_….sql 로 추가한다.
-- ADD COLUMN의 제약(NOT NULL이면 NULL이 아닌 기본값)을 따르거나, 안 되면 ALTER TABLE 문서 8절 순서로 표를 다시 만든다.
+- 이미 있는 0001~0004 파일은 고치지 않는다. 새 파일 0005_….sql 로 추가한다. 파일 안에 BEGIN·COMMIT 같은 트랜잭션 문을 쓰지 않는다(도구가 연다).
+- ADD COLUMN의 제약(NOT NULL이면 NULL이 아닌 기본값)을 따르거나, 안 되면 ALTER TABLE 문서 8절 12단계로 표를 다시 만든다(딸린 인덱스·트리거·뷰를 sqlite_schema에서 확인하고 다시 만든다).
 - 시험(test_migrate.py)에 이 변경의 시험을 먼저 추가하고 실패를 확인한 뒤 파일을 쓴다. 기존 시험을 지우거나 건너뛰지 않는다.
 - 실행은 임시 폴더의 복사본 DB로만 한다.
 [출력 형식] 1) 새 마이그레이션 파일 2) 추가한 시험 3) up --dry-run 과 up 출력
@@ -199,16 +226,17 @@ codex --sandbox read-only --ask-for-approval on-request
 ```powershell
 cd <이 저장소>\docs\practice\IN-012
 python migrate.py status --db $env:TEMP\app.sqlite --dir migrations
+python migrate.py up --db $env:TEMP\app.sqlite --dir migrations --create --to 2
 python migrate.py up --db $env:TEMP\app.sqlite --dir migrations --dry-run
-python migrate.py up --db $env:TEMP\app.sqlite --dir migrations --to 2
 python migrate.py up --db $env:TEMP\app.sqlite --dir migrations
 ```
 
 체크리스트:
 
-- [ ] `--dry-run` 뒤에도 `status`가 버전 0인지 확인했다.
+- [ ] 첫 `status`가 "DB 파일이 없습니다"로 멈추는 까닭(오타 경로에 빈 DB를 만들지 않음)을 설명할 수 있다.
+- [ ] `--dry-run` 전후로 DB 파일의 해시(`Get-FileHash`)가 같은지 확인했다.
 - [ ] `app.sqlite.bak-v0`·`bak-v2`가 왜 두 개 생겼는지 설명할 수 있다.
-- [ ] `0004`가 ADD COLUMN이 아니라 표 다시 만들기를 쓴 까닭을 말할 수 있다.
+- [ ] `0004`가 ADD COLUMN이 아니라 표 다시 만들기를 쓴 까닭과, 인덱스·트리거·뷰를 왜 다시 만들어야 하는지 말할 수 있다.
 
 ### 중급: 실패와 되돌림 확인
 
@@ -230,16 +258,19 @@ python run_practice.py --save
 ```
 
 - **결함 사본:** 실행기는 `migrate.py` 사본을 일부러 틀리게 고친 뒤 시험이 잡는지 봅니다. 고친 내용은 기본(LEGACY) 트랜잭션 제어로 열기, 외래 키 점검 빼기, 체크섬 비교 빼기 3가지이고, 세 사본 모두 시험이 실패했습니다.
-- **백업으로 되돌리기:** 되돌리기 SQL을 따로 쓰지 않는 대신, 적용 직전 백업을 남깁니다. 되돌릴 때는 앱을 멈추고 `app.sqlite`를 백업 파일로 바꿉니다. 그 뒤에 들어온 데이터는 사라지므로, 운영에서는 이 방식이 맞는지 따로 판단해야 합니다.
+- **백업으로 되돌리기:** 되돌리기 SQL을 따로 쓰지 않는 대신, 적용 직전 백업을 남깁니다. 되돌릴 때는 앱을 **정상 종료**한 뒤 `python migrate.py restore --db app.sqlite --from app.sqlite.bak-v2`를 씁니다.
+  - **복사 말고 백업 API:** 도구는 파일을 덮어쓰지 않고 `Connection.backup()`으로 백업 → 원본 방향으로 되돌립니다. SQLite 'How To Corrupt' 문서(1.2절)는 트랜잭션이 진행 중이 아닐 때만 DB 파일 복사가 안전하다고 하고, 백업 API 같은 안전한 대안을 듭니다.
+  - **저널이 남아 있으면 거부:** 같은 문서(1.3·1.4절)에 따르면 남은 저널(`-journal`·`-wal`)은 그 DB 파일과 짝을 이뤄야 합니다. 원래 DB와 함께 다루지 않거나, 다른 파일로 DB를 덮어쓰면서 저널을 지우지 않으면 손상될 수 있습니다. 그래서 `restore`는 `app.sqlite-wal`·`-shm`·`-journal`이 남아 있으면 거부합니다(시험).
+  - 백업 이후에 들어온 데이터는 사라지므로, 운영에서는 이 방식이 맞는지 따로 판단해야 합니다.
 - **큰 표:** 표 다시 만들기는 데이터를 전부 복사하므로 행이 많으면 오래 걸리고, 그동안 쓰기가 막힙니다. 이 가이드에서는 큰 표로 시험하지 않았습니다.
 
 ## 실행 결과 검증
 
 | 검증 항목 | 상태 | 증거 |
 |---|---|---|
-| 단위 테스트 8개(전부 적용·다시 만들기 데이터 유지, 드라이런·--to, 실패 되돌림, 외래 키 위반 되돌림, 바뀐 파일 거부, 백업, 파일 이름·번호, LEGACY executescript 함정) | passed | `docs/practice/IN-012/evidence/run-2026-11-26.txt` 1단계 |
-| 시연(상태 → 드라이런 → 2까지 → 나머지 → 다시 실행 → 중간 실패 → 외래 키 위반 → 바뀐 파일) | passed | 같은 파일 2단계 |
-| 결함 사본 3종에서 시험 실패 | passed(셋 다 검출) | 같은 파일 3단계 |
+| 단위 테스트 14개(전부 적용·데이터·인덱스·트리거·뷰 유지, --to, 실패 되돌림, 외래 키 위반 되돌림, 바뀐 파일 거부, 백업, 파일 이름·번호, 읽기 전용·파일 바이트 그대로, 없는 경로·--create, 다시 만들기 빠뜨림 거부, 파일 안 트랜잭션 문 거부, SQLite 자체 되돌림, 복원·저널 거부, LEGACY executescript 함정) | passed | `docs/practice/IN-012/evidence/run-2026-11-26.txt` 1단계 |
+| 시연(없는 경로 → 새 DB 2까지 → 상태·드라이런(바이트 그대로) → 나머지 → 다시 실행 → 중간 실패·외래 키·SQLite 자체 되돌림·COMMIT 든 파일 → 다시 만들기 빠뜨린 0004 → 바뀐 파일 → 저널 남은 복원 거부 → 복원) | passed | 같은 파일 2단계 |
+| 결함 사본 5종에서 시험 실패 | passed(다섯 다 검출) | 같은 파일 3단계 |
 | 출력 캡처(cp949)에서 중단 없음 | passed | 같은 파일 4단계 |
 | Python 3.11 이하에서의 안내 | not-run | 이 PC에 낮은 버전 없음 |
 | Claude Code 요청문(created_at 추가) | not-run | 이 PC에 claude CLI 없음 |
@@ -256,6 +287,11 @@ python run_practice.py --save
 
 | 증상 | 진단 | 해결 | 이 가이드에서 재현 |
 |---|---|---|---|
+| `status`만 했는데 DB 파일이 바뀜·경로 오타에 빈 DB가 생김(고치기 전) | 연결하자마자 기록 표를 만듦 | 읽기 전용으로 열기, 없는 경로는 오류, 기록 표는 첫 적용 트랜잭션 안에서 | 검토에서 재현 → 수정 후 시험 passed(파일 해시 그대로) |
+| 다시 만든 뒤 인덱스·트리거가 소리 없이 없어짐 | 8절 8단계(다시 만들기)를 빠뜨림 — `DROP TABLE`이 함께 지움 | 3단계에서 정의를 확인해 다시 만들기, 도구가 사라진 객체를 거부 | 재현("사라짐: index customers_name, trigger customers_email_lower") |
+| 파일 안의 `COMMIT` 때문에 반쯤 적용됨 | 파일이 트랜잭션을 직접 닫음 | 파일에 트랜잭션 문을 쓰지 않기(도구가 거부) | 재현(입력 오류로 거부) |
+| `INSERT OR ROLLBACK` 뒤 "실행 오류"(고치기 전) | SQLite가 이미 되돌린 트랜잭션을 또 되돌림 | `in_transaction`일 때만 ROLLBACK, 실패(1)로 보고 | 검토에서 재현 → 수정 후 시험 passed |
+| 백업으로 바꾼 뒤 DB가 깨짐 | 남은 `-wal`·`-journal`이 다른 DB 파일에 적용 | 앱을 정상 종료하고 저널이 없을 때 `restore`(백업 API) | 저널이 남으면 거부하는 것만 시험(손상 자체는 재현 안 함) |
 | 실패했는데 표 일부가 남고 다음 실행에서 "table … already exists" | 기본(LEGACY) 제어에서 `BEGIN` 뒤 `executescript()`가 먼저 COMMIT | `autocommit=True`(3.12+)로 열고 트랜잭션을 직접 제어 | 재현(결함 사본: `audit_log` 표와 1행이 남음, ROLLBACK 실패) |
 | `cannot rollback - no transaction is active` | 위와 같음 — 이미 COMMIT되어 되돌릴 트랜잭션이 없음 | 위와 같음 | 재현(결함 사본, 종료 코드 3) |
 | 문법 오류는 없는데 나중에 외래 키 오류 | 외래 키를 끈 채 고아 행이 들어감 | 커밋 전에 `PRAGMA foreign_key_check` | 재현(`0005_orphan_order.sql`, 위반 1건) |
@@ -285,14 +321,15 @@ python run_practice.py --save
 
 | 문서 | 확인한 섹션 |
 |---|---|
-| SQLite — ALTER TABLE (2026-11-18 판) | 4절 ADD COLUMN 제약(PRIMARY KEY·UNIQUE 불가, NOT NULL은 NULL 아닌 기본값), 8절 Making Other Kinds Of Table Schema Changes(외래 키 끄기·트랜잭션·새 표·복사·삭제·이름 바꾸기·foreign_key_check·커밋), Caution(옛 표 이름부터 바꾸면 참조가 깨질 수 있음) |
+| SQLite — ALTER TABLE (2026-11-18 판) | 4절 ADD COLUMN 제약(PRIMARY KEY·UNIQUE 불가, NOT NULL은 NULL 아닌 기본값), 8절 Making Other Kinds Of Table Schema Changes(12단계: 외래 키 끄기·트랜잭션·인덱스·트리거·뷰 정의 기억(3)·새 표·복사·삭제·이름 바꾸기·인덱스·트리거·뷰 다시 만들기(8)·영향받는 뷰 다시 만들기(9)·foreign_key_check·커밋·외래 키 켜기), Caution(옛 표 이름부터 바꾸면 참조가 깨질 수 있음) |
 | SQLite — PRAGMA (2026-11-18 판) | `user_version`(머리말 60번째 바이트의 정수, SQLite는 쓰지 않음), `foreign_keys`, `foreign_key_check` |
 | SQLite — Transaction (2026-02-18 판) | 2·2.1절(CREATE·DROP 등은 쓰기 트랜잭션을 시작) — 스키마 변경을 되돌릴 수 있다는 명시 문장은 없어 실행으로 확인 |
-| Python 3.14 — sqlite3 (3.14.10 판) | `Cursor.executescript`(LEGACY이고 열린 트랜잭션이 있으면 먼저 COMMIT), `isolation_level`(None이면 트랜잭션을 암묵적으로 열지 않음, LEGACY일 때만 효과), `autocommit`(3.12 추가, 기본 LEGACY_TRANSACTION_CONTROL), `Connection.backup` |
+| SQLite — How To Corrupt An SQLite Database File (2026-04-13 판) | 1.2절(트랜잭션이 진행 중이 아닐 때만 복사가 안전, 백업 API 등 대안), 1.3절(남은 저널을 옮기거나 지우면 복구 불가), 1.4절(DB 파일과 저널을 짝지어 다뤄야 함) |
+| Python 3.14 — sqlite3 (3.14.10 판) | `connect`의 `uri`(파일 URI로 해석), `Cursor.executescript`(LEGACY이고 열린 트랜잭션이 있으면 먼저 COMMIT), `isolation_level`(None이면 트랜잭션을 암묵적으로 열지 않음, LEGACY일 때만 효과), `autocommit`(3.12 추가, 기본 LEGACY_TRANSACTION_CONTROL), `Connection.backup` |
 | Claude Code Docs — Choose a permission mode | Available modes(`plan`) |
 | ChatGPT Learn — Agent approvals & security (`learn.chatgpt.com/docs/agent-approvals-security`) | Sandbox and approvals(작업 폴더 쓰기 제한, 기본 네트워크 없음, `Auto` 프리셋) |
 | Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / 맨 위 포함 플랜 문장, Pricing options(Free·Go·Plus·API Key 항목의 CLI 언급) — 30초 요약 '비용' 줄의 근거 |
 
 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/IN-012/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
-변경 이력: 2026-11-26 2라운드 초안 작성(검토 대기, 관리자 승인 전).
+변경 이력: 2026-11-26 2라운드 초안 작성(검토 대기, 관리자 승인 전). 2026-11-26 검토 중간 2·낮음 3 반영(검토 대기).
