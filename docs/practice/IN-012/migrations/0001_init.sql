@@ -1,9 +1,15 @@
--- 처음 스키마와 예시 데이터(가상)
+-- 처음 스키마와 예시 데이터(가상). customers에는 인덱스·트리거·뷰가 딸려 있다(0004에서 다시 만들어야 함)
 create table customers(
   id integer primary key,
   name text not null,
   email text
 );
+create index customers_name on customers(name);
+create trigger customers_email_lower after insert on customers
+begin
+  update customers set email = lower(email) where id = new.id;
+end;
+create view v_customers as select id, name from customers;
 create table orders(
   id integer primary key,
   customer_id integer not null references customers(id),
