@@ -40,10 +40,14 @@ hands_on_by_tool:
   common: 'passed'
   claude-code: 'not-run'
   codex: 'blocked'
-editorial_status: 'in_review'
-approved_by: null
-approved_at: null
+editorial_status: 'published'
+approved_by: '관리자'
+approved_at: 2026-11-26
 changelog:
+  - date: 2026-11-26
+    summary: '공개 빌드 대상(미리보기 배포, noindex)'
+  - date: 2026-11-26
+    summary: '관리자 승인(사용자 승인 "고친 뒤 공개", 총괄 전달) - 근거: 검토 재확인(2026-11-26, `docs/reviews/2026-11-26-round02-SW-006.md` 재확인 절, 검토 78864e8, 승인 가능)'
   - date: 2026-11-26
     summary: '검토(2026-11-26-round02-SW-006) 낮음 4건 반영 - PATCH 415에 Accept-Patch, HEAD 지원과 Allow 갱신, 문제 유형 절대 URI 권장 안내, 완성 결과물에 시연 9개 요청 전체, 성공 기준 6 표현 정정, 테스트 18개·결함 사본 2종으로 재실행'
   - date: 2026-11-26
@@ -291,4 +295,4 @@ node run_practice.mjs --save
 
 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/SW-006/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
-변경 이력: 2026-11-26 2라운드 초안 작성(검토 대기, 관리자 승인 전).
+변경 이력: 2026-11-26 2라운드 초안 작성 → 같은 날 검토 낮음 4건 반영, 검토 재확인 '승인 가능', 관리자 승인·공개.

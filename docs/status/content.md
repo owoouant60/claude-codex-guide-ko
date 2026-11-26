@@ -258,7 +258,7 @@
 
 | 순번 | ID | 제목 | 난이도 | 상태 | 공통 실습 | Claude Code | Codex | 출처 URL | 증거 |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | SW-006 | REST API 설계·구현·테스트 (`rest-api-design-test`) | 중급 | in_review | passed | not-run | blocked | 12 | `docs/practice/SW-006/evidence/run-2026-11-26.txt` |
+| 1 | SW-006 | REST API 설계·구현·테스트 (`rest-api-design-test`) | 중급 | **published** | passed | not-run | blocked | 12 | `docs/practice/SW-006/evidence/run-2026-11-26.txt` |
 | 2 | AU-011 | 로컬 파일 인덱스와 검색 (`local-file-index-search`) | 고급 | in_review | passed | not-run | blocked | 9 | `docs/practice/AU-011/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
@@ -309,3 +309,11 @@
 - 재실행: `python run_practice.py --save` → 단위 테스트 13개 통과(건너뜀 0), 시연(연결·잠긴 파일 포함) 기대값 일치, 결함 사본 2종 검출, 3,000개 반복 측정, cp949 캡처 중단 없음 → `docs/practice/AU-011/evidence/run-2026-11-26.txt` 갱신(개인 경로 0건, CR 0).
 - 확인 못 한 것: 파일·폴더 심볼릭 링크(`os.symlink`가 WinError 1314, 권한 없음 — not-run) / 하드 링크(구별 불가, 한계로 본문 명시) / 260자 넘는 경로·네트워크 드라이브·수만 개 파일 / 첫 접근 비용의 원인.
 - 검사: `npm run check:content` 0·0(문서 10개), `npm run check:render` 10개, `npm run build` 통과(공개 8개), `npx astro check` 0 errors, `npm run lint` 통과. 상태는 `in_review` 유지.
+
+### SW-006 승인·공개 전환 (2026-11-26)
+
+- 근거: 사용자 승인 "고친 뒤 공개"(2026-11-26, 총괄 전달) · 검토 재확인 `docs/reviews/2026-11-26-round02-SW-006.md` '재확인' 절(review/step02 `78864e8`, `16eb793` 대상) — 낮음 4건 해결, 새 결함 없음, 최종 권고 '승인 가능'. `16eb793` 이후 SW-006 글·실습 자료 변경 없음(`git diff 16eb793 HEAD` 확인).
+- 반영: `editorial_status: 'published'`, `approved_by: '관리자'`, `approved_at: 2026-11-26`, 변경 이력 '관리자 승인(…) - 근거: 검토 재확인(…)'·'공개 빌드 대상(미리보기 배포, noindex)', 본문 끝 변경 이력 줄을 '관리자 승인·공개'로 갱신. 날짜는 바꾸지 않음. 1라운드(§13)와 같은 방식.
+- 커밋: SW-006 파일과 이 기록만 담은 별도 커밋. AU-011 검토 반영은 그 앞의 `09de378`(in_review, 공개 빌드에 안 들어감).
+- 검사: `npm run check:content` 0·0(문서 10개) · `npm run check:render` 10개(`{"published":9,"in_review":1}`) · `npm run build` 통과 — 가이드 페이지 9개·검색 인덱스 9개, `dist/guides/rest-api-design-test/` 생성, AU-011 페이지 없음, 비공개 노출 0건 · `npx astro check` 0 errors · `npm run lint` 통과.
+- 결과: 공개 **9개**(1라운드 8 + SW-006), 검토 중 1개(AU-011).
