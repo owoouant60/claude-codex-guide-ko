@@ -260,6 +260,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | SW-006 | REST API 설계·구현·테스트 (`rest-api-design-test`) | 중급 | **published** | passed | not-run | blocked | 12 | `docs/practice/SW-006/evidence/run-2026-11-26.txt` |
 | 2 | AU-011 | 로컬 파일 인덱스와 검색 (`local-file-index-search`) | 고급 | in_review | passed | not-run | blocked | 9 | `docs/practice/AU-011/evidence/run-2026-11-26.txt` |
+| 3 | DA-015 | A/B 실험 해석 기초 (`ab-test-interpretation`) | 전문가 | in_review | passed | not-run | blocked | 12 | `docs/practice/DA-015/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
 
@@ -317,3 +318,21 @@
 - 커밋: SW-006 파일과 이 기록만 담은 별도 커밋. AU-011 검토 반영은 그 앞의 `09de378`(in_review, 공개 빌드에 안 들어감).
 - 검사: `npm run check:content` 0·0(문서 10개) · `npm run check:render` 10개(`{"published":9,"in_review":1}`) · `npm run build` 통과 — 가이드 페이지 9개·검색 인덱스 9개, `dist/guides/rest-api-design-test/` 생성, AU-011 페이지 없음, 비공개 노출 0건 · `npx astro check` 0 errors · `npm run lint` 통과.
 - 결과: 공개 **9개**(1라운드 8 + SW-006), 검토 중 1개(AU-011).
+
+### 1라운드 8개 본문 변경 이력 덧붙임 (`6f11bfd`, 2026-11-26)
+
+- 지시: 총괄(2026-11-26) — 기존 줄 '2026-11-25 1라운드 초안 작성(검토 대기, 관리자 승인 전).'은 그날 기준으로 맞는 이력이므로 지우거나 고치지 않고, 그 뒤 이력을 덧붙임.
+- 반영: 8개 글 본문 끝 줄에 "2026-11-25 검토(`docs/reviews/2026-11-25-round01.md`) 지적 반영. 2026-11-26 관리자 결정 반영(무료 표기와 무료로 되는 범위 안내), 검토 보고서를 근거로 관리자 승인, 라이선스 반영(글 CC BY 4.0, 실습 자료 MIT), 공개."를 이어 적음. DA-001·EN-001은 "검토 재확인('승인 가능') 뒤 관리자 승인"으로 구분(각 글의 frontmatter changelog와 일치). frontmatter changelog에 같은 내용 1건씩 추가, 본문 내용 변경 없음.
+- 커밋: 8개 파일만(`src/content/guides/{SW-001,AU-001,DA-001,AI-002,EN-001,IN-002,AD-003,CR-003}.mdx`). 검사: `check:content` 0·0, `check:render` 10개, `build` 가이드 9개.
+
+### DA-015 기록
+
+- 선정 이유: 2라운드 SW-006(중급)·AU-011(고급)과 섞어 **전문가**(백로그 DA-015 'A/B 실험 해석 기초', 계획 난이도 전문가). Python 표준 라이브러리만으로 끝까지 검증 가능하고, 이 PC의 scipy 1.18.1로 교차 확인 가능.
+- 출처(2026-11-26 직접 확인 12개): NIST/SEMATECH e-Handbook 7.3.3(합동 비율 z 검정, 작은 표본은 Fisher 정확 검정 — 신뢰구간·표본 크기 공식은 이 절에 없음), Python 3.14 statistics(`NormalDist`)·math(`erfc`)·random(재현성 보장 범위, `binomialvariate` 3.12), SciPy v1.18.0 `chi2_contingency`(기본 Yates 보정)·`chisquare`, Fabijan 외 KDD 2019(SRM 정의·영향, 판정 기준값은 초록에 없음), Johari 외 arXiv 1512.04922(제목은 'Always Valid Inference' — 'Peeking at A/B Tests'(KDD 2017)와 다른 글이라 실제 제목으로 인용), Claude Code permission-modes·setup, Codex agent-approvals-security·pricing.
+- 실습: `python run_practice.py --save` → 단위 테스트 17개 통과(scipy 교차 확인 3개 포함, 건너뜀 0), 표본 데이터 4종(정상 0·기록 결함 4·작은 표본 0·배정 누수 4), 표본 크기(14,751·3,841명), 시뮬레이션(A/A 거짓 양성률 1번 5.5% → 20번 24.8%, 검정력 79.5%, 신뢰구간 포함률 94.9%), scipy와 p값 일치(Yates 기본값은 0.0064991로 다름), 결함 사본 3종(단측 p값·SRM 끄기·중복 미합침) 모두 검출, cp949 캡처 중단 없음.
+- 설계 판단: 검정은 합동 비율(NIST), 구간은 그룹별 분산(Wald — 출처 공식이 없어 시뮬레이션 포함률로 확인), p값은 `erfc`(`1 − cdf`는 z≈8.3에서 0.0), SRM 기준 0.001은 이 가이드의 기본값으로 명시, 신뢰 점검 실패는 종료 코드 4로 해석 중단, 표본 데이터는 재현성이 보장되는 `random()`만 사용.
+- 작성 중 발견·수정: 시뮬레이션 출력의 "그중 …"이 실제로는 전체 대비 비율이라 표현 정정, 그룹 이름 뒤 조사 문제("B가") 정정, 본문의 "z≈26에서 0.0"을 실측(8.3)으로 정정, `--expected-ratio`를 본문에 적었는데 시험이 없어 90:10 시험 추가.
+- 눈여겨볼 결과: `small.csv`(진짜 B 12% > A 10%, 그룹당 약 300명, 시드 7은 결과를 보기 전에 정함)가 반대 방향으로 유의(-5.95%p, p=0.025). 같은 규모 시뮬레이션의 검정력 12.6%, 방향이 반대인 유의 판정 0.4% — 드문 경우임을 본문에 그대로 적음.
+- 도구 지원 분류: 두 도구 `integration`(Python 실행).
+- 확인 못 한 것: Claude Code 절차(not-run) / Codex 절차(blocked) / **Codex 샌드박스의 임시 폴더 쓰기 허용 여부**(검증 필요) / scipy 설치 명령(이미 설치돼 실행 안 함) / scipy 없는 환경에서 교차 확인 시험이 건너뛰어지는지(코드상 `skipIf`, 실행 안 함) / 연속형 지표·세 그룹 이상·순차 검정(범위 밖).
+- 검사: `npm run check:content` 오류 0·경고 0(문서 11개) · `npm run check:render` 11개(`{"published":9,"in_review":2}`) · `npm run build` 통과(공개 9개, DA-015는 in_review라 제외) · `npx astro check` 0 errors · `npm run lint` 통과.

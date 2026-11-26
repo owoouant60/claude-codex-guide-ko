@@ -1,0 +1,336 @@
+---
+id: DA-015
+slug: ab-test-interpretation
+category: data
+level: expert
+project_title: 'A/B 실험 해석 기초'
+summary: 'A/B 실험의 전환율 차이를 p값 하나로 결정하기 전에, 기록 결함(표본 비율 불일치)·배정 누수·중복 기록을 먼저 점검하고, 신뢰구간으로 효과 크기를 말하는 Python 도구를 만듭니다. 중간에 여러 번 보고 멈추면 거짓 양성이 얼마나 늘어나는지, 계획한 표본 크기에서 검정력이 정말 80%인지는 시뮬레이션으로 직접 확인합니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: integration
+  codex: integration
+supported_os: ['windows']
+prerequisites: ['Python 기초', '비율·평균 같은 기초 통계', 'p값·신뢰구간이라는 말을 들어 본 정도']
+duration_estimate: '약 120~150분 (작성자 추정, 실측 아님)'
+paid_requirements: false
+external_dependencies: ['Python 3.12 이상 (표준 라이브러리만 사용, random.binomialvariate가 3.12에서 추가됨 — 이 가이드는 3.14.7로 실행)', '선택: scipy (교차 확인용, 이 가이드는 1.18.1로 실행)']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7(실행 확인, 문서는 3.14.10 판) · scipy 1.18.1(교차 확인, 문서는 v1.18.0 판) · NIST/SEMATECH e-Handbook 7.3.3 · Claude Code·Codex 공식 문서 2026-11-26 확인(두 CLI는 이 PC에 없어 도구 버전 미고정)'
+source_urls:
+  - 'https://www.itl.nist.gov/div898/handbook/prc/section3/prc33.htm'
+  - 'https://docs.python.org/3.14/library/statistics.html'
+  - 'https://docs.python.org/3.14/library/math.html'
+  - 'https://docs.python.org/3.14/library/random.html'
+  - 'https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.chi2_contingency.html'
+  - 'https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.chisquare.html'
+  - 'https://www.microsoft.com/en-us/research/publication/diagnosing-sample-ratio-mismatch-in-online-controlled-experiments-a-taxonomy-and-rules-of-thumb-for-practitioners/'
+  - 'https://arxiv.org/abs/1512.04922'
+  - 'https://code.claude.com/docs/en/permission-modes'
+  - 'https://code.claude.com/docs/en/setup'
+  - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+  - 'https://learn.chatgpt.com/docs/pricing'
+source_checked_at: 2026-11-26
+content_updated_at: 2026-11-26
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · scipy 1.18.1 · python docs/practice/DA-015/run_practice.py --save → 단위 테스트 17개 통과(scipy 교차 확인 포함, 건너뜀 0), 표본 데이터 4종 분석의 종료 코드·판정 일치(정상 0, 기록 결함 4, 작은 표본 0, 배정 누수 4), 표본 크기, 시뮬레이션(거짓 양성률·검정력·신뢰구간 포함률), scipy와 p값 일치, 결함 사본 3종 모두 시험 실패로 검출, 출력 캡처(cp949)에서도 중단 없음 · 기록: docs/practice/DA-015/evidence/run-2026-11-26.txt'
+  - '[작성 중 발견·수정] ① 시뮬레이션 출력이 "그중 방향이 반대 0.3%"라고 적었지만 실제로는 전체 실행 대비 비율이었음 → "방향까지 반대로 유의 판정 0.3%(유의 판정의 2.4%)"로 고침(실행기의 "마지막 전에 멈춘 실행" 표현도 같은 문제로 고침) ② 대조·처리 이름 뒤 조사("B가")가 이름에 따라 틀릴 수 있어 "처리 그룹(B)이"로 바꿈'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
+  - '[Codex 절차 blocked] Codex CLI 미설치'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-26
+    summary: '2라운드 초안 — NIST e-Handbook 7.3.3·Python statistics/math/random·SciPy chi2_contingency/chisquare·SRM 논문(KDD 2019)·Always Valid Inference(arXiv)·두 도구 문서 확인, 분석 도구·시뮬레이션·scipy 교차 확인·결함 검출 시험 실행(passed)'
+license_notes:
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/DA-015/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
+related_guides: ['DA-001']
+search_aliases: ['A/B 테스트', 'AB test', '통제 실험', 'controlled experiment', '전환율 비교', '두 비율 검정', 'z 검정', 'SRM', '표본 비율 불일치', 'sample ratio mismatch', '엿보기', 'peeking', '검정력', '표본 크기', '신뢰구간']
+---
+
+## 30초 요약
+
+- **만드는 것:** `abtest.py`, A/B 실험 결과를 해석하는 명령줄 도구입니다. 세 가지 명령이 있습니다.
+  - `analyze`: 사용자별 CSV(`user_id`, `variant`, `converted`)를 받아 **신뢰 점검부터** 합니다(표본 비율 불일치, 두 그룹에 모두 들어간 사용자). 점검을 통과하면 전환율 차이, 95% 신뢰구간, 두 비율 z 검정, 해석 문장을 보여 줍니다.
+  - `size`: 실험 전에 그룹당 몇 명이 필요한지 계산합니다.
+  - `simulate`: "중간에 여러 번 보고 멈추기"가 거짓 양성을 얼마나 늘리는지, 계획한 인원에서 검정력이 정말 80%인지 직접 잽니다.
+- **대상:** 실험 결과를 보고 "B가 이겼다"를 판단해야 하는 기획·분석 담당자. p값은 계산할 줄 알지만 **언제 믿으면 안 되는지** 알고 싶은 사람(전문가 단계).
+- **도구 지원:** Claude Code·Codex 모두 `integration` — 두 도구는 코드 작성·실행을 공식 지원하고, 계산은 Python이 합니다.
+- **전제:** Python 3.12 이상(표준 라이브러리만). scipy는 교차 확인용 선택 사항입니다.
+- **비용(무료 범위):** 이 가이드의 실습(분석·시뮬레이션·교차 확인)은 무료입니다(Python 표준 라이브러리, 선택으로 오픈 소스 scipy). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex CLI는 요금 안내에서 Plus($20/월) 이상 항목에 들어 있습니다(2026-11-26 확인).
+
+## 완성 결과물
+
+이 PC에서 실제로 실행한 출력입니다(임시 폴더 경로는 `<임시>`로 가림). 데이터는 실습용으로 만들어 낸 가상 실험입니다(진짜 전환율 A 10%, B 11%).
+
+```text
+$ python abtest.py analyze <임시>/data/normal.csv
+데이터: 40,389행 · 사용자 40,000명 (중복 행 389개는 사용자 단위로 합침)
+신뢰 점검
+  표본 비율(SRM): A 20,103 · B 19,897 (기대 50:50) · 카이제곱 1.06 · p=0.303 -> 통과
+  배정 누수(두 그룹 모두에 있는 사용자): 0명 -> 통과
+결과 (B - A)
+  전환율: A 10.04% (2,018/20,103) · B 10.88% (2,164/19,897)
+  차이: +0.84%p · 95% 신뢰구간 [+0.24%p, +1.44%p] · 상대 변화 +8.3%
+  검정: z=2.74 · p=0.006185 (양측, α=0.05) -> 유의
+해석
+  처리 그룹(B)이 대조 그룹(A)보다 높다고 볼 근거가 있습니다(유의수준 0.05). 효과 크기는 신뢰구간으로 말하세요: +0.24%p ~ +1.44%p.
+  이 p값은 미리 정한 표본 크기에서 한 번만 본다는 가정의 값입니다. 중간에 여러 번 보고 멈췄다면 맞지 않습니다.
+```
+
+같은 실험에서 **B 그룹의 비전환 사용자 3%가 기록 결함으로 빠졌다고** 만든 데이터입니다. 겉보기 효과는 +1.11%p로 더 커지고 p값도 더 작아집니다. 하지만 도구가 표본 비율 불일치를 잡아 해석을 멈춥니다(종료 코드 4).
+
+```text
+$ python abtest.py analyze <임시>/data/srm.csv
+데이터: 39,910행 · 사용자 39,522명 (중복 행 388개는 사용자 단위로 합침)
+신뢰 점검
+  표본 비율(SRM): A 20,103 · B 19,419 (기대 50:50) · 카이제곱 11.84 · p=0.0005804 -> 실패(p < 0.001)
+  배정 누수(두 그룹 모두에 있는 사용자): 0명 -> 통과
+결과 (B - A) - 참고용, 해석하지 마세요
+  전환율: A 10.04% (2,018/20,103) · B 11.14% (2,164/19,419)
+  차이: +1.11%p · 95% 신뢰구간 [+0.50%p, +1.71%p] · 상대 변화 +11.0%
+  검정: z=3.57 · p=0.0003548 (양측, α=0.05) -> 유의
+해석
+  신뢰 점검에 실패했습니다. 배정·기록 과정의 결함을 먼저 찾으세요. 이 상태의 p값과 신뢰구간은 믿을 수 없습니다.
+```
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** 실험 결과를 "p < 0.05면 채택"으로만 판단하면 다음 경우에 틀린 결정을 합니다.
+
+- **기록·배정 결함:** 한 그룹의 사용자 일부가 빠지면 숫자는 그럴듯하게 나옵니다. 위 예처럼 오히려 "더 유의하게" 보이기도 합니다.
+- **같은 사용자의 중복 기록:** 사용자가 아니라 행을 세면 표본 수가 부풀려집니다.
+- **두 그룹에 모두 들어간 사용자(배정 누수)**
+- **중간에 여러 번 보고 유의할 때 멈추기**
+- **표본 부족:** "유의하지 않음"을 "효과 없음"으로 읽게 됩니다.
+- **같은 데이터인데 도구 기본값(Yates 보정)에 따라 p값이 다름**
+
+이 도구는 신뢰 점검을 먼저 하고, 효과 크기는 신뢰구간으로 말하며, 위 함정들을 시뮬레이션과 교차 확인으로 직접 보여 줍니다.
+
+**성공 기준 (테스트·실행기로 확인):**
+
+1. z 검정의 통계량·p값이 NIST e-Handbook 7.3.3의 공식으로 손 계산한 값과 같고, scipy `chi2_contingency(correction=False)`의 p값과 소수 12자리까지 같다.
+2. 표본 비율 불일치(SRM) p값이 scipy `chisquare`와 같고, 기록 결함 데이터(`srm.csv`)에서 SRM 실패 → "해석하지 마세요"와 종료 코드 4.
+3. 같은 사용자의 여러 행은 사용자 단위로 합치고(하나라도 전환이면 전환), 두 그룹 모두에 있는 사용자는 배정 누수로 표시한다(종료 코드 4).
+4. `size`가 계산한 그룹당 인원으로 시뮬레이션하면 검정력이 80% 근처(76~84%)다.
+5. A/A 시뮬레이션(진짜 차이 없음)에서 한 번만 보면 거짓 양성률이 명목 5% 근처(3.5~6.5%)이고, 여러 번 보고 멈추면 보는 횟수가 늘수록 커진다.
+6. 95% 신뢰구간이 시뮬레이션에서 진짜 차이를 95% 근처(93.5~96.5%)로 담는다.
+7. 종료 코드: 0 분석 완료(유의 여부와 무관), 2 입력 오류(머리글·값·알 수 없는 그룹·UTF-8 아님 등), 3 실행 오류, 4 신뢰 점검 실패.
+
+**하지 못하는 것:** 전환 여부(0/1) 지표만 다룹니다. 매출 같은 연속형 지표(t 검정), 세 그룹 이상, 여러 지표의 다중 비교 보정, 순차 검정(언제 봐도 유효한 방법), 베이즈 방법은 구현하지 않았습니다. 분석 단위(행)가 배정 단위(사용자)와 다른 지표(예: 페이지뷰당 클릭률)는 분산 계산이 달라 이 도구로 다루면 안 됩니다.
+
+## 작업 흐름과 원리
+
+```text
+analyze data.csv
+  1. 읽기: user_id·variant·converted 검사(형식 오류는 종료 코드 2), 같은 사용자의 여러 행은 합침
+  2. 신뢰 점검
+     ├─ SRM: 설계 비율(기본 50:50)과 관찰한 그룹 크기의 카이제곱(자유도 1), p < 0.001이면 실패
+     └─ 배정 누수: 두 그룹 모두에 있는 사용자 수, 1명 이상이면 실패(그 사용자는 분석에서 뺌)
+        └─ 하나라도 실패 → 숫자는 '참고용'으로만 보여 주고 종료 코드 4
+  3. 효과: 전환율 차이(B - A) · 95% 신뢰구간(그룹별 분산) · z 검정(합동 비율, 양측)
+  4. 해석 문장: 유의 여부 + 신뢰구간으로 효과 크기 + "한 번만 본다는 가정"
+size      → 실험 전에: 그룹당 필요 인원
+simulate  → 도구를 믿어도 되는지: A/A 거짓 양성률, 검정력
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+**두 비율 z 검정:** NIST/SEMATECH e-Handbook 7.3.3(Case 1)은 두 비율이 같은지 볼 때, 두 그룹을 합친 비율 p̂ = (x1 + x2)/(n1 + n2)로 z = (p̂1 − p̂2) / √(p̂(1 − p̂)(1/n1 + 1/n2))를 계산합니다. 표본이 충분히 클 때 쓰는 정규 근사이고, 표본이 작으면 같은 절 Case 2의 Fisher 정확 검정을 권합니다. 도구는 그룹 중 하나라도 전환이나 비전환이 10명 미만이면 Fisher 정확 검정을 쓰라고 경고합니다(10명은 이 가이드의 경험칙이고 NIST가 정한 값이 아님).
+
+**검정은 합친 비율, 구간은 그룹별 분산:** 검정은 "차이가 없다"는 가정 아래 계산하므로 합친 비율을 씁니다. 신뢰구간은 차이가 있을 수 있는 상태에서 범위를 말하므로, 그룹마다 p(1 − p)/n을 따로 더한 표준오차를 씁니다(정규 근사, Wald 구간). 이 구간 공식은 NIST 7.3.3에 없어서, 실습에서 **시뮬레이션으로 포함률을 직접 확인**했습니다(2,000번 중 94.9%).
+
+**아주 작은 p값:** p값을 `2 × (1 − cdf(|z|))`로 계산하면 z가 8.3 정도만 돼도 0.0이 됩니다(이 PC에서 확인, 같은 z에서 `erfc`로는 약 1.0×10⁻¹⁶). 도구는 Python `math.erfc`(상보 오차 함수)로 `erfc(|z|/√2)`를 계산해, 아주 작은 값도 0으로 뭉개지지 않게 합니다. 정규분포 분위수는 `statistics.NormalDist().inv_cdf`를 씁니다.
+
+**표본 비율 불일치(SRM):** Fabijan 외(KDD 2019)는 SRM을 실험에서 관찰한 표본 비율이 기대한 비율과 다른 상황으로 정의합니다. 그리고 SRM이 여러 데이터 품질 문제의 증상이며, 나쁜 변경이 좋아 보여 배포될 수 있다고 경고합니다. 두 그룹이면 자유도 1의 카이제곱 적합도 검정이고, 자유도 1의 카이제곱은 표준정규의 제곱이라 p값을 `erfc(√(카이제곱/2))`로 정확히 계산할 수 있습니다. 판정 기준 0.001은 **이 가이드가 정한 기본값**입니다(논문 초록에서는 기준값을 확인하지 못함). SRM 점검은 모든 실험에서 돌리므로 헛경보가 드물어야 해서 엄격하게 잡았습니다. 대신 표본이 수만 명이면 작은 결함도 잡힙니다(`srm.csv`에서는 B 그룹 사용자의 약 2.4%가 빠진 결함을 p≈0.0006으로 잡음).
+
+**중간에 보고 멈추기(peeking):** Johari 외("Always Valid Inference", arXiv 1512.04922)는 사용자가 결과를 계속 지켜보다가 표본 크기를 스스로 정하면 고정 표본 추론을 완전히 믿을 수 없다고 지적합니다. 이 도구의 `simulate`가 이것을 숫자로 보여 줍니다. 진짜 차이가 없는 A/A 실험에서 한 번만 보면 유의 판정이 5.5%인데, 10번 보고 처음 유의할 때 멈추면 17.2%입니다.
+
+**표본 크기:** 그룹당 n = (z₁₋α/₂·√(2p̄(1 − p̄)) + z₁₋β·√(p1(1 − p1) + p2(1 − p2)))² / (p2 − p1)²입니다(정규 근사, p̄는 두 비율의 평균). 기준 10%에서 1%p를 찾으려면 그룹당 14,751명, 2%p면 3,841명입니다. 이 공식도 NIST 7.3.3에는 없어서, 그 인원으로 시뮬레이션한 검정력(79.5%)으로 확인했습니다.
+
+**재현 가능한 가상 데이터:** Python random 문서의 'Notes on Reproducibility'는 같은 시드를 주면 `random()`이 같은 순서를 낸다는 점을 버전이 바뀌어도 보장한다고 적습니다(다른 함수는 바뀔 수 있음). 그래서 `sample_data.py`는 `random()`만 씁니다. 시뮬레이션은 속도를 위해 `random.binomialvariate`(3.12에서 추가)를 쓰므로, Python 버전이 바뀌면 시뮬레이션 수치가 조금 달라질 수 있습니다.
+
+## Windows 환경 구성
+
+```powershell
+python --version
+cd <이 저장소>\docs\practice\DA-015
+python -m unittest -v test_abtest
+python -c "import scipy; print(scipy.__version__)"
+```
+
+이 PC 결과: Python 3.14.7, `Ran 17 tests … OK`, scipy `1.18.1`.
+
+- scipy가 없으면 교차 확인 시험 3개만 `skipped`로 건너뛰고 나머지는 그대로 돕니다. scipy를 설치하려면 `python -m pip install scipy`를 씁니다. 이 PC에는 이미 설치돼 있어 설치 명령은 실행하지 않았습니다.
+- 이 PC에서는 scipy를 불러오는 데 시간이 걸려 테스트 전체가 약 14초 걸렸습니다(계산 자체는 1~2초).
+- 한글이 섞인 출력을 다른 프로그램으로 넘길 때는 `python -X utf8 abtest.py …`를 권합니다. 콘솔·파이프 인코딩에 없는 문자는 `?`로 바뀌고, 중단되지는 않습니다.
+
+## Claude Code 절차
+
+1. **분석 계획을 먼저:** `claude --permission-mode plan`으로 시작해, 데이터를 보기 전에 **지표, 분석 단위(사용자), 설계 비율, 계획 인원(`size`), 판단 기준(α, SRM 기준)**을 계획으로 받습니다(권한 모드 문서: plan은 승인 전 편집하지 않음). 결과를 본 뒤 기준을 바꾸면 위 함정들이 그대로 생깁니다.
+2. **원본은 넘기지 않기:** 사용자별 원본 CSV를 대화에 붙이지 말고, 도구 출력(그룹별 인원·전환 수·판정)만 보여 주세요.
+3. **실행 결과로 확인:** 바꾼 뒤 `python run_practice.py`의 마지막 '결과' 줄을 붙이게 합니다.
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] docs/practice/DA-015/abtest.py 는 A/B 실험 CSV를 신뢰 점검(SRM·배정 누수) 뒤 두 비율 z 검정으로 분석한다.
+[목표] analyze에 --planned-n 옵션을 추가한다. 그룹 중 하나라도 사용자 수가 계획 인원보다 적으면
+       "계획 인원 전 결과 - 해석하지 마세요"를 출력하고 종료 코드 5로 끝낸다(중간 엿보기 방지).
+[제약]
+- 테스트(test_abtest.py)를 먼저 추가하고 실패를 확인한 뒤 구현한다. 기존 테스트를 지우거나 건너뛰지 않는다.
+- 통계 공식(two_proportion·srm_test·sample_size)은 바꾸지 않는다. 외부 패키지를 추가하지 않는다.
+- 기존 종료 코드 0·2·3·4의 뜻은 그대로 둔다. --planned-n이 1 미만이면 입력 오류(종료 코드 2).
+[출력 형식] 1) 추가한 테스트 이름 2) 바꾼 코드 diff 3) python -m unittest 결과 요약
+[검증] python run_practice.py 의 마지막 '결과' 줄과, --planned-n 30000 으로 normal.csv를 분석한 출력을 붙인다.
+```
+
+## Codex 절차
+
+1. 보안 문서에 따르면 CLI 기본값은 네트워크 없음, **쓰기는 작업 폴더 안으로 제한**이고, 작업 폴더 밖 편집에는 승인을 요청합니다. 이 실습은 작업 폴더 안의 파일만 바꾸고 임시 폴더에 데이터를 만듭니다.
+2. 실행기는 임시 폴더(`%TEMP%` 아래)에 데이터를 씁니다. 샌드박스가 그 위치 쓰기를 허용하는지는 이 가이드에서 확인하지 못했습니다(**검증 필요**). 막히면 승인 요청 내용을 확인하세요.
+3. 계획 단계는 `--sandbox read-only`로 시작합니다.
+
+```powershell
+codex --sandbox read-only --ask-for-approval on-request
+```
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 쓰고, 첫 줄에 "지금은 read-only 샌드박스다. 테스트 계획과 바꿀 함수 목록만 제시하라"를 넣습니다.
+
+## 단계별 실습
+
+### 입문: 표본 데이터로 신뢰 점검과 해석 읽기
+
+```powershell
+cd <이 저장소>\docs\practice\DA-015
+python sample_data.py $env:TEMP\abtest-data
+python abtest.py analyze $env:TEMP\abtest-data\normal.csv
+python abtest.py analyze $env:TEMP\abtest-data\srm.csv
+python abtest.py analyze $env:TEMP\abtest-data\leak.csv
+```
+
+체크리스트:
+
+- [ ] `normal.csv`에서 "중복 행 389개는 사용자 단위로 합침"이 왜 필요한지 설명할 수 있다.
+- [ ] `srm.csv`는 효과가 더 커 보이는데도 왜 해석하면 안 되는지 설명할 수 있다(어느 그룹에서 누가 빠졌는가).
+- [ ] `leak.csv`의 "40명 -> 실패"가 어떤 배정 결함을 뜻하는지 말할 수 있다.
+- [ ] 신뢰구간 [+0.24%p, +1.44%p]를 "효과는 최소 0.24%p, 최대 1.44%p 정도"로 읽을 수 있다(진짜 효과는 +1%p로 만들었음).
+
+### 중급: 내 실험 데이터에 적용
+
+```powershell
+python abtest.py size --base 0.10 --mde 0.01
+python abtest.py analyze D:\exp\checkout-2026-11.csv --control control --treatment new_button
+python abtest.py analyze D:\exp\pricing.csv --expected-ratio 0.9
+```
+
+- **실험 전에 `size`부터:** 기준 전환율과 찾고 싶은 최소 차이로 그룹당 인원을 정하고, 그 인원이 모이면 **한 번** 분석합니다.
+- **분석 단위는 배정 단위와 같게:** 사용자에게 배정했다면 사용자별 한 행(또는 여러 행 → 도구가 합침)으로 내보냅니다. 페이지뷰 단위 지표는 이 도구로 다루지 마세요.
+- **설계 비율이 50:50이 아니면** `--expected-ratio`에 대조 그룹의 비율을 줍니다(예: 대조 90%면 0.9). 빼먹으면 정상 실험도 SRM 실패로 나옵니다.
+- 그룹 이름이 A/B가 아니면 `--control`·`--treatment`로 지정합니다. 다른 이름이 섞여 있으면 행 수와 함께 입력 오류(종료 코드 2)로 알려 줍니다.
+
+### 고급·전문가 확장: 시뮬레이션으로 도구와 판단 규칙을 검증
+
+```powershell
+python abtest.py simulate --mode fixed
+python abtest.py simulate --mode peeking --looks 10
+python abtest.py simulate --mode fixed --p 0.10 --p-treat 0.12 --n 3841 --seed 2
+python run_practice.py --save
+```
+
+이 PC의 시뮬레이션 결과(시드 고정, 각 2,000회, `evidence` 4단계):
+
+| A/A(진짜 차이 없음, 전환율 10%, 그룹당 10,000명) | 유의 판정(= 거짓 양성률) |
+|---|---|
+| 끝에서 한 번만 보기 | 5.5% |
+| 5,000명마다 2번 보고 처음 유의하면 멈춤 | 9.2% |
+| 2,000명마다 5번 | 14.3% |
+| 1,000명마다 10번 | 17.2% |
+| 500명마다 20번 | 24.8% |
+
+| 진짜 차이 있음(A 10%, B 12%) | 검정력 | 방향까지 반대로 유의 판정 |
+|---|---|---|
+| 그룹당 3,841명(`size` 결과) | 79.5% | 0.0% |
+| 그룹당 300명 | 12.6% | 0.4%(유의 판정의 2.8%) |
+
+- **작은 표본의 함정:** `small.csv`는 진짜 전환율을 B 12%, A 10%로 만들었습니다(그룹당 약 300명). 그런데 실제 분석 결과는 A 14.89%, B 8.93%로 **"B가 유의하게 낮다"**(p=0.025)였습니다. 시드 7은 결과를 보기 전에 정한 값입니다. 위 표처럼 이런 규모에서는 검정력이 12.6%이고, 유의 판정이 나와도 방향이 틀릴 수 있습니다(이 데이터가 그 드문 경우). 작은 표본의 "유의"는 효과 크기도 방향도 믿기 어렵습니다.
+- **scipy와 p값이 다를 때:** `normal.csv` 집계값으로 scipy `chi2_contingency(table, correction=False)`는 p=0.0061848278(이 도구와 같음)이었습니다. 기본값으로 부르면 p=0.0064990999였습니다. SciPy 문서에 따르면 `correction` 기본값은 `True`이고, 자유도가 1이면 Yates 연속성 보정을 적용합니다.
+- **도구 자체의 검증:** 실행기는 `abtest.py` 사본을 일부러 틀리게 고친 뒤 시험이 잡는지 봅니다. 고친 내용은 p값을 단측으로 계산, SRM 판정 끄기, 중복 행을 합치지 않기 3가지이고, 세 사본 모두 시험이 실패했습니다.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 단위 테스트 17개(손 계산 일치, 아주 작은 p값, 잘못된 입력, SRM 공식, 표본 크기, 엿보기 거짓 양성, 검정력, 신뢰구간 포함률, scipy 교차 확인 3개, 데이터 재현성, 중복 합치기, 입력 오류, 종료 코드, 90:10 설계 비율, 작은 표본 경고) | passed(건너뜀 0) | `docs/practice/DA-015/evidence/run-2026-11-26.txt` 1단계 |
+| 표본 데이터 4종 분석(정상 0, 기록 결함 4, 작은 표본 0, 배정 누수 4) | passed | 같은 파일 2단계 |
+| 표본 크기(14,751명·3,841명) | passed | 같은 파일 3단계 |
+| 시뮬레이션(거짓 양성률 5.5%→24.8%, 검정력 79.5%, 포함률 94.9%) | passed | 같은 파일 4단계 |
+| scipy 교차 확인(z 검정 = 보정 없는 카이제곱, Yates 기본값 차이, SRM = chisquare) | passed | 같은 파일 5단계 |
+| 결함 사본 3종에서 시험 실패 | passed(셋 다 검출) | 같은 파일 6단계 |
+| 출력 캡처(cp949)에서 중단 없음 | passed | 같은 파일 7단계 |
+| Claude Code 요청문(--planned-n 추가) | not-run | 이 PC에 claude CLI 없음 |
+| Codex 샌드박스에서 임시 폴더 쓰기 | blocked | Codex CLI 미설치 — 허용 여부 검증 필요 |
+
+## 실무 변형과 최적화
+
+1. **언제 봐도 되는 방법이 필요하면:** 대시보드에서 결과를 매일 봐야 한다면, 고정 표본 p값 대신 순차 검정(예: Johari 외가 제안한 언제 봐도 유효한 방법)을 쓰는 실험 플랫폼을 쓰세요. 이 가이드에서는 구현하지 않았습니다.
+2. **여러 지표를 함께 볼 때:** 지표가 많을수록 어느 하나가 우연히 유의할 확률이 커집니다. 핵심 지표 하나를 미리 정하고, 나머지는 참고 지표로 다루세요(다중 비교 보정은 이 가이드 범위 밖).
+3. **SRM이 나면:** 원인은 흔히 배정이 아니라 **기록** 쪽에 있습니다. 한 그룹에서만 페이지가 느려 기록 전에 떠난 사용자, 봇 걸러 내기 규칙이 한 그룹에만 걸린 경우 등입니다. `srm.csv`도 B 그룹의 비전환 사용자만 빠진 경우입니다. 그룹별 유입 경로·기기·시간대로 나눠 어디서 비율이 깨지는지 찾으세요.
+4. **AI와 함께 쓰기:** 도구 출력(집계와 판정)만 AI 도구에 보여 주고 보고서 문장을 다듬게 하면, 원본 사용자 데이터를 넘기지 않고도 도움을 받을 수 있습니다. 판정 기준은 사람이 미리 정하세요.
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| 효과가 커 보이는데 SRM 실패 | 한 그룹의 일부 사용자가 기록에서 빠짐(기록·배정 결함) | 원인을 찾기 전에는 해석하지 않음 | 재현(`srm.csv`, 종료 코드 4) |
+| scipy로 계산한 p값과 다름 | `chi2_contingency` 기본값은 자유도 1일 때 Yates 보정 | `correction=False`로 비교 | 재현(0.0061848 vs 0.0064991) |
+| 중간에 유의하게 나와서 멈췄더니 다음 실험에서 재현 안 됨 | 여러 번 보고 멈추면 거짓 양성률이 커짐 | 계획 인원에서 한 번 보기, 또는 순차 검정 | 재현(시뮬레이션 5.5% → 17.2%) |
+| 표본 수가 실제 사용자보다 많음 | 새로 고침 등으로 같은 사용자가 여러 행 | 사용자 단위로 합침(이 도구 방식) | 재현(중복 행 389개), 결함 사본으로 시험 확인 |
+| "유의하지 않음"을 "효과 없음"으로 보고 | 검정력 부족 | 신뢰구간과 `size`로 판단 | 재현(그룹당 300명 검정력 12.6%) |
+| 작은 실험에서 반대 방향으로 "유의" | 표본 잡음 | 계획 인원 확보, 결과는 신뢰구간 폭과 함께 보고 | 재현(`small.csv`, 진짜 +2%p인데 -5.95%p로 유의) |
+| `p=0`으로 출력됨 | `1 − cdf(z)`가 부동소수점에서 0으로 | `erfc`로 계산 | 재현(z=8.3에서 `1 − cdf` = 0.0), 테스트로 예방 확인 |
+| 정상 실험인데 SRM 실패 | 50:50이 아닌 설계에 기본값 사용 | `--expected-ratio`로 설계 비율 지정 | 테스트로 재현(90:10 데이터: 기본값이면 종료 코드 4, `0.9`면 카이제곱 0.00) |
+| `입력 오류: UTF-8로 읽을 수 없습니다` | 엑셀 등에서 cp949로 저장한 CSV | UTF-8로 다시 저장 | 테스트로 재현 |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 계획만 먼저 받기 | `--permission-mode plan` | `--sandbox read-only` |
+| 작업 폴더 안 코드 수정 | 권한 모드에 따라 확인 | 작업 폴더 안은 자동(`Auto` 프리셋) |
+| 임시 폴더 쓰기(실행기) | 권한 설정에 따름 — 이 가이드에서 확인하지 않음 | 샌드박스 허용 여부 **검증 필요** |
+| 판정의 정확성 | 도구와 무관 — 통계 공식과 미리 정한 판단 규칙이 결정 | 같음 |
+
+## 안전·개인정보·라이선스
+
+- **사용자 데이터:** `user_id`는 가명 ID로 내보내고, 이름·이메일·전화번호 같은 개인정보는 넣지 마세요. 원본 CSV는 AI 도구에 넘기지 말고, 도구가 내는 집계(그룹별 인원·전환 수·판정)만 보여 주세요. 도구가 읽은 내용은 서비스 제공자에게 전송됩니다.
+- 도구는 입력 CSV를 읽기만 하고 고치지 않습니다. 실행기는 임시 폴더에 가상 데이터를 만들고 끝나면 지웁니다.
+- **통계적 유의성은 사업상 중요성이 아닙니다.** 신뢰구간의 아래 끝도 의미 있는 크기인지 따로 판단하세요. 이 도구는 의사결정을 돕는 계산 도구이고, 판단 기준은 사람이 미리 정해야 합니다.
+- 실습 데이터는 모두 만들어 낸 것입니다.
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/DA-015/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-26에 직접 열어 해당 섹션을 확인했습니다.
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| NIST/SEMATECH e-Handbook of Statistical Methods 7.3.3 (`itl.nist.gov`) | Case 1 Large Samples(합동 비율 z 검정 공식, 정규 근사), Case 2 An Exact Test for Small Samples(Fisher 정확 검정) — 신뢰구간·표본 크기 공식은 이 절에 없음 |
+| Python 3.14 — statistics (3.14.10 판) | `NormalDist`의 `cdf`·`inv_cdf` |
+| Python 3.14 — math (3.14.10 판) | `erfc`(상보 오차 함수, `1.0 - erf(x)`) |
+| Python 3.14 — random (3.14.10 판) | Notes on Reproducibility(같은 시드에서 `random()` 순서 보장), `binomialvariate`(3.12에서 추가) |
+| SciPy v1.18.0 — `scipy.stats.chi2_contingency` | `correction` 기본값 `True`, 자유도 1일 때 Yates 보정 |
+| SciPy v1.18.0 — `scipy.stats.chisquare` | Pearson 카이제곱 적합도 검정, `f_exp`(기대 빈도) |
+| Fabijan 외, Diagnosing Sample Ratio Mismatch in Online Controlled Experiments (KDD 2019, Microsoft Research 게시 페이지) | 초록(SRM 정의, 데이터 품질 문제의 증상, 나쁜 변경이 좋아 보일 위험) — 판정 기준값은 초록에서 확인 못 함 |
+| Johari·Pekelis·Walsh, Always Valid Inference: Bringing Sequential Analysis to A/B Testing (arXiv 1512.04922 v3, 2019-07-16) | 초록(계속 지켜보며 표본 크기를 정하면 고정 표본 추론을 믿을 수 없음) |
+| Claude Code Docs — Choose a permission mode | Available modes(`plan`) |
+| ChatGPT Learn — Agent approvals & security (`learn.chatgpt.com/docs/agent-approvals-security`) | Sandbox and approvals(작업 폴더 쓰기 제한, 기본 네트워크 없음, `Auto` 프리셋) |
+| Claude Code Docs — Advanced setup / ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | Authenticate(필요 계정) / Pricing options(Free·Plus) — 30초 요약 '비용' 줄의 근거 |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/DA-015/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+변경 이력: 2026-11-26 2라운드 초안 작성(검토 대기, 관리자 승인 전).
