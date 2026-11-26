@@ -68,7 +68,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(line)
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "8", "단위 테스트 8개 통과")
+    expect(code == 0 and ran is not None and ran.group(1) == "10", "단위 테스트 10개 통과")
     if scipy_ver:
         expect(not re.search(r"\.\.\. skipped|skipped=", text), "scipy 교차 확인 시험도 건너뛰지 않고 실행됨")
 
@@ -101,6 +101,18 @@ def main() -> int:
             counts[w] = int(re.search(r"튀는 값\(이동 창 수정 Z 점수\): (\d+)개", line).group(1))
             log(f"  --window {w}: 튀는 값 {counts[w]}개" + (f" · {line.split('개', 1)[1].strip()}" if counts[w] <= 4 else ""))
         expect(counts[31] == 3 and counts[61] == 3 and counts[11] > 3, "창 31·61은 3개, 창 11은 헛경보가 생김")
+
+        log("")
+        log("## 3-2. 보정에 쓰지 않은 중간 기준점으로 선형 보정 확인 (--check)")
+        for args, label, want_code, want in [
+            (["--check", "2048:50"], "실습 센서(직선) - 50°C 기준점", 0, "-> 통과"),
+            (["--check", "1500:50", "--strict"], "가상의 휘는 센서 - 같은 보정으로 50°C 기준점이 raw 1500", 1, "허용치 ±0.5°C 초과"),
+        ]:
+            code, text = run(["sensorlog.py", str(csv_path), *args])
+            line = next(x for x in text.splitlines() if "기준점 확인" in x)
+            log(f"$ python sensorlog.py <임시>/data/sensor.csv {' '.join(args)}   ({label}, 종료 코드 {code})")
+            log(line)
+            expect(code == want_code and want in line, f"{label}: 종료 코드 {want_code}, '{want}'")
 
         log("")
         log("## 4. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가")

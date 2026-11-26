@@ -1,4 +1,4 @@
-# EN-004 실습 실행 기록 - 2026-11-26T15:52:29+09:00
+# EN-004 실습 실행 기록 - 2026-11-26T16:16:49+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · scipy 1.18.1
 
 ## 1. 단위 테스트
@@ -8,11 +8,13 @@ test_two_point_calibration (test_sensorlog.Formulas.test_two_point_calibration) 
 test_clean_output_and_exit_codes (test_sensorlog.OnSampleLog.test_clean_output_and_exit_codes) ... ok
 test_finds_every_injected_problem (test_sensorlog.OnSampleLog.test_finds_every_injected_problem) ... ok
 test_input_errors (test_sensorlog.OnSampleLog.test_input_errors) ... ok
+test_reference_point_check (test_sensorlog.OnSampleLog.test_reference_point_check) ... ok
+test_reference_point_format_errors (test_sensorlog.OnSampleLog.test_reference_point_format_errors) ... ok
 test_sample_is_reproducible (test_sensorlog.OnSampleLog.test_sample_is_reproducible) ... ok
 test_small_window_gives_false_alarms (test_sensorlog.OnSampleLog.test_small_window_gives_false_alarms) ... ok
-Ran 8 tests in 0.150s
+Ran 10 tests in 0.260s
 OK
-  - 기대: 단위 테스트 8개 통과 -> OK
+  - 기대: 단위 테스트 10개 통과 -> OK
   - 기대: scipy 교차 확인 시험도 건너뛰지 않고 실행됨 -> OK
 
 ## 2. 표본 로그 점검 (python sensorlog.py <임시>/data/sensor.csv --out <임시>/clean.csv)
@@ -38,6 +40,14 @@ $ python sensorlog.py <임시>/data/sensor.csv --strict   (종료 코드 1)
   --window 31: 튀는 값 3개 · [122행 33.51°C, M=+58.7] [450행 35.40°C, M=+45.0] [520행 35.40°C, M=+43.2]
   --window 61: 튀는 값 3개 · [122행 33.51°C, M=+35.1] [450행 35.40°C, M=+59.8] [520행 35.40°C, M=+34.5]
   - 기대: 창 31·61은 3개, 창 11은 헛경보가 생김 -> OK
+
+## 3-2. 보정에 쓰지 않은 중간 기준점으로 선형 보정 확인 (--check)
+$ python sensorlog.py <임시>/data/sensor.csv --check 2048:50   (실습 센서(직선) - 50°C 기준점, 종료 코드 0)
+  기준점 확인: raw 2048 -> 보정 50.02°C · 기준 50°C · 차이 +0.02°C -> 통과
+  - 기대: 실습 센서(직선) - 50°C 기준점: 종료 코드 0, '-> 통과' -> OK
+$ python sensorlog.py <임시>/data/sensor.csv --check 1500:50 --strict   (가상의 휘는 센서 - 같은 보정으로 50°C 기준점이 raw 1500, 종료 코드 1)
+  기준점 확인: raw 1500 -> 보정 33.29°C · 기준 50°C · 차이 -16.71°C -> 허용치 ±0.5°C 초과(이 범위에서 센서가 직선이 아닐 수 있음 - 여러 점 보정이나 제조사 식 필요)
+  - 기대: 가상의 휘는 센서 - 같은 보정으로 50°C 기준점이 raw 1500: 종료 코드 1, '허용치 ±0.5°C 초과' -> OK
 
 ## 4. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
 $ python -m unittest test_modified_z_hand_calculation   (결함 사본: 수정 Z 점수의 0.6745 빼기, 종료 코드 1) -> AssertionError: 97.0 != 65.4265 within 7 places (31.573499999999996 difference) / FAILED (failures=1)
