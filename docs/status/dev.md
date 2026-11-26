@@ -3,6 +3,44 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-26 (14) — ADR-003 §8 단계 6: 운영 장치(백업·복원 확인, 사용량 화면, RUNBOOK) (로컬)
+
+배정: 총괄(A 보고 뒤 'B 시작', A 위에 쌓음). 배포·원격 wrangler 명령·푸시 없음. 백업 시험은 임시 폴더의 로컬 D1로만.
+총괄 참고 반영: ① SW-006이 예전 방식으로 공개되어, 관리자 워크플로를 처음 운영에 올릴 때 승인할 기존 공개 글은 **9개**(1라운드 8 + SW-006) — §B-8·RUNBOOK §2. ② 목록 올리기가 `in_review` 원문을 운영 D1에 넣는 것은 **의도된 동작**(관리자 검토용, 관리자 API로만 나감, 정적·번들에는 없음, 백업·Time Travel에도 들어감)임을 RUNBOOK §2 끝에 적음.
+
+공식 문서 확인(2026-11-26, 페이지 메타데이터 수정일):
+- 가져오기·내보내기(https://developers.cloudflare.com/d1/best-practices/import-export-data/, 11-20): 내보내는 동안 **다른 DB 요청이 막힘**, 가상 표(FTS)는 내보내기 불가(지금 없음), 덤프에서 BEGIN·COMMIT을 빼야 함(wrangler 내보내기에는 없음 — 로컬로 확인), 한 문장 100 KB.
+- Time Travel(…/d1/reference/time-travel/, 11-20): 무료 7일, 복원은 그 자리 덮어쓰기, 이전 bookmark로 되돌리기, 10분에 10번, 추가 비용 없음.
+- 한도(…/d1/platform/limits/, 11-20): DB 500 MB, 하루 읽기 500만·쓰기 10만 행(UTC 0시), `--file` 5 GiB.
+- 결과 meta(…/d1/worker-api/return-object/, 04-21): `size_after`(쿼리 뒤 DB 크기), `rows_read`.
+- 읽기 행(…/d1/platform/pricing/, 10-30): 스캔한 행 수만큼 — 그래서 표별 `COUNT(*)`는 누를 때만.
+- 되돌리기(…/workers/configuration/versions-and-deployments/rollbacks/, 11-19): 최근 100개 버전, D1 데이터·비밀 값은 안 돌아감. `wrangler rollback [version-id] -m` 문법은 로컬 `--help`로 확인(문서 페이지에 없음).
+- `wrangler d1 export`는 `--persist-to`를 받지 않음(로컬 `--help`) → 로컬 시험은 `--cwd <임시 프로젝트>`로.
+
+### 한 일
+| 영역 | 파일 | 내용 |
+|---|---|---|
+| 백업 | `scripts/backup.mjs`(`npm run backup`), `scripts/backup-verify.mjs`(`npm run backup:verify`), `scripts/lib/backup.mjs` | `wrangler d1 export` → **빈 임시 로컬 D1에 넣어 보는 복원 확인**(필수 표 11개, 표별 행 수) → 설명 파일(`.json`: sha256·크기·행 수) → 보관 기간 지난 이 도구의 백업만 삭제. 기본 폴더는 저장소 밖(`사용자 폴더\claude-codex-guide-backups`, `--dir`·`CXG_BACKUP_DIR`), 저장소 안이면 `.gitignore`에 있어야 함. 기본 대상 로컬, `--remote`로 운영. 보관 30일은 **제안값(사용자 확인 필요)** |
+| D1 도우미 | `scripts/lib/d1.mjs` | `--cwd` 지원 |
+| 사용량 API | `src/server/admin.ts`, `api.ts`, `d1.ts` | `GET /api/admin/usage`(관리자): 오늘 가입·전체 계정·한 IP 최다 가입·동기화 쓰기·가입·로그인 쓰기·앱이 센 D1 쓰기 합계(무료 10만)·D1 크기(`meta.size_after`, 무료 500 MB) — 값·상한·비율·**80% 경보**, 최근 7일. 싼 쿼리만(일별 합계 + 계정 수). `GET /api/admin/usage/tables`: 표별 행 수(누를 때만, 읽은 행 수 함께) |
+| 사용량 화면 | `src/components/AdminUsage.tsx`(관리자 화면 안) | 경보 상자(80% 넘은 항목), 표(⚠ 표시·화면 읽기용 '경보'), 7일 표, '표별 행 수 세기' 버튼. 앱이 세지 못하는 값(Workers 요청 수·D1 실제 읽기/쓰기 행)은 대시보드로 안내 |
+| 운영 설명서 | `docs/RUNBOOK.md`(새) | 명령 한눈에, 배포, 가이드 한 개 공개(처음 한 번 9개, 공개 전 원문이 운영 D1에 가는 이유와 범위), 되돌리기(코드·데이터·콘텐츠), 서명 키 교체, 관리자 지정·해제, 백업·확인·실제 복원(새 D1에 넣고 바꿔 끼우기)·정기 실행 **제안**(작업 스케줄러 명령, 설정 안 함), 한도 초과·장애 대응 표(오류 코드는 서버 코드와 대조), 주간 점검 |
+| 문서 | `docs/DEPLOY_CLOUDFLARE.md` §B-8, `docs/SECURITY_DATA_MODEL.md` §1·§6, ADR-003 §8, `/privacy/`, `.gitignore`(`/backups/`) | |
+| 시험 | `tests/e2e-worker/ops.spec.ts`(새), `admin.spec.ts` | 사용량 권한(401·403)·항목·80% 경보(동기화 쓰기 85% → 화면 경보)·표별 행 수는 누를 때만 / 백업 → 복원 확인(작은따옴표 이름·승인 기록 포함 행 수 일치) → 옛 백업만 정리(다른 파일 그대로) → 깨진 백업 실패 → 저장소 안 폴더 거절. 관리자 게이트 시험 시간 제한 120초(wrangler를 다섯 번 띄움 — 30초를 넘어 한 번 실패) |
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| 임시 프로젝트(로컬 D1)에서 `wrangler d1 export` → 빈 로컬 D1에 `execute --file` | 표 구조·`d1_migrations`·작은따옴표 이름·자동 번호까지 복원, 마이그레이션 '적용할 것 없음' |
+| `node scripts/backup.mjs --cwd <임시> --dir <임시>` | 내보내기·복원 확인·설명 파일·옛 백업 1개만 삭제(다른 파일 유지), 저장소 안 `./src`는 거절(종료 1) |
+| Worker E2E `ops.spec.ts` + `admin.spec.ts` | 1차 4/5 — 관리자 게이트 시험 30초 초과(시험 시간 제한) → 120초로 → admin 3/3, ops 2/2 |
+| `npm run test:all` | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 20파일 **216/216**, 렌더 검사 8/8, 운영 빌드 검사 통과, 정적 E2E **140/140**, Worker E2E **40/40**(새 ops 2 포함, 7.0분) |
+
+### 확인 못 한 것
+- 운영 D1 백업(`--remote`) 실제 실행 — 내보내는 동안 요청이 막히는 시간, 파일 크기. 첫 실행은 사용이 적은 시각에 총괄·사용자가.
+- `meta.size_after` 값 자체(시험은 항목·상한만 확인. 값이 없으면 화면은 '알 수 없음'으로 보임) — 배포 후 `/admin/` 사용량에서 확인.
+- 작업 스케줄러 정기 실행(제안만).
+
 ## 2026-11-26 (13) — ADR-003 §8 단계 3: 관리자 워크플로 + `npm run deploy` 한 명령 (로컬)
 
 배정: 총괄(사용자 승인 2026-11-26 '1, 2 진행'), 기준 통합 `984dae8`(운영 버전 8223b8c0). 시작: `git merge --ff-only 984dae8` → `7f01974..984dae8` 빨리 감기 성공.
