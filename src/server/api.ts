@@ -9,7 +9,6 @@
 import { config, type ApiEnv, type Ctx } from './config';
 import { deleteMe, exportMe, getSync, logoutAll, mergeLocal, putKind } from './data';
 import { assertSameOrigin, HttpError, json } from './http';
-import { loginOptions, loginVerify, registerOptions, registerVerify } from './passkey';
 import { CLEAR_SESSION, currentUser, endSession, publicUser, requireAdmin } from './session';
 
 export { json } from './http';
@@ -39,14 +38,21 @@ async function health(request: Request, env: ApiEnv): Promise<Response> {
 
 type Handler = (ctx: Ctx) => Promise<Response>;
 
+/**
+ * 패스키 처리(passkey.ts → @simplewebauthn/server, 인증서·ASN.1 라이브러리 포함 번들 약 600 KB)는 가입·로그인 4개 경로에서만 불러온다.
+ * 이 모듈의 평가에 새 격리의 첫 요청 CPU가 수십 ms 들어(2026-11-26 첫 배포 측정, docs/status/dev.md (11)) health·me·동기화가 함께 치르지 않게.
+ * 한 번 불러오면 같은 격리에서는 다시 평가하지 않는다.
+ */
+const passkey = () => import('./passkey');
+
 /** 챌린지 서명 키가 필요한 경로(가입·로그인). 키 설정이 틀리면 조용히 대신하지 않고 503 */
 const NEEDS_SIGNING_KEY = new Set(['POST /api/auth/register/options', 'POST /api/auth/register/verify', 'POST /api/auth/login/options', 'POST /api/auth/login/verify']);
 
 const ROUTES: Record<string, Handler> = {
-  'POST /api/auth/register/options': registerOptions,
-  'POST /api/auth/register/verify': registerVerify,
-  'POST /api/auth/login/options': loginOptions,
-  'POST /api/auth/login/verify': loginVerify,
+  'POST /api/auth/register/options': async (ctx) => (await passkey()).registerOptions(ctx),
+  'POST /api/auth/register/verify': async (ctx) => (await passkey()).registerVerify(ctx),
+  'POST /api/auth/login/options': async (ctx) => (await passkey()).loginOptions(ctx),
+  'POST /api/auth/login/verify': async (ctx) => (await passkey()).loginVerify(ctx),
   'POST /api/auth/logout': async ({ db, request }) => {
     await endSession(db, request);
     return json({ ok: true }, 200, { 'set-cookie': CLEAR_SESSION });
