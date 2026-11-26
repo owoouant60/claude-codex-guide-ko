@@ -113,6 +113,11 @@ def sample_size(base: float, mde: float, alpha: float = 0.05, power: float = 0.8
     return math.ceil(n)
 
 
+def mc_error(rate: float, runs: int) -> float:
+    """시뮬레이션 비율의 95% 몬테카를로 오차(정규 근사): 1.96 × √(r(1-r)/runs)."""
+    return Z.inv_cdf(0.975) * math.sqrt(rate * (1 - rate) / runs)
+
+
 def simulate(mode: str, p: float, n: int, looks: int, runs: int, seed: int, alpha: float = 0.05,
              p_treat: float | None = None) -> dict[str, float]:
     """두 그룹 실험을 runs번 흉내 낸다. p_treat가 없으면 A/A(진짜 차이 없음).
@@ -245,12 +250,21 @@ def analyze(path: Path, control: str, treatment: str, expected_ratio: float, alp
     if min(x1, n1 - x1, x2, n2 - x2) < SMALL_COUNT:
         print(f"  주의: 어떤 그룹의 전환 또는 비전환이 {SMALL_COUNT}명 미만입니다. 정규 근사가 맞지 않을 수 있어 "
               "Fisher 정확 검정(NIST 7.3.3 Case 2)을 쓰세요.")
+    # 검정은 합동 표준오차, 구간은 그룹별 표준오차라 그룹 크기가 다를 때 경계에서 판정이 엇갈릴 수 있다
+    ci_excludes_zero = res.ci_low > 0 or res.ci_high < 0
+    split = sig != ci_excludes_zero
+    if split:
+        print(f"  주의: 검정은 '{'유의' if sig else '유의하지 않음'}'인데 신뢰구간은 0을 "
+              f"{'포함합니다' if sig else '포함하지 않습니다'}. 검정(합동 표준오차)과 구간(그룹별 표준오차)이 경계에서 다릅니다.")
 
     print("해석")
     if not trusted:
         print("  신뢰 점검에 실패했습니다. 배정·기록 과정의 결함을 먼저 찾으세요. 이 상태의 p값과 신뢰구간은 믿을 수 없습니다.")
         return EXIT_UNTRUSTED
-    if sig:
+    if split:
+        print(f"  검정과 신뢰구간의 판정이 경계에서 엇갈립니다. 어느 쪽으로도 단정하지 말고, 계획한 인원이 다 모였는지와 "
+              f"구간 {pp(res.ci_low)} ~ {pp(res.ci_high)}를 함께 보고하세요.")
+    elif sig:
         word = "높다" if res.diff > 0 else "낮다"
         print(f"  처리 그룹({treatment})이 대조 그룹({control})보다 {word}고 볼 근거가 있습니다(유의수준 {alpha:g}). "
               f"효과 크기는 신뢰구간으로 말하세요: {pp(res.ci_low)} ~ {pp(res.ci_high)}.")
@@ -300,12 +314,14 @@ def main(argv: list[str] | None = None) -> int:
             raise InputError("--p-treat는 0과 1 사이여야 합니다.")
         r = simulate(args.mode, args.p, args.n, looks, args.runs, args.seed, args.alpha, args.p_treat)
         how = "끝에서 한 번만 검정" if args.mode == "fixed" else f"{args.n // args.looks:,}명마다 {args.looks}번 보고 처음 유의하면 멈춤"
+        err = f"±{mc_error(r['positive_rate'], args.runs) * 100:.1f}%p"
         if args.p_treat is None or args.p_treat == args.p:
             print(f"A/A {args.runs:,}회 (진짜 차이 없음, 전환율 {pct(args.p)}, 그룹당 {args.n:,}명, {how}): "
-                  f"유의 판정 {r['positive_rate'] * 100:.1f}% (= 거짓 양성률, 명목 α {args.alpha * 100:g}%)")
+                  f"유의 판정 {r['positive_rate'] * 100:.1f}% {err} (= 거짓 양성률, 명목 α {args.alpha * 100:g}%; "
+                  f"±는 시뮬레이션 횟수에서 오는 95% 오차)")
         else:
             print(f"A/B {args.runs:,}회 (진짜 전환율 A {pct(args.p)} · B {pct(args.p_treat)}, 그룹당 {args.n:,}명, {how}): "
-                  f"유의 판정 {r['positive_rate'] * 100:.1f}% (= 검정력) · 방향까지 반대로 유의 판정 "
+                  f"유의 판정 {r['positive_rate'] * 100:.1f}% {err} (= 검정력) · 방향까지 반대로 유의 판정 "
                   f"{r['wrong_sign_rate'] * 100:.1f}%"
                   + (f"(유의 판정의 {r['wrong_sign_rate'] / r['positive_rate'] * 100:.1f}%)" if r["positive_rate"] else ""))
         return EXIT_OK

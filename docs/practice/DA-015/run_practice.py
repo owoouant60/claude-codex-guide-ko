@@ -79,7 +79,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(line)
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "17", "단위 테스트 17개 통과")
+    expect(code == 0 and ran is not None and ran.group(1) == "19", "단위 테스트 19개 통과")
     if scipy_ver:
         expect(not re.search(r"\.\.\. skipped|skipped=", text), "scipy 교차 확인 시험도 건너뛰지 않고 실행됨")
 
@@ -111,39 +111,57 @@ def main() -> int:
             expect(code == 0 and want in text, want)
 
         log("")
-        log("## 4. 시뮬레이션 (시드 고정, 2,000회씩)")
+        RUNS = 20000
+        log(f"## 4. 시뮬레이션 (시드 고정, {RUNS:,}회씩 · ±는 시뮬레이션 횟수에서 오는 95% 오차)")
         log("### 4-1. A/A에서 결과를 몇 번 보느냐에 따른 거짓 양성률 (전환율 10%, 그룹당 10,000명)")
         rates = {}
         for looks in (1, 2, 5, 10, 20):
             mode = "fixed" if looks == 1 else "peeking"
-            r = ab.simulate(mode, 0.10, 10000, looks, 2000, seed=1)
+            r = ab.simulate(mode, 0.10, 10000, looks, RUNS, seed=1)
             rates[looks] = r["positive_rate"]
-            log(f"  {looks:>2}번 보기: 유의 판정 {r['positive_rate'] * 100:5.1f}%"
+            log(f"  {looks:>2}번 보기: 유의 판정 {r['positive_rate'] * 100:5.1f}% ±{ab.mc_error(r['positive_rate'], RUNS) * 100:.1f}%p"
                 + (f" (마지막 전에 멈춘 실행이 전체의 {r['stopped_early_rate'] * 100:.1f}%)" if looks > 1 else ""))
-        expect(0.035 <= rates[1] <= 0.065, f"한 번만 보면 명목 5% 근처 (실제 {rates[1] * 100:.1f}%)")
+        expect(0.045 <= rates[1] <= 0.055, f"한 번만 보면 명목 5% 근처 (실제 {rates[1] * 100:.1f}%)")
         expect(rates[1] < rates[2] < rates[5] < rates[10] < rates[20], "보는 횟수가 늘수록 거짓 양성률이 커짐")
-        code, text = run(["abtest.py", "simulate", "--mode", "peeking"])
-        log(f"$ python abtest.py simulate --mode peeking   (종료 코드 {code})")
-        log(text)
+        for runs in (2000, RUNS):
+            code, text = run(["abtest.py", "simulate", "--mode", "peeking", "--runs", str(runs)])
+            log(f"$ python abtest.py simulate --mode peeking --runs {runs}   (종료 코드 {code})")
+            log(text)
 
         log("### 4-2. 검정력: 계획한 표본 크기와 작은 표본")
         for n, label in [(3841, "size 결과(그룹당 3,841명)"), (300, "small.csv와 같은 규모(그룹당 300명)")]:
-            code, text = run(["abtest.py", "simulate", "--mode", "fixed", "--p", "0.10", "--p-treat", "0.12", "--n", str(n), "--seed", "2"])
-            log(f"$ python abtest.py simulate --mode fixed --p 0.10 --p-treat 0.12 --n {n} --seed 2   ({label}, 종료 코드 {code})")
+            args = ["--mode", "fixed", "--p", "0.10", "--p-treat", "0.12", "--n", str(n), "--seed", "2", "--runs", str(RUNS)]
+            code, text = run(["abtest.py", "simulate", *args])
+            log(f"$ python abtest.py simulate {' '.join(args)}   ({label}, 종료 코드 {code})")
             log(text)
             power = float(re.search(r"유의 판정 ([\d.]+)%", text).group(1))
             if n == 3841:
-                expect(76 <= power <= 84, f"계획한 크기에서 검정력 80% 근처 (실제 {power}%)")
+                expect(78 <= power <= 82, f"계획한 크기에서 검정력 80% 근처 (실제 {power}%)")
             else:
                 expect(power < 30, f"그룹당 300명이면 검정력이 낮음 (실제 {power}%)")
 
-        log("### 4-3. 95% 신뢰구간 포함률 (진짜 차이 +3%p, 그룹당 2,000명)")
+        log(f"### 4-3. 95% 신뢰구간 포함률 (진짜 차이 +3%p, 그룹당 2,000명, {RUNS:,}회)")
         rng, hits = random.Random(3), 0
-        for _ in range(2000):
+        for _ in range(RUNS):
             r = ab.two_proportion(rng.binomialvariate(2000, 0.10), 2000, rng.binomialvariate(2000, 0.13), 2000)
             hits += r.ci_low <= 0.03 <= r.ci_high
-        log(f"  진짜 차이를 담은 구간: {hits}/2000 = {hits / 20:.1f}%")
-        expect(93.5 <= hits / 20 <= 96.5, "포함률 95% 근처")
+        cover = hits / RUNS
+        log(f"  진짜 차이를 담은 구간: {hits:,}/{RUNS:,} = {cover * 100:.1f}% ±{ab.mc_error(cover, RUNS) * 100:.1f}%p")
+        expect(0.94 <= cover <= 0.96, "포함률 95% 근처")
+
+        log("### 4-4. small.csv를 시드 1~3,000으로 만들면 '반대 방향으로 유의'가 몇 번 나오는가")
+        import sample_data
+        hits_seeds = []
+        for seed in range(1, 3001):
+            rows = sample_data.experiment(seed, 600, 0.10, 0.12)
+            a = [c for _, v, c in rows if v == "A"]
+            b = [c for _, v, c in rows if v == "B"]
+            r = ab.two_proportion(sum(a), len(a), sum(b), len(b))
+            if r.p_value < 0.05 and r.diff < 0:
+                hits_seeds.append(seed)
+        log(f"  진짜는 B가 +2%p 높은데 'B가 유의하게 낮다'가 나온 시드: {len(hits_seeds)}개/3,000 "
+            f"({len(hits_seeds) / 30:.2f}%) · {', '.join(map(str, hits_seeds))}")
+        expect(7 in hits_seeds and len(hits_seeds) / 3000 < 0.01, "드문 경우(1% 미만)이고 small.csv의 시드 7이 그중 하나")
 
         log("")
         log("## 5. scipy 교차 확인 (normal.csv 집계값)")

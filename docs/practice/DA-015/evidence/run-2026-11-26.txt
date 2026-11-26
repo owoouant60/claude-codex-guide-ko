@@ -1,4 +1,4 @@
-# DA-015 실습 실행 기록 - 2026-11-26T15:00:08+09:00
+# DA-015 실습 실행 기록 - 2026-11-26T15:30:35+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · scipy 1.18.1
 
 ## 1. 단위 테스트
@@ -7,7 +7,9 @@ test_duplicate_rows_are_merged_per_user (test_abtest.CsvAndExitCodes.test_duplic
 test_exit_codes (test_abtest.CsvAndExitCodes.test_exit_codes) ... ok
 test_expected_ratio_for_unequal_design (test_abtest.CsvAndExitCodes.test_expected_ratio_for_unequal_design) ... ok
 test_sample_data_is_reproducible (test_abtest.CsvAndExitCodes.test_sample_data_is_reproducible) ... ok
+test_simulation_reports_monte_carlo_error (test_abtest.CsvAndExitCodes.test_simulation_reports_monte_carlo_error) ... ok
 test_small_counts_warn_about_normal_approximation (test_abtest.CsvAndExitCodes.test_small_counts_warn_about_normal_approximation) ... ok
+test_test_and_interval_disagreement_is_flagged (test_abtest.CsvAndExitCodes.test_test_and_interval_disagreement_is_flagged) ... ok
 test_normal_quantile_equals_scipy (test_abtest.ScipyCrossCheck.test_normal_quantile_equals_scipy) ... ok
 test_srm_equals_scipy_chisquare (test_abtest.ScipyCrossCheck.test_srm_equals_scipy_chisquare) ... ok
 test_z_test_equals_uncorrected_chi2_contingency (test_abtest.ScipyCrossCheck.test_z_test_equals_uncorrected_chi2_contingency) ... ok
@@ -19,9 +21,9 @@ test_sample_size_regression (test_abtest.Statistics.test_sample_size_regression)
 test_srm_is_chi_square_with_one_df (test_abtest.Statistics.test_srm_is_chi_square_with_one_df) ... ok
 test_tiny_p_value_is_not_rounded_to_zero (test_abtest.Statistics.test_tiny_p_value_is_not_rounded_to_zero) ... ok
 test_two_proportion_matches_hand_calculation (test_abtest.Statistics.test_two_proportion_matches_hand_calculation) ... ok
-Ran 17 tests in 1.344s
+Ran 19 tests in 1.372s
 OK
-  - 기대: 단위 테스트 17개 통과 -> OK
+  - 기대: 단위 테스트 19개 통과 -> OK
   - 기대: scipy 교차 확인 시험도 건너뛰지 않고 실행됨 -> OK
 
 ## 2. 표본 데이터 4종 분석 (python abtest.py analyze <임시>/data/<이름>.csv)
@@ -84,27 +86,32 @@ $ python abtest.py size --base 0.10 --mde 0.02   (종료 코드 0)
 그룹당 3,841명 (두 그룹 합계 7,682명) · 기준 전환율 10.00% · 최소 차이 +2.00%p · α=0.05 · 검정력 0.8
   - 기대: 그룹당 3,841명 -> OK
 
-## 4. 시뮬레이션 (시드 고정, 2,000회씩)
+## 4. 시뮬레이션 (시드 고정, 20,000회씩 · ±는 시뮬레이션 횟수에서 오는 95% 오차)
 ### 4-1. A/A에서 결과를 몇 번 보느냐에 따른 거짓 양성률 (전환율 10%, 그룹당 10,000명)
-   1번 보기: 유의 판정   5.5%
-   2번 보기: 유의 판정   9.2% (마지막 전에 멈춘 실행이 전체의 4.9%)
-   5번 보기: 유의 판정  14.3% (마지막 전에 멈춘 실행이 전체의 12.7%)
-  10번 보기: 유의 판정  17.2% (마지막 전에 멈춘 실행이 전체의 16.5%)
-  20번 보기: 유의 판정  24.8% (마지막 전에 멈춘 실행이 전체의 24.3%)
-  - 기대: 한 번만 보면 명목 5% 근처 (실제 5.5%) -> OK
+   1번 보기: 유의 판정   5.0% ±0.3%p
+   2번 보기: 유의 판정   7.9% ±0.4%p (마지막 전에 멈춘 실행이 전체의 4.7%)
+   5번 보기: 유의 판정  14.0% ±0.5%p (마지막 전에 멈춘 실행이 전체의 12.4%)
+  10번 보기: 유의 판정  18.8% ±0.5%p (마지막 전에 멈춘 실행이 전체의 17.9%)
+  20번 보기: 유의 판정  24.3% ±0.6%p (마지막 전에 멈춘 실행이 전체의 23.9%)
+  - 기대: 한 번만 보면 명목 5% 근처 (실제 5.0%) -> OK
   - 기대: 보는 횟수가 늘수록 거짓 양성률이 커짐 -> OK
-$ python abtest.py simulate --mode peeking   (종료 코드 0)
-A/A 2,000회 (진짜 차이 없음, 전환율 10.00%, 그룹당 10,000명, 1,000명마다 10번 보고 처음 유의하면 멈춤): 유의 판정 17.2% (= 거짓 양성률, 명목 α 5%)
+$ python abtest.py simulate --mode peeking --runs 2000   (종료 코드 0)
+A/A 2,000회 (진짜 차이 없음, 전환율 10.00%, 그룹당 10,000명, 1,000명마다 10번 보고 처음 유의하면 멈춤): 유의 판정 17.2% ±1.7%p (= 거짓 양성률, 명목 α 5%; ±는 시뮬레이션 횟수에서 오는 95% 오차)
+$ python abtest.py simulate --mode peeking --runs 20000   (종료 코드 0)
+A/A 20,000회 (진짜 차이 없음, 전환율 10.00%, 그룹당 10,000명, 1,000명마다 10번 보고 처음 유의하면 멈춤): 유의 판정 18.8% ±0.5%p (= 거짓 양성률, 명목 α 5%; ±는 시뮬레이션 횟수에서 오는 95% 오차)
 ### 4-2. 검정력: 계획한 표본 크기와 작은 표본
-$ python abtest.py simulate --mode fixed --p 0.10 --p-treat 0.12 --n 3841 --seed 2   (size 결과(그룹당 3,841명), 종료 코드 0)
-A/B 2,000회 (진짜 전환율 A 10.00% · B 12.00%, 그룹당 3,841명, 끝에서 한 번만 검정): 유의 판정 79.5% (= 검정력) · 방향까지 반대로 유의 판정 0.0%(유의 판정의 0.0%)
-  - 기대: 계획한 크기에서 검정력 80% 근처 (실제 79.5%) -> OK
-$ python abtest.py simulate --mode fixed --p 0.10 --p-treat 0.12 --n 300 --seed 2   (small.csv와 같은 규모(그룹당 300명), 종료 코드 0)
-A/B 2,000회 (진짜 전환율 A 10.00% · B 12.00%, 그룹당 300명, 끝에서 한 번만 검정): 유의 판정 12.6% (= 검정력) · 방향까지 반대로 유의 판정 0.4%(유의 판정의 2.8%)
-  - 기대: 그룹당 300명이면 검정력이 낮음 (실제 12.6%) -> OK
-### 4-3. 95% 신뢰구간 포함률 (진짜 차이 +3%p, 그룹당 2,000명)
-  진짜 차이를 담은 구간: 1898/2000 = 94.9%
+$ python abtest.py simulate --mode fixed --p 0.10 --p-treat 0.12 --n 3841 --seed 2 --runs 20000   (size 결과(그룹당 3,841명), 종료 코드 0)
+A/B 20,000회 (진짜 전환율 A 10.00% · B 12.00%, 그룹당 3,841명, 끝에서 한 번만 검정): 유의 판정 79.8% ±0.6%p (= 검정력) · 방향까지 반대로 유의 판정 0.0%(유의 판정의 0.0%)
+  - 기대: 계획한 크기에서 검정력 80% 근처 (실제 79.8%) -> OK
+$ python abtest.py simulate --mode fixed --p 0.10 --p-treat 0.12 --n 300 --seed 2 --runs 20000   (small.csv와 같은 규모(그룹당 300명), 종료 코드 0)
+A/B 20,000회 (진짜 전환율 A 10.00% · B 12.00%, 그룹당 300명, 끝에서 한 번만 검정): 유의 판정 12.4% ±0.5%p (= 검정력) · 방향까지 반대로 유의 판정 0.4%(유의 판정의 2.9%)
+  - 기대: 그룹당 300명이면 검정력이 낮음 (실제 12.4%) -> OK
+### 4-3. 95% 신뢰구간 포함률 (진짜 차이 +3%p, 그룹당 2,000명, 20,000회)
+  진짜 차이를 담은 구간: 18,915/20,000 = 94.6% ±0.3%p
   - 기대: 포함률 95% 근처 -> OK
+### 4-4. small.csv를 시드 1~3,000으로 만들면 '반대 방향으로 유의'가 몇 번 나오는가
+  진짜는 B가 +2%p 높은데 'B가 유의하게 낮다'가 나온 시드: 7개/3,000 (0.23%) · 7, 20, 212, 772, 957, 1366, 1792
+  - 기대: 드문 경우(1% 미만)이고 small.csv의 시드 7이 그중 하나 -> OK
 
 ## 5. scipy 교차 확인 (normal.csv 집계값)
   abtest z 검정 p           = 0.0061848278

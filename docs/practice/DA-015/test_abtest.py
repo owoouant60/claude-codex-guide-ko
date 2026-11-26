@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import math
 import random
+import re
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -170,6 +171,25 @@ class CsvAndExitCodes(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("기대 90:10", text)
         self.assertIn("카이제곱 0.00", text)
+
+    def test_test_and_interval_disagreement_is_flagged(self):
+        # 검토에서 찾은 경계 사례: 25:75 설계, A 80/1,000 · B 300/3,000 -> 검정은 유의하지 않은데 구간은 0을 포함하지 않음
+        p = self.write("split.csv", "user_id,variant,converted\n" + "".join(
+            f"a{i},A,{int(i < 80)}\n" for i in range(1000)) + "".join(f"b{i},B,{int(i < 300)}\n" for i in range(3000)))
+        code, text = run(["analyze", str(p), "--expected-ratio", "0.25"])
+        self.assertEqual(code, 0)
+        self.assertIn("-> 유의하지 않음", text)
+        self.assertIn("신뢰구간은 0을 포함하지 않습니다", text)
+        self.assertIn("경계에서 엇갈립니다", text)
+        self.assertNotIn("모두 데이터와 맞습니다", text)  # 서로 어긋나는 해석 문장을 내지 않는다
+        self.assertNotIn("경계에서", run(["analyze", str(self.files["normal"])])[1])
+
+    def test_simulation_reports_monte_carlo_error(self):
+        code, text = run(["simulate", "--mode", "fixed", "--runs", "2000"])
+        self.assertEqual(code, 0)
+        rate = float(re.search(r"유의 판정 ([\d.]+)%", text).group(1)) / 100
+        self.assertIn(f"±{ab.mc_error(rate, 2000) * 100:.1f}%p", text)
+        self.assertAlmostEqual(ab.mc_error(0.05, 2000), 1.96 * math.sqrt(0.05 * 0.95 / 2000), places=3)
 
     def test_small_counts_warn_about_normal_approximation(self):
         p = self.write("tiny.csv", "user_id,variant,converted\n" + "".join(
