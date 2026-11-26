@@ -26,6 +26,7 @@
 - Supabase(STEP 03 원안)와 GitHub 기반 발행(ADR-002 원안: 승인 → GitHub PR)은 방향 ③과 충돌할 수 있어 ADR-003에서 다시 판단한다.
 
 ## 현재 단계
+- **2026-11-26: 첫 서버 배포 완료**(Workers + D1, 버전 `d5c48e76`, 통합 `e90b108`) — 아래 '2026-11-26 (3)'. 공개 문서 8개 `published`, 전 페이지 noindex(미리보기). 아래 줄들은 그 전 기록.
 - **STEP 01 조사·계획: 완료, 사용자 승인 받음 (2026-11-23).**
 - **STEP 02: POC 완료(ADR-001 채택). 시제품 화면 전체 구현, 커밋 `045b665`. 독립 검토 결함(높음 1·중간 4) 수정 완료.**
 - **STEP 04: 외부 계정 없이 되는 파이프라인 구현**(현황 집계·빌드 차단 검사·증거 점검·링크 점검·검색 평가). 실제 콘텐츠 검색 품질 측정은 미실행(공개 문서 0개).
@@ -39,6 +40,34 @@
 | 회원·관리자 실제 동작 | 아니오 (STEP 03, Supabase 연결 승인 대기) |
 | 콘텐츠 검토 완료 | 아니오 (승인 0/128, `in_review` 8) |
 | 공개 가능 | 아니오 |
+
+## 2026-11-26 (3) — 첫 서버 배포 (ADR-003 §8 단계 2)
+
+### 한 일
+- 사용자: `npx wrangler login`(첫 시도는 브라우저 허용 2분 시간 초과, 두 번째 성공), `CHALLENGE_KEY` Secret 등록(버전 `392a0d4e`, 'Secret Change').
+- 총괄: `npx wrangler d1 create claude-codex-guide` → 성공, APAC, id `3f20151b-f8ff-4e31-9d15-4ac83561d88d`. 같은 계정의 다른 D1(`scalp-on-stats`)은 건드리지 않음.
+- 개발(`762221e` 보관 기간 '2026-11-26 확정' 표시, `dea9e22` `database_id` 반영 + Worker E2E가 `--remote`·원격 바인딩을 거절). 총괄 확인(병합한 트리를 임시 checkout에서): `npm run test:all` 통과 — vitest 18파일 201/201, 렌더 8/8, E2E 140/140, Worker E2E 29/29. 병합 `e90b108`(트리 `297ed99`가 시험한 것과 같음).
+- 총괄: `npx wrangler d1 migrations apply DB --remote` → `0001_init.sql`·`0002_abuse_limits.sql` 적용, 표 11개 확인.
+- 총괄: `SITE_URL=https://claude-codex-guide-ko.owoouant60.workers.dev npm run build:worker:deploy` 통과(가이드 8·검색 8·사이트맵 23·noindex 12, 비공개 노출 0·비밀 키 0, Worker 설정 검사 `preview_urls=false`·`SITE_ORIGIN`·Cron) → `npx wrangler deploy` → **버전 `d5c48e76`**, 파일 95개, Cron `17 18 * * *` 등록, 주소 그대로. 되돌릴 버전: `392a0d4e`(정적 + Secret).
+
+### 실제 주소 확인 (총괄, B-3)
+| 항목 | 결과 |
+|---|---|
+| `/api/health` | 200 `{"ok":true,"server":true,"db":true,"login":true,"turnstile":null,"signingKey":"d1"}`, `Cache-Control: no-store`, API CSP `default-src 'none'`, `x-robots-tag: noindex` |
+| 서명 키 출처 | **`d1` — 기대(`secret`)와 다름.** 배포 버전에 `CHALLENGE_KEY` 바인딩은 있음(`wrangler versions view`) → 코드상 값이 빈 문자열일 때만 `d1`(32자 미만이면 `invalid`). `app_config`는 비어 있음(D1 대체 키 아직 안 만들어짐). 사용자가 다시 등록해야 함 |
+| 버전 URL | `https://d5c48e76-claude-codex-guide-ko…workers.dev/api/health` → 404(꺼짐) |
+| 페이지 헤더 | `/`: HSTS·CSP·COOP·Permissions-Policy·Referrer-Policy·nosniff·`X-Frame-Options: DENY`·noindex. `/_headers` 404, 없는 주소 404 + 사이트 404 페이지 |
+| 다른 출처 요청 | `POST /api/sync/merge` + `Origin: https://evil.example` → 403 `bad-origin` |
+| `/me/` (내장 브라우저) | '패스키로 로그인'·'패스키로 가입' 표시, `/api/health` 200·`/api/me` 401(비로그인, 정상). 콘솔 오류는 그 401 하나 |
+| `/privacy/` | 보관 기간 '(2026-11-26 확정)' |
+| CPU 시간 (`wrangler tail`) | 정적 페이지는 Worker를 거치지 않음. API 따뜻한 요청 2~3 ms, **새 격리 첫 요청 46~58 ms**(무료 한도 10 ms보다 큼, 결과는 모두 `ok`) |
+| IP 헤더 | 미확인 — 가입 성공 때만 세므로 실제 가입이 필요 |
+
+### 남은 것
+- 사용자: `CHALLENGE_KEY` 다시 등록 → 총괄이 `signingKey: secret` 확인.
+- 사용자: 실제 기기 패스키 가입 → 다른 기기 로그인 → 동기화 → 로그아웃 → 계정 삭제(B-3 `/me/`).
+- 개발 후속(제안): 새 격리 첫 요청 CPU 46~58 ms 원인(모듈 초기화 추정) 확인·줄이기. 지금은 실패 없음.
+- 널리 알리기 전: Turnstile·WAF 속도 제한(B-6, 사용자 대시보드).
 
 ## 2026-11-26 (2) — 1라운드 8개 공개 빌드
 
