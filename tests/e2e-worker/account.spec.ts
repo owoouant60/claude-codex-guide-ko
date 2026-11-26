@@ -14,6 +14,12 @@ test('서버가 있는 배포: 로그인 칸이 열리고 정적 자산·API 보
   expect(home.status()).toBe(200);
   expect(home.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
   expect(home.headers()['x-robots-tag']).toBe('noindex');
+  // 서버가 있는 빌드의 바닥글·로드맵 안내: '아직 서버에 연결되지 않음' 같은 옛 문구 없음(2026-11-26 운영 반영 뒤 문구 정리)
+  await page.goto('/roadmap/beginner/');
+  await expect(page.getByTestId('build-note')).toContainText('패스키로 로그인하면 즐겨찾기·학습 기록·내 프롬프트를 기기 간에 동기화');
+  await expect(page.locator('footer')).not.toContainText('서버에 연결되지 않았습니다');
+  await expect(page.locator('footer').getByRole('link', { name: '관리자', exact: true })).toBeVisible();
+  await expect(page.getByText('내 공간에서 패스키로 로그인하면 계정과 동기화됩니다')).toBeVisible();
   // 없는 주소: 정적 배포와 같이 404 + 사이트 404 페이지(서버 경로가 생겨도 바뀌지 않아야 함)
   const missing = await request.get('/no-such-page/');
   expect(missing.status()).toBe(404);

@@ -5,7 +5,7 @@ import SearchDialog from '@/components/SearchDialog';
 interface Props {
   title: string;
   description?: string;
-  /** 검색엔진 색인 제외(개인 영역·관리자 데모 등) */
+  /** 검색엔진 색인 제외(개인 영역·관리자 화면 등) */
   noindex?: boolean;
 }
 
@@ -126,14 +126,24 @@ const canonical = deploySite && deploySite.protocol === 'https:' ? new URL(path,
     <footer class="border-t border-line mt-16">
       <div class="mx-auto max-w-7xl px-4 py-8 text-sm text-muted space-y-2">
         <p>공식 문서와 검증된 자료를 근거로 작성합니다. 각 문서의 출처·확인일·실습 상태를 확인하세요.</p>
-        <p>
-          <strong class="text-fg">시제품(STEP 02)</strong> — 공개 배포 전 개발 빌드입니다. 로그인·동기화·관리자 기능은 아직 서버에 연결되지 않았습니다.
+        <p data-testid="build-note">
+          {
+            import.meta.env.HAS_SERVER ? (
+              <>
+                <strong class="text-fg">미리보기</strong> — 정식 공개 전입니다. 공개 문서는 검토와 관리자 승인을 거친 것만 실립니다. 패스키로 로그인하면 즐겨찾기·학습 기록·내 프롬프트를 기기 간에 동기화합니다.
+              </>
+            ) : (
+              <>
+                <strong class="text-fg">미리보기</strong> — 정식 공개 전입니다. 이 배포에는 서버 기능이 없어 로그인·동기화·관리자 기능을 쓸 수 없고, 기록은 이 브라우저에만 저장됩니다.
+              </>
+            )
+          }
         </p>
         <ul class="flex flex-wrap gap-x-4 gap-y-1">
           <li><a href="/about/labels/">라벨 설명</a></li>
           <li><a href="/updates/">업데이트</a></li>
           <li><a href="/privacy/">개인정보 안내</a></li>
-          <li><a href="/admin/">관리자(데모)</a></li>
+          <li><a href="/admin/">관리자</a></li>
         </ul>
       </div>
     </footer>

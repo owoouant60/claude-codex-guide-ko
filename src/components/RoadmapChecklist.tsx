@@ -1,4 +1,4 @@
-// 로드맵 단계 완료 체크(J4). 진행 상황은 이 브라우저(localStorage)에 저장된다. 회원 동기화는 STEP 03.
+// 로드맵 단계 완료 체크(J4). 진행 상황은 이 브라우저(localStorage)에 저장되고, 서버가 있는 배포에서 로그인하면 계정과 동기화된다(src/lib/account.ts).
 import { useEffect, useState } from 'react';
 import { announce } from '@/lib/announce';
 import { KEYS, readRecord, STORAGE_EVENT, storageAvailable, writeJSON } from '@/lib/storage';
@@ -58,7 +58,11 @@ export default function RoadmapChecklist({ steps, levelName }: { steps: Checklis
             <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
           </div>
           <p className="text-xs text-muted mt-2">
-            {canSave ? '진행 상황은 이 브라우저에만 저장됩니다(로그인 동기화는 준비 중).' : '이 브라우저에서는 저장소를 쓸 수 없어 새로고침하면 진행 상황이 사라집니다.'}
+            {!canSave
+              ? '이 브라우저에서는 저장소를 쓸 수 없어 새로고침하면 진행 상황이 사라집니다.'
+              : import.meta.env.HAS_SERVER
+                ? '진행 상황은 이 브라우저에 저장되고, 내 공간에서 패스키로 로그인하면 계정과 동기화됩니다.'
+                : '진행 상황은 이 브라우저에만 저장됩니다(이 배포에는 로그인·동기화 서버가 없음).'}
           </p>
         </div>
         <button type="button" className="btn" onClick={reset} disabled={!hydrated || doneCount === 0}>

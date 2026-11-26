@@ -330,6 +330,10 @@ test.describe('관리자 화면(정적 배포)', () => {
     await expect(page.getByTestId('status-table').locator('tr', { hasText: '합계' })).toContainText('122');
     await expect(page.getByRole('heading', { name: '가이드 한 개를 공개하는 순서' })).toBeVisible();
     await expect(page.getByRole('button', { name: /승인/ })).toHaveCount(0);
+    // 정적 빌드의 바닥글: 서버가 없다는 사실만 알리고, 링크 이름은 '관리자'(데모 표시 없음)
+    await expect(page.getByTestId('build-note')).toContainText('이 배포에는 서버 기능이 없어 로그인·동기화·관리자 기능을 쓸 수 없고');
+    await expect(page.locator('footer').getByRole('link', { name: '관리자', exact: true })).toBeVisible();
+    await expect(page.locator('footer')).not.toContainText('데모');
   });
 });
 

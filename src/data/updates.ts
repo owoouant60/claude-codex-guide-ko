@@ -16,6 +16,13 @@ export interface UpdateEntry {
 
 export const UPDATES: UpdateEntry[] = [
   {
+    date: '2026-11-26',
+    kind: 'site',
+    title: '패스키 로그인·기기 간 동기화·관리자 승인 연결',
+    summary:
+      '서버 기능(Cloudflare Workers + D1)을 연결했습니다. 패스키로 가입·로그인하면 즐겨찾기·학습 기록·내 프롬프트가 기기 간에 동기화되고, 로그아웃해도 이 브라우저의 기록은 남습니다. 공개 문서는 관리자가 내용 판 단위로 승인한 것만 실립니다.',
+  },
+  {
     date: '2026-11-25',
     kind: 'site',
     title: '시제품 화면 추가 (STEP 02)',

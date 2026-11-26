@@ -1,4 +1,4 @@
-// 콘텐츠 상태 전환 규칙(ADR-002 §4). 관리자 데모와 단위 테스트가 쓴다.
+// 콘텐츠 상태 전환 규칙(ADR-002 §4). 예전 관리자 데모 화면용 — 지금 관리자 승인 규칙은 publishRules.ts. 단위 테스트만 쓴다.
 // 실제 서비스에서는 이 규칙을 서버(Edge Function)와 DB 정책에서 다시 검사해야 한다 — 브라우저 검사는 편의일 뿐이다.
 
 export type Status = 'draft' | 'in_review' | 'approved' | 'published' | 'archived';
