@@ -6,9 +6,11 @@ Pipeline 안에 넣어 겹마다 학습 데이터로만 학습한다(누수 방�
 
     python baseline.py --dataset breast_cancer --positive malignant
     python baseline.py --csv data.csv --target label --positive yes [--select-k 25] [--metric balanced_accuracy]
-        [--margin 0.05] [--alpha 0.05] [--permutations 200] [--folds 5] [--repeats 3] [--seed 0] [--json out.json]
+        [--margin 0.05] [--alpha 0.05] [--permutations 100] [--folds 5] [--repeats 3] [--seed 0] [--json out.json]
 
-종료 코드: 0 통과(가장 강한 기준보다 --margin 이상 높고 순열 검정 p < --alpha), 1 통과 못 함, 2 입력 오류.
+순열 검정도 표와 같은 겹(층화 5겹 × 3회 반복)에서 잰다 — '원래 점수'는 표의 모델 평균과 같다.
+종료 코드: 0 통과(가장 강한 기준보다 --margin 이상 높고 순열 검정 p < --alpha), 1 통과 못 함, 2 입력 오류
+(숫자가 아니거나 결측·무한대가 있는 특성, 이진이 아닌 대상, 순열 횟수가 적어 p < --alpha가 될 수 없는 설정 등).
 """
 from __future__ import annotations
 
@@ -22,11 +24,11 @@ import numpy as np
 import pandas as pd
 from sklearn.datasets import load_breast_cancer
 from sklearn.dummy import DummyClassifier
+from sklearn.exceptions import UndefinedMetricWarning
 from sklearn.feature_selection import SelectKBest, f_classif
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import f1_score, make_scorer
-from sklearn.model_selection import (KFold, RepeatedStratifiedKFold, StratifiedKFold, cross_validate,
-                                     permutation_test_score)
+from sklearn.model_selection import KFold, RepeatedStratifiedKFold, cross_validate, permutation_test_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -68,6 +70,10 @@ def prepare(features: pd.DataFrame, labels: pd.Series, positive: str, folds: int
     missing = int(features.isna().sum().sum()) + int(labels.isna().sum())
     if missing:
         raise ValueError(f"결측값 {missing}개 — 먼저 결측을 점검·처리할 것(DA-001)")
+    X = features.to_numpy(dtype=float)
+    infinite = int((~np.isfinite(X)).sum())
+    if infinite:  # pandas는 inf를 실수 무한대로 읽고 isna()는 결측으로 보지 않는다
+        raise ValueError(f"무한대 값 {infinite}개 — 이 도구는 유한한 숫자 특성만 다룸")
     classes = sorted(labels.astype(str).unique())
     if len(classes) != 2:
         raise ValueError(f"이진 분류만 지원: 클래스 {len(classes)}개({', '.join(classes[:5])})")
@@ -77,11 +83,11 @@ def prepare(features: pd.DataFrame, labels: pd.Series, positive: str, folds: int
     y = (labels == positive).astype(int).to_numpy()  # 관심 클래스 = 1 (f1·roc_auc·average_precision의 pos_label 기본값이 1)
     if min(np.bincount(y)) < folds:
         raise ValueError(f"적은 쪽 클래스가 {min(np.bincount(y))}개 — 겹 수({folds})보다 많아야 함")
-    return features.to_numpy(dtype=float), y
+    return X, y
 
 
 def evaluate(X: np.ndarray, y: np.ndarray, *, select_k: int | None = None, metric: str = "balanced_accuracy",
-             folds: int = 5, repeats: int = 3, seed: int = 0, permutations: int = 200,
+             folds: int = 5, repeats: int = 3, seed: int = 0, permutations: int = 100,
              margin: float = 0.05, alpha: float = 0.05) -> dict:
     steps = []
     if select_k:
@@ -91,7 +97,8 @@ def evaluate(X: np.ndarray, y: np.ndarray, *, select_k: int | None = None, metri
     candidates = {f"기준: {s}": DummyClassifier(strategy=s, random_state=seed) for s in BASELINES} | {MODEL: model}
     results = {}
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", category=UserWarning)  # 한 클래스만 든 겹 등은 아래 겹 비율로 따로 드러낸다
+        # 정밀도를 정의할 수 없다는 경고만 숨긴다(기준 모델이 관심 클래스를 하나도 예측하지 않을 때). 수렴 경고 등은 그대로 보인다
+        warnings.simplefilter("ignore", category=UndefinedMetricWarning)
         for name, est in candidates.items():
             r = cross_validate(est, X, y, cv=cv, scoring=scorers(), error_score=np.nan)
             results[name] = {m: r[f"test_{m}"].tolist() for m in METRICS}
@@ -100,8 +107,9 @@ def evaluate(X: np.ndarray, y: np.ndarray, *, select_k: int | None = None, metri
     baselines = [n for n in summary if n != MODEL]
     best = max(baselines, key=lambda n: summary[n][metric][0])
     diff = summary[MODEL][metric][0] - summary[best][metric][0]
-    score, perm, p = permutation_test_score(model, X, y, cv=StratifiedKFold(folds, shuffle=True, random_state=seed),
-                                            n_permutations=permutations, scoring=scorers()[metric], random_state=seed)
+    # 표와 같은 겹에서 잰다 → 원래 점수 = 표의 모델 평균. 학습 횟수는 (순열 + 1) × 겹 수(기본 101 × 15)
+    score, perm, p = permutation_test_score(model, X, y, cv=cv, n_permutations=permutations,
+                                            scoring=scorers()[metric], random_state=seed)
     passed = bool(diff >= margin and p < alpha)
     return {"n": int(len(y)), "features": int(X.shape[1]), "positives": int(y.sum()), "metric": metric,
             "folds": folds, "repeats": repeats, "seed": seed, "fold_positive_rate": [min(fold_pos), max(fold_pos)],
@@ -120,7 +128,7 @@ def report(res: dict, title: str, positive: str) -> str:
         lines.append(f"| {name} | " + " | ".join(f"{s[m][0]:.3f} ± {s[m][1]:.3f}" for m in METRICS) + " |")
     m, best, perm = res["metric"], res["best_baseline"], res["permutation"]
     lines.append(f"가장 강한 기준({m}): {best} {res['summary'][best][m][0]:.3f} → 모델과의 차이 {res['diff']:+.3f} (기준선 --margin {res['margin']:g})")
-    lines.append(f"순열 검정({m}): 원래 점수 {perm['score']:.3f} · 대상을 섞은 {perm['n']}회 평균 {perm['mean']:.3f} · p = {perm['p']:.4f} (--alpha {res['alpha']:g})")
+    lines.append(f"순열 검정({m}, 표와 같은 겹): 원래 점수 {perm['score']:.3f} · 대상을 섞은 {perm['n']}회 평균 {perm['mean']:.3f} · p = {perm['p']:.4f} (--alpha {res['alpha']:g})")
     if res["passed"]:
         lines.append("판정: 통과 — 가장 강한 기준보다 margin 이상 높고, 우연(대상을 섞은 경우)보다 낫다")
     else:
@@ -149,7 +157,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--metric", default="balanced_accuracy", choices=METRICS, help="판정에 쓰는 지표")
     ap.add_argument("--margin", type=float, default=0.05)
     ap.add_argument("--alpha", type=float, default=0.05)
-    ap.add_argument("--permutations", type=int, default=200)
+    ap.add_argument("--permutations", type=int, default=100, help="순열 검정 횟수(가장 작은 p = 1/(횟수 + 1))")
     ap.add_argument("--folds", type=int, default=5)
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--seed", type=int, default=0)
@@ -158,6 +166,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if a.folds < 2 or a.repeats < 1 or a.permutations < 1 or (a.select_k is not None and a.select_k < 1):
             raise ValueError("--folds는 2 이상, --repeats·--permutations·--select-k는 1 이상")
+        if 1 / (a.permutations + 1) >= a.alpha:
+            raise ValueError(f"--permutations {a.permutations}이면 가장 작은 p가 {1 / (a.permutations + 1):.4f} ≥ --alpha {a.alpha:g} — 어떤 모델도 통과할 수 없음")
         features, labels = load(a.dataset, a.csv, a.target)
         X, y = prepare(features, labels, a.positive, a.folds)
         if a.select_k and a.select_k > X.shape[1]:

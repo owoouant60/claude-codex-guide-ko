@@ -13,8 +13,8 @@ supported_os: ['windows']
 prerequisites: ['Python과 pandas 기초', '분류·정확도·재현율 개념', '학습/시험 데이터 분리 개념', 'CSV 데이터 점검(DA-001)']
 duration_estimate: '약 90~120분 (작성자 추정, 실측 아님)'
 paid_requirements: false
-external_dependencies: ['Python 3.11 이상 (실행기가 locale.getencoding을 씀 — 이 가이드는 3.14.7로만 실행)', 'scikit-learn·pandas·NumPy (무료 오픈소스, 이 가이드는 scikit-learn 1.9.1·pandas 3.0.6·NumPy 2.5.3로만 실행)']
-applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7 · scikit-learn 1.9.1(실행 확인, 문서도 1.9.1 판, API 설명은 설치된 1.9.1의 docstring으로 확인) · pandas 3.0.6 · NumPy 2.5.3 · Claude Code·Codex 공식 문서 2026-11-26 확인(두 CLI는 이 PC에 없어 도구 버전 미고정)'
+external_dependencies: ['Python 3.12 이상 권장 (실행한 NumPy 2.5.3·SciPy 1.18.1이 Python 3.12 이상을 요구 — 코드 자체는 3.11의 locale.getencoding까지만 씀, 이 가이드는 3.14.7로만 실행)', 'scikit-learn·pandas·NumPy·SciPy (무료 오픈소스, SciPy는 scikit-learn과 함께 설치됨 — 이 가이드는 scikit-learn 1.9.1·pandas 3.0.6·NumPy 2.5.3·SciPy 1.18.1로만 실행)']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7 · scikit-learn 1.9.1(실행 확인, 문서도 1.9.1 판, API 설명은 설치된 1.9.1의 docstring으로 확인) · pandas 3.0.6 · NumPy 2.5.3 · SciPy 1.18.1(설치된 배포 정보의 필요 Python: scikit-learn·pandas 3.11 이상, NumPy·SciPy 3.12 이상) · Claude Code·Codex 공식 문서 2026-11-26 확인(두 CLI는 이 PC에 없어 도구 버전 미고정)'
 source_urls:
   - 'https://scikit-learn.org/stable/modules/generated/sklearn.dummy.DummyClassifier.html'
   - 'https://scikit-learn.org/stable/modules/model_evaluation.html'
@@ -30,8 +30,9 @@ source_checked_at: 2026-11-26
 content_updated_at: 2026-11-26
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
-  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · scikit-learn 1.9.1 · python docs/practice/DA-010/run_practice.py --save → 단위 테스트 7개 통과, 유방암 진단 데이터에서 로지스틱 회귀 balanced_accuracy 0.971 vs 가장 강한 기준 0.537(순열 200회, p = 1/201) 통과, 관심 클래스를 benign으로 바꾸면 기준 모델의 f1이 0 → 0.77대, 관심 클래스 5% 난수 데이터에서 정확도 0.950이어도 통과 못 함, 특성 선택 누수 0.7 초과 vs Pipeline 안 우연 수준, 한 번 나누기의 흔들림, 섞지 않은 KFold의 한 클래스 겹, 결함 사본 4종 검출, 출력 캡처(cp949) 중단 없음 · 기록: docs/practice/DA-010/evidence/run-2026-11-26.txt'
+  - '[공통 실습 passed] 2026-11-26 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · scikit-learn 1.9.1 · python docs/practice/DA-010/run_practice.py --save → 단위 테스트 7개 통과, 유방암 진단 데이터에서 로지스틱 회귀 balanced_accuracy 0.971 vs 가장 강한 기준 0.537(순열 100회·표와 같은 겹, p = 1/101) 통과, 관심 클래스를 benign으로 바꾸면 기준 모델의 f1이 0 → 0.77대, 관심 클래스 5% 난수 데이터에서 정확도 0.950이어도 통과 못 함, 특성 선택 누수 0.7 초과 vs Pipeline 안 우연 수준, 한 번 나누기의 흔들림, 섞지 않은 KFold의 한 클래스 겹, 결함 사본 4종 검출, 출력 캡처(cp949) 중단 없음 · 기록: docs/practice/DA-010/evidence/run-2026-11-26.txt'
   - '[출처 확인 방법] scikit-learn 문서 페이지가 길어 일부 절은 요약으로만 열림 → 같은 판(1.9.1)의 설치된 docstring(DummyClassifier·StratifiedKFold·balanced_accuracy_score·f1_score·average_precision_score·permutation_test_score)으로 원문 확인'
+  - '[검토 반영] review/step02 5e635e8 낮음 3건: L-1 순열 검정을 표와 같은 겹(5겹 × 3회)에서 재게 함(기본 순열 200 → 100회), L-2 무한대 특성을 입력 오류(2)로, L-3 실행한 NumPy·SciPy의 Python 3.12 요건·SciPy 판·판 고정 설치 명령 표기. 참고 사항 중 순열 횟수 부족 사전 차단·UndefinedMetricWarning만 숨기기·± 뜻·ID 열 안내도 반영, 실습 재실행(passed)'
   - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
   - '[Codex 절차 blocked] Codex CLI 미설치'
 hands_on_by_tool:
@@ -44,6 +45,8 @@ approved_at: null
 changelog:
   - date: 2026-11-26
     summary: '2라운드 두 번째 순환 초안 — scikit-learn 1.9.1 문서·docstring(DummyClassifier·교차 검증·지표·흔한 함정·내장 데이터)·두 도구 문서 확인, 기준 모델 비교·관심 클래스·정확도 역설·특성 선택 누수·분할 흔들림·층화·결함 검출 시험 실행(passed)'
+  - date: 2026-11-26
+    summary: '검토(review/step02 5e635e8) 낮음 3건 반영 — 순열 검정을 표와 같은 겹에서, 무한대 특성은 입력 오류, Python·라이브러리 판 표기. 실습 재실행(passed)'
 license_notes:
   - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/DA-010/): MIT (docs/practice/LICENSE). 유방암 진단 데이터는 저장소에 넣지 않고 scikit-learn에서 불러옴(데이터 자체의 이용 조건은 이 가이드에서 확인하지 않음). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
 related_guides: ['DA-001', 'DA-015', 'AI-006']
@@ -55,11 +58,11 @@ search_aliases: ['베이스라인', 'baseline', 'DummyClassifier', '기준 모�
 - **만드는 것:** 분류 모델 점수를 기준 모델과 나란히 놓고 판정하는 명령줄 도구 `baseline.py`입니다.
   1. **기준 모델 3종:** "늘 많은 쪽"(`most_frequent`), "비율대로 무작위"(`stratified`), "반반 무작위"(`uniform`) — scikit-learn의 `DummyClassifier`입니다.
   2. **같은 교차 검증:** 기준 모델과 간단한 모델(표준화 + 로지스틱 회귀)을 같은 층화 5겹 × 3회 반복 교차 검증(시드 고정)에서 지표 5개로 잽니다.
-  3. **판정:** 가장 강한 기준보다 정해 둔 폭(기본 0.05) 이상 높고, 대상을 섞어 다시 잰 순열 검정에서 p < 0.05일 때만 통과(종료 코드 0)입니다.
+  3. **판정:** 가장 강한 기준보다 정해 둔 폭(기본 0.05) 이상 높고, 대상을 섞어 **같은 겹에서** 다시 잰 순열 검정에서 p < 0.05일 때만 통과(종료 코드 0)입니다.
   4. **누수 막기:** 표준화·특성 선택은 모두 Pipeline 안에서 겹마다 학습 데이터로만 학습합니다.
 - **대상:** "정확도 95%"를 보고했는데 그게 좋은 건지 설명하지 못했던 사람. AI 도구가 만들어 준 모델 점수를 그대로 믿기 전에 **비교 기준과 검증 방법**을 고정하고 싶은 사람(고급 단계).
 - **도구 지원:** Claude Code·Codex 모두 `integration` — 두 도구는 코드 작성·실행을 공식 지원하고, 모델 학습·평가는 scikit-learn이 합니다.
-- **전제:** Python 3.11 이상, scikit-learn·pandas·NumPy(무료 오픈소스). 예제 데이터는 scikit-learn에 들어 있어 인터넷이 필요 없습니다.
+- **전제:** Python 3.12 이상(실행한 NumPy·SciPy 판의 요건), scikit-learn·pandas·NumPy·SciPy(무료 오픈소스). 예제 데이터는 scikit-learn에 들어 있어 인터넷이 필요 없습니다.
 - **비용(무료 범위):** 이 가이드의 실습은 무료입니다(Python과 무료 오픈소스 라이브러리). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex는 요금 안내 맨 위 문장에 따르면 ChatGPT Free·Go·Plus·Pro·Business·Edu·Enterprise 플랜에 포함됩니다. 다만 플랜별 항목에서 **CLI**가 적힌 것은 Plus($20/월)부터이고, Free($0/월)·Go($8/월) 항목에는 데스크톱 앱만 적혀 있어 두 플랜에서 CLI를 쓸 수 있는지는 문서로 확인하지 못했습니다. API 키로 쓰면 API 요금이 따로 듭니다(2026-11-26 확인).
 
 ## 완성 결과물
@@ -77,12 +80,12 @@ $ python baseline.py --dataset breast_cancer --positive malignant
 | 기준: uniform | 0.525 ± 0.033 | 0.537 ± 0.036 | 0.477 ± 0.037 | 0.500 ± 0.000 | 0.373 ± 0.004 |
 | 로지스틱 회귀 | 0.975 ± 0.016 | 0.971 ± 0.017 | 0.967 ± 0.021 | 0.995 ± 0.005 | 0.994 ± 0.005 |
 가장 강한 기준(balanced_accuracy): 기준: uniform 0.537 → 모델과의 차이 +0.435 (기준선 --margin 0.05)
-순열 검정(balanced_accuracy): 원래 점수 0.975 · 대상을 섞은 200회 평균 0.502 · p = 0.0050 (--alpha 0.05)
+순열 검정(balanced_accuracy, 표와 같은 겹): 원래 점수 0.971 · 대상을 섞은 100회 평균 0.502 · p = 0.0099 (--alpha 0.05)
 판정: 통과 — 가장 강한 기준보다 margin 이상 높고, 우연(대상을 섞은 경우)보다 낫다
 ```
 
 - **기준 모델의 점수:** 아무것도 배우지 않고 늘 `benign`(많은 쪽)이라고 답하는 기준 모델도 정확도 0.627을 냅니다. 이 데이터에서 '정확도 0.6'은 아무 의미가 없습니다.
-- **순열 검정:** 대상을 섞은 200번 중 원래 점수 이상이 한 번도 없어 p = 1/201입니다.
+- **순열 검정:** 표와 같은 겹에서 재므로 원래 점수가 표의 모델 평균(0.971)과 같습니다. 대상을 섞은 100번 중 원래 점수 이상이 한 번도 없어 p = 1/101입니다.
 
 같은 도구가 **통과시키지 않은** 경우도 있습니다(4·5단계).
 
@@ -100,12 +103,12 @@ $ python baseline.py --dataset breast_cancer --positive malignant
 
 **성공 기준 (테스트·실행기로 확인):**
 
-1. 유방암 진단 데이터에서 모델이 가장 강한 기준보다 0.05 이상 높고 순열 검정 p < 0.05라서 통과(종료 코드 0)한다. 늘 benign이라고 답하는 기준의 정확도는 357/569 ≈ 0.627이다.
+1. 유방암 진단 데이터에서 모델이 가장 강한 기준보다 0.05 이상 높고 순열 검정 p < 0.05라서 통과(종료 코드 0)한다. 순열 검정의 원래 점수는 표의 모델 평균과 같다(같은 겹). 늘 benign이라고 답하는 기준의 정확도는 357/569 ≈ 0.627이다.
 2. 관심 클래스를 malignant로 잡으면 그 수가 212이고, 기준 모델의 average_precision이 관심 클래스 비율(212/569 ≈ 0.373)과 같다.
 3. 같은 클래스끼리 정렬된 파일에서도 겹마다 시험 데이터의 관심 클래스 비율이 35~40%다.
 4. 관심 클래스 5%·특성과 무관한 대상의 데이터에서, 모델 정확도가 0.9 이상이어도 가장 강한 기준이 `most_frequent`로 잡혀 통과하지 못한다. balanced_accuracy로도 통과하지 못한다.
 5. 정답 없는 난수 데이터에서, 특성 선택을 Pipeline 안에 두면 balanced_accuracy가 0.6 미만이고 통과하지 못한다. 같은 데이터에서 전체로 먼저 고르면 0.7을 넘는 것을 함께 보인다.
-6. 숫자가 아닌 특성, 결측값, 클래스 3개, 대상에 없는 관심 클래스 값, 특성 수보다 큰 `--select-k`, 적은 쪽 클래스보다 많은 겹 수는 입력 오류(종료 코드 2)다. 같은 시드면 같은 점수가 나온다.
+6. 숫자가 아닌 특성, 결측값, 무한대(`inf`) 값, 클래스 3개, 대상에 없는 관심 클래스 값, 특성 수보다 큰 `--select-k`, 적은 쪽 클래스보다 많은 겹 수, 가장 작은 p가 `--alpha` 이상인 순열 횟수는 입력 오류(종료 코드 2)다. '통과 못 함'(1)과 섞이지 않는다. 같은 시드면 같은 점수가 나온다.
 7. 일부러 틀리게 고친 사본 4개가 시험에 잡힌다. 고친 내용은 특성 선택을 전체 데이터로 먼저 하기, 섞지 않는 KFold, 관심 클래스 반대로, 가장 강한 기준 대신 무작위 추측과 비교하기다.
 
 **하지 못하는 것:**
@@ -119,13 +122,13 @@ $ python baseline.py --dataset breast_cancer --positive malignant
 
 ```text
 CSV(숫자 특성 + 대상 열) 또는 --dataset breast_cancer, --positive <관심 있는 쪽>
- 1. 입력 점검: 숫자 특성만, 결측 없음, 클래스 2개, 관심 클래스 값 있음, 적은 쪽 클래스 ≥ 겹 수 → 아니면 종료 코드 2
+ 1. 입력 점검: 유한한 숫자 특성만(결측·무한대 없음), 클래스 2개, 관심 클래스 값 있음, 적은 쪽 클래스 ≥ 겹 수 → 아니면 종료 코드 2
  2. 대상 바꾸기: 관심 클래스 = 1, 나머지 = 0 (f1·roc_auc·average_precision은 1을 관심 클래스로 봄)
  3. 같은 겹(RepeatedStratifiedKFold 5겹 × 3회, 시드 고정)에서
       기준: most_frequent · stratified · uniform   /   모델: Pipeline[(특성 선택) → 표준화 → 로지스틱 회귀]
-      지표 5개: accuracy · balanced_accuracy · f1 · roc_auc · average_precision → 평균 ± 표준편차
+      지표 5개: accuracy · balanced_accuracy · f1 · roc_auc · average_precision → 평균 ± 표준편차(15겹 점수의 퍼짐, 신뢰 구간 아님)
  4. 판정 지표(기본 balanced_accuracy)에서 가장 강한 기준과의 차이 ≥ --margin ?
- 5. 순열 검정: 대상을 섞어 200번 다시 잼 → p = (C + 1) / (200 + 1) < --alpha ?
+ 5. 순열 검정: 대상을 섞어 같은 겹에서 100번 다시 잼 → p = (C + 1) / (100 + 1) < --alpha ?
  6. 둘 다 만족 → 통과(0), 아니면 통과 못 함(1) — 표와 이유 출력, --json이면 겹별 점수 저장
 ```
 
@@ -159,8 +162,9 @@ CSV(숫자 특성 + 대상 열) 또는 --dataset breast_cancer, --positive <관�
 
 **순열 검정:**
 
-- **방법:** `permutation_test_score`는 대상을 섞어 "무작위 데이터"를 만들고 같은 교차 검증 점수를 잽니다. 특성과 대상이 독립이라는 귀무가설에 대한 경험적 p 값을 냅니다.
-- **p 값:** p = (C + 1) / (순열 횟수 + 1)이고, C는 섞은 경우의 점수가 원래 점수 이상인 횟수입니다. 그래서 가장 작은 p는 1/(순열 횟수 + 1)입니다(docstring). 순열 200회면 0.0050입니다.
+- **방법:** `permutation_test_score`는 대상을 섞어 "무작위 데이터"를 만들고 교차 검증 점수를 다시 잽니다. 특성과 대상이 독립이라는 귀무가설에 대한 경험적 p 값을 냅니다.
+- **같은 겹:** 이 도구는 순열 검정에도 표와 같은 `RepeatedStratifiedKFold`(5겹 × 3회)를 넘깁니다. 그래서 원래 점수가 표의 모델 평균과 같고, 판정의 두 조건(기준과의 차이, p)이 같은 겹 설정에서 나옵니다. 처음 판은 시간을 줄이려고 층화 5겹 1회를 따로 써서 원래 점수(0.975)가 표(0.971)와 달랐습니다(검토에서 지적). 학습 횟수는 (순열 횟수 + 1) × 15번입니다.
+- **p 값:** p = (C + 1) / (순열 횟수 + 1)이고, C는 섞은 경우의 점수가 원래 점수 이상인 횟수입니다. 그래서 가장 작은 p는 1/(순열 횟수 + 1)입니다(docstring). 순열 100회(기본값)면 0.0099입니다. 가장 작은 p가 `--alpha` 이상이 되는 횟수(`--alpha 0.05`면 19회 이하)는 어떤 모델도 통과할 수 없어 입력 오류로 막습니다.
 
 **누수와 Pipeline:** 흔한 함정 문서(1.9.1)는 시험 데이터에 `fit`을 절대 부르지 말라는 것을 일반 규칙으로 적습니다. scikit-learn Pipeline이 누수를 막는 좋은 방법이라고도 합니다.
 
@@ -177,11 +181,12 @@ cd <이 저장소>\docs\practice\DA-010
 python -m unittest -v test_da010
 ```
 
-이 PC 결과: `Python 3.14.7`, `1.9.1 3.0.6 2.5.3`, `Ran 7 tests … OK`(약 18초).
+이 PC 결과: `Python 3.14.7`, `1.9.1 3.0.6 2.5.3`, `Ran 7 tests … OK`(약 42초 — 순열 검정을 15겹에서 하기 때문).
 
-- 라이브러리가 없다면 `python -m pip install scikit-learn pandas`로 설치합니다(무료). 이 PC에서는 이미 설치돼 있어 설치 과정을 다시 하지 않았습니다.
+- 라이브러리가 없다면 설치합니다(무료). 이 가이드와 같은 판을 원하면 `python -m pip install scikit-learn==1.9.1 pandas==3.0.6 numpy==2.5.3 scipy==1.18.1`처럼 판을 고정하세요. 판을 적지 않으면 나중에는 다른 판이 설치됩니다. 이 PC에서는 이미 설치돼 있어 설치 과정을 다시 하지 않았습니다.
+- 설치된 배포 정보(`importlib.metadata`)의 필요 Python은 scikit-learn 1.9.1·pandas 3.0.6이 3.11 이상, NumPy 2.5.3·SciPy 1.18.1이 **3.12 이상**입니다. scikit-learn 1.9.1 자체는 `numpy>=1.24.1`·`scipy>=1.10.0`만 요구합니다. 그래서 Python 3.11에서는 더 오래된 NumPy·SciPy가 설치되는데, 그 조합은 시험하지 않았습니다.
 - 유방암 진단 데이터는 scikit-learn에 들어 있어 내려받지 않습니다. 실습용 난수 데이터는 `make_data.py`가 임시 폴더에 만듭니다.
-- 순열 200회는 이 PC에서 한 번 실행에 약 20초 걸렸습니다. 처음 해 볼 때는 `--permutations 50`으로 줄여도 됩니다(가장 작은 p = 1/51).
+- 기본값(순열 100회 × 15겹)으로 유방암 진단 데이터를 한 번 돌리는 데 이 PC에서 약 38초 걸렸습니다. 처음 해 볼 때는 `--permutations 50`으로 줄여도 됩니다(가장 작은 p = 1/51).
 
 ## Claude Code 절차
 
@@ -261,8 +266,8 @@ python run_practice.py --save
 
 | 검증 항목 | 상태 | 증거 |
 |---|---|---|
-| 단위 테스트 7개(유방암 진단 통과·p = 1/31, 관심 클래스 매핑·기준 AP = 관심 클래스 비율, 정렬된 파일의 층화, 정확도 역설, Pipeline 안 특성 선택과 누수 대비, 입력 오류 6종, 같은 시드 같은 점수) | passed | `docs/practice/DA-010/evidence/run-2026-11-26.txt` 1단계 |
-| 유방암 진단 데이터 기준 비교(통과, p = 1/201) | passed | 같은 파일 2단계 |
+| 단위 테스트 7개(유방암 진단 통과·p = 1/31, 관심 클래스 매핑·기준 AP = 관심 클래스 비율, 정렬된 파일의 층화, 정확도 역설, Pipeline 안 특성 선택과 누수 대비, 입력 오류 8종(무한대·순열 횟수 부족 포함), 같은 시드 같은 점수) | passed | `docs/practice/DA-010/evidence/run-2026-11-26.txt` 1단계 |
+| 유방암 진단 데이터 기준 비교(통과, p = 1/101, 순열 검정의 원래 점수 = 표의 평균) | passed | 같은 파일 2단계 |
 | 관심 클래스를 benign으로 바꿨을 때 지표 변화 | passed | 같은 파일 3단계 |
 | 정확도 역설(관심 클래스 5% 난수, 정확도·balanced_accuracy 모두 통과 못 함) | passed | 같은 파일 4단계 |
 | 특성 선택 누수 대비(누수 0.7 초과, Pipeline 안 우연 수준, 도구 통과 못 함) | passed | 같은 파일 5단계 |
@@ -290,9 +295,11 @@ python run_practice.py --save
 | 정답 없는 데이터인데 교차 검증 점수가 높음 | 특성 선택·표준화를 전체 데이터로 먼저 학습(누수) | Pipeline 안에 넣어 겹마다 학습 | 재현(5단계, 0.7 초과), 결함 사본 검출 |
 | f1·average_precision이 생각과 다름 | 관심 클래스(pos_label 기본 1)가 거꾸로 | 관심 있는 쪽을 명시해 1로 바꿈 | 재현(3단계), 결함 사본 검출 |
 | 겹마다 점수가 크게 다르고, 한 클래스만 든 겹이 있음 | 정렬된 파일을 섞지 않고 KFold | 층화·섞기(RepeatedStratifiedKFold) | 재현(7단계), 결함 사본 검출 |
-| 실행할 때마다 점수가 다름 | 분할·기준 모델의 시드가 없음 | 정수 시드 고정 | 시험(같은 시드 같은 점수) |
+| 실행할 때마다 점수가 다름 | 분할·기준 모델의 시드가 없음 | 정수 시드 고정(재현성을 위한 선택 — 흔한 함정 문서는 추정기 쪽에는 `RandomState`나 `None`을 견고성 면에서 권함) | 시험(같은 시드 같은 점수) |
 | 한 번 나눈 결과가 좋았는데 다시 하니 나쁨 | 분할 운 | 반복 교차 검증의 평균 ± 표준편차, 순열 검정 | 재현(6단계) |
-| `UndefinedMetricWarning` 경고가 쏟아짐 | 관심 클래스를 하나도 예측하지 않는 기준 모델의 정밀도 | f1에 `zero_division=0` | 도구에 반영(경고 대신 0) |
+| `UndefinedMetricWarning` 경고가 쏟아짐 | 관심 클래스를 하나도 예측하지 않는 기준 모델의 정밀도 | f1에 `zero_division=0`, 이 경고만 숨김(수렴 경고 등은 그대로 보임) | 도구에 반영(실습 출력에 다른 경고 0건) |
+| 추적(Traceback)과 함께 종료 코드 1 | 특성에 무한대(`inf`) — pandas는 실수로 읽고 결측으로 보지 않음 | 유한한 값인지 먼저 확인해 입력 오류(2)로 | 시험(입력 오류)에 추가 |
+| 점수가 이상하게 높음(정렬된 파일) | 행 번호·ID 같은 숫자 열이 특성으로 들어감 | ID·행 번호 열은 특성에서 빼기 | 다루지 않음(검토 참고) |
 
 ## Claude Code와 Codex 차이
 
@@ -305,7 +312,7 @@ python run_practice.py --save
 ## 안전·개인정보·라이선스
 
 - **의료 판단 금지:** 유방암 진단 데이터는 학습용 예제입니다. 이 가이드의 결과를 진단이나 치료 판단에 쓰면 안 됩니다.
-- **개인정보:** 실제 데이터로 할 때 이름·연락처 같은 식별 정보는 특성에서 빼고, AI 도구에 넘기기 전에 가명 처리하거나 요약 통계만 넘기세요.
+- **개인정보:** 실제 데이터로 할 때 이름·연락처 같은 식별 정보와 ID·행 번호 열은 특성에서 빼고, AI 도구에 넘기기 전에 가명 처리하거나 요약 통계만 넘기세요.
 - **데이터 출처:**
   - 유방암 진단 데이터는 scikit-learn 문서에 따르면 UCI ML Breast Cancer Wisconsin (Diagnostic) 데이터의 사본입니다(569행, malignant(악성) 212·benign(양성 종양) 357, 특성 30개).
   - 실습 자료는 이 데이터를 저장소에 넣지 않고 scikit-learn에서 불러옵니다. 정렬한 CSV도 임시 폴더에만 만듭니다.
@@ -331,4 +338,4 @@ python run_practice.py --save
 
 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/DA-010/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
-변경 이력: 2026-11-26 2라운드 두 번째 순환 초안 작성(검토 대기, 관리자 승인 전).
+변경 이력: 2026-11-26 2라운드 두 번째 순환 초안 작성. 같은 날 검토(review/step02 `5e635e8`) 낮음 3건 반영 — 순열 검정의 겹, 무한대 입력, Python·라이브러리 판 표기(검토 대기, 관리자 승인 전).

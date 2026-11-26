@@ -99,8 +99,10 @@ def main() -> int:
         log(f"$ python baseline.py --dataset breast_cancer --positive malignant --json <임시>/bc.json   (종료 코드 {code})")
         log(text)
         res = json.loads((t / "bc.json").read_text(encoding="utf-8"))
-        expect(code == 0 and res["passed"] and res["permutation"]["p"] == 1 / 201,
-               "통과(종료 코드 0), 순열 200회 중 원래 점수 이상 0회 → p = 1/201")
+        expect(code == 0 and res["passed"] and res["permutation"]["p"] == 1 / 101,
+               "통과(종료 코드 0), 순열 100회 중 원래 점수 이상 0회 → p = 1/101")
+        expect(abs(res["permutation"]["score"] - res["summary"][bl.MODEL]["balanced_accuracy"][0]) < 1e-12,
+               "순열 검정의 원래 점수 = 표의 모델 평균(같은 겹)")
         expect(abs(res["summary"]["기준: most_frequent"]["accuracy"][0] - 357 / 569) < 0.01,
                "늘 benign이라고 답하는 기준의 정확도 ≈ 357/569 = 0.627")
 

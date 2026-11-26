@@ -53,6 +53,7 @@ class Baseline(unittest.TestCase):
         self.assertAlmostEqual(s["기준: most_frequent"]["accuracy"][0], 357 / 569, delta=0.01)
         self.assertGreater(s[bl.MODEL]["balanced_accuracy"][0], 0.9)
         self.assertAlmostEqual(res["permutation"]["p"], 1 / (PERM + 1))  # (C + 1) / (n_permutations + 1), C = 0
+        self.assertAlmostEqual(res["permutation"]["score"], s[bl.MODEL]["balanced_accuracy"][0])  # 표와 같은 겹
 
     def test_positive_class_is_mapped_to_1(self):
         X, y = self.data(None, None, "malignant")
@@ -94,6 +95,7 @@ class Baseline(unittest.TestCase):
             "text": base.assign(city=["서울"] * 12),
             "missing": base.assign(x=[None] + [1.0] * 11),
             "three": base.assign(label=["a", "b", "c"] * 4),
+            "infinite": base.assign(x=[float("inf")] + [1.0] * 11),
         }
         for name, df in cases.items():
             path = self.dir / f"{name}.csv"
@@ -101,7 +103,8 @@ class Baseline(unittest.TestCase):
             code, out = cli(["--csv", str(path), "--target", "label", "--positive", "a"])
             self.assertEqual(code, 2, f"{name}: {out}")
         base.to_csv(self.dir / "ok.csv", index=False)
-        for extra in (["--positive", "z"], ["--positive", "a", "--select-k", "5"], ["--positive", "a", "--folds", "7"]):
+        for extra in (["--positive", "z"], ["--positive", "a", "--select-k", "5"], ["--positive", "a", "--folds", "7"],
+                      ["--positive", "a", "--folds", "2", "--permutations", "10"]):  # 가장 작은 p = 1/11 ≥ 0.05
             code, out = cli(["--csv", str(self.dir / "ok.csv"), "--target", "label", *extra])
             self.assertEqual(code, 2, f"{extra}: {out}")
 
