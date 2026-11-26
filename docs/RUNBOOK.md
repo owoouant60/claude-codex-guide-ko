@@ -12,6 +12,7 @@
 | 배포 전 확인만 | `npm run deploy -- --check-only` | 운영(읽기) |
 | 새 글을 관리자 화면에 올리기만 | `npm run deploy -- --sync-only` | 운영(목록 쓰기) |
 | 승인 결정을 MDX에 반영 | `npm run publish:apply -- --remote`(먼저 `-- --remote --dry-run`으로 보기) | 운영(읽기) + 이 PC 파일 |
+| **처음 한 번만**: 예전에 공개한 글의 승인 이관 | `npm run publish:bootstrap -- --remote --admin <계정 ID>`(목록) → 같은 명령 `--yes`(§2) | 운영(쓰기 — `publications`가 비어 있을 때만) |
 | 공개 게이트만 | `npm run publish:gate -- --remote`(긴급 따로 빌드할 때만 `--record`, §3) | 운영(읽기) |
 | D1 백업 | `npm run backup -- --remote` | 운영(읽기, **내보내는 동안 다른 요청 막힘**) + 이 PC |
 | 백업 파일 복원 확인 | `npm run backup:verify -- --file <파일.sql>` | 이 PC(임시 로컬 D1) |
@@ -37,7 +38,15 @@
 4. `npm run publish:apply -- --remote` → `git diff`로 그 글의 세 줄(상태·승인자·승인일)만 바뀌었는지 확인 → 커밋 → `npm run deploy`.
 5. 공개 내리기: `/admin/`에서 **승인 취소**(사유 필수) → `npm run publish:apply -- --remote`(그 글을 `in_review`로) → 커밋 → `npm run deploy`. 급하면 §3의 코드 되돌리기를 먼저(그 글이 없던 버전으로).
 
-**처음 한 번(관리자 워크플로를 운영에 처음 올릴 때):** 이 방식 전에 공개한 글 — **그때 `published`인 글 전부**(2026-11-26 기준 11개: 1라운드 8 + SW-006 + AU-011 + DA-015, 그 뒤에도 예전 방식으로 공개하면 늘어남) — 에는 D1 승인 기록이 없어 첫 `npm run deploy`가 게이트에서 멈춘다. 순서: 마이그레이션 `0003` 적용(`npx wrangler d1 migrations apply DB --remote`) → `npm run deploy -- --sync-only` → 관리자가 `/admin/`에서 '배포 막힘'으로 나오는 글 전부를 확인하고 각각 승인 → `npm run publish:apply -- --remote`(그 글들의 승인일이 승인한 날로 바뀜) → 커밋 → `npm run deploy`.
+**처음 한 번(관리자 워크플로를 운영에 처음 올릴 때) — 승인 이관:** 운영에는 아직 `/admin/`(승인 API)이 없고, 그것을 올리는 배포는 공개 게이트(공개 글마다 승인 기록)를 요구한다 — 서로를 기다린다. 이 방식 전에 공개한 글(**그때 `published`인 글 전부**, 2026-11-26 기준 12개: 1라운드 8 + SW-006 + AU-011 + DA-015 + AI-006)은 **이미 사용자가 채팅으로 승인했고 `docs/STATUS.md` 승인 기록에 있다.** 그래서 `/admin/`에서 다시 누르지 않고 그 승인을 D1로 옮긴다(`npm run publish:bootstrap`). 순서:
+1. 마이그레이션 `0003` 적용: `npx wrangler d1 migrations list DB --remote`로 '적용 안 됨' 확인 → `npx wrangler d1 migrations apply DB --remote`.
+2. 관리자 지정(§5, `docs/DEPLOY_CLOUDFLARE.md` §B-4) — 이관 기록의 결정자가 될 계정.
+3. `npm run publish:bootstrap -- --remote --admin <그 계정 ID>` → 보여 주는 목록(공개 글·내용 판·승인일, 넣지 않을 검토 중 글)을 확인 → 같은 명령에 `--yes`.
+   - 넣는 것: 저장소에서 `published`인 글마다 지금 내용 판으로 '승인' 1행(결정 시각 = 그 글 `approved_at` 날 12:00 한국 시간 — 채팅 승인 날, 사유 '관리자 워크플로 이전 사용자 채팅 승인 이관 — docs/STATUS.md 승인 기록') + 감사 기록 `guide-approve-bootstrap`. `in_review`·`approved` 글은 넣지 않는다(그 글은 이관 뒤 `/admin/`에서).
+   - 거절하는 경우: `0003` 미적용, **`publications`에 이미 행이 있음(두 번째부터 — 처음 한 번만)**, 그 계정이 관리자가 아님, 공개 글의 승인 표시가 `'관리자'`·승인일이 아님(먼저 MDX를 맞춰 커밋).
+   - 넣은 뒤 되읽어 대조하고, 게이트 통과와 '`publish:apply`가 바꿀 글 없음'(승인일 그대로)을 확인한다.
+4. `npm run deploy` — 목록 올리기 → 게이트 통과 → `/admin/`이 든 버전 배포.
+5. 그 뒤 새 글은 위 1~4(검토 중 → `--sync-only` → `/admin/` 승인 → `publish:apply` → 배포).
 
 **공개 전 원문이 운영 D1에 올라가는 것은 의도된 동작이다.** `--sync-only`·배포의 목록 올리기는 `in_review`·`approved` 글의 MDX 원문(60 KB까지)을 운영 D1 `guide_manifest.body`에 넣는다. 관리자가 사이트에서 검토하고 승인할 내용 판을 보게 하려는 것이다.
 - 나가는 길은 관리자 API(`/api/admin/guides/detail`, 서버가 관리자 역할 확인)뿐이다. 정적 페이지·검색 색인·사이트맵·Worker 번들에는 넣지 않는다(빌드 검사가 Worker 번들까지 비공개 문장을 찾아 막는다).

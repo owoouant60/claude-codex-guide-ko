@@ -69,7 +69,7 @@
 | `favorites` | (`user_id`, `guide_id`), `created_at` | 상한 200 |
 | `progress` | (`user_id`, `step_id`), `done_at` | 상한 100 |
 | `prompts` | (`user_id`, `id`), `title`(80자), `tool`, `text`(8,000자), `created_at` | 상한 50개·합계 60,000자. 키에 `user_id`가 있어 다른 계정과 ID가 겹쳐도 섞이지 않음 |
-| `audit_log` | `id`, `actor_id`, `action`(`register`·`login`·`logout-all`·`delete-account`·`guide-approve`·`guide-reject`·`guide-revoke`), `target`(관리자 결정이면 글 ID), `detail`, `at` | 추가만. 수정·삭제 API 없음. 보관 기간 후 정리 |
+| `audit_log` | `id`, `actor_id`, `action`(`register`·`login`·`logout-all`·`delete-account`·`guide-approve`·`guide-reject`·`guide-revoke`·`guide-approve-bootstrap`), `target`(관리자 결정이면 글 ID), `detail`, `at` | 추가만. 수정·삭제 API 없음. 보관 기간 후 정리 |
 | `publications` | `id`, `guide_id`, `action`(`approve`·`reject`·`revoke`), `content_hash`(승인한 내용 판), `actor_id`, `actor_name`(결정 시점 표시 이름), `reason`(반려·취소 필수, 500자), `at` | **승인 결정의 원천.** 추가만, 글의 현재 결정 = 마지막 행. `actor_id`에 외래 키 없음(관리자 계정을 지워도 근거 유지) |
 | `guide_manifest` | `guide_id`, `slug`, `title`, `category`, `editorial_status`, `hands_on_test_status`, 확인일·갱신일, `approved_by`·`approved_at`(MDX 복사본), `content_hash`, `body`(공개 전 글만, 60 KB까지), `synced_at` | 저장소 MDX의 복사본. 배포 때(`npm run deploy`) 통째로 바꿔 올림. 정적 산출물·Worker 번들에는 공개 전 글을 넣지 않는다(빌드 검사) |
 
@@ -129,6 +129,7 @@
 | 배포 게이트(로컬 D1) | 승인 기록 없는 공개 글 → 종료 1 / 모두 승인 → 통과 / 승인 취소 → 다시 종료 1, `publish:apply --dry-run`은 내릴 글을 알리고 파일은 그대로 |
 | 목록 왕복(검토 L-1) | `BEGIN TRANSACTION;`·`COMMIT;`·주입 문자열이 든 원문을 배포와 같은 방법(`manifestSql` → `wrangler d1 execute --file`)으로 올려 되읽으면 원문 그대로 |
 | 본문 형식·예산(L-4·L-5) | 결정 API에 `null`·배열·문자열 본문 400, 관리자 결정이 계정 하루 쓰기 예산에 듦 |
+| 처음 한 번 승인 이관(`tests/e2e-worker/bootstrap.spec.ts`, 새 빈 로컬 D1) | `0003` 없음·관리자 아님·승인 표시가 '관리자' 아님 → 거절, `--yes` 없으면 쓰지 않음, 공개 글만(검토 중 제외) 넣고 되읽어 일치·감사 기록, 두 번째 거절, 이관 뒤 게이트 통과·`publish:apply` 변경 없음 |
 | 배포 경로 방어(M-2·L-6, `tests/unit/deploy-guard.test.ts`) | `GUIDES_DIR`·`OUT_DIR`가 있으면 `npm run deploy`가 원격 전에 멈춤, 배포 빌드는 게이트 통과 기록 없음·다른 글 폴더·게이트 뒤 변경이면 실패, `--record`는 운영 기준만 |
 
 흐름 시험(`tests/e2e-worker/account.spec.ts`): 가입·합치기·두 기기 동기화·로그아웃·재로그인·내보내기·계정 삭제·복제 패스키 거부·'이 브라우저 데이터 삭제'가 서버 기록을 지우지 않음, 서버 배포의 404·보안 헤더.

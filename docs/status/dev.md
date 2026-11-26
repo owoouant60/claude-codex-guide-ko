@@ -3,6 +3,27 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-26 (17) — 처음 한 번 승인 이관 `npm run publish:bootstrap`(관리자 워크플로 운영 반영의 막힘 해소)
+
+배정: 총괄(사용자 승인 2026-11-26 '운영에 올리기', 검토 재확인 `e01ef7f` '운영 배포 가능'). 문제: 운영에는 `/admin/`(승인 API)이 없고, 그것을 올리는 배포 빌드는 공개 게이트(공개 글 12개의 승인 기록)를 요구하며, 승인 기록은 `/admin/`에서만 남길 수 있어 서로를 기다린다. 배포·원격 명령·푸시 없음.
+
+### 한 일
+- `scripts/publish-bootstrap.mjs`(`npm run publish:bootstrap -- --remote --admin <계정 ID> [--yes]`, 기본 로컬):
+  - 거절: `0003` 미적용(`publications`·`guide_manifest` 표 없음), **`publications`가 비어 있지 않음(두 번째부터)**, 계정이 없거나 `role`이 `admin`이 아님, 공개 글의 승인 표시가 `'관리자'`·날짜가 아님(옮긴 뒤 `publish:apply`가 MDX를 바꾸게 되므로 먼저 맞춰 커밋).
+  - `--yes` 없으면 목록(공개 글·내용 판·승인일, 넣지 않을 검토 중·승인됨 글, 미추적 파일 경고)만.
+  - 넣기: 저장소 `published` 글마다 `publications`(approve, 지금 내용 판, 결정자 = 그 관리자, **결정 시각 = 그 글 `approved_at` 날 12:00 한국 시간** — 채팅 승인 날, 사유 '관리자 워크플로 이전 사용자 채팅 승인 이관 — docs/STATUS.md 승인 기록') + `audit_log`(`guide-approve-bootstrap`, 대상 글, 사유). `in_review`·`approved` 글은 넣지 않음.
+  - 넣은 뒤 되읽어 글·동작·내용 판·결정자·시각을 대조(다르면 '배포하지 말 것'), 공개 게이트 통과와 `publish:apply`가 바꿀 글 없음(승인일 그대로)을 확인.
+- 문서: RUNBOOK §0(명령 표)·§2 '처음 한 번'(근거: 채팅 승인·STATUS 기록, 순서 0003 → 관리자 지정 → bootstrap(목록 → `--yes`) → `npm run deploy` → 그 뒤 새 글은 §2 1~4), DEPLOY §B-8 같은 내용, SECURITY_DATA_MODEL(감사 동작·시험 표).
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| `npx playwright test -c playwright.worker.config.ts tests/e2e-worker/bootstrap.spec.ts`(새, 새 빈 로컬 D1) | **1/1**(3.3분): 빈 D1 → '0003 미적용' 거절 / 일반 계정 → 거절 / 승인 표시 `TEST-FIXTURE`(원 픽스처) → 거절 / `--yes` 없음 → 목록만(4개, DA-001 검토 중 제외), 0행 / `--yes` → 4행 + 감사 4행 되읽어 일치, 게이트 통과, apply 변경 없음 / 두 번째 거절('이미 4행') / `publish:gate`·`publish:apply --dry-run`도 통과·'바꿀 글 없음' |
+| `npm run test:all` | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 22파일 **232/232**, 렌더 검사 8/8, 운영 빌드 검사 통과, 정적 E2E **140/140**, Worker E2E **41/41**(새 bootstrap 1 포함, 10.8분) |
+
+### 확인 못 한 것
+- 운영 실행(`--remote`). 실제 순서·확인은 RUNBOOK §2 '처음 한 번'. 운영 저장소의 12개 글이 모두 `approved_by: '관리자'`·날짜인지는 이 브랜치에 그 글이 다 있지 않아 확인하지 못함 — 아니면 bootstrap이 목록을 보여 주며 거절한다(안전한 쪽).
+
 ## 2026-11-26 (16) — 관리자 보안 재확인·B 검토(review/step02 `388ebb8`) 새 지적 R-1·B-L1
 
 권고 '운영 배포 가능', 처음 지적 9건 해결 확인. 새 지적 2건을 고침. 배포·원격 명령·푸시 없음.
