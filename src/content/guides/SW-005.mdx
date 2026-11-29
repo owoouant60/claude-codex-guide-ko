@@ -1,0 +1,349 @@
+---
+id: SW-005
+slug: login-permission-crud-demo
+category: software
+level: intermediate
+project_title: '로그인·권한이 있는 CRUD 데모'
+summary: '메모를 만들고·읽고·고치고·지우는(CRUD) JSON API에 로그인과 권한을 붙인 실습용 서버를 Python 표준 라이브러리(sqlite3·hashlib·secrets·http.server)로 만들고, OWASP Cheat Sheet의 권고(scrypt 비밀번호 해시, 서버 쪽 세션과 시간 제한, 로그인할 때 새 세션, CSRF 토큰·Origin 확인, 기본은 거부·요청마다 소유자 확인, 같은 실패 문구와 잠금)를 시험과 28장면 시연으로 확인합니다. 실습용이라 운영에 쓰지 않습니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: integration
+  codex: integration
+supported_os: ['windows']
+prerequisites: ['HTTP', 'HTTP 상태 코드', 'JSON', 'SQL', '해시', 'Python(클래스·dict·예외)', 'REST API 설계·구현·테스트(SW-006, 있으면 좋음)']
+duration_estimate: '약 90~120분 (작성자 추정, 실측 아님)'
+paid_requirements: false
+external_dependencies: ['Python 3.11 이상(표준 라이브러리만 — hashlib.scrypt를 씀, 실행기가 locale.getencoding을 씀, 이 가이드는 3.14.7로만 실행)']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7(실행 확인, 문서는 3.14.10 판) · OWASP Cheat Sheet(Password Storage·Session Management·CSRF Prevention·Authorization·Authentication) 2026-11-29 확인 · 서버는 127.0.0.1에서만, HTTPS 없이(실제 브라우저로는 확인하지 않음, 두 CLI는 이 PC에 없음)'
+source_urls:
+  - 'https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html'
+  - 'https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html'
+  - 'https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html'
+  - 'https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html'
+  - 'https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html'
+  - 'https://docs.python.org/3.14/library/hashlib.html'
+  - 'https://docs.python.org/3.14/library/secrets.html'
+  - 'https://docs.python.org/3.14/library/hmac.html'
+  - 'https://docs.python.org/3.14/library/sqlite3.html'
+  - 'https://docs.python.org/3.14/library/http.cookies.html'
+  - 'https://docs.python.org/3.14/library/http.server.html'
+  - 'https://code.claude.com/docs/en/permission-modes'
+  - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+  - 'https://learn.chatgpt.com/docs/pricing'
+source_checked_at: 2026-11-29
+content_updated_at: 2026-11-29
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-29 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Claude Code가 연 PowerShell 창에서 python -X utf8 -B docs/practice/SW-005/run_practice.py --save → 단위 테스트 8개 통과, 127.0.0.1의 실제 서버로 28장면 시연(익명·회원 둘·관리자, 같은 실패 문구, 남의 메모 404, CSRF·Origin·Sec-Fetch-Site 403, SQL 끼워 넣기 401, 16분 쉬면 401, 로그아웃 뒤 401, 넷째 실패부터 잠금) 모두 기대대로, 비밀번호 해시 꼴(scrypt N=2^17·r=8·p=1), 관리자 만들기는 환경 변수로만, 결함 사본 21종 검출, 출력 캡처(cp949) 끝까지 · 기록: docs/practice/SW-005/evidence/run-2026-11-29.txt'
+  - '[작성 중 발견] 실패 횟수를 저장한 바로 그 트랜잭션 안에서 거절(예외)해 저장이 되돌려지고, 잠금이 한 번도 걸리지 않음(시연이 잡음) → 실패 횟수를 먼저 커밋한 뒤 거절'
+  - '[작성 중 발견] sqlite3 연결을 with로만 쓰면 닫히지 않아 Windows에서 임시 DB를 지우지 못하고, 로그인 안에서 연결을 겹쳐 열어 database is locked → 요청마다 커밋·닫기를 하는 연결 도우미'
+  - '[실제 브라우저·HTTPS not-run] 실제 브라우저의 쿠키 처리(SameSite·Secure·__Host- 접두어)와 HTTPS는 확인하지 않음 — 시험은 쿠키를 직접 다룸'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음 — 요청문은 작성만 함'
+  - '[Codex 절차 blocked] Codex CLI 미설치'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-29
+    summary: '3라운드 두 번째 순환 초안 — OWASP Cheat Sheet 다섯(비밀번호 저장·세션·CSRF·권한·인증)과 Python hashlib·secrets·hmac·sqlite3·http.cookies·http.server 문서 확인, 로그인·권한 CRUD 서버·28장면 시연·결함 사본 실행(passed). 쉬운 말 쓰기 규칙 적용'
+license_notes:
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/SW-005/): MIT (docs/practice/LICENSE). OWASP Cheat Sheet Series는 CC BY-SA 4.0 — 이 글은 문장을 옮기지 않고 권고를 우리말로 요약·링크함'
+related_guides: ['SW-006', 'IN-006', 'SW-010']
+search_aliases: ['로그인', 'login', '인증', 'authentication', '권한', 'authorization', 'CRUD', '세션', 'session', '쿠키', 'cookie', 'CSRF', 'IDOR', 'scrypt', '비밀번호 해시', 'password hashing', 'OWASP', '계정 잠금', 'SQL 인젝션', 'SameSite', 'HttpOnly']
+---
+
+## 30초 요약
+
+- **한 줄로:** 아이디·비밀번호로 들어가 자기 메모만 보고 고칠 수 있고, 관리자는 더 많이 할 수 있는 작은 서버를 만들고, 흔한 공격을 막는지 직접 시험합니다.
+- **만드는 것:** `crudapp.py`(Python 표준 라이브러리만 씀)입니다. 메모를 만들고·읽고·고치고·지우는(CRUD) JSON API에 다음을 붙입니다.
+  1. **로그인:** 비밀번호는 scrypt(일부러 느리고 메모리를 많이 쓰게 만든 비밀번호용 해시)로 저장하고, 실패하면 이유를 밝히지 않는 같은 문구를 돌려줍니다. 실패가 이어지면 잠시 잠급니다.
+  2. **세션:** 로그인하면 임의의 긴 값(세션 토큰)을 쿠키로 주고, 서버는 그 해시만 저장합니다. 15분 쉬거나 8시간이 지나면 끊고, 로그아웃하면 서버에서 지웁니다.
+  3. **CSRF 막기:** 다른 사이트가 내 브라우저로 몰래 요청을 보내는 공격(CSRF)을 막으려고, 바꾸는 요청에는 세션마다 다른 토큰을 머리글로 받고 출처(Origin)도 봅니다.
+  4. **권한:** 경로마다 필요한 권한(익명·회원·관리자)을 표로 정하고 표에 없으면 막습니다. 메모는 요청마다 주인인지 확인합니다.
+- **핵심 교훈:**
+  - **비밀번호는 저장하지 않는다:** 비밀번호 대신 솔트(비밀번호마다 다른 임의 값)를 섞은 느린 해시만 둡니다. 세션 토큰도 해시만 둡니다.
+  - **권한은 요청마다:** 화면에서 버튼을 숨기는 것은 막는 것이 아닙니다. 남의 메모 번호를 직접 넣는 공격(IDOR — 번호만 바꿔 남의 것을 여는 공격)은 서버가 요청마다 주인을 확인해야 막힙니다.
+  - **실습용이다:** HTTPS(암호화한 HTTP)·Argon2id(scrypt보다 먼저 권하는 비밀번호용 해시)·다중 인증(MFA, 비밀번호 말고 다른 확인을 하나 더 받는 것)처럼 실제 서비스에 필요한 것이 빠져 있습니다. 운영에는 검증된 웹 프레임워크(로그인·세션 기능을 갖춘 개발용 뼈대)와 보안 검토를 쓰세요.
+- **대상:** 회원 기능이 있는 웹앱을 처음 만들거나, AI가 만든 로그인 코드를 검토해야 하는 개발자(중급 단계).
+- **도구 지원:** Claude Code·Codex 모두 `integration`입니다. 두 도구에 이런 기능이 내장된 것이 아니라, 두 도구가 Python 서버 코드를 쓰고 시험을 돌리게 합니다. 이 PC에는 두 CLI(명령줄로 쓰는 프로그램)가 없어 그 절차는 실행하지 못했습니다(`not-run`·`blocked`).
+- **전제:** HTTP 요청·응답과 상태 코드(200·401·403·404), JSON, SQL(데이터베이스에 묻는 말), 해시라는 말을 알고, Python의 클래스·dict·예외를 읽을 수 있으면 됩니다. REST API 설계·구현·테스트(SW-006)를 읽었으면 더 좋습니다.
+- **비용(무료 범위):** 이 가이드의 실습은 무료입니다(Python 표준 라이브러리, 내 PC 안의 서버와 임시 DB). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex는 요금 안내 맨 위 문장에 따르면 ChatGPT Free·Go·Plus·Pro·Business·Edu·Enterprise 플랜에 포함됩니다. 다만 플랜별 항목에서 **CLI**가 적힌 것은 Plus($20/월)부터이고, Free($0/월)·Go($8/월) 항목에는 데스크톱 앱만 적혀 있어 두 플랜에서 CLI를 쓸 수 있는지는 문서로 확인하지 못했습니다. API 키로 쓰면 API 요금이 따로 듭니다(2026-11-26 확인).
+
+## 완성 결과물
+
+이 PC에서 실제로 돌린 결과에서 줄 몇 개를 골라 옮겼습니다(전체는 증거 파일 2·3단계). 사용자와 비밀번호는 시연용 가짜이고, 토큰 값은 기록에 남기지 않았습니다.
+
+```text
+  없는 아이디로 로그인                  기대 401 · 실제 401 OK · 로그인 실패: 아이디 또는 비밀번호가 맞지 않습니다
+  틀린 비밀번호로 로그인                 기대 401 · 실제 401 OK · 로그인 실패: 아이디 또는 비밀번호가 맞지 않습니다
+  lee 로그인                      기대 200 · 실제 200 OK · {"user": "member_lee", "role": "member", "csrf": "(토큰 43자)"}
+  park가 lee 메모 읽기              기대 404 · 실제 404 OK · 없는 메모
+  park가 사용자 목록                 기대 403 · 실제 403 OK · 관리자만 할 수 있음
+  CSRF 토큰 없이 lee 메모 만들기        기대 403 · 실제 403 OK · CSRF 토큰이 없거나 맞지 않음
+  다른 출처(Origin)에서 lee 메모 지우기   기대 403 · 실제 403 OK · 다른 출처에서 온 요청(Origin https://evil.example)
+  SQL 끼워 넣기로 로그인               기대 401 · 실제 401 OK · 로그인 실패: 아이디 또는 비밀번호가 맞지 않습니다
+  관리자가 lee 메모 고치기              기대 404 · 실제 404 OK · 없는 메모
+  16분 쉬고 lee 메모 목록             기대 401 · 실제 401 OK · 로그인이 필요함
+  로그아웃한 쿠키로 메모 목록              기대 401 · 실제 401 OK · 로그인이 필요함
+  잠긴 동안 맞는 비밀번호                기대 401 · 실제 401 OK · 로그인 실패: 아이디 또는 비밀번호가 맞지 않습니다
+결과: 장면 28개 · 기대와 다름 0개
+  scrypt$131072$8$1$<솔트 32자>$<해시 64자>  (같은 비밀번호를 다시 해시하면 솔트가 달라 결과도 다름: True)
+```
+
+- **같은 실패 문구:** 없는 아이디·틀린 비밀번호·잠긴 계정 모두 같은 401과 같은 문구라, 공격자가 어떤 아이디가 있는지 알 수 없습니다.
+- **남의 메모:** park는 lee 메모를 읽지도 고치지도 못하고, '없는 메모'(404)만 받습니다. 관리자는 읽고 지울 수 있지만 고치지는 못하게 했습니다(이 도구의 선택).
+- **CSRF·출처:** 토큰이 없거나, 다른 출처(`Origin`)이거나, 브라우저가 '다른 사이트에서 옴'(`Sec-Fetch-Site: cross-site`)이라고 알린 요청은 403입니다.
+- **세션:** 16분 쉬면, 그리고 로그아웃한 뒤에는 같은 쿠키로 들어갈 수 없습니다. 시간은 가짜 시계로 당겼습니다.
+- **잠금:** 넷째 실패부터 1초·2초…로 잠가, 잠긴 동안은 맞는 비밀번호도 같은 실패 문구를 받습니다.
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** 로그인과 권한은 '돌아가는 것처럼 보이지만 뚫린' 코드가 되기 쉽습니다.
+
+- **비밀번호 유출:** 비밀번호를 그대로, 또는 빠른 해시(SHA-256 등)로 저장하면 DB가 새는 순간 비밀번호도 샙니다.
+- **세션 가로채기:** 짧거나 예측되는 세션 값, 자바스크립트로 읽히는 쿠키, 끝나지 않는 세션은 가로채기 쉽습니다.
+- **몰래 보내는 요청(CSRF):** 로그인된 브라우저는 다른 사이트의 요청에도 쿠키를 붙여 보낼 수 있습니다.
+- **번호만 바꾸면 열림(IDOR):** `/api/notes/1`을 `/api/notes/2`로 바꿔 남의 메모가 열리면, 화면을 아무리 잘 숨겨도 소용없습니다.
+- **SQL 끼워 넣기:** 입력을 SQL 문장에 그대로 이어 붙이면 `admin' --` 같은 입력이 문장을 바꿉니다.
+
+**성공 기준 (테스트·시연으로 확인):** 괄호 안은 근거 문서입니다. OWASP는 웹 보안 권고를 모아 공개하는 비영리 단체이고, Cheat Sheet는 주제별 권고 모음입니다.
+
+1. **비밀번호(OWASP Password Storage):**
+   - scrypt N=2^17·r=8·p=1, 솔트 16바이트(비밀번호마다 새로), 결과 32바이트로 저장한다.
+   - 확인은 `hmac.compare_digest`로 한다(비교 시간으로 정보가 새지 않게).
+   - 없는 아이디도 가짜 해시를 한 번 계산해, 걸리는 시간이 비슷하게 한다.
+2. **실패 문구와 잠금(OWASP Authentication):**
+   - 없는 아이디·틀린 비밀번호·잠긴 계정 모두 같은 401과 같은 문구를 돌려준다.
+   - 실패 횟수는 계정(아이디)에 붙여 센다. 넷째 실패부터 1·2·4…초(최대 15분) 동안 잠근다(횟수와 시간은 이 도구의 선택). 성공하면 셈을 지운다.
+3. **세션(OWASP Session Management):**
+   - 토큰은 `secrets.token_urlsafe(32)`(256비트)로 만들고, DB에는 SHA-256 해시만 둔다.
+   - 쿠키에는 `HttpOnly`(페이지의 스크립트가 쿠키를 못 읽게)·`SameSite=Strict`(다른 사이트에서 시작한 요청에는 쿠키를 안 보내게)·`Path=/`를 붙인다. HTTPS 뒤에서 쓰는 설정(`secure_cookie`)에서는 이름을 `__Host-sid`로 하고 `Secure`를 붙인다.
+   - 로그인하면 옛 세션을 지우고 새로 만든다. 공격자가 미리 심어 둔 세션 값이 로그인 뒤에도 그대로 쓰이는 공격(세션 고정)을 막는다.
+   - 15분 쉬면, 또는 로그인한 지 8시간이 지나면 서버가 끊는다. 로그아웃하면 서버에서 지운다.
+4. **CSRF(OWASP CSRF Prevention):**
+   - 바꾸는 요청(POST·PUT·DELETE, 로그인 빼고)은 세션마다 다른 CSRF 토큰을 `X-CSRF-Token` 머리글로 받아야 한다.
+   - `Sec-Fetch-Site`가 `cross-site`면 막고(로그인도), `Origin`이 있으면 서버 주소와 같아야 한다.
+5. **권한(OWASP Authorization):**
+   - 경로 표(방법·경로·필요한 권한)에 없는 요청은 404·405로 막는다(기본은 거부).
+   - 로그인하지 않으면 401, 회원이 관리자 경로에 오면 403이다.
+   - 메모는 요청마다 주인인지 본다. 남의 메모는 있는지도 알리지 않고 404로 답한다. 관리자는 읽기·지우기만 된다.
+6. **SQL과 입력:**
+   - 모든 SQL은 자리표시자(값이 들어갈 자리만 표시하는 `?`)로 값을 넘긴다.
+   - 본문은 JSON만(415), 64 KiB까지(413), 제목 1~100자·본문 10,000자까지(400) 받는다.
+   - 응답에는 `Cache-Control: no-store`와 `X-Content-Type-Options: nosniff`를 붙이고, 사용자 목록에 비밀번호 해시를 내보내지 않는다.
+7. **관리자 만들기:** 처음 관리자의 비밀번호는 명령줄 인자가 아니라 환경 변수 `CRUD_ADMIN_PASSWORD`로만 받는다(명령 기록에 남지 않게).
+8. **결함 사본 21개가 시험에 잡힌다** (5단계). 결함 사본은 시험이 정말 잘못을 잡는지 보려고 코드 한 곳을 일부러 틀리게 바꾼 사본입니다.
+   - 비밀번호·로그인: N을 낮춤, 솔트를 같게, 없는 아이디에 다른 말, SQL 이어 붙이기, 잠금을 안 봄, 잠금 시간을 늘리지 않음.
+   - 세션: DB에 토큰을 그대로, 짧은 토큰, `HttpOnly`를 뺌, `SameSite=None`, 쉬는 시간·절대 시간을 안 봄, 세션 고정, 로그아웃이 서버 세션을 안 지움.
+   - CSRF·권한·입력: 토큰을 안 봄, `Origin`을 안 봄, `Sec-Fetch-Site`를 안 봄, 관리자 경로를 엶, 남의 메모를 엶(IDOR), 관리자가 남의 메모를 고침, 본문 크기를 안 봄.
+
+**하지 못하는 것:**
+
+- **실제 브라우저·HTTPS:** 시험은 쿠키를 직접 다룹니다. 실제 브라우저가 `SameSite`·`Secure`·`__Host-` 쿠키를 어떻게 다루는지, HTTPS 위에서의 동작은 확인하지 않았습니다. 이 서버는 HTTP로만 열려 쿠키에 `Secure`를 붙이지 않으므로, 내 PC 밖에 열면 안 됩니다.
+- **Argon2id·MFA:** OWASP는 비밀번호 해시로 Argon2id를 먼저 권하고 scrypt는 그다음입니다. 표준 라이브러리에 Argon2id가 없어 scrypt를 썼습니다. 다중 인증(MFA)은 OWASP가 비밀번호 공격의 가장 좋은 방어로 드는데, 이 실습에는 없습니다.
+- **비밀번호 규칙:** 8자 이상만 봅니다(이 도구의 최소 기준). 유출된 비밀번호 목록 대조, 비밀번호 바꾸기·찾기는 없습니다.
+- **여러 서버·많은 사용자:** SQLite 파일 하나와 한 프로세스만 생각했습니다. 실패 셈과 세션도 그 파일에 둡니다.
+- **화면 쪽 공격:** JSON API만 있고 화면(HTML)이 없어, 남의 페이지에 스크립트를 심는 공격(XSS) 같은 화면 쪽 공격은 다루지 않습니다.
+
+## 작업 흐름과 원리
+
+```text
+요청 → 경로 표에서 찾기(없으면 404, 방법이 다르면 405)
+     → 본문 확인(JSON·64 KiB) → 세션 쿠키 → 해시로 DB에서 찾기 → 쉬는 시간·절대 시간 확인
+     → 필요한 권한(익명·회원·관리자) 확인(401·403)
+     → 바꾸는 요청이면 Sec-Fetch-Site·Origin 확인 → (로그인 빼고) CSRF 토큰 확인(403)
+     → 처리: 메모는 주인 확인(남의 것은 404) · SQL은 자리표시자
+로그인: 잠금 확인 → scrypt로 비밀번호 확인(없는 아이디도 가짜 해시) → 실패면 셈을 먼저 저장하고 같은 401
+        → 성공이면 셈 지우기 → 옛 세션 지우기 → 새 토큰·CSRF 토큰 → 쿠키(HttpOnly·SameSite=Strict)
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+**비밀번호 저장(OWASP Password Storage, Python hashlib):**
+
+- **알고리즘:** OWASP는 Argon2id를 먼저 권하고, 쓸 수 없으면 scrypt를 쓰라고 하며, scrypt 설정의 첫 예로 N=2^17(128 MiB)·r=8·p=1을 듭니다. PBKDF2-HMAC-SHA256이면 600,000회를 권합니다.
+- **솔트:** 비밀번호마다 고유한 솔트를 더해야 한다고 적습니다. Python 문서는 scrypt의 솔트를 `os.urandom()` 같은 곳에서 얻은 약 16바이트 이상으로 하라고 적습니다. 이 도구는 16바이트를 씁니다.
+- **메모리 한도:** Python의 `hashlib.scrypt`는 `maxmem`으로 메모리를 제한하고, OpenSSL 1.1.0의 기본은 32 MiB라고 적습니다. N=2^17·r=8은 128 MiB가 필요해 이 도구는 `maxmem`을 256 MiB로 올립니다.
+- **비교:** `hmac.compare_digest`는 내용에 따라 일찍 끝나지 않게 만들어 비교 시간으로 값이 새는 것을 막는다고 적습니다.
+
+**세션(OWASP Session Management, Python `secrets`·`http.cookies`):**
+
+- **길이:** 세션 값은 64비트 이상의 엔트로피(예측하기 어려운 정도)가 있어야 하고, 직접 만들면 128비트 이상을 쓰라고 적습니다. Python 문서는 `secrets`를 보안용 난수에 쓰라고 하고, 32바이트(256비트)를 충분하다고 봅니다(2015년 기준이라고 밝힘). 기본 길이는 바뀔 수 있다고 하므로 이 도구는 32를 직접 넘깁니다.
+- **쿠키:** `HttpOnly`는 XSS로 세션 값을 훔치는 것을 막는 데 꼭 필요하고, 세션 쿠키는 `SameSite=Strict`(권장)나 `Lax`를 직접 적어야 한다고 적습니다. `Secure`는 쿠키를 HTTPS로만 보내게 하며 이것도 꼭 필요하다고 적고, `__Host-` 접두어를 세션 값에 권합니다. 이 실습 서버는 HTTP로만 열려 `Secure`가 없습니다.
+- **로그인하면 새 세션:** 권한 수준이 바뀌면(가장 흔한 예가 로그인) 세션 값을 새로 만들고 옛 값은 없애야 한다고 적습니다.
+- **시간 제한:** 쉬는 시간은 위험이 낮은 앱에서 흔히 15~30분, 절대 시간은 4~8시간이 알맞다고 적고, 서버 쪽에서 지켜야 한다고 적습니다. 로그아웃하면 서버 쪽에서 세션을 무효로 해야 한다고 적습니다.
+
+**CSRF(OWASP CSRF Prevention):**
+
+- **동기화 토큰:** 토큰을 사용자 세션마다 한 번, 또는 요청마다 만들고, 폼의 숨은 칸이나 자바스크립트 요청의 사용자 정의 머리글로 보내게 합니다. 머리글로 보내는 쪽이 더 안전하다고 적고, 토큰을 쿠키로 보내지 말라고 적습니다.
+- **SameSite는 보조:** SameSite 쿠키는 방어를 겹치는 데 쓸모 있지만, 대부분의 배포에서 제대로 된 CSRF 방어를 대신하지 못한다고 적습니다. 세션 문서도 SameSite를 CSRF 토큰의 대신이 아니라 겹친 방어로 보라고 적습니다.
+- **출처 확인:** `Origin`이 있으면 대상 출처와 같은지 확인하라고 하고, `Sec-Fetch-Site`를 주된 신호로 들면서 `Origin` 확인으로 되돌아가는 길을 꼭 두라고 적습니다.
+
+**권한과 인증(OWASP Authorization·Authentication):**
+
+- **기본은 거부·요청마다:** 접근은 기본으로 막고, 권한은 모든 요청에서 확인해야 하며, 화면(클라이언트) 쪽 확인에 기대면 안 된다고 적습니다. 남의 객체 번호로 접근하는 문제를 IDOR라고 부르고, 접근하는 그 객체마다 확인하라고 적습니다.
+- **같은 실패 문구:** 비밀번호가 틀렸든, 계정이 없든, 잠겼든 같은 일반적인 문구로 답해야 하고, 응답 코드가 달라도 계정이 있는지 새어 나갈 수 있다고 적습니다.
+- **잠금:** 실패 셈은 IP가 아니라 계정에 붙이라고 적습니다. 몇 번·몇 분은 정하지 않고, 짧게 시작해 실패마다 두 배로 늘리는 방식을 예로 듭니다.
+
+**SQL(Python sqlite3):** SQL 끼워 넣기를 피하려면 문자열 서식 대신 늘 자리표시자로 값을 묶으라고 적습니다.
+
+## Windows 환경 구성
+
+```powershell
+cd <이 저장소>\docs\practice\SW-005
+python -X utf8 -B crudapp.py demo
+$s = Read-Host '관리자 비밀번호' -AsSecureString
+Set-Item Env:CRUD_ADMIN_PASSWORD ([Net.NetworkCredential]::new('', $s).Password)
+python -X utf8 -B crudapp.py init $env:TEMP\sw005.db --admin admin_kim
+Remove-Item Env:CRUD_ADMIN_PASSWORD
+python -X utf8 -B crudapp.py serve $env:TEMP\sw005.db --port 8000
+```
+
+이 PC 결과: `demo`는 28장면 모두 기대대로였고 종료 코드 0이었습니다(증거 파일 2단계). `init`은 환경 변수가 없으면 종료 코드 2, 있으면 0이었습니다(4단계).
+
+- **비밀번호 넣기:** 셋째 줄은 비밀번호를 화면에 보이지 않게 받고, 넷째 줄이 그 값을 환경 변수에 넣습니다. 넣은 뒤에는 여섯째 줄로 지웁니다. 직접 입력해야 하는 셋째 줄은 실행하지 않았고(not-run), 넷째 줄의 바꾸기는 이 PC의 Windows PowerShell 5.1에서 가짜 값으로만 확인했습니다.
+- **서버 열기:** `serve`는 127.0.0.1에서만 엽니다. Python 문서는 `http.server`를 운영에 쓰지 말라고 적으므로, 실습이 끝나면 Ctrl+C로 끕니다.
+- **요청 보내기:** 로그인 응답의 `csrf` 값을 바꾸는 요청의 `X-CSRF-Token` 머리글에 넣습니다. `demo` 명령의 `Client`가 그 순서를 보여 줍니다.
+
+## Claude Code 절차
+
+1. **계획부터:** `claude --permission-mode plan`으로 시작합니다. 권한 모드 문서에 따르면 plan은 바꾸지 않고 조사·제안만 합니다.
+2. **공격 시험부터:** 에이전트(스스로 파일을 읽고 명령을 실행하는 AI 프로그램)에게 기능을 더하게 할 때, '남의 것을 열 수 있는가', 'CSRF 토큰 없이 되는가'를 먼저 시험으로 쓰게 합니다. 기능 시험만 있으면 뚫린 코드도 통과합니다.
+3. **보안 검토는 사람이:** AI가 고친 인증·권한 코드는 이 가이드의 성공 기준과 OWASP 문서를 옆에 두고 사람이 읽습니다.
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] docs/practice/SW-005/crudapp.py 는 로그인·권한이 있는 메모 CRUD 실습 서버이고, test_sw005.py 에 시험 8개가 있다.
+[목표] 회원이 자기 비밀번호를 바꾸는 PUT /api/me/password 를 더한다. 요구: 지금 비밀번호 확인, 새 비밀번호 8자 이상, CSRF 토큰 필요, 바꾸면 그 사용자의 모든 세션을 지우고 새 세션을 줌(권한 수준이 바뀌면 세션을 새로 - OWASP).
+먼저 시험(틀린 지금 비밀번호는 401과 같은 실패 문구, 토큰 없으면 403, 바꾼 뒤 옛 쿠키는 401)을 쓰고, 지금 코드에서 실패하는 것을 보인 뒤 구현한다.
+[제약]
+- 비밀번호·토큰 값을 로그·출력·시험 이름에 남기지 않는다. SQL은 자리표시자만 쓴다.
+- 이미 있는 권한 표·CSRF·세션 규칙을 약하게 바꾸지 않는다. 이미 있는 시험은 지우거나 약하게 고치지 않는다.
+- 127.0.0.1 밖으로 연결하지 않는다. DB는 임시 폴더만 쓴다.
+[출력 형식] 1) 더한 시험과 처음 실패 결과 2) 바꾼 코드 요약 3) 마지막 시험 결과 전체
+[검증] 내가 python -X utf8 -B -m unittest -v test_sw005 과 run_practice.py 를 돌려 모두 통과하는지 본다.
+```
+
+## Codex 절차
+
+1. **읽기 전용으로 검토:** `--sandbox read-only`로 시작해 경로 표·CSRF·세션 규칙을 OWASP 문서와 대조하게 합니다.
+
+```powershell
+codex --sandbox read-only --ask-for-approval on-request
+```
+
+2. **고칠 때:** 코드를 고치게 하려면 작업 폴더 안 쓰기가 되는 `workspace-write`가 필요합니다(Codex 보안 문서). 시험은 127.0.0.1에 서버를 띄웁니다. Codex 샌드박스에서 이 연결이 되는지는 확인하지 못했습니다.
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 씁니다. 첫 단계에서는 "지금은 read-only 샌드박스다. 더할 시험과 바꿀 곳만 적어라"를 첫 줄에 넣습니다.
+
+## 단계별 실습
+
+### 입문: 시연 표 읽기
+
+```powershell
+python -X utf8 -B crudapp.py demo
+```
+
+- **읽는 법:** 줄마다 '장면 · 기대 코드 · 실제 코드 · 짧은 결과'입니다. 401은 로그인이 필요함, 403은 로그인했지만 권한이 없음, 404는 없음(남의 메모 포함)입니다.
+- **같은 문구 확인:** 없는 아이디·틀린 비밀번호·잠긴 계정의 문구가 모두 같은지 보세요.
+
+체크리스트:
+
+- [ ] 남의 메모에 403이 아니라 404로 답하는 이유를 설명할 수 있는가?
+- [ ] SameSite 쿠키만으로 CSRF를 막지 않는 이유를 설명할 수 있는가?
+
+### 중급: 시험으로 규칙 읽기
+
+```powershell
+python -X utf8 -B -m unittest -v test_sw005
+```
+
+- **시험 이름이 규칙:** `Csrf`·`Authorization`·`Session` 같은 묶음마다 성공 기준 한 가지씩을 시험합니다. 시험을 읽으면 무엇을 막는지 알 수 있습니다.
+- **가짜 시계:** 15분·8시간을 기다리지 않고 시계를 앞으로 돌려 시간 제한을 시험합니다.
+
+### 고급 확장: 운영으로 가려면
+
+- **HTTPS와 `__Host-`:** HTTPS를 앞에 두고 `secure_cookie=True`로 열어 쿠키 이름을 `__Host-sid`로, `Secure`를 붙이게 합니다(시험이 그 꼴만 확인).
+- **비밀번호 해시 바꾸기:** Argon2id를 쓸 수 있는 라이브러리로 바꾸면, 해시 문자열 앞의 이름(`scrypt$…`)을 보고 다음 로그인 때 새 방식으로 다시 저장하게 할 수 있습니다(이 가이드는 구현하지 않음).
+- **MFA:** 운영 서비스라면 다중 인증을 더하세요. 이 실습에는 없습니다.
+
+### 전문가 확장: 결함 사본으로 보안 시험 확인
+
+```powershell
+python -X utf8 -B run_practice.py --save
+```
+
+- **결함 사본:** 5단계는 21종을 만들고, 21종 모두 시험이 실패하는 것을 확인합니다. 예를 들어 'SQL을 글자 이어 붙이기로' 바꾸면, 아이디 칸의 `admin_kim' --`가 SQL 문장을 바꿔 admin_kim으로 읽히고 로그인이 200으로 통과해 시험이 잡습니다(이 시험은 관리자의 가짜 비밀번호를 함께 넣음, 바른 코드는 401).
+- **작성 중 발견:** 처음 만든 잠금은 실패 횟수를 저장한 트랜잭션(DB 작업 묶음) 안에서 거절해, 저장이 되돌려지고 잠금이 걸리지 않았습니다. 28장면 시연이 '잠긴 동안 맞는 비밀번호'에서 200을 받아 잡았습니다. 실패 횟수를 먼저 저장한 뒤 거절하게 고쳤습니다.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 단위 테스트 8개(비밀번호 해시, 실패 문구·쿠키·SQL, 잠금, 세션 시간·로그아웃·고정, CSRF·출처, 권한·소유자, 입력, 관리자 만들기·시연) | passed(건너뛴 것 없음) | `docs/practice/SW-005/evidence/run-2026-11-29.txt` 1단계 |
+| 127.0.0.1의 실제 서버로 28장면 시연 | passed(모두 기대대로) | 같은 파일 2단계 |
+| 비밀번호 해시 꼴(scrypt N=2^17·r=8·p=1, 솔트 16바이트) | passed | 같은 파일 3단계 |
+| 관리자 만들기는 환경 변수로만, 같은 아이디·없는 DB는 종료 코드 2 | passed | 같은 파일 4단계 |
+| 결함 사본 21종에서 시험 실패 | passed(스물하나 다 검출) | 같은 파일 5단계 |
+| UTF-8 모드 없이 출력 캡처(cp949) | passed | 같은 파일 6단계 |
+| 실제 브라우저·HTTPS에서의 쿠키 | not-run | 시험은 쿠키를 직접 다룸 |
+| Claude Code로 기능 더하기 | not-run | 이 PC에 claude CLI 없음 |
+| Codex로 기능 더하기 | blocked | Codex CLI 미설치 |
+
+## 실무 변형과 최적화
+
+1. **검증된 프레임워크 쓰기:** 운영에서는 세션·CSRF·비밀번호 해시를 직접 만들지 말고, 쓰는 웹 프레임워크의 기능을 쓰세요. 이 실습은 그 기능이 무엇을 하는지 이해하려는 것입니다.
+2. **권한 표를 한곳에:** 경로마다 흩어진 `if` 대신 이 실습의 `ROUTES`처럼 한곳에 두면, 빠진 경로를 찾기 쉽고 '표에 없으면 거부'가 됩니다.
+3. **보안 시험을 기능 시험 옆에:** 새 기능마다 '남의 것', '토큰 없이', '시간이 지나서' 시험을 함께 더합니다.
+4. **비밀값은 환경 변수로:** 처음 관리자 비밀번호·서버 설정은 코드·명령 기록에 두지 말고 환경 변수나 비밀 관리 도구로 넘깁니다('환경 변수와 비밀정보 관리', IN-006).
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| 번호만 바꾸면 남의 메모가 열림 | 요청마다 주인을 확인하지 않음(IDOR) | 그 객체마다 주인·역할 확인 | 재현(2단계), 결함 사본 검출 |
+| 로그인 실패 문구로 아이디가 있는지 드러남 | 없는 아이디와 틀린 비밀번호에 다른 말·다른 코드 | 같은 문구·같은 코드 | 재현(2단계), 결함 사본 검출 |
+| 잠금이 걸리지 않음 | 실패 횟수를 저장한 트랜잭션 안에서 거절해 되돌려짐 | 셈을 먼저 DB에 확정해 저장한 뒤 거절 | 작성 중 발견(시연이 잡음) |
+| `database is locked` | 같은 요청 안에서 쓰기 연결을 겹쳐 엶 | 요청마다 연결을 열고 닫고, 겹쳐 열지 않음 | 작성 중 발견 |
+| 다른 사이트에서 몰래 메모가 지워짐 | CSRF 토큰·출처 확인이 없음 | 바꾸는 요청에 토큰 머리글·Origin·Sec-Fetch-Site | 재현(2단계), 결함 사본 검출 |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 도구 지원 | `integration`(Python 실행) | `integration`(같음) |
+| 계획부터 받기 | `--permission-mode plan` | `--sandbox read-only` |
+| 127.0.0.1 서버를 띄우는 시험 | 셸 명령 실행 권한이 필요(권한 규칙, AD-007) | 샌드박스에서 되는지 확인 못 함 |
+| 실제 실행 | not-run(CLI 없음) | blocked(CLI 미설치) |
+
+## 안전·개인정보·라이선스
+
+- **실습용 서버:** HTTPS·`Secure` 쿠키 없이 HTTP로 열리므로 127.0.0.1에서만 쓰고, 다른 기기에서 접속하게 열지 마세요.
+- **진짜 비밀번호를 넣지 않기:** 시연·시험은 가짜 비밀번호(띄어쓰기가 든 문장)를 씁니다. 실습 DB에 실제로 쓰는 비밀번호를 넣지 마세요.
+- **기록에 값을 남기지 않기:** 실행기는 토큰·해시 값을 가리고 꼴만 남깁니다. 실습 폴더는 '환경 변수와 비밀정보 관리'(IN-006)의 `envguard.py scan`으로 검사해 0건입니다.
+- **인용한 문서:** OWASP Cheat Sheet Series는 CC BY-SA 4.0입니다. 이 글은 문장을 옮기지 않고 권고를 우리말로 요약하고 링크합니다.
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/SW-005/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`).
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-29에 직접 열어 해당 섹션을 확인했습니다(비용 줄의 Plus 가격은 2026-11-26 확인).
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| OWASP — Password Storage Cheat Sheet | Argon2id 먼저, scrypt N=2^17·r=8·p=1 등, PBKDF2-HMAC-SHA256 600,000회, 비밀번호마다 고유한 솔트 |
+| OWASP — Session Management Cheat Sheet | 64비트 이상·직접 만들면 128비트 이상, Secure·HttpOnly·SameSite·__Host-, 권한이 바뀌면 새 세션, 쉬는 시간 15~30분·절대 4~8시간, 로그아웃은 서버에서 무효화 |
+| OWASP — CSRF Prevention Cheat Sheet | 세션·요청마다 토큰, 숨은 칸·사용자 정의 머리글(머리글이 더 안전), 쿠키로 보내지 않기, SameSite는 보조, Origin·Sec-Fetch-Site |
+| OWASP — Authorization Cheat Sheet | 기본은 거부, 모든 요청에서 확인, 클라이언트 쪽 확인에 기대지 않기, IDOR |
+| OWASP — Authentication Cheat Sheet | 같은 일반 문구, 응답 코드로도 샐 수 있음, 셈은 계정에, 두 배로 늘리는 잠금의 예, MFA |
+| Python 3.14 문서 — hashlib / secrets / hmac / sqlite3 / http.cookies / http.server | scrypt의 솔트·maxmem(OpenSSL 1.1.0 기본 32 MiB) / 보안용 난수·32바이트·기본 길이는 바뀔 수 있음 / compare_digest / 자리표시자 / samesite(3.8부터)·httponly / 운영 사용 경고 |
+| Claude Code Docs — Permission modes / ChatGPT Learn — Agent approvals & security | plan 모드 — 절차 1 / `read-only`·`workspace-write` — Codex 절차 |
+| ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | 맨 위 포함 플랜 문장, Plus·API Key 항목의 CLI 언급, Free $0·Go $8 — 30초 요약 '비용' 줄의 근거 |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/SW-005/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+변경 이력: 2026-11-29 3라운드 두 번째 순환 초안 작성(검토 대기, 관리자 승인 전).
