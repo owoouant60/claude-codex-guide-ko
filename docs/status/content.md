@@ -945,6 +945,7 @@
 | 6 | IN-015 | 성능·캐시 최적화 (`http-cache-performance`) | 전문가 | in_review | passed | not-run | blocked | 9 | `docs/practice/IN-015/evidence/run-2026-11-29.txt` |
 | 7 | AD-008 | 반복 워크플로 Skills 설계 (`reusable-skills-design-check`) | 중급 | in_review | passed | not-run | blocked | 6 | `docs/practice/AD-008/evidence/run-2026-11-29.txt` |
 | 8 | CR-010 | 퀴즈와 학습 체크리스트 (`quiz-spaced-repetition-checklist`) | 고급 | in_review | passed | not-run | blocked | 4 | `docs/practice/CR-010/evidence/run-2026-11-29.txt` |
+| 9 | SW-005 | 로그인·권한이 있는 CRUD 데모 (`login-permission-crud-demo`) | 중급 | in_review | passed | not-run | blocked | 14 | `docs/practice/SW-005/evidence/run-2026-11-29.txt` |
 
 ### 용어 사전 추가 후보 (새 글에 나왔지만 사전에 없는 말 — 나중에 묶어서 추가)
 
@@ -998,6 +999,17 @@
 | 간격 반복 | spaced repetition | CR-010 | 기억이 흐려질 즈음 다시 보도록 복습 간격을 점점 늘리는 학습법 | 본문에서 직접 풀이함 |
 | SM-2 | SuperMemo 2 | CR-010 | Wozniak(1990)의 간격 반복 계산법 | 원문 sm2.htm |
 | E-Factor | 쉬움 정도, easiness factor | CR-010 | 문제마다 쉬운 정도를 나타내는 수(처음 2.5, 최소 1.3) | 본문에서 직접 풀이함 |
+| 세션 | session, 세션 토큰, 세션 ID | SW-005 | 로그인한 뒤 서버가 '이 사람이 누구인지' 기억하는 상태와 그 열쇠 값 | OWASP Session Management |
+| 쿠키 | cookie, Set-Cookie, HttpOnly, SameSite, Secure | SW-005 | 서버가 브라우저에 맡겨 두고 다음 요청마다 돌려받는 작은 값 | Python http.cookies |
+| 인증·권한 | authentication, authorization, 인가 | SW-005 | 인증은 '누구인가'를 확인하는 것, 권한은 '무엇을 해도 되는가'를 정하는 것 | OWASP 두 문서 — 한 항목으로 둘지 둘로 나눌지 검토 |
+| CSRF | cross-site request forgery, 교차 사이트 요청 위조 | SW-005 | 다른 사이트가 내 브라우저로 몰래 요청을 보내는 공격 | 본문에서 직접 풀이함 |
+| XSS | cross-site scripting | SW-005 | 남의 페이지에 스크립트를 심는 공격 | 이 글은 다루지 않음(풀이만) |
+| IDOR | insecure direct object reference | SW-005 | 번호만 바꿔 남의 것을 여는 공격 | OWASP Authorization |
+| 솔트 | salt | SW-005 | 비밀번호마다 다른 임의 값(해시에 섞음) | 기존 '해시' 항목과 관계 정리 |
+| 비밀번호 해시 | password hashing, scrypt, Argon2id, PBKDF2 | SW-005 | 일부러 느리고 메모리를 많이 쓰게 만든 비밀번호용 해시 | OWASP Password Storage |
+| 다중 인증 | MFA, multi-factor authentication, 2단계 인증 | SW-005 | 비밀번호 말고 다른 확인을 하나 더 받는 것 | 이 글에는 구현 없음 |
+| 자리표시자 | placeholder, SQL 인젝션, SQL 끼워 넣기 | SW-005 | 값이 들어갈 자리만 표시하는 ?(값을 SQL 문장에 이어 붙이지 않음) | Python sqlite3 |
+| 출처 | origin, Origin 머리글 | SW-005 | 요청을 시작한 사이트의 주소(방식·호스트·포트) | 일반어 '출처(참고 문서)'와 겹쳐 exclude 필요 |
 
 ### SW-003 기록 (3라운드 첫 순환 첫 글)
 
@@ -1208,3 +1220,17 @@
 - 검사(두 글): check:content 오류 0·경고 0 · check:render 40개 · astro check 0 errors · build·lint 통과 · envguard 0건.
 - 작성 중 있었던 일: DA-002 실행기의 옛 결함 사본 줄 하나가 바뀐 종료 코드 줄과 맞지 않아 실행기가 멈춤 → 고쳐 다시 실행. 보고 문장에서 '--text 상품로'처럼 조사가 틀려 조사가 필요 없는 문장으로 바꿈.
 - 다음: 3라운드 두 번째 순환 SW.
+
+### SW-005 기록 (3라운드 두 번째 순환 첫 글)
+
+- 선정 이유: SW는 입문(SW-001·SW-003)·중급(SW-006)·고급(SW-010)·전문가(SW-015)가 있음. 두 번째 순환을 **중급**으로 시작하고, 사용자 데이터·권한을 서버에서 다루는 주제(CLAUDE.md '권한 제어' 원칙)를 표준 라이브러리만으로 이 PC에서 끝까지 검증할 수 있어 SW-005를 고름.
+- 도구 지원: 두 도구 `integration`(로그인·권한 기능이 내장된 것이 아니라 Python 서버 코드를 쓰고 시험을 돌림).
+- 출처(2026-11-29 직접 확인 14개): OWASP Cheat Sheet 다섯 — Password Storage(Argon2id 먼저, scrypt N=2^17·r=8·p=1, PBKDF2 600,000회, 고유한 솔트), Session Management(64비트 이상·직접 만들면 128비트 이상, HttpOnly·Secure 꼭 필요, SameSite=Strict(권장)·Lax 직접 적기, __Host-, 권한이 바뀌면 새 세션, 쉬는 시간 15~30분·절대 4~8시간, 서버 쪽 무효화), CSRF Prevention(세션·요청마다 토큰, 머리글이 숨은 칸보다 안전, 쿠키로 보내지 않기, SameSite는 대부분의 배포에서 대신 못 함, Sec-Fetch-Site가 주된 신호·Origin 확인으로 되돌아가기 꼭 필요), Authorization(기본은 거부, 모든 요청, 클라이언트 확인에 기대지 않기, IDOR), Authentication(같은 일반 문구, 응답 코드로도 샘, 셈은 계정에, 1초에서 두 배로 늘리는 잠금의 예, MFA) · Python 3.14.10 문서 여섯(hashlib scrypt 솔트 약 16바이트·maxmem 32 MiB, secrets 32바이트(2015년 기준)·기본 길이는 바뀔 수 있음, hmac.compare_digest, sqlite3 자리표시자, http.cookies samesite(3.8), http.server 운영 사용 경고) · 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: 실제 브라우저의 쿠키 처리(SameSite·Secure·__Host-)와 HTTPS(시험은 쿠키를 직접 다룸), Codex 샌드박스에서 127.0.0.1 연결, 관리자 비밀번호를 Read-Host로 직접 입력하는 줄(가짜 값으로 바꾸기만 확인).
+  - OWASP Cheat Sheet Series는 CC BY-SA 4.0 — 문장을 옮기지 않고 권고를 우리말로 요약·링크(license_notes에 적음).
+- 실습: 단위 테스트 8개, 127.0.0.1 실제 서버로 28장면 시연(모두 기대대로), 비밀번호 해시 꼴, 관리자 만들기는 환경 변수로만·입력 오류, 결함 사본 21종 모두 검출, cp949 캡처 — passed. 토큰·해시 값은 기록에서 가리고 꼴만 남김.
+- 이 도구가 정한 것(본문에 밝힘): 잠금 숫자(셋째까지 그냥, 넷째부터 1·2·4…초, 최대 15분 — OWASP는 숫자를 정하지 않음), 남의 메모는 404, 관리자는 남의 메모를 읽고 지우기만, 비밀번호 8자 이상, 시연·시험은 scrypt N을 줄여 빠르게(저장 기본값은 2^17).
+- 작성 중 발견: ① 실패 횟수를 저장한 트랜잭션 안에서 거절(예외)해 저장이 되돌려지고 잠금이 걸리지 않음 — 28장면 시연의 '잠긴 동안 맞는 비밀번호'가 200을 받아 잡음 → 셈을 먼저 저장한 뒤 거절 ② sqlite3 연결을 with로만 써서 닫히지 않아 Windows에서 임시 DB를 지우지 못했고, 로그인 안에서 연결을 겹쳐 열어 database is locked → 요청마다 커밋·닫기를 하는 연결 도우미, 현재 세션은 쓰기 묶음 앞에서 읽음 ③ 시험용 가짜 비밀번호가 envguard에 걸림 → 띄어쓰기가 든 문장으로 바꿈(envguard 0건) ④ 본문 초안의 PowerShell 비밀번호 입력 줄(ConvertFrom-SecureString -AsPlainText)이 이 PC의 Windows PowerShell 5.1에 없는 옵션이라 NetworkCredential로 바꾸는 방법으로 고쳤고, `$env:이름 = 식` 꼴이 envguard에 걸려 Set-Item 꼴로 바꿈(가짜 값으로 확인).
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(CRUD·scrypt·세션 토큰·CSRF·솔트·IDOR·HTTPS·Argon2id·MFA·OWASP·HttpOnly·SameSite·세션 고정·자리표시자·XSS·트랜잭션·결함 사본·에이전트), 선행 지식은 용어 사전 표기(HTTP·HTTP 상태 코드·JSON·SQL·해시)와 가이드 제목(SW-006). 자동 설명 흉내로 첫 등장 확인 — Python 모듈 이름 secrets가 '비밀정보'로, DB 커밋이 Git '커밋'으로 잡혀 코드 표기·다른 말로 바꿈.
+- 검사: check:content 오류 0·경고 0 · check:render 41개 · astro check 0 errors · build·lint 통과 · envguard 0건(글·실습 폴더).
+- 다음: 두 번째 순환 AU.
