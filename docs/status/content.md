@@ -283,6 +283,7 @@
 | 21 | EN-009 | FEA 해석 결과 후처리 (`fea-results-postprocessing-gci`) | 고급 | **published**(통합 `fa215ed`까지 받아 옴) | passed | not-run | blocked | 7 | `docs/practice/EN-009/evidence/run-2026-11-29.txt` |
 | 22 | IN-001 | Windows 개발 환경 초기 구성 (`windows-dev-environment-check`) | 입문 | in_review | passed | not-run | blocked | 12 | `docs/practice/IN-001/evidence/run-2026-11-29.txt` |
 | 23 | AD-007 | 권한·샌드박스·승인 정책 (`permission-sandbox-approval-check`) | 중급 | in_review | passed | not-run | blocked | 5 | `docs/practice/AD-007/evidence/run-2026-11-29.txt` |
+| 24 | CR-011 | 한국어·영어 기술 문서 현지화 (`ko-en-doc-localization-check`) | 고급 | in_review | passed | not-run | blocked | 12 | `docs/practice/CR-011/evidence/run-2026-11-29.txt` |
 
 ### SW-006 기록
 
@@ -891,3 +892,37 @@
 - 도구 지원: 두 도구 `official`. Claude Code 판정 비교 not-run(CLI 없음), Codex blocked(미설치).
 - 검사: check:content 오류 0·경고 0 · check:render 31개 · astro check 0 errors · build·lint 통과 · envguard 0건.
 - 다음: CR 세 번째 글(CR-005 중급·CR-016 전문가와 다른 입문이나 고급).
+
+### AD-007 검토 반영 (review/step02 `abadcff` '승인 가능', 낮음 3건 — 총괄 전달 2026-11-29)
+
+- 커밋 `cd2d80f`(AD-007 파일만). 용어 exclude 재확인(`9a9af89`)은 '반영 가능'(총괄 전달)이라 고칠 것 없음.
+- L-1 권한 모드 `auto`:
+  - 본문의 권한 모드 문단과 '하지 못하는 것'에 `auto`(평소에는 묻지 않고, 셸 명령·네트워크 요청 전에 백그라운드 분류기가 확인)와 `permissions.disableAutoMode`를 넣음.
+  - `permcheck.py`가 기본 모드 `auto`는 주의, `acceptEdits`·`dontAsk`는 참고, `disableAutoMode` 없음은 참고로 알림.
+  - 시험에 모드 4가지와 disable 두 가지를 더하고, 결함 사본 1종을 더함(29종). 고친 예시 설정에 `disableAutoMode: disable`.
+  - 처음 설정 결과가 참고 2 → 3으로 바뀜(본문·증거 맞춤).
+- L-2: Codex의 'Auto'를 샌드박스 이름처럼 적은 것을 '`workspace-write` + `on-request` 묶음(preset)'으로 바로잡고, `never`와 섞으면 같지 않다고 적음.
+- L-3: 30초 요약의 보안 경계(피해 갈 수 없게 막는 벽)·Bash(Claude Code가 명령을 실행하는 셸)·`.git`(Git이 기록을 넣어 두는 숨은 폴더)·curl(웹 주소로 자료를 주고받는 명령)에 풀이.
+- 실습 재실행 passed(결함 사본 29종 검출), check:content 오류 0·경고 0, check:render 31개, astro check 0 errors, lint, envguard 0건. 상태 in_review.
+
+### CR-011 기록 (2라운드 세 번째 순환 여덟째·마지막 글, 쉬운 말 쓰기 규칙 적용)
+
+- 선정 이유: CR-003(입문)·CR-005(중급)·CR-016(전문가)에 없는 **고급**. 이 사이트의 '한국어 및 원문 기술 용어 병기' 원칙과 이어지고, 이 PC에서 끝까지 검증 가능. 도구 지원은 CR-005와 같이 `integration`(번역은 도구, 점검은 Python 스크립트).
+- 출처(2026-11-29 직접 확인 12개):
+  - CommonMark 0.31.2: 4.5 펜스(백틱 펜스의 정보 문자열에 백틱 불가 포함), 4.2 ATX 제목, 6.1 인라인 코드, 6.3 링크.
+  - GFM 4.10 표(칸 수가 다르면 표가 아님), Unicode 16.0 3.12.2(TIndex), 우리말샘 조사 7개(을·를·은·는·가·으로·로).
+  - Google 개발자 문서 번역 안내, Python Format String Syntax·printf 형식(str 절), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: 우리말샘의 이·과·와 풀이(첫 쪽에서 찾지 못함 - 조사 점검에서 뺌), 표준국어대사전 항목 본문(목록만 열림 - 우리말샘으로 대신함).
+- 실습:
+  - 단위 테스트 9개.
+  - 한→영 초안 오류 10·주의 5·참고 3(종료 코드 1), 고친 번역 오류·주의 0.
+  - 영→한 초안 오류 1·주의 6(조사 2·병기 2·이름·번역 안 됨), 고친 번역 알릴 것 없음.
+  - JSON, 입력 오류 5종, 결함 사본 25종 모두 검출, cp949 캡처 — passed.
+- 작성 중 발견: ① 조사를 아무 낱말 뒤에서나 보면 '경로'·'평가'를 잘못 잡음 → 용어집의 한국어 용어 뒤에서만 ② 주석 번역과 코드 변경이 섞이면 처음 다른 줄이 주석 → 주석 줄을 빼고 보임 ③ `100% done`·`10,000줄`·끝까지 안 닫힌 펜스를 시험으로 확인하며 정규식·시험 기대값을 바로잡음.
+- 쉬운 말 쓰기:
+  - 30초 요약 '한 줄로'.
+  - 처음 나오는 용어 풀이: 제목 구조·인라인 코드·자리표시자·병기·받침·CLI·에이전트·체언·종료 코드·결함 사본·정보 문자열.
+  - 선행 지식은 용어 사전 표기(마크다운·CSV·인코딩)와 가이드 제목(CR-016).
+  - 자동 설명 흉내로 첫 등장 22곳이 맞는 뜻인지 확인.
+- 검사: check:content 오류 0·경고 0 · check:render 32개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 2라운드 세 번째 순환(분야별 세 번째 글 8개: SW-010·AU-016·DA-005·AI-014·EN-009·IN-001·AD-007·CR-011)을 모두 in_review 이상으로 올림.
