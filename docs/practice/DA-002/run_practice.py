@@ -90,6 +90,14 @@ MUTANTS = [
      "test_da002.TextAndGroups.test_text_counts_and_groups"),
     ("많은 순으로 정렬하지 않음", "    top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:10]", "    top = list(counts.items())[:10]",
      "test_da002.TextAndGroups.test_text_counts_and_groups"),
+    ("숫자가 하나만 있어도 숫자 열(검토 L-1)", "        elif c.values and len(c.values) * 2 < len(c.texts):", "        elif False:",
+     "test_da002.Parse.test_code_columns_are_text"),
+    ("앞에 0이 붙은 코드를 숫자로(검토 L-1)", "        elif any(LEADING_ZERO.match(t) for t in c.texts):", "        elif False:",
+     "test_da002.Parse.test_code_columns_are_text"),
+    ("--text를 무시", "        if c.name in text_cols:", "        if False:", "test_da002.Parse.test_code_columns_are_text"),
+    ("밑줄 숫자(1_000)를 받음", '    if "_" in s:\n        return None', '    if False:\n        return None', "test_da002.Parse.test_numbers"),
+    ("유효 숫자 4자리로 되돌림(검토 L-2)", '    s = f"{x:,.2f}".rstrip("0").rstrip(".")', '    s = f"{x:,.4g}"', "test_da002.Format.test_report_numbers"),
+    ("작은 값을 0으로 보임", "    if x != 0 and abs(x) < 0.01:", "    if False:", "test_da002.Format.test_report_numbers"),
 ]
 
 
@@ -109,7 +117,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "7" and " ... skipped" not in text, "단위 테스트 7개 통과(건너뛴 것 없음)")
+    expect(code == 0 and ran is not None and ran.group(1) == "9" and " ... skipped" not in text, "단위 테스트 9개 통과(건너뛴 것 없음)")
 
     log("")
     log("## 2. 예시 자료(samples/sales.csv - 가상의 지점 3곳 × 10일)")
@@ -120,9 +128,9 @@ def main() -> int:
     log("## 3. 보고서(지점별까지)")
     code, text = run(["describe.py", "samples/sales.csv", "--by", "지점"])
     log(f"$ python describe.py samples/sales.csv --by 지점   (종료 코드 {code})\n{text}")
-    expect(code == 1 and "24번째 줄 '집계 중'" in text and "방문자 15번째 줄 980(극단" in text and "| 방문자 | 29 | 0 | 150.4 | 123 |" in text
+    expect(code == 1 and "24번째 줄 '집계 중'" in text and "방문자 15번째 줄 980(극단" in text and "| 방문자 | 29 | 0 | 150.45 | 123 |" in text
            and "| 홍대 | 206.5 | 122 |" in text,
-           "숫자가 아닌 값 1개를 빼고 계산함(종료 코드 1), 행사 날을 극단 이상값으로 찾고, 평균(150.4)과 중앙값(123)이 크게 다름")
+           "숫자가 아닌 값 1개를 빼고 계산함(종료 코드 1), 행사 날을 극단 이상값으로 찾고, 평균(150.45)과 중앙값(123)이 크게 다름")
 
     log("")
     log("## 4. 사분위수 방법 비교(방문자)")
@@ -188,6 +196,23 @@ def main() -> int:
     code, text = run(["describe.py", "samples/sales.csv", "--by", "지점"], captured=True)
     log(f"$ (UTF-8 모드 없이) 3단계 명령   (종료 코드 {code}, {locale.getencoding()}로 읽은 첫 줄)\n{text.splitlines()[0]}")
     expect(code == 1 and "�" not in text and "?" not in text and "## 지점별" in text, "콘솔 인코딩으로 캡처해도 한글이 깨지지 않음")
+
+    with tempfile.TemporaryDirectory(prefix="da002-", ignore_cleanup_errors=True) as tmp:
+        base = Path(tmp)
+        TMP_MARK.append(str(base))
+        log("")
+        log("## 9. 코드·우편번호 열과 보고서 숫자(검토 L-1·L-2의 재현)")
+        codes = base / "codes.csv"
+        codes.write_text("상품,우편번호,가격,사번\n사과,01234,9999.6,A-1\n배,04524,9999.6,1002\n2,13579,1234.5,1003\n", encoding="utf-8")
+        code, text = run(["describe.py", str(codes), "--text", "사번"])
+        log(f"$ python describe.py codes.csv --text 사번   (종료 코드 {code})\n" + "\n".join(text.splitlines()[2:]))
+        expect(code == 0 and "| 가격 | 3 | 0 | 7,077.9 | 9,999.6 |" in text and "01234 1개" in text and "절반 미만(1/3)" in text
+               and "--text로 글자 열로 정함" in text, "상품·우편번호·사번은 글자 열(앞의 0 그대로), 가격은 지수 표기 없이")
+        small = base / "small.csv"
+        small.write_text("농도\n0.00001234\n0.00001234\n", encoding="utf-8")
+        code, text = run(["describe.py", str(small)])
+        log(f"$ python describe.py small.csv   (종료 코드 {code}) -> " + next(ln for ln in text.splitlines() if ln.startswith("| 농도")))
+        expect(code == 0 and "| 농도 | 2 | 0 | 0.0000123 |" in text, "아주 작은 값도 0이나 1.234e-05가 아닌 0.0000123")
 
     log("")
     log(f"결과: {'모든 기대값 일치 (passed)' if not failures else '불일치 ' + str(len(failures)) + '건 (failed): ' + '; '.join(failures)}")

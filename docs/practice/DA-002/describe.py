@@ -7,9 +7,11 @@
 - --by 열: 그 열의 값마다 숫자 열의 개수·평균·중앙값.
 평균·중앙값·표준편차·사분위수는 Python statistics 모듈로 계산한다. 사분위수 방법(--method)은 기본 inclusive
 (가진 자료의 최솟값·최댓값을 0·100번째 백분위로 봄), exclusive도 고를 수 있고 결과에 방법을 적는다.
-숫자 읽기: 앞뒤 빈칸 무시, 1,234처럼 세 자리 쉼표 허용. 빈칸·NA·N/A·-·결측·null은 빈칸으로 본다. NaN·무한대는 숫자로 보지 않는다.
+숫자 읽기: 앞뒤 빈칸 무시, 1,234처럼 세 자리 쉼표 허용. 빈칸·NA·N/A·-·결측·null은 빈칸으로 본다. NaN·무한대·밑줄(1_000)은 숫자로 보지 않는다.
+숫자 열 판정: 빈칸이 아닌 값의 절반 이상이 숫자이고, 앞에 0이 붙은 정수(01234 — 우편번호·코드)가 없을 때만. --text로 글자 열을 정할 수 있다.
+보고서의 숫자: 소수 둘째 자리까지 반올림(끝의 0은 지움, 지수 표기 없음, 0.01보다 작으면 유효 숫자 3자리). 정확한 값은 --json.
 
-    python describe.py data.csv [--by 지점] [--columns 방문자,매출] [--method inclusive|exclusive] [--md 보고서.md] [--json]
+    python describe.py data.csv [--by 지점] [--columns 방문자,매출] [--text 상품코드,우편번호] [--method inclusive|exclusive] [--md 보고서.md] [--json]
 종료 코드: 0 문제 없음 · 1 숫자 열에 숫자가 아닌 값이 섞여 빼고 계산함 · 2 입력 오류(파일 없음, UTF-8 아님, 칸 수가 다른 줄, 같은 열 이름 등)
 """
 from __future__ import annotations
@@ -26,6 +28,7 @@ from dataclasses import dataclass, field
 
 MISSING = {"", "na", "n/a", "-", "결측", "null", "none"}
 THOUSANDS = re.compile(r"^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$")
+LEADING_ZERO = re.compile(r"^[+-]?0\d+$")  # 01234처럼 앞에 0이 붙은 정수 — 우편번호·코드로 봄
 INNER, OUTER = 1.5, 3.0  # NIST e-Handbook 7.1.6의 울타리 배수
 
 
@@ -41,6 +44,7 @@ class Column:
     texts: list[str] = field(default_factory=list)  # 빈칸이 아닌 원래 글자
     missing: int = 0
     bad: list[tuple[int, str]] = field(default_factory=list)  # 숫자 열의 숫자가 아닌 값(줄 번호, 값)
+    why_text: str = ""  # 숫자가 있어도 글자 열로 본 까닭
 
     @property
     def numeric(self) -> bool:
@@ -49,6 +53,8 @@ class Column:
 
 def parse_number(text: str) -> float | None:
     s = text.strip()
+    if "_" in s:
+        return None  # 1_000은 Python float가 받지만 엑셀은 글자로 봄 — 숫자로 보지 않음
     if THOUSANDS.match(s):
         s = s.replace(",", "")
     try:
@@ -84,7 +90,7 @@ def read_csv(path: str) -> tuple[list[str], list[tuple[int, list[str]]]]:
     return header, rows[1:]
 
 
-def build_columns(header: list[str], rows: list[tuple[int, list[str]]]) -> dict[str, Column]:
+def build_columns(header: list[str], rows: list[tuple[int, list[str]]], text_cols: frozenset[str] = frozenset()) -> dict[str, Column]:
     cols = {h: Column(h) for h in header}
     for n, r in rows:
         for h, cell in zip(header, r):
@@ -100,8 +106,15 @@ def build_columns(header: list[str], rows: list[tuple[int, list[str]]]) -> dict[
                 c.values.append(v)
                 c.lines.append(n)
     for c in cols.values():
-        if not c.values:
-            c.bad = []  # 숫자가 하나도 없으면 글자 열(숫자가 아닌 값은 문제가 아님)
+        why = ""
+        if c.name in text_cols:
+            why = "--text로 글자 열로 정함"
+        elif any(LEADING_ZERO.match(t) for t in c.texts):
+            why = "앞에 0이 붙은 값이 있어(우편번호·코드 등) 글자 열로 봄"
+        elif c.values and len(c.values) * 2 < len(c.texts):
+            why = f"숫자가 절반 미만({len(c.values)}/{len(c.texts)})이라 글자 열로 봄"
+        if why or not c.values:  # 글자 열: 숫자가 아닌 값은 문제가 아님
+            c.values, c.lines, c.bad, c.why_text = [], [], [], why
     return cols
 
 
@@ -153,11 +166,15 @@ def group_by(cols: dict[str, Column], header: list[str], rows, by: str, numeric:
 
 
 def fmt(x) -> str:
+    """보고서용 숫자: 소수 둘째 자리까지 반올림하고 끝의 0은 지움, 지수 표기 없음(1e+04 대신 9,999.6).
+    0.01보다 작은 값은 0으로 보이지 않게 유효 숫자 3자리. 정확한 값은 --json."""
     if x is None:
         return "-"
-    if isinstance(x, float) and x.is_integer() and abs(x) < 1e15:
-        return f"{int(x):,}"
-    return f"{x:,.4g}" if abs(x) < 1e4 else f"{x:,.0f}"
+    if x != 0 and abs(x) < 0.01:
+        digits = 2 - math.floor(math.log10(abs(x)))
+        return f"{x:.{digits}f}".rstrip("0").rstrip(".")
+    s = f"{x:,.2f}".rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
 
 
 def render(path: str, header, cols, results, groups, by, method, n_rows: int) -> str:
@@ -187,7 +204,8 @@ def render(path: str, header, cols, results, groups, by, method, n_rows: int) ->
         for h in txt:
             r = results[h]
             tops = ", ".join(f"{t['value']} {t['count']}개({t['share'] * 100:.0f}%)" for t in r["top"])
-            lines.append(f"- {h}: 값 {r['n']}개 · 빈칸 {r['missing']} · 서로 다른 값 {r['distinct']}개 - {tops}")
+            why = f" (참고: {cols[h].why_text})" if cols[h].why_text else ""
+            lines.append(f"- {h}: 값 {r['n']}개 · 빈칸 {r['missing']} · 서로 다른 값 {r['distinct']}개 - {tops}{why}")
     if groups:
         lines += ["", f"## {by}별", "", "| " + by + " | " + " | ".join(f"{h} 평균 | {h} 중앙값" for h in num) + " |",
                   "|---|" + "---|---|" * len(num)]
@@ -201,6 +219,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("csv")
     ap.add_argument("--by", help="이 열의 값마다 평균·중앙값")
     ap.add_argument("--columns", help="볼 열만, 쉼표로(기본: 모두)")
+    ap.add_argument("--text", help="숫자가 있어도 글자 열로 볼 열, 쉼표로(코드·우편번호·전화번호 등)")
     ap.add_argument("--method", choices=["inclusive", "exclusive"], default="inclusive", help="사분위수 방법(기본 inclusive)")
     ap.add_argument("--md", help="보고서를 마크다운 파일로도 저장")
     ap.add_argument("--json", action="store_true")
@@ -208,10 +227,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         header, rows = read_csv(a.csv)
         want = [c.strip() for c in a.columns.split(",")] if a.columns else header
-        unknown = [c for c in want + ([a.by] if a.by else []) if c not in header]
+        text_cols = frozenset(c.strip() for c in a.text.split(",")) if a.text else frozenset()
+        unknown = [c for c in want + ([a.by] if a.by else []) + sorted(text_cols) if c not in header]
         if unknown:
             raise InputError(f"없는 열: {', '.join(unknown)} (있는 열: {', '.join(header)})")
-        cols = build_columns(header, rows)
+        cols = build_columns(header, rows, text_cols)
         results = {}
         for h in want:
             c = cols[h]

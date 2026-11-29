@@ -26,7 +26,7 @@ class Parse(unittest.TestCase):
         cases = {"1,234": 1234.0, "2,629,300": 2629300.0, " 7 ": 7.0, "-3.5": -3.5, "1e3": 1000.0, "1,234.5": 1234.5}
         for text, want in cases.items():
             self.assertEqual(ds.parse_number(text), want, text)
-        for text in ("1,23", "12kg", "집계 중", "NaN", "inf", "1.2.3", "12,34,567"):
+        for text in ("1,23", "12kg", "집계 중", "NaN", "inf", "1.2.3", "12,34,567", "1_000"):
             self.assertIsNone(ds.parse_number(text), text)  # 세 자리 쉼표가 아닌 것·단위·NaN·무한대는 숫자가 아님
 
     def test_columns_missing_and_mixed(self):
@@ -37,6 +37,28 @@ class Parse(unittest.TestCase):
         self.assertEqual(cols["방문자"].bad, [(5, "집계 중")])  # 숫자 열에 섞인 글자는 줄 번호와 함께
         self.assertFalse(cols["지점"].numeric)
         self.assertEqual((cols["지점"].bad, cols["지점"].missing), ([], 1))  # 글자 열의 글자는 문제가 아님
+
+    def test_code_columns_are_text(self):
+        header = ["상품", "우편번호", "수량", "사번"]
+        rows = [(2, ["사과", "01234", "3", "A-1"]), (3, ["배", "04524", "5", "1002"]), (4, ["2", "13579", "-", "1003"])]
+        cols = ds.build_columns(header, rows, frozenset({"사번"}))
+        self.assertEqual((cols["상품"].numeric, cols["상품"].bad), (False, []))  # 숫자가 1/3 — 절반 미만이면 글자 열
+        self.assertIn("절반 미만", cols["상품"].why_text)
+        self.assertFalse(cols["우편번호"].numeric)
+        self.assertIn("앞에 0", cols["우편번호"].why_text)
+        self.assertEqual(ds.describe_text(cols["우편번호"])["top"][0]["value"], "01234")  # 앞의 0이 그대로
+        self.assertTrue(cols["수량"].numeric)
+        self.assertEqual((cols["사번"].numeric, cols["사번"].why_text), (False, "--text로 글자 열로 정함"))  # 2/3이 숫자여도
+        half = ds.build_columns(["x"], [(2, ["1"]), (3, ["a"])])  # 딱 절반이면 숫자 열(섞인 글자는 알림)
+        self.assertEqual((half["x"].numeric, half["x"].bad), (True, [(3, "a")]))
+
+
+class Format(unittest.TestCase):
+    def test_report_numbers(self):
+        cases = {9999.6: "9,999.6", 1234.5: "1,234.5", 0.00001234: "0.0000123", 2554672.4137: "2,554,672.41", 980.0: "980",
+                 -0.0004: "-0.0004", 0.0: "0", 1234.567: "1,234.57", None: "-"}
+        for x, want in cases.items():  # 지수 표기(1e+04)나 잘린 값(1,234) 없이
+            self.assertEqual(ds.fmt(x), want, x)
 
 
 class Stats(unittest.TestCase):
@@ -118,6 +140,7 @@ class Cli(unittest.TestCase):
                 self.assertIn(needle, err)
             md = t / "보고서.md"
             self.assertEqual(self.run_main(sample, "--by", "없는열")[0], 2)
+            self.assertEqual(self.run_main(sample, "--text", "없는열")[0], 2)
             self.run_main(sample, "--md", str(md))
             self.assertTrue(md.read_text(encoding="utf-8").startswith("# 기초 기술통계"))
 
