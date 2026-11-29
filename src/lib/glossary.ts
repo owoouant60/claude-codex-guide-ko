@@ -2,7 +2,7 @@
 // 콘텐츠 컬렉션 src/content/glossary/<id>.md 의 frontmatter. 본문은 선택(더 읽을 설명).
 // content.config.ts가 이 스키마로 컬렉션을 만들고, 단위 시험·검사 스크립트가 같은 규칙을 쓴다(Astro 가상 모듈을 가져오지 않음).
 import { z } from 'astro/zod';
-import { CATEGORY_KEYS } from './taxonomy';
+import { CATEGORY_KEYS } from './taxonomy.ts';
 
 /** 항목 길이 상한 — 화면 팝오버·목록에 맞춘 값(쉬운 설명은 1~3문장) */
 export const GLOSSARY_LIMITS = {
@@ -27,6 +27,8 @@ export const glossarySchema = z
     term: nonEmpty(GLOSSARY_LIMITS.term),
     /** 본문에서 같은 뜻으로 찾을 다른 표기(원어·약어) — 예: ['environment variable', 'env'] */
     aliases: z.array(nonEmpty(GLOSSARY_LIMITS.alias)).max(GLOSSARY_LIMITS.aliases).default([]),
+    /** 본문에서 이 항목으로 잡지 않을, 표기를 품은 더 긴 낱말(선택) — 예: '로그' 항목의 ['로그인'] (2026-11-29 추가) */
+    exclude: z.array(nonEmpty(GLOSSARY_LIMITS.alias)).max(GLOSSARY_LIMITS.aliases).default([]),
     /** 비전공자용 쉬운 설명 1~3문장(필수) — 가이드 본문의 첫 등장 팝오버에 그대로 보인다 */
     plain: z.string().trim().min(GLOSSARY_LIMITS.plainMin).max(GLOSSARY_LIMITS.plain),
     /** 한 줄 예(선택) */
@@ -41,16 +43,25 @@ export const glossarySchema = z
     updated_at: z.preprocess((v) => (v instanceof Date ? v : new Date(String(v))), z.date()),
   })
   .superRefine((d, ctx) => {
-    // 한 항목 안에서 대표 표기·다른 표기가 겹치면 안 된다(대소문자·공백 무시). 항목 사이 겹침은 check:content가 본다
-    const seen = new Set([normTerm(d.term)]);
+    // 한 항목 안에서 대표 표기·다른 표기가 겹치면 안 된다(공백 무시). 본문 일치는 대소문자를 구별하므로(검토 §5 조건 3)
+    // 'Python'·'python' 같은 대소문자 변형은 따로 둘 수 있다. 항목 사이 겹침은 check:content가 normTerm(대소문자 무시)으로 본다
+    const forms = [d.term, ...d.aliases];
+    const seen = new Set([spaceNorm(d.term)]);
     for (const a of d.aliases) {
-      const k = normTerm(a);
+      const k = spaceNorm(a);
       if (seen.has(k)) ctx.addIssue({ code: 'custom', path: ['aliases'], message: `같은 표기가 두 번 있습니다: ${a}` });
       seen.add(k);
+    }
+    // 뺄 낱말은 이 항목의 표기를 품은 다른 말이어야 한다(그렇지 않으면 아무 효과가 없거나 다른 항목을 가린다)
+    for (const x of d.exclude) {
+      const k = spaceNorm(x);
+      if (!forms.some((f) => k !== spaceNorm(f) && k.includes(spaceNorm(f)))) ctx.addIssue({ code: 'custom', path: ['exclude'], message: `'${x}'는 이 항목의 표기를 품은 더 긴 말이 아닙니다.` });
     }
   });
 
 export type GlossaryData = z.infer<typeof glossarySchema>;
 
-/** 표기 비교 키: 대소문자·연속 공백 무시 */
+/** 표기 비교 키(항목 사이 겹침 검사용): 대소문자·연속 공백 무시. 본문 일치에는 쓰지 않는다(일치는 대소문자 구별 — src/lib/glossaryMatch.ts) */
 export const normTerm = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+/** 한 항목 안 비교 키: 연속 공백만 무시(대소문자 구별) */
+const spaceNorm = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ');

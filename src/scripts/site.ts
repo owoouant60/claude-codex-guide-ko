@@ -145,11 +145,70 @@ function initCopy(): void {
   });
 }
 
+/**
+ * 용어 첫 등장 설명(비전공자 지원 ③, src/lib/glossaryPlugin.ts가 빌드 때 붙임): JS가 있으면 점선 밑줄 링크를 버튼처럼 바꿔
+ * 누르면(탭·Enter·Space) 쉬운 설명 상자를 열고 닫는다. Esc·바깥 누르기로 닫고 초점은 그 낱말로 돌아온다.
+ * JS가 없으면 링크 그대로 /glossary/#id로 간다. 화면 읽기 프로그램은 aria-describedby로 설명을 읽는다.
+ */
+function initGlossary() {
+  const terms = document.querySelectorAll<HTMLAnchorElement>('a.gl-term');
+  if (!terms.length) return;
+  const popOf = (a: Element) => document.getElementById(`gl-pop-${a.getAttribute('data-gl')}`);
+  const close = (a: Element, focus = false) => {
+    const pop = popOf(a);
+    if (pop) pop.hidden = true;
+    a.setAttribute('aria-expanded', 'false');
+    if (focus) (a as HTMLElement).focus();
+  };
+  const closeAll = (except?: Element) => terms.forEach((t) => t !== except && t.getAttribute('aria-expanded') === 'true' && close(t));
+  const toggle = (a: HTMLAnchorElement) => {
+    const pop = popOf(a);
+    if (!pop) return;
+    const open = a.getAttribute('aria-expanded') !== 'true';
+    closeAll(a);
+    pop.hidden = !open;
+    a.setAttribute('aria-expanded', String(open));
+    if (open) {
+      // 낱말이 화면 오른쪽 끝에 있으면 상자를 왼쪽으로 당겨 화면 안에 둔다(가로 넘침 방지, 여백 8px)
+      pop.style.left = '0px';
+      const r = pop.getBoundingClientRect();
+      const over = r.right - (document.documentElement.clientWidth - 8);
+      if (over > 0) pop.style.left = `${-Math.min(over, Math.max(0, r.left - 8))}px`;
+    }
+  };
+  terms.forEach((a) => {
+    a.setAttribute('role', 'button');
+    a.setAttribute('aria-expanded', 'false');
+    a.setAttribute('aria-controls', `gl-pop-${a.getAttribute('data-gl')}`);
+    a.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // 새 탭으로 용어 사전 열기는 그대로
+      e.preventDefault();
+      toggle(a);
+    });
+    a.addEventListener('keydown', (e) => {
+      if (e.key === ' ') {
+        e.preventDefault();
+        toggle(a);
+      }
+    });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const open = [...terms].find((t) => t.getAttribute('aria-expanded') === 'true');
+    if (open) close(open, true);
+  });
+  document.addEventListener('click', (e) => {
+    const t = e.target as Element | null;
+    if (!t?.closest('.gl')) closeAll();
+  });
+}
+
 initSettings();
 initNav();
 initPopover();
 initCodeBlocks();
 initCopy();
+initGlossary();
 // 서버가 있는 배포(Worker)에서 로그인했으면 즐겨찾기·진도·내 프롬프트를 동기화. 정적 배포에서는 서버 확인 한 번(탭당) 뒤 아무것도 하지 않는다.
 // 내 공간(/me/)에서만 로그인 여부를 항상 확인하고, 다른 페이지는 이 브라우저가 로그인한 적이 있을 때만 확인한다
 void initAccountSync(location.pathname.startsWith('/me'));

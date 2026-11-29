@@ -1,5 +1,5 @@
 ---
-import { render } from 'astro:content';
+import { getCollection, render } from 'astro:content';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import StatusBadge from '@/components/StatusBadge.astro';
 import GuideCard from '@/components/GuideCard.astro';
@@ -7,6 +7,7 @@ import FavoriteButton from '@/components/FavoriteButton';
 import { getVisibleGuides, isPubliclyVisible, isoDate, type Guide } from '@/lib/content';
 import { categoryByKey, levelName, OS_NAME, toolName } from '@/lib/taxonomy';
 import { handsOnView } from '@/lib/handsOn';
+import { buildMatcher, linkPrerequisite } from '@/lib/glossaryMatch';
 
 export async function getStaticPaths() {
   const guides = await getVisibleGuides();
@@ -34,6 +35,12 @@ const related = [
   ...d.related_guides.map((id) => byId.get(id)).filter((g): g is Guide => !!g && g.id !== guide.id),
   ...all.filter((g) => g.data.category === d.category && g.id !== guide.id && !d.related_guides.includes(g.data.id)),
 ].slice(0, 3);
+
+// 선행 지식 연결(비전공자 지원 ④): 원문 문자열은 그대로, 용어 사전 표기·가이드 제목과 맞으면 링크(맞는 것이 없으면 글자 그대로)
+const glossary = (await getCollection('glossary')).map((e) => ({ id: e.data.id, term: e.data.term, aliases: e.data.aliases, plain: e.data.plain, exclude: e.data.exclude }));
+const prereqMatcher = buildMatcher(glossary);
+const prereqGuides = all.filter((g) => g.id !== guide.id && isPubliclyVisible(g)).map((g) => ({ id: g.data.id, slug: g.data.slug, title: g.data.project_title }));
+const prereqs = d.prerequisites.map((p) => linkPrerequisite(p, prereqMatcher, prereqGuides));
 ---
 
 <BaseLayout title={d.project_title} description={d.summary}>
@@ -129,6 +136,27 @@ const related = [
                 </li>
               ))}
             </ol>
+          </details>
+        )
+      }
+
+      {
+        prereqs.length > 0 && (
+          <details class="notice mt-6" data-testid="if-hard" data-pagefind-ignore>
+            <summary class="cursor-pointer font-semibold">이 글이 어렵다면 먼저 읽어 보세요</summary>
+            <ul class="mt-2 list-disc pl-5 space-y-1 text-sm">
+              {prereqs.map((p) => (
+                <li>
+                  {p.href ? <a href={p.href}>{p.text}</a> : p.text}
+                  {p.plain && <span class="text-muted"> — {p.plain}</span>}
+                </li>
+              ))}
+            </ul>
+            {glossary.length > 0 && (
+              <p class="mt-2 text-sm">
+                본문의 점선 밑줄 낱말을 누르면 쉬운 설명이 보입니다. 전체 낱말은 <a href="/glossary/">용어 사전</a>에서 찾을 수 있습니다.
+              </p>
+            )}
           </details>
         )
       }
@@ -236,7 +264,7 @@ const related = [
           <dt class="text-muted">운영체제</dt><dd>{d.supported_os.map(osName).join(', ')}</dd>
           <dt class="text-muted">예상 시간</dt><dd>{d.duration_estimate ?? '미정'}</dd>
           <dt class="text-muted">유료 필요</dt><dd>{d.paid_requirements ? '예' : '아니오'}</dd>
-          <dt class="text-muted">선행 지식</dt><dd>{d.prerequisites.length ? d.prerequisites.join(', ') : '없음'}</dd>
+          <dt class="text-muted">선행 지식</dt><dd data-testid="prereq-list">{prereqs.length ? prereqs.map((p, i) => <>{i > 0 && ', '}{p.href ? <a href={p.href}>{p.text}</a> : p.text}</>) : '없음'}</dd>
           <dt class="text-muted">외부 도구</dt><dd>{d.external_dependencies.length ? d.external_dependencies.join(', ') : '없음'}</dd>
           <dt class="text-muted">승인</dt><dd>{d.approved_by ? `${d.approved_by} (${fmt(d.approved_at)})` : '미승인'}</dd>
         </dl>

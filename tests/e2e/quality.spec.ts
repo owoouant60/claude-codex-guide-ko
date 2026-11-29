@@ -9,6 +9,8 @@ const PAGES = [
   '/guides/',
   '/guides/test-git/',
   '/guides/test-portfolio/',
+  '/guides/test-csv/',
+  '/glossary/',
   '/roadmap/',
   '/roadmap/beginner/',
   '/compare/',
