@@ -1,0 +1,180 @@
+# AU-002 실습 실행 기록 - 2026-11-29T17:55:59+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · 예시 파일은 임시 폴더에만 만듦
+
+## 1. 단위 테스트
+test_exit_codes_json_and_errors (test_au002.Cli.test_exit_codes_json_and_errors) ... ok
+test_groups_by_content (test_au002.Find.test_groups_by_content) ... ok
+test_hard_link_is_same_file (test_au002.Find.test_hard_link_is_same_file) ... ok
+test_junction_is_not_followed (test_au002.Find.test_junction_is_not_followed) ... ok
+test_keep_rules (test_au002.Find.test_keep_rules) ... ok
+test_skips_links_hold_and_excluded (test_au002.Find.test_skips_links_hold_and_excluded) ... ok
+test_apply_and_manifest (test_au002.Move.test_apply_and_manifest) ... ok
+test_changed_or_taken_destination_is_skipped (test_au002.Move.test_changed_or_taken_destination_is_skipped) ... ok
+test_dry_run_changes_nothing (test_au002.Move.test_dry_run_changes_nothing) ... ok
+test_outside_file_is_not_moved (test_au002.Move.test_outside_file_is_not_moved) ... ok
+test_undo_restores_and_conflicts (test_au002.Undo.test_undo_restores_and_conflicts) ... ok
+Ran 11 tests in <시간>s
+OK
+  - 기대: 단위 테스트 11개 통과(건너뛴 것 없음) -> OK
+
+## 2. 예시 폴더 만들기(임시 폴더)
+  문서\보고서 - 복사본.txt  17 B
+  문서\보고서.txt  17 B
+  문서\회의록-바로가기아님.txt  23 B
+  문서\회의록.txt  23 B
+  빈 파일1.txt  0 B
+  빈 파일2.txt  0 B
+  사진\IMG_0001.jpg  102404 B
+  사진\IMG_0002.jpg  102404 B
+  사진 복사본\IMG_0001 (1).jpg  102404 B
+  카톡 받은 파일\IMG_0001.jpg  102404 B
+  (회의록-바로가기아님.txt는 회의록.txt의 하드 링크 - 같은 파일)
+
+## 3. 찾기(scan)
+$ python dupfind.py scan 자료   (종료 코드 0)
+살펴본 파일 8개
+묶음 1: 100.0 KiB · SHA-256 7e8f6b59bdf3… · 3개
+  남김  사진\IMG_0001.jpg
+  사본  사진 복사본\IMG_0001 (1).jpg
+  사본  카톡 받은 파일\IMG_0001.jpg
+묶음 2: 17 B · SHA-256 63d14f917c5a… · 2개
+  남김  문서\보고서.txt
+  사본  문서\보고서 - 복사본.txt
+합계: 묶음 2개 · 남는 사본 3개 · 아낄 수 있는 용량 200.0 KiB
+  - 기대: 같은 사진 3장(1장 남김)·같은 보고서 2개를 찾고, 다른 사진·하드 링크·빈 파일은 중복으로 보지 않음 -> OK
+
+## 4. 드라이런(move, --apply 없이)
+$ python dupfind.py move 자료 --to 보관   (종료 코드 0)
+살펴본 파일 8개
+묶음 1: 100.0 KiB · SHA-256 7e8f6b59bdf3… · 3개
+  남김  사진\IMG_0001.jpg
+  사본  사진 복사본\IMG_0001 (1).jpg
+  사본  카톡 받은 파일\IMG_0001.jpg
+묶음 2: 17 B · SHA-256 63d14f917c5a… · 2개
+  남김  문서\보고서.txt
+  사본  문서\보고서 - 복사본.txt
+합계: 묶음 2개 · 남는 사본 3개 · 아낄 수 있는 용량 200.0 KiB
+옮길 것: 사진 복사본\IMG_0001 (1).jpg → <임시>\보관\사진 복사본\IMG_0001 (1).jpg
+옮길 것: 카톡 받은 파일\IMG_0001.jpg → <임시>\보관\카톡 받은 파일\IMG_0001.jpg
+옮길 것: 문서\보고서 - 복사본.txt → <임시>\보관\문서\보고서 - 복사본.txt
+결과: 옮길 것 3개(드라이런 - --apply로 실행, 아무것도 옮기거나 만들지 않았음)
+  - 기대: 옮길 계획 3개만 보이고, 파일은 그대로이며 보관 폴더도 만들지 않음 -> OK
+
+## 5. 옮기기(--apply)와 다시 찾기
+$ python dupfind.py move 자료 --to 보관 --apply   (종료 코드 0)
+살펴본 파일 8개
+묶음 1: 100.0 KiB · SHA-256 7e8f6b59bdf3… · 3개
+  남김  사진\IMG_0001.jpg
+  사본  사진 복사본\IMG_0001 (1).jpg
+  사본  카톡 받은 파일\IMG_0001.jpg
+묶음 2: 17 B · SHA-256 63d14f917c5a… · 2개
+  남김  문서\보고서.txt
+  사본  문서\보고서 - 복사본.txt
+합계: 묶음 2개 · 남는 사본 3개 · 아낄 수 있는 용량 200.0 KiB
+결과: 옮김 3개 · 건너뜀 0개 · 옮긴 목록 <임시>\보관\dupfind-20261129-175601.csv
+옮긴 목록(dupfind-<시각>.csv):
+original,moved_to,sha256,size,status
+<임시>\자료\사진 복사본\IMG_0001 (1).jpg,<임시>\보관\사진 복사본\IMG_0001 (1).jpg,7e8f6b59bdf3805597eb948819fdbeb6910a3ed82da56f4d7b2c16dbda26c778,102404,moved
+<임시>\자료\카톡 받은 파일\IMG_0001.jpg,<임시>\보관\카톡 받은 파일\IMG_0001.jpg,7e8f6b59bdf3805597eb948819fdbeb6910a3ed82da56f4d7b2c16dbda26c778,102404,moved
+<임시>\자료\문서\보고서 - 복사본.txt,<임시>\보관\문서\보고서 - 복사본.txt,63d14f917c5a38afd9a667f8ab743b676ca8086d6d61f88cda450421993564c8,17,moved
+  - 기대: 사본 3개를 보관 폴더의 같은 구조로 옮기고, 가장 오래된 원본은 남김 -> OK
+$ python dupfind.py scan 자료   (종료 코드 0)
+살펴본 파일 5개
+중복 파일이 없습니다.
+  - 기대: 옮긴 뒤에는 중복이 없음 -> OK
+$ python dupfind.py scan <임시>(보관 폴더까지 든 상위 폴더)   (종료 코드 0)
+살펴본 파일 5개 · 건너뜀 1개
+  보관 폴더로 보여 건너뜀(옮긴 목록 dupfind-*.csv가 있음): <임시>\보관
+중복 파일이 없습니다.
+  - 기대: 옮긴 목록이 든 보관 폴더는 다시 찾지 않음 -> OK
+
+## 6. 되돌리기(undo)
+$ python dupfind.py undo 보관/dupfind-<시각>.csv   (종료 코드 0)
+되돌릴 것: <임시>\자료\사진 복사본\IMG_0001 (1).jpg
+되돌릴 것: <임시>\자료\카톡 받은 파일\IMG_0001.jpg
+되돌릴 것: <임시>\자료\문서\보고서 - 복사본.txt
+결과: 되돌릴 것(드라이런 - --apply로 실행) 3개 · 건너뜀 0개
+  - 기대: 되돌리기도 드라이런이 기본 -> OK
+$ python dupfind.py undo 보관/dupfind-<시각>.csv --apply   (종료 코드 0)
+되돌림: <임시>\자료\사진 복사본\IMG_0001 (1).jpg
+되돌림: <임시>\자료\카톡 받은 파일\IMG_0001.jpg
+되돌림: <임시>\자료\문서\보고서 - 복사본.txt
+결과: 되돌림 3개 · 건너뜀 0개
+  - 기대: 되돌린 뒤 자료 폴더의 모든 파일(이름·SHA-256)이 처음과 같음 -> OK
+
+## 7. 입력 오류
+$ (없는 폴더)   (종료 코드 2) -> 입력 오류: 폴더가 없음: <임시>\없음
+  - 기대: 없는 폴더: 종료 코드 2 -> OK
+$ (보관 폴더 = 찾을 폴더)   (종료 코드 2) -> 입력 오류: 보관 폴더가 찾을 폴더와 같음
+  - 기대: 보관 폴더 = 찾을 폴더: 종료 코드 2 -> OK
+$ (옮긴 목록이 아닌 CSV)   (종료 코드 2) -> 입력 오류: ~\Desktop\AI 활용 방법\worktrees\content\docs\practice\AU-002\dupfind.py: 옮긴 목록의 머리글(original,moved_to,sha256,size,status)이 아님
+  - 기대: 옮긴 목록이 아닌 CSV: 종료 코드 2 -> OK
+
+## 8. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest Find.test_groups_by_content   (결함 사본: 크기만 같으면 같은 파일로 봄, 종료 코드 1) -> AssertionError: Lists differ: [['문서\\같은 크기 다른 내용.txt', '문서\\보고서 - 복사본.txt', '문[44 chars]pg']] != [['문서\\보고서 - 복사본.txt',  …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(크기만 같으면 같은 파일로 봄)에서 시험이 실패한다 -> OK
+$ python -m unittest Find.test_groups_by_content   (결함 사본: 앞부분 64 KiB만 보고 같다고 봄, 종료 코드 1) -> AssertionError: Lists differ: [['문서[23 chars]보고서.txt'], ['사진 복사본\\a (1).jpg', '사진\\a.jpg', '사진\\뒤만 다름.jpg']] != [['문서[23 …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(앞부분 64 KiB만 보고 같다고 봄)에서 시험이 실패한다 -> OK
+$ python -m unittest Find.test_groups_by_content   (결함 사본: 빈 파일도 중복으로 봄, 종료 코드 1) -> AssertionError: Lists differ: [['문서[28 chars]xt'], ['빈1.txt', '빈2.txt'], ['사진 복사본\\a (1).jpg', '사진\\a.jpg']] != [['문서[28 …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(빈 파일도 중복으로 봄)에서 시험이 실패한다 -> OK
+$ python -m unittest Find.test_hard_link_is_same_file   (결함 사본: 하드 링크를 중복으로 셈, 종료 코드 1) -> AssertionError: Lists differ: [Group(sha256='58100dc8fc06562ce3e578231dc[402 chars]=[])] != [] / FAILED (failures=1)
+  - 기대: 결함 사본(하드 링크를 중복으로 셈)에서 시험이 실패한다 -> OK
+$ python -m unittest Find.test_keep_rules   (결함 사본: 오래된 것을 남기는 규칙이 거꾸로, 종료 코드 1) -> AssertionError: {'oldest': '새것\\아주 긴 이름의 사본.txt', 'newest': '새것\\아주 긴[29 chars]txt'} != {'oldest': '옛날\\a.txt', 'newest' …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(오래된 것을 남기는 규칙이 거꾸로)에서 시험이 실패한다 -> OK
+$ python -m unittest Find.test_keep_rules   (결함 사본: newest 규칙을 무시, 종료 코드 1) -> AssertionError: {'oldest': '옛날\\a.txt', 'newest': '옛날\\a.txt', 'shortest': 'b.txt'} != {'oldest': '옛날\\a.txt', 'newest': …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(newest 규칙을 무시)에서 시험이 실패한다 -> OK
+$ python -m unittest Find.test_skips_links_hold_and_excluded   (결함 사본: 심볼릭 링크도 셈, 종료 코드 1) -> AssertionError: Lists differ: [Group(sha256='9eb6203435cb3e0033f544e3bf6[397 chars]=[])] != [] / FAILED (failures=1)
+  - 기대: 결함 사본(심볼릭 링크도 셈)에서 시험이 실패한다 -> OK
+$ python -m unittest Find.test_skips_links_hold_and_excluded   (결함 사본: 보관 폴더를 다시 찾음, 종료 코드 1) -> AssertionError: Lists differ: [Group(sha256='9eb6203435cb3e0033f544e3bf6[399 chars]=[])] != [] / FAILED (failures=1)
+  - 기대: 결함 사본(보관 폴더를 다시 찾음)에서 시험이 실패한다 -> OK
+$ python -m unittest Move.test_dry_run_changes_nothing   (결함 사본: 드라이런도 실제로 옮김, 종료 코드 1) -> AssertionError: '옮길 것 2개(드라이런' not found in '살펴본 파일 4개\n묶음 1: 70.0 KiB · SHA-256 c9b729c0da5a… · 2개\n  남김  사진\\a.jpg\n   …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(드라이런도 실제로 옮김)에서 시험이 실패한다 -> OK
+$ python -m unittest Move.test_dry_run_changes_nothing   (결함 사본: 드라이런이 보관 폴더를 만듦, 종료 코드 1) -> AssertionError: True is not false / FAILED (failures=1)
+  - 기대: 결함 사본(드라이런이 보관 폴더를 만듦)에서 시험이 실패한다 -> OK
+$ python -m unittest Move.test_changed_or_taken_destination_is_skipped   (결함 사본: 옮기기 직전 내용을 다시 보지 않음, 종료 코드 1) -> AssertionError: 1 != 0 / FAILED (failures=1)
+  - 기대: 결함 사본(옮기기 직전 내용을 다시 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Move.test_changed_or_taken_destination_is_skipped   (결함 사본: 보관 폴더의 같은 이름을 확인하지 않음, 종료 코드 1) -> AssertionError: Lists differ: ['옮기지 못함(파일이 이미 있으므로 만들 수 없습니다)', '찾은 뒤 내용이 바뀜'] != ['보관 폴더에 같은 이름이 있음', '찾은 뒤 내용이 바뀜'] / FAILED (failures=1)
+  - 기대: 결함 사본(보관 폴더의 같은 이름을 확인하지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Undo.test_undo_restores_and_conflicts   (결함 사본: 옮긴 목록에 적지 않음, 종료 코드 1) -> AssertionError: 2 != 0 / FAILED (failures=1)
+  - 기대: 결함 사본(옮긴 목록에 적지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Undo.test_undo_restores_and_conflicts   (결함 사본: 되돌릴 때 원래 자리를 확인하지 않음, 종료 코드 1) -> AssertionError: 2 != 1 / FAILED (failures=1)
+  - 기대: 결함 사본(되돌릴 때 원래 자리를 확인하지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Undo.test_undo_restores_and_conflicts   (결함 사본: 되돌릴 때 내용을 확인하지 않음, 종료 코드 1) -> AssertionError: '보관한 뒤 내용이 바뀜' not found in '되돌림: ~\\AppData\\Local\\Temp\\tmpil5zldk8\\자료\\사본\\b.txt\n건너 …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(되돌릴 때 내용을 확인하지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Undo.test_undo_restores_and_conflicts   (결함 사본: 되돌리기 드라이런도 실제로 옮김, 종료 코드 1) -> AssertionError: True is not false / FAILED (failures=1)
+  - 기대: 결함 사본(되돌리기 드라이런도 실제로 옮김)에서 시험이 실패한다 -> OK
+$ python -m unittest Cli.test_exit_codes_json_and_errors   (결함 사본: 다른 드라이브인지 보지 않음, 종료 코드 1) -> AssertionError: 0 != 2 / FAILED (failures=1)
+  - 기대: 결함 사본(다른 드라이브인지 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Cli.test_exit_codes_json_and_errors   (결함 사본: 옮긴 목록의 머리글을 확인하지 않음, 종료 코드 1) -> KeyError: 'status' / FAILED (errors=1)
+  - 기대: 결함 사본(옮긴 목록의 머리글을 확인하지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Find.test_junction_is_not_followed   (결함 사본: 정션을 따라감(검토 M-1), 종료 코드 1) -> AssertionError: Lists differ: ['사진.jpg', '연결\\원본.jpg'] != ['사진.jpg'] / FAILED (failures=1)
+  - 기대: 결함 사본(정션을 따라감(검토 M-1))에서 시험이 실패한다 -> OK
+$ python -m unittest Find.test_junction_is_not_followed   (결함 사본: 3.12 미만에서 재분석 지점을 못 봄, 종료 코드 1) -> AssertionError: None != '재분석 지점' / FAILED (failures=1)
+  - 기대: 결함 사본(3.12 미만에서 재분석 지점을 못 봄)에서 시험이 실패한다 -> OK
+$ python -m unittest Move.test_outside_file_is_not_moved   (결함 사본: 옮기기 전 찾을 폴더 안인지 다시 보지 않음, 종료 코드 1) -> AssertionError: Lists differ: [(Entry(path='~\\AppData\\L[144 chars]'h')] != [] / FAILED (failures=1)
+  - 기대: 결함 사본(옮기기 전 찾을 폴더 안인지 다시 보지 않음)에서 시험이 실패한다 -> OK
+  결함 사본 21개 중 21개를 시험이 잡음
+
+## 9. 출력 캡처 상태(UTF-8 모드 없이)
+$ (UTF-8 모드 없이) python dupfind.py scan 자료   (종료 코드 0, cp949로 읽은 끝 줄)
+합계: 묶음 2개 · 남는 사본 3개 · 아낄 수 있는 용량 200.0 KiB
+  - 기대: 콘솔 인코딩으로 캡처해도 한글이 깨지지 않음 -> OK
+
+## 10. 정션을 따라가지 않음(검토 M-1의 재현)
+$ mklink /J 자료\연결 바깥   (종료 코드 0) - 관리자 권한 없이 만든 정션
+$ python dupfind.py scan 자료   (종료 코드 0)
+살펴본 파일 1개 · 건너뜀 1개
+  정션 폴더 건너뜀(따라가면 찾을 폴더 밖일 수 있음): <임시>\정션시험\자료\연결
+중복 파일이 없습니다.
+$ python dupfind.py move 자료 --to 보관 --keep newest   (종료 코드 0)
+살펴본 파일 1개 · 건너뜀 1개
+  정션 폴더 건너뜀(따라가면 찾을 폴더 밖일 수 있음): <임시>\정션시험\자료\연결
+중복 파일이 없습니다.
+$ python dupfind.py move 자료 --to 보관 --keep newest --apply   (종료 코드 0)
+살펴본 파일 1개 · 건너뜀 1개
+  정션 폴더 건너뜀(따라가면 찾을 폴더 밖일 수 있음): <임시>\정션시험\자료\연결
+중복 파일이 없습니다.
+  - 기대: 정션 너머는 찾지 않음 -> OK
+  - 기대: 바깥\원본.jpg가 그대로이고 보관 폴더도 생기지 않음 -> OK
+
+결과: 모든 기대값 일치 (passed)

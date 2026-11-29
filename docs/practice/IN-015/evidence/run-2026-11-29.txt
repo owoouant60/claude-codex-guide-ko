@@ -1,0 +1,215 @@
+# IN-015 실습 실행 기록 - 2026-11-29T18:46:37+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · 네트워크는 127.0.0.1만, 시간은 가짜 시계
+
+## 1. 단위 테스트
+test_fingerprint_and_rewrite (test_in015.Build.test_fingerprint_and_rewrite) ... ok
+test_freshness_and_revalidation (test_in015.Cache.test_freshness_and_revalidation) ... ok
+test_heuristic_and_age_formula (test_in015.Cache.test_heuristic_and_age_formula) ... ok
+test_vary_and_reload (test_in015.Cache.test_vary_and_reload) ... ok
+test_demo_over_localhost_and_cli (test_in015.Cli.test_demo_over_localhost_and_cli) ... ok
+test_cache_control_by_path (test_in015.Origin.test_cache_control_by_path) ... ok
+test_conditional_requests (test_in015.Origin.test_conditional_requests) ... ok
+test_etag_gzip_and_vary (test_in015.Origin.test_etag_gzip_and_vary) ... ok
+test_path_safety (test_in015.Origin.test_path_safety) ... ok
+Ran 9 tests in <시간>s
+OK
+  - 기대: 단위 테스트 9개 통과(건너뛴 것 없음) -> OK
+
+## 2. 예시 사이트와 빌드(이름에 내용 해시)
+$ python cachelab.py sample <임시>/site   (종료 코드 0)
+예시 사이트: 파일 6개 (index.html, style.css, app.js, logo.svg, api/stock.json, legacy/notice.txt)
+$ python cachelab.py build <임시>/site <임시>/out   (종료 코드 0)
+/app.js -> /app.e5810654.js
+/style.css -> /style.fa3f7132.css
+빌드: 이름을 바꾼 파일 2개, HTML 참조를 고침
+  index.html이 가리키는 새 이름: /style.fa3f7132.css, /app.e5810654.js
+  - 기대: CSS·JS만 이름이 바뀌고 HTML 참조가 새 이름으로 바뀜 -> OK
+
+## 3. 경로별 응답 헤더(네트워크 없이, 실행마다 바뀌는 Date·Last-Modified는 뺌)
+$ python cachelab.py headers <임시>/out /index.html   (종료 코드 0)
+  HTTP/1.1 200
+  Vary: Accept-Encoding
+  ETag: "bc485d29c23ca194"
+  Cache-Control: no-cache
+  Content-Type: text/html; charset=utf-8
+  Content-Length: 254
+$ python cachelab.py headers <임시>/out /style.fa3f7132.css   (종료 코드 0)
+  HTTP/1.1 200
+  Vary: Accept-Encoding
+  ETag: "fa3f71321a06f7db"
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: text/css; charset=utf-8
+  Content-Length: 3830
+$ python cachelab.py headers <임시>/out /style.fa3f7132.css --gzip   (종료 코드 0)
+  HTTP/1.1 200
+  Content-Encoding: gzip
+  Vary: Accept-Encoding
+  ETag: "fa3f71321a06f7db-gz"
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: text/css; charset=utf-8
+  Content-Length: 235
+$ python cachelab.py headers <임시>/out /logo.svg   (종료 코드 0)
+  HTTP/1.1 200
+  Vary: Accept-Encoding
+  ETag: "5cdd1ebc8b3535bd"
+  Cache-Control: public, max-age=300
+  Content-Type: image/svg+xml
+  Content-Length: 454
+$ python cachelab.py headers <임시>/out /api/stock.json   (종료 코드 0)
+  HTTP/1.1 200
+  Vary: Accept-Encoding
+  ETag: "644791dff47b4c91"
+  Cache-Control: no-store
+  Content-Type: application/json
+  Content-Length: 13
+$ python cachelab.py headers <임시>/out /legacy/notice.txt   (종료 코드 0)
+  HTTP/1.1 200
+  Vary: Accept-Encoding
+  ETag: "bbaf7ec2ddf283dd"
+  Content-Type: text/plain; charset=utf-8
+  Content-Length: 440
+$ python cachelab.py headers <임시>/out /style.fa3f7132.css --if-none-match <위 ETag>   (종료 코드 0)
+  HTTP/1.1 304
+  ETag: "fa3f71321a06f7db"
+  Vary: Accept-Encoding
+  Cache-Control: public, max-age=31536000, immutable
+  - 기대: 경로마다 정한 Cache-Control(없는 것 포함) -> OK
+  - 기대: gzip은 다른 ETag, 같은 ETag로 물으면 304(본문 없음) -> OK
+
+## 4. 다섯 번 방문 비교(127.0.0.1의 원 서버, 가짜 시계)
+$ python cachelab.py demo   (종료 코드 0)
+## 캐시 없음
+  방문         서버 요청  200  304  캐시만  받은 바이트
+  첫 방문            6     6    0      0      9,584
+  1분 뒤 다시         6     6    0      0      9,584
+  다음 날            6     6    0      0      9,584
+  새 배포 뒤          6     6    0      0      9,584
+  새로고침            6     6    0      0      9,584
+  합계: 서버 요청 30회 · 받은 바이트 47,920 · 가정한 시간 1.55s
+## 정책
+  방문         서버 요청  200  304  캐시만  받은 바이트
+  첫 방문            6     6    0      0      9,584
+  1분 뒤 다시         2     1    1      4         13
+  다음 날            4     1    3      2         13
+  새 배포 뒤          4     3    1      2      4,860
+  새로고침            4     1    3      2         13
+  합계: 서버 요청 20회 · 받은 바이트 14,483 · 가정한 시간 1.01s
+## 정책+gzip
+  방문         서버 요청  200  304  캐시만  받은 바이트
+  첫 방문            6     6    0      0      1,253
+  1분 뒤 다시         2     1    1      4         13
+  다음 날            4     1    3      2         13
+  새 배포 뒤          4     3    1      2        853
+  새로고침            4     1    3      2         13
+  합계: 서버 요청 20회 · 받은 바이트 2,145 · 가정한 시간 1.00s
+## 정책+gzip의 판단(파일마다)
+  [첫 방문]
+    /index.html -> 새로 받음 200 · 254B
+    /style.fa3f7132.css -> 새로 받음 200 · 235B
+    /logo.svg -> 새로 받음 200 · 115B
+    /api/stock.json -> 새로 받음 200(저장 안 함) · 13B
+    /legacy/notice.txt -> 새로 받음 200 · 50B
+    /app.e5810654.js -> 새로 받음 200 · 586B
+  [1분 뒤 다시]
+    /index.html -> 재검증 304(no-cache)
+    /style.fa3f7132.css -> 캐시 그대로(나이 60s < 수명 31536000s, max-age)
+    /logo.svg -> 캐시 그대로(나이 60s < 수명 300s, max-age)
+    /api/stock.json -> 새로 받음 200(저장 안 함) · 13B
+    /legacy/notice.txt -> 캐시 그대로(나이 60s < 수명 86400s, 휴리스틱(Last-Modified 이후 10%))
+    /app.e5810654.js -> 캐시 그대로(나이 60s < 수명 31536000s, max-age)
+  [다음 날]
+    /index.html -> 재검증 304(no-cache)
+    /style.fa3f7132.css -> 캐시 그대로(나이 86460s < 수명 31536000s, max-age)
+    /logo.svg -> 재검증 304(오래됨: 나이 86460s ≥ 수명 300s, max-age)
+    /api/stock.json -> 새로 받음 200(저장 안 함) · 13B
+    /legacy/notice.txt -> 재검증 304(오래됨: 나이 86460s ≥ 수명 86400s, 휴리스틱(Last-Modified 이후 10%))
+    /app.e5810654.js -> 캐시 그대로(나이 86460s < 수명 31536000s, max-age)
+  [새 배포 뒤]
+    /index.html -> 재검증 200(바뀜, no-cache) · 254B
+    /style.fa3f7132.css -> 캐시 그대로(나이 87060s < 수명 31536000s, max-age)
+    /logo.svg -> 재검증 304(오래됨: 나이 600s ≥ 수명 300s, max-age)
+    /api/stock.json -> 새로 받음 200(저장 안 함) · 13B
+    /legacy/notice.txt -> 캐시 그대로(나이 600s < 수명 95046s, 휴리스틱(Last-Modified 이후 10%))
+    /app.8c4d3a93.js -> 새로 받음 200 · 586B
+  [새로고침]
+    /index.html -> 재검증 304(no-cache)
+    /style.fa3f7132.css -> 캐시 그대로(나이 87090s < 수명 31536000s, max-age)
+    /logo.svg -> 재검증 304(새로고침)
+    /api/stock.json -> 새로 받음 200(저장 안 함) · 13B
+    /legacy/notice.txt -> 재검증 304(새로고침)
+    /app.8c4d3a93.js -> 캐시 그대로(나이 30s < 수명 31536000s, max-age)
+결과: 서버 요청 30 -> 20회 · 받은 바이트 47,920 -> 2,145 · 가정한 시간(왕복 50ms·1MB/s) 1.55s -> 1.00s
+  - 기대: 서버 요청 30회가 정책으로 20회 -> OK
+  - 기대: 새로고침 때 immutable은 묻지 않고, 나머지는 재검증 -> OK
+  - 기대: 요약 줄 -> OK
+
+## 5. JSON(자동 점검용)
+$ python cachelab.py demo --json   (종료 코드 0) -> 캐시 없음 요청 30회 47,920B · 정책 요청 20회 14,483B · 정책+gzip 요청 20회 2,145B
+  - 기대: 받은 바이트: 정책+gzip < 정책 < 캐시 없음 -> OK
+
+## 6. 입력 오류(종료 코드 2)
+$ python cachelab.py build <임시>\없음 <임시>\o   (종료 코드 2) -> 입력 오류: 사이트 폴더가 없음: <임시>\없음
+$ python cachelab.py sample <임시>\full   (종료 코드 2) -> 입력 오류: 폴더가 비어 있지 않음: full - 지우지 않고 멈춤
+$ python cachelab.py headers <임시>\없음 /index.html   (종료 코드 2) -> 입력 오류: 사이트 폴더가 없음: <임시>\없음
+$ python cachelab.py demo --모름   (종료 코드 2) -> cachelab.py: error: unrecognized arguments: --모름
+  - 기대: 넷 모두 종료 코드 2, 비어 있지 않은 폴더는 건드리지 않음 -> OK
+
+## 7. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest Origin.test_conditional_requests   (결함 사본: If-None-Match를 강한 비교로, 종료 코드 1) -> AssertionError: 200 != 304 / FAILED (failures=1)
+  - 기대: 결함 사본(If-None-Match를 강한 비교로)에서 시험이 실패한다 -> OK
+$ python -m unittest Origin.test_conditional_requests   (결함 사본: If-None-Match: * 를 모름, 종료 코드 1) -> AssertionError: 200 != 304 / FAILED (failures=1)
+  - 기대: 결함 사본(If-None-Match: * 를 모름)에서 시험이 실패한다 -> OK
+$ python -m unittest Origin.test_conditional_requests   (결함 사본: If-None-Match가 있어도 If-Modified-Since를 봄, 종료 코드 1) -> AssertionError: 304 != 200 / FAILED (failures=1)
+  - 기대: 결함 사본(If-None-Match가 있어도 If-Modified-Since를 봄)에서 시험이 실패한다 -> OK
+$ python -m unittest Origin.test_conditional_requests   (결함 사본: 304에 본문을 실음, 종료 코드 1) -> AssertionError: Tuples differ: (304, b'<svg xmlns="http://www.w3.org/2000/svg" w[411 chars]>\n') != (304, b'') / FAILED (failures=1)
+  - 기대: 결함 사본(304에 본문을 실음)에서 시험이 실패한다 -> OK
+$ python -m unittest Origin.test_conditional_requests   (결함 사본: 304에 ETag를 빼먹음, 종료 코드 1) -> AssertionError: Items in the second set but not the first: / FAILED (failures=1)
+  - 기대: 결함 사본(304에 ETag를 빼먹음)에서 시험이 실패한다 -> OK
+$ python -m unittest Origin.test_etag_gzip_and_vary   (결함 사본: gzip 응답에 같은 ETag, 종료 코드 1) -> AssertionError: Tuples differ: ('gzip', '"fa3f71321a06f7db"') != ('gzip', '"fa3f71321a06f7db-gz"') / FAILED (failures=1)
+  - 기대: 결함 사본(gzip 응답에 같은 ETag)에서 시험이 실패한다 -> OK
+$ python -m unittest Origin.test_etag_gzip_and_vary   (결함 사본: Vary: Accept-Encoding을 빼먹음, 종료 코드 1) -> KeyError: 'Vary' / FAILED (errors=1)
+  - 기대: 결함 사본(Vary: Accept-Encoding을 빼먹음)에서 시험이 실패한다 -> OK
+$ python -m unittest Origin.test_etag_gzip_and_vary   (결함 사본: gzip;q=0 도 압축, 종료 코드 1) -> AssertionError: 'Content-Encoding' unexpectedly found in {'Date': 'Fri, 15 Jan 2027 08:00:00 GMT', 'Content-Encoding': ' …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(gzip;q=0 도 압축)에서 시험이 실패한다 -> OK
+$ python -m unittest Origin.test_cache_control_by_path   (결함 사본: Last-Modified를 Date보다 늦게 둠, 종료 코드 1) -> AssertionError: 'Fri, 15 Jan 2027 08:16:39 GMT' != 'Fri, 15 Jan 2027 08:00:00 GMT' / FAILED (failures=1)
+  - 기대: 결함 사본(Last-Modified를 Date보다 늦게 둠)에서 시험이 실패한다 -> OK
+$ python -m unittest Origin.test_path_safety   (결함 사본: ../ 로 사이트 밖을 읽음, 종료 코드 1) -> AssertionError: 200 != 404 : /../secret.txt / FAILED (failures=1)
+  - 기대: 결함 사본(../ 로 사이트 밖을 읽음)에서 시험이 실패한다 -> OK
+$ python -m unittest Cache.test_freshness_and_revalidation   (결함 사본: no-store 응답도 저장, 종료 코드 1) -> AssertionError: '/api/stock.json' unexpectedly found in {'/logo.svg': [Stored(headers={'date': 'Fri, 15 Jan 2027 08:06:0 …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(no-store 응답도 저장)에서 시험이 실패한다 -> OK
+$ python -m unittest Cache.test_freshness_and_revalidation   (결함 사본: no-cache를 신선하면 그냥 씀, 종료 코드 1) -> AssertionError: '캐시 그대로(나이 0s < 수명 86436s, 휴리스틱(Last-Modified 이후 10%))' != '재검증 304(no-cache)' / FAILED (failures=1)
+  - 기대: 결함 사본(no-cache를 신선하면 그냥 씀)에서 시험이 실패한다 -> OK
+$ python -m unittest Cache.test_freshness_and_revalidation   (결함 사본: max-age를 보지 않음, 종료 코드 1) -> AssertionError: Tuples differ: (0, False) != (304, True) / FAILED (failures=1)
+  - 기대: 결함 사본(max-age를 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Cache.test_freshness_and_revalidation   (결함 사본: 304 뒤에 받은 시각을 새로 고치지 않음, 종료 코드 1) -> AssertionError: False is not true / FAILED (failures=1)
+  - 기대: 결함 사본(304 뒤에 받은 시각을 새로 고치지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Cache.test_heuristic_and_age_formula   (결함 사본: 휴리스틱을 10% 대신 100%, 종료 코드 1) -> AssertionError: Tuples differ: (864000.0, True) != (86400.0, True) / FAILED (failures=1)
+  - 기대: 결함 사본(휴리스틱을 10% 대신 100%)에서 시험이 실패한다 -> OK
+$ python -m unittest Cache.test_heuristic_and_age_formula   (결함 사본: Age 헤더를 무시, 종료 코드 1) -> AssertionError: 20.0 != 25 / FAILED (failures=1)
+  - 기대: 결함 사본(Age 헤더를 무시)에서 시험이 실패한다 -> OK
+$ python -m unittest Cache.test_vary_and_reload   (결함 사본: Vary: * 도 맞는 것으로, 종료 코드 1) -> AssertionError: Stored(headers={'vary': '*', 'cache-control': 'max-age=99'}, body=b'', request_time=1800000000.0, respon …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(Vary: * 도 맞는 것으로)에서 시험이 실패한다 -> OK
+$ python -m unittest Cache.test_vary_and_reload   (결함 사본: 새로고침 때 immutable도 재검증, 종료 코드 1) -> AssertionError: False is not true / FAILED (failures=1)
+  - 기대: 결함 사본(새로고침 때 immutable도 재검증)에서 시험이 실패한다 -> OK
+$ python -m unittest Build.test_fingerprint_and_rewrite   (결함 사본: HTML의 참조를 고치지 않음, 종료 코드 1) -> cachelab.InputError: index.html이(가) 없는 파일을 가리킴: /style.css, /app.js / FAILED (errors=1)
+  - 기대: 결함 사본(HTML의 참조를 고치지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Cache.test_heuristic_and_age_formula   (결함 사본: 잘못된 Expires를 없음으로 봄(검토 L-1), 종료 코드 1) -> TypeError: unsupported operand type(s) for -: 'NoneType' and 'float' / FAILED (errors=1)
+  - 기대: 결함 사본(잘못된 Expires를 없음으로 봄(검토 L-1))에서 시험이 실패한다 -> OK
+$ python -m unittest Cache.test_heuristic_and_age_formula   (결함 사본: Date 없는 Expires에 받은 시각을 쓰지 않음, 종료 코드 1) -> AssertionError: Tuples differ: (1000.0, 'Expires') != (900.0, 'Expires') / FAILED (failures=1)
+  - 기대: 결함 사본(Date 없는 Expires에 받은 시각을 쓰지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Cache.test_freshness_and_revalidation   (결함 사본: no-store가 와도 옛 항목을 남김, 종료 코드 1) -> AssertionError: '/logo.svg' unexpectedly found in {'/logo.svg': [Stored(headers={'date': 'Fri, 15 Jan 2027 08:06:00 GMT' …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(no-store가 와도 옛 항목을 남김)에서 시험이 실패한다 -> OK
+$ python -m unittest Build.test_fingerprint_and_rewrite   (결함 사본: 상대 경로 참조를 풀지 않음(검토 L-2), 종료 코드 1) -> cachelab.InputError: rel.html이(가) 없는 파일을 가리킴: style.css, ./app.js / FAILED (errors=1)
+  - 기대: 결함 사본(상대 경로 참조를 풀지 않음(검토 L-2))에서 시험이 실패한다 -> OK
+$ python -m unittest Build.test_fingerprint_and_rewrite   (결함 사본: 작은따옴표 참조를 그냥 둠, 종료 코드 1) -> AssertionError: InputError not raised : s6 / FAILED (failures=1)
+  - 기대: 결함 사본(작은따옴표 참조를 그냥 둠)에서 시험이 실패한다 -> OK
+$ python -m unittest Build.test_fingerprint_and_rewrite   (결함 사본: 이름의 해시가 내용과 무관, 종료 코드 1) -> AssertionError: '/app.0123abcd.js' == '/app.0123abcd.js' / FAILED (failures=1)
+  - 기대: 결함 사본(이름의 해시가 내용과 무관)에서 시험이 실패한다 -> OK
+  결함 사본 25개 중 25개를 시험이 잡음
+
+## 8. 출력 캡처 상태(UTF-8 모드 없이)
+$ (UTF-8 모드 없이) python cachelab.py demo   (종료 코드 0, cp949로 읽은 끝 줄)
+결과: 서버 요청 30 -> 20회 · 받은 바이트 47,920 -> 2,145 · 가정한 시간(왕복 50ms·1MB/s) 1.55s -> 1.00s
+  - 기대: 콘솔 인코딩으로 캡처해도 한글이 깨지지 않음 -> OK
+
+결과: 모든 기대값 일치 (passed)

@@ -1,0 +1,5 @@
+{
+  "length_unit": "mm",
+  "step_schemas": ["CONFIG_CONTROL_DESIGN"],
+  "dxf_min_version": "AC1015"
+}

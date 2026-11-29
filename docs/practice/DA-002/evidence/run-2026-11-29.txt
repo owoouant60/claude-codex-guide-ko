@@ -1,0 +1,151 @@
+# DA-002 실습 실행 기록 - 2026-11-29T18:00:21+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · 예시 자료는 만든 가상 지점 매출
+
+## 1. 단위 테스트
+test_sample_report_json_and_errors (test_da002.Cli.test_sample_report_json_and_errors) ... ok
+test_report_numbers (test_da002.Format.test_report_numbers) ... ok
+test_code_columns_are_text (test_da002.Parse.test_code_columns_are_text) ... ok
+test_columns_missing_and_mixed (test_da002.Parse.test_columns_missing_and_mixed) ... ok
+test_numbers (test_da002.Parse.test_numbers) ... ok
+test_against_statistics_module (test_da002.Stats.test_against_statistics_module) ... ok
+test_outlier_fences (test_da002.Stats.test_outlier_fences) ... ok
+test_quantile_methods (test_da002.Stats.test_quantile_methods) ... ok
+test_text_counts_and_groups (test_da002.TextAndGroups.test_text_counts_and_groups) ... ok
+Ran 9 tests in <시간>s
+OK
+  - 기대: 단위 테스트 9개 통과(건너뛴 것 없음) -> OK
+
+## 2. 예시 자료(samples/sales.csv - 가상의 지점 3곳 × 10일)
+지점,날짜,방문자,매출(원)
+강남,2026-11-01,146,"2,629,300"
+강남,2026-11-02,153,"2,756,600"
+강남,2026-11-03,160,"2,883,900"
+… (모두 30행) · 일부러 넣은 것: 15번째 줄 홍대 행사 날(방문자 980), 7번째 줄 매출 '-', 24번째 줄 방문자 '집계 중'
+
+## 3. 보고서(지점별까지)
+$ python describe.py samples/sales.csv --by 지점   (종료 코드 1)
+# 기초 기술통계: samples/sales.csv
+
+- 행 30개 · 열 4개 · 사분위수 방법 inclusive
+
+## 숫자 열
+
+| 열 | 개수 | 빈칸 | 평균 | 중앙값 | 표준편차(표본) | 최솟값 | Q1 | Q3 | 최댓값 | 이상값 후보 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 방문자 | 29 | 0 | 150.45 | 123 | 161.64 | 80 | 96 | 146 | 980 | 1 |
+| 매출(원) | 29 | 1 | 2,554,672.41 | 1,953,900 | 2,371,138.03 | 1,654,000 | 1,807,300 | 2,597,200 | 14,700,000 | 1 |
+- 주의: 방문자에 숫자가 아닌 값 1개를 빼고 계산함(24번째 줄 '집계 중')
+- 이상값 후보: 방문자 15번째 줄 980(극단 - 바깥 울타리 밖)
+- 참고: 방문자 - 이상값 후보가 있어 평균(150.45)보다 중앙값(123)이 대표값으로 나을 수 있음
+- 이상값 후보: 매출(원) 15번째 줄 14,700,000(극단 - 바깥 울타리 밖)
+- 참고: 매출(원) - 이상값 후보가 있어 평균(2,554,672.41)보다 중앙값(1,953,900)이 대표값으로 나을 수 있음
+
+## 글자 열
+- 지점: 값 30개 · 빈칸 0 · 서로 다른 값 3개 - 강남 10개(33%), 부산 10개(33%), 홍대 10개(33%)
+- 날짜: 값 30개 · 빈칸 0 · 서로 다른 값 10개 - 2026-11-01 3개(10%), 2026-11-02 3개(10%), 2026-11-03 3개(10%), 2026-11-04 3개(10%), 2026-11-05 3개(10%), 2026-11-06 3개(10%), 2026-11-07 3개(10%), 2026-11-08 3개(10%), 2026-11-09 3개(10%), 2026-11-10 3개(10%)
+
+## 지점별
+
+| 지점 | 방문자 평균 | 방문자 중앙값 | 매출(원) 평균 | 매출(원) 중앙값 |
+|---|---|---|---|---|
+| 강남 | 149.9 | 150 | 2,685,077.78 | 2,683,400 |
+| 부산 | 88.78 | 89 | 1,891,450 | 1,893,950 |
+| 홍대 | 206.5 | 122 | 3,100,530 | 1,834,550 |
+  - 기대: 숫자가 아닌 값 1개를 빼고 계산함(종료 코드 1), 행사 날을 극단 이상값으로 찾고, 평균(150.45)과 중앙값(123)이 크게 다름 -> OK
+
+## 4. 사분위수 방법 비교(방문자)
+$ python describe.py samples/sales.csv --columns 방문자 --method inclusive --json -> Q1 96.0 · Q3 146.0 · IQR 50.0 · 이상값 후보 1개
+$ python describe.py samples/sales.csv --columns 방문자 --method exclusive --json -> Q1 94.5 · Q3 147.5 · IQR 53.0 · 이상값 후보 1개
+  - 기대: 같은 자료라도 사분위수 방법에 따라 Q1·Q3가 다르고, 평균은 같음 -> OK
+
+## 5. 고친 자료(방문자 '집계 중'을 숫자로 채움)와 마크다운 보고서
+$ python describe.py sales-fixed.csv --by 지점 --md 보고서.md   (종료 코드 0)
+
+| 열 | 개수 | 빈칸 | 평균 | 중앙값 | 표준편차(표본) | 최솟값 | Q1 | Q3 | 최댓값 | 이상값 후보 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 방문자 | 30 | 0 | 148.37 | 122 | 159.24 | 80 | 93.75 | 145.5 | 980 | 1 |
+  - 기대: 섞인 글자가 없으면 종료 코드 0, 같은 내용을 마크다운 파일로 저장 -> OK
+
+## 6. 입력 오류
+$ (칸 수가 다른 줄)   (종료 코드 2) -> 입력 오류: <임시>\ragged.csv: 3번째 줄의 칸 수가 1개 - 머리글은 2개(쉼표·따옴표 확인)
+  - 기대: 칸 수가 다른 줄: 종료 코드 2 -> OK
+$ (같은 열 이름)   (종료 코드 2) -> 입력 오류: <임시>\dup.csv: 같은 열 이름이 두 번 이상 있음: 지점
+  - 기대: 같은 열 이름: 종료 코드 2 -> OK
+$ (cp949로 저장한 CSV)   (종료 코드 2) -> 입력 오류: <임시>\cp949.csv: UTF-8로 읽지 못함 - 엑셀에서 'CSV UTF-8'로 다시 저장
+  - 기대: cp949로 저장한 CSV: 종료 코드 2 -> OK
+$ (없는 열)   (종료 코드 2) -> 입력 오류: 없는 열: 점포 (있는 열: 지점, 날짜, 방문자, 매출(원))
+  - 기대: 없는 열: 종료 코드 2 -> OK
+
+## 7. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest Stats.test_against_statistics_module   (결함 사본: 평균 자리에 중앙값을 넣음, 종료 코드 1) -> AssertionError: Tuples differ: (4.5, 4.5) != (5.0, 4.5) / FAILED (failures=1)
+  - 기대: 결함 사본(평균 자리에 중앙값을 넣음)에서 시험이 실패한다 -> OK
+$ python -m unittest Stats.test_against_statistics_module   (결함 사본: 표본 대신 모집단 표준편차, 종료 코드 1) -> AssertionError: 2.0 != 2.138089935299395 within 7 places (0.13808993529939517 difference) / FAILED (failures=1)
+  - 기대: 결함 사본(표본 대신 모집단 표준편차)에서 시험이 실패한다 -> OK
+$ python -m unittest Stats.test_against_statistics_module   (결함 사본: 값이 하나여도 표준편차를 냄, 종료 코드 1) -> statistics.StatisticsError: stdev requires at least two data points / FAILED (errors=1)
+  - 기대: 결함 사본(값이 하나여도 표준편차를 냄)에서 시험이 실패한다 -> OK
+$ python -m unittest Stats.test_quantile_methods   (결함 사본: 사분위수 방법을 무시(늘 exclusive), 종료 코드 1) -> AssertionError: Tuples differ: (2.75, 8.25) != (3.25, 7.75) / FAILED (failures=1)
+  - 기대: 결함 사본(사분위수 방법을 무시(늘 exclusive))에서 시험이 실패한다 -> OK
+$ python -m unittest Stats.test_outlier_fences   (결함 사본: 안쪽 울타리를 1.5×IQR이 아닌 2×IQR로, 종료 코드 1) -> AssertionError: Lists differ: [2.5, 27.5] != [5.0, 25.0] / FAILED (failures=1)
+  - 기대: 결함 사본(안쪽 울타리를 1.5×IQR이 아닌 2×IQR로)에서 시험이 실패한다 -> OK
+$ python -m unittest Stats.test_outlier_fences   (결함 사본: 울타리 위의 값도 이상값으로 봄, 종료 코드 1) -> AssertionError: Lists differ: [{'line': 6, 'value': 11.0, 'kind': '약한'}] != [] / FAILED (failures=1)
+  - 기대: 결함 사본(울타리 위의 값도 이상값으로 봄)에서 시험이 실패한다 -> OK
+$ python -m unittest Stats.test_outlier_fences   (결함 사본: 극단 이상값을 구분하지 않음, 종료 코드 1) -> AssertionError: Lists differ: [(30.0, '약한'), (60.0, '약한')] != [(30.0, '약한'), (60.0, '극단')] / FAILED (failures=1)
+  - 기대: 결함 사본(극단 이상값을 구분하지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Parse.test_numbers   (결함 사본: 세 자리 쉼표(1,234)를 읽지 못함, 종료 코드 1) -> AssertionError: None != 1234.0 : 1,234 / FAILED (failures=1)
+  - 기대: 결함 사본(세 자리 쉼표(1,234)를 읽지 못함)에서 시험이 실패한다 -> OK
+$ python -m unittest Parse.test_numbers   (결함 사본: 아무 쉼표나 지움(1,23도 숫자로), 종료 코드 1) -> AssertionError: 123.0 is not None : 1,23 / FAILED (failures=1)
+  - 기대: 결함 사본(아무 쉼표나 지움(1,23도 숫자로))에서 시험이 실패한다 -> OK
+$ python -m unittest Parse.test_numbers   (결함 사본: NaN·무한대를 숫자로 봄, 종료 코드 1) -> AssertionError: nan is not None : NaN / FAILED (failures=1)
+  - 기대: 결함 사본(NaN·무한대를 숫자로 봄)에서 시험이 실패한다 -> OK
+$ python -m unittest Parse.test_columns_missing_and_mixed   (결함 사본: 결측 표시(-·NA)를 모름, 종료 코드 1) -> AssertionError: Tuples differ: ([], 0) != ([10.0, 12.0], 2) / FAILED (failures=1)
+  - 기대: 결함 사본(결측 표시(-·NA)를 모름)에서 시험이 실패한다 -> OK
+$ python -m unittest Cli.test_sample_report_json_and_errors   (결함 사본: 섞인 글자가 있어도 종료 코드 0, 종료 코드 1) -> AssertionError: 0 != 1 / FAILED (failures=1)
+  - 기대: 결함 사본(섞인 글자가 있어도 종료 코드 0)에서 시험이 실패한다 -> OK
+$ python -m unittest Cli.test_sample_report_json_and_errors   (결함 사본: 칸 수가 다른 줄을 받아들임, 종료 코드 1) -> AssertionError: 0 != 2 / FAILED (failures=1)
+  - 기대: 결함 사본(칸 수가 다른 줄을 받아들임)에서 시험이 실패한다 -> OK
+$ python -m unittest Cli.test_sample_report_json_and_errors   (결함 사본: 같은 열 이름을 받아들임, 종료 코드 1) -> AssertionError: 0 != 2 : dup.csv / FAILED (failures=1)
+  - 기대: 결함 사본(같은 열 이름을 받아들임)에서 시험이 실패한다 -> OK
+$ python -m unittest TextAndGroups.test_text_counts_and_groups   (결함 사본: 그룹을 나누지 않음, 종료 코드 1) -> KeyError: '강남' / FAILED (errors=1)
+  - 기대: 결함 사본(그룹을 나누지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest TextAndGroups.test_text_counts_and_groups   (결함 사본: 비율의 분모에 빈칸을 넣음, 종료 코드 1) -> AssertionError: Tuples differ: (5, 1, 2) != (4, 1, 2) / FAILED (failures=1)
+  - 기대: 결함 사본(비율의 분모에 빈칸을 넣음)에서 시험이 실패한다 -> OK
+$ python -m unittest TextAndGroups.test_text_counts_and_groups   (결함 사본: 많은 순으로 정렬하지 않음, 종료 코드 1) -> AssertionError: Lists differ: [('홍대', 1, 0.25), ('강남', 3, 0.75)] != [('강남', 3, 0.75), ('홍대', 1, 0.25)] / FAILED (failures=1)
+  - 기대: 결함 사본(많은 순으로 정렬하지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Parse.test_code_columns_are_text   (결함 사본: 숫자가 하나만 있어도 숫자 열(검토 L-1), 종료 코드 1) -> AssertionError: Tuples differ: (True, [(2, '사과'), (3, '배')]) != (False, []) / FAILED (failures=1)
+  - 기대: 결함 사본(숫자가 하나만 있어도 숫자 열(검토 L-1))에서 시험이 실패한다 -> OK
+$ python -m unittest Parse.test_code_columns_are_text   (결함 사본: 앞에 0이 붙은 코드를 숫자로(검토 L-1), 종료 코드 1) -> AssertionError: True is not false / FAILED (failures=1)
+  - 기대: 결함 사본(앞에 0이 붙은 코드를 숫자로(검토 L-1))에서 시험이 실패한다 -> OK
+$ python -m unittest Parse.test_code_columns_are_text   (결함 사본: --text를 무시, 종료 코드 1) -> AssertionError: Tuples differ: (True, '') != (False, '--text로 글자 열로 정함') / FAILED (failures=1)
+  - 기대: 결함 사본(--text를 무시)에서 시험이 실패한다 -> OK
+$ python -m unittest Parse.test_numbers   (결함 사본: 밑줄 숫자(1_000)를 받음, 종료 코드 1) -> AssertionError: 1000.0 is not None : 1_000 / FAILED (failures=1)
+  - 기대: 결함 사본(밑줄 숫자(1_000)를 받음)에서 시험이 실패한다 -> OK
+$ python -m unittest Format.test_report_numbers   (결함 사본: 유효 숫자 4자리로 되돌림(검토 L-2), 종료 코드 1) -> AssertionError: '1e+04' != '9,999.6' / FAILED (failures=1)
+  - 기대: 결함 사본(유효 숫자 4자리로 되돌림(검토 L-2))에서 시험이 실패한다 -> OK
+$ python -m unittest Format.test_report_numbers   (결함 사본: 작은 값을 0으로 보임, 종료 코드 1) -> AssertionError: '0' != '0.0000123' / FAILED (failures=1)
+  - 기대: 결함 사본(작은 값을 0으로 보임)에서 시험이 실패한다 -> OK
+  결함 사본 23개 중 23개를 시험이 잡음
+
+## 8. 출력 캡처 상태(UTF-8 모드 없이)
+$ (UTF-8 모드 없이) 3단계 명령   (종료 코드 1, cp949로 읽은 첫 줄)
+# 기초 기술통계: samples/sales.csv
+  - 기대: 콘솔 인코딩으로 캡처해도 한글이 깨지지 않음 -> OK
+
+## 9. 코드·우편번호 열과 보고서 숫자(검토 L-1·L-2의 재현)
+$ python describe.py codes.csv --text 사번   (종료 코드 0)
+- 행 3개 · 열 4개 · 사분위수 방법 inclusive
+
+## 숫자 열
+
+| 열 | 개수 | 빈칸 | 평균 | 중앙값 | 표준편차(표본) | 최솟값 | Q1 | Q3 | 최댓값 | 이상값 후보 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 가격 | 3 | 0 | 7,077.9 | 9,999.6 | 5,060.53 | 1,234.5 | 5,617.05 | 9,999.6 | 9,999.6 | 0 |
+
+## 글자 열
+- 상품: 값 3개 · 빈칸 0 · 서로 다른 값 3개 - 2 1개(33%), 배 1개(33%), 사과 1개(33%) (참고: 숫자가 절반 미만(1/3)이라 글자 열로 봄)
+- 우편번호: 값 3개 · 빈칸 0 · 서로 다른 값 3개 - 01234 1개(33%), 04524 1개(33%), 13579 1개(33%) (참고: 앞에 0이 붙은 값이 있어(우편번호·코드 등) 글자 열로 봄)
+- 사번: 값 3개 · 빈칸 0 · 서로 다른 값 3개 - 1002 1개(33%), 1003 1개(33%), A-1 1개(33%) (참고: --text로 글자 열로 정함)
+  - 기대: 상품·우편번호·사번은 글자 열(앞의 0 그대로), 가격은 지수 표기 없이 -> OK
+$ python describe.py small.csv   (종료 코드 0) -> | 농도 | 2 | 0 | 0.0000123 | 0.0000123 | 0 | 0.0000123 | 0.0000123 | 0.0000123 | 0.0000123 | 0 |
+  - 기대: 아주 작은 값도 0이나 1.234e-05가 아닌 0.0000123 -> OK
+
+결과: 모든 기대값 일치 (passed)

@@ -116,6 +116,7 @@
 6. **실습 파일 다운로드:** `docs/practice/<ID>/`의 파일을 가이드 페이지에서 내려받게 할지, 위치를 옮길지 결정 필요(현재 페이지에는 링크 버튼 없음, 경로만 텍스트로 안내).
 8. **쉬운 말 쓰기 검사(2026-11-29, 선택 — 총괄 판단, 7번은 아래 날짜 검사 요청):** `docs/CONTENT_STANDARD.md` '쉬운 말 쓰기'를 돕는 경고. ① 규칙을 정한 뒤 새로 만든 글의 30초 요약 첫 항목이 '한 줄로:'인지 ② 선행 지식 항목이 용어 사전 이름·가이드 제목과 맞는지(사전 형식 확정 뒤). 자세한 목록은 아래 '용어 사전 1차 목록'.
 9. **용어 자동 설명의 잘못 잡기(2026-11-29, 용어 사전 60개를 쓰며 확인):** 한글은 낱말 경계가 없어 글자 일치만으로 잡으면 다른 낱말 속에서도 잡힌다. ① '로그'는 '프로그램'·'로그인' 안에 들어 있다(공개 글 23개에 '프로그램'이 나옴) — 앞 글자가 한글이면 잡지 않는 규칙 제안(뒤의 조사 '로그를'은 허용) ② '셸'은 '파워셸'(PowerShell의 별칭) 안에도 있다 — 긴 표기를 먼저 맞추기 ③ 'API'와 'API 키', 'JSON'과 'JSON-RPC', 'Model Context Protocol' 속 'context'처럼 겹치는 표기는 긴 쪽 우선 ④ '예외'는 '일부 예외만'처럼 일상 뜻으로도 쓰인다(뜻 구분은 자동으로 못 하므로, 첫 등장이 일상 뜻인 글은 사람이 확인) ⑤ 항목 사이 표기 겹침·관련 가이드 실재 검사가 아직 `check:content`에 없어, 이번 60개는 콘텐츠 담당이 따로 스크립트로 확인했다(겹침 0).
+10. **선행 지식과 본문 '전제'의 맞춤 검사(2026-11-29, 3라운드 검토 공통 지적):** frontmatter `prerequisites`의 항목 하나가 30초 요약 '- **전제:**' 줄에서 빠진 글이 넷(EN-005·IN-015·AD-008·CR-010 — 검토 반영으로 고침) 있었다. `check:content`가 항목마다 ① 괄호 앞 핵심어(예: '해시', 'Python') 또는 ② 항목에 든 가이드 ID(예: EN-007)가 '전제' 줄에 있는지 보고, 없으면 **경고**(오류 아님)를 내 주면 좋다. 콘텐츠 담당이 이 규칙을 스크립트로 흉내 내 보니 공개 글 27개에서도 한 개 이상 걸렸다 — 대부분 '전제' 줄이 항목을 풀어 쓴 경우라(예: 'Git 기본' ↔ 'Git으로 커밋해 본 적'), 처음에는 새 글(in_review)에만 경고하거나, 문자열 비교 대신 '항목에 든 가이드 ID와 용어 사전 표기만' 보는 약한 규칙이 알맞아 보인다. 규칙이 정해지면 공개 글은 콘텐츠 담당이 맞춘다.
 
 ## 7. 다른 역할에 유용한 발견 (이 PC에서 실제로 겪은 것)
 
@@ -937,6 +938,13 @@
 | 순번 | ID | 제목 | 난이도 | 상태 | 공통 실습 | Claude Code | Codex | 출처 URL | 증거 |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | SW-003 | 테스트를 포함한 할 일 관리 앱 (`todo-app-with-tests`) | 입문 | in_review | passed | not-run | blocked | 10 | `docs/practice/SW-003/evidence/run-2026-11-29.txt` |
+| 2 | AU-002 | 중복 파일 탐색 및 백업 (`duplicate-files-hold-and-undo`) | 입문 | in_review | passed | not-run | blocked | 8 | `docs/practice/AU-002/evidence/run-2026-11-29.txt` |
+| 3 | DA-002 | 기초 기술통계 자동화 (`descriptive-statistics-report`) | 입문 | in_review | passed | not-run | blocked | 8 | `docs/practice/DA-002/evidence/run-2026-11-29.txt` |
+| 4 | AI-010 | 도구 호출과 승인 단계 (`tool-calls-with-approval`) | 고급 | in_review | passed | not-run | blocked | 8 | `docs/practice/AI-010/evidence/run-2026-11-29.txt` |
+| 5 | EN-005 | CAD 파일 메타데이터 검사 (`cad-file-metadata-check`) | 중급 | in_review | passed | not-run | blocked | 15 | `docs/practice/EN-005/evidence/run-2026-11-29.txt` |
+| 6 | IN-015 | 성능·캐시 최적화 (`http-cache-performance`) | 전문가 | in_review | passed | not-run | blocked | 9 | `docs/practice/IN-015/evidence/run-2026-11-29.txt` |
+| 7 | AD-008 | 반복 워크플로 Skills 설계 (`reusable-skills-design-check`) | 중급 | in_review | passed | not-run | blocked | 6 | `docs/practice/AD-008/evidence/run-2026-11-29.txt` |
+| 8 | CR-010 | 퀴즈와 학습 체크리스트 (`quiz-spaced-repetition-checklist`) | 고급 | in_review | passed | not-run | blocked | 4 | `docs/practice/CR-010/evidence/run-2026-11-29.txt` |
 
 ### 용어 사전 추가 후보 (새 글에 나왔지만 사전에 없는 말 — 나중에 묶어서 추가)
 
@@ -949,6 +957,47 @@
 | 메서드 | method | SW-003 | 클래스 안에 든 함수 | 다른 가이드에도 많이 나옴 |
 | ISO 8601 | 국제 표준 날짜 표기 | SW-003 | 국제 표준 날짜 표기 | date.fromisoformat |
 | POSIX | 포직스 | SW-003 | 유닉스 계열 운영 체제의 표준 | |
+| BOM | byte order mark, UTF-8 BOM | SW-003(검토 반영) | 옛 메모장이 파일 맨 앞에 붙이는 UTF-8 표시 | utf-8-sig |
+| 제어 문자 | control character, 제어 글자 | SW-003(검토 반영) | 화면 색을 바꾸는 등 눈에 안 보이는 글자 | ESC 등 |
+| fsync | 디스크까지 내려쓰기 | SW-003(검토 반영) | (풀이: 디스크에 강제로 씀) | os.fsync, Windows는 _commit() |
+| 펜스 | code fence, 코드 펜스 | CR-011(검토 반영) | 코드 블록을 여닫는 ``` 줄 | CommonMark 4.5 |
+| 정규화 | normalization, NFC, NFD | CR-011(검토 반영) | NFD는 낱자로 나눈 꼴, NFC는 다시 합친 꼴 | unicodedata.normalize |
+| 자동 링크 | autolink | CR-011(검토 반영) | (풀이 없이 씀) | CommonMark 6.5·GFM |
+| 하드 링크 | hard link | AU-002 | 같은 파일에 이름을 두 개 붙인 것 | os.link, st_ino |
+| 심볼릭 링크 | symbolic link, symlink, 바로 가기 링크 | AU-002 | 다른 파일을 가리키는 바로 가기 파일 | os.walk followlinks |
+| 보관 폴더 | quarantine, 격리 폴더 | AU-002 | (지우지 않고 옮겨 두는 폴더) | 이 가이드의 말 — 사전에 넣을지 검토 |
+| 평균 | mean, 산술 평균 | DA-002 | 모두 더해 개수로 나눈 값 | 극단값에 끌림(Python 문서) |
+| 중앙값 | median | DA-002 | 크기 순으로 세웠을 때 가운데 값 | 짝수 개면 가운데 두 값의 평균 |
+| 표준편차 | standard deviation, stdev | DA-002 | 값들이 평균에서 보통 얼마나 떨어져 있는지 | 표본(n−1)·모집단 구분 |
+| 사분위수 | quartile, Q1, Q3 | DA-002 | 크기 순으로 4등분하는 점 | 계산 방법(inclusive·exclusive)에 따라 다름 |
+| 사분범위 | IQR, interquartile range | DA-002 | Q3에서 Q1을 뺀 값 | NIST 1.3.5.6 |
+| 이상값 | outlier, 이상치 | DA-002 | 다른 값들과 동떨어진 값 | NIST 7.1.6 울타리 |
+| LLM | large language model, 대규모 언어 모델 | AI-010 | 글을 읽고 써 주는 대규모 언어 모델 | 본문에서 직접 풀이함 |
+| 도구 호출 | tool use, function calling, 함수 호출 | AI-010 | 모델이 정해 둔 도구를 불러 달라고 요청하고, 내 프로그램이 실행해 결과를 돌려주는 방식 | Claude 문서 'Tool use' |
+| stop_reason | 멈춤 이유 | AI-010 | 응답이 왜 끝났는지 알려 주는 값(end_turn·tool_use·max_tokens·refusal 등) | Claude 문서 'Handling stop reasons' |
+| JSON Schema | 입력 스키마, input_schema | AI-010 | JSON 값의 모양(항목·형식·필수 여부)을 적는 규칙 | 기존 '스키마' 항목의 별칭으로 둘지 검토 |
+| 승인 단계 | approval, human in the loop | AI-010 | 위험한 일을 실행하기 전에 사람에게 묻는 단계 | 기존 '권한 모드'와 관계 정리 필요 |
+| 병렬 도구 호출 | parallel tool use | AI-010 | 한 응답에서 도구 여러 개를 함께 부르는 것 | 결과는 다음 메시지에 모두 함께 |
+| 모의 모델 | mock model, 가짜 모델 | AI-010 | 실제 API 대신 정해 둔 응답을 돌려주는 시험용 객체 | 이 가이드의 말 — 사전에 넣을지 검토 |
+| CAD | computer-aided design | EN-005 | 컴퓨터로 도면·3D 모델을 그리는 일, 또는 그 프로그램 | search_aliases에만 있음 |
+| STEP | ISO 10303-21, Part 21, STP | EN-005 | CAD 프로그램끼리 3D 모델을 주고받는 표준 교환 형식 | 본문에서 직접 풀이함 |
+| DXF | Drawing Interchange Format | EN-005 | AutoCAD 도면을 글자(또는 바이너리)로 적는 교환 형식 | 본문에서 직접 풀이함 |
+| 메타데이터 | metadata | EN-005 | 내용 자체가 아니라 내용에 대한 정보(작성자·날짜·단위 등) | 여러 분야에서 쓸 수 있음 |
+| 그룹 코드 | group code | EN-005 | DXF에서 다음 줄 값의 종류를 알리는 정수 | DXF 전용 — 사전에 넣을지 검토 |
+| 줄리안 날짜 | Julian date | EN-005 | 날짜를 하나의 일련번호로 세는 방식 | DXF 날짜 값 — Autodesk 문서의 예 기준 |
+| 캐시 | cache | IN-015 | 받은 응답을 저장해 두었다가 다시 쓰는 곳 | 브라우저(개인)·CDN(공유) 구분 |
+| 원 서버 | origin server | IN-015 | 파일을 실제로 가진 서버 | 본문에서 직접 풀이함 |
+| 조건부 요청 | conditional request, If-None-Match, If-Modified-Since | IN-015 | '바뀌었으면 보내 달라'고 묻는 요청 | 바뀌지 않았으면 304 |
+| ETag | entity tag, 검사값 | IN-015 | 응답 내용의 이름표(바뀌면 달라짐) | 강한·약한 비교 |
+| 신선도 | freshness, max-age | IN-015 | 캐시한 응답을 묻지 않고 써도 되는 기간 | RFC 9111 4.2 |
+| 압축 | gzip, Content-Encoding | IN-015 | 보내기 전에 줄여서 바이트를 아끼는 것 | Vary: Accept-Encoding과 함께 |
+| 스킬 | Skill, SKILL.md, Agent Skills | AD-008 | 반복하는 작업 절차를 적어 두고 AI 도구가 필요할 때 읽게 하는 폴더 | Claude Code·Codex 공통 |
+| frontmatter | 머리 설정, YAML frontmatter | AD-008 | 파일 맨 위 --- 사이에 적는 설정 | 본문에서 직접 풀이함 |
+| 점진적 공개 | progressive disclosure | AD-008 | 처음에는 이름·설명만 읽고, 쓸 때 본문을 읽는 방식 | Agent Skills 사양 |
+| 문맥 | context, 문맥 창 | AD-008 | AI 모델이 한 번에 보고 있는 글의 양 | 기존 context-window 항목과 관계 정리 |
+| 간격 반복 | spaced repetition | CR-010 | 기억이 흐려질 즈음 다시 보도록 복습 간격을 점점 늘리는 학습법 | 본문에서 직접 풀이함 |
+| SM-2 | SuperMemo 2 | CR-010 | Wozniak(1990)의 간격 반복 계산법 | 원문 sm2.htm |
+| E-Factor | 쉬움 정도, easiness factor | CR-010 | 문제마다 쉬운 정도를 나타내는 수(처음 2.5, 최소 1.3) | 본문에서 직접 풀이함 |
 
 ### SW-003 기록 (3라운드 첫 순환 첫 글)
 
@@ -1006,3 +1055,141 @@
 - 실행기: 시험 결과 속 이스케이프된 사용자 폴더 경로(`C:\\Users\\…`)도 `~`로 가리게 고침(사용자 이름은 이미 가려져 있었음).
 - 단위 테스트 11개, 결함 사본 25종 모두 검출, 실습 passed, check:content 오류 0·경고 0, check:render 33개, astro check 0 errors, lint, envguard 0건. 상태 in_review.
 - 용어 사전 추가 후보(§15)에 더할 말: BOM, 제어 문자, fsync(디스크까지 내려쓰기).
+
+### AU-002 기록 (3라운드 첫 순환 둘째 글)
+
+- 선정 이유: AU는 입문(AU-001)·중급(AU-007)·고급(AU-011)·전문가(AU-016)가 하나씩 있음. 비전공자 지원에 맞춰 **입문** AU-002를 먼저 고름(다음 순환은 AU-010 고급·AU-014 전문가 예정). Python 표준 라이브러리로 이 PC의 NTFS에서 끝까지 검증 가능(하드 링크 포함).
+- 도구 지원: AU-016과 같이 두 도구 `integration`(중복 찾기 기능이 내장된 것이 아니라 Python 스크립트를 실행).
+- 출처(2026-11-29 직접 확인 8개): Python hashlib(file_digest·바이너리 모드·3.11), os(scandir·DirEntry — Windows에서 DirEntry.stat의 st_ino·st_dev·st_nlink는 0, walk followlinks, stat_result st_ino·st_dev·st_nlink·st_mtime_ns·FAT32 2초, rename — Windows는 대상이 있으면 FileExistsError, 다른 파일 시스템은 실패할 수 있음), os.path.samefile, shutil.move(대상이 있으면 os.rename에 따라 덮어쓸 수 있음 → 쓰지 않음), csv(newline=''), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: OneDrive 같은 동기화 폴더에서의 동작(본문 '하지 못하는 것'에 밝힘), 심볼릭 링크 실제 생성(Windows에서 권한이 필요해 시험은 os.path.islink를 흉내).
+- 실습: 단위 테스트 9개, 예시 파일 10개(같은 사진 3장·같은 보고서 2개·크기만 같은 사진·하드 링크·빈 파일)로 찾기(묶음 2·200.0 KiB)·드라이런(파일·폴더 그대로)·옮기기 3개·다시 찾기·되돌리기(SHA-256이 처음과 같음), 입력 오류 3종, 결함 사본 18종 모두 검출, cp949 캡처 — passed.
+- 작성 중 발견: ① 드라이런이 보관 폴더를 미리 만들고 있었음 → --apply일 때만 만들고 드라이브 확인은 가장 가까운 상위 폴더로 ② 찾을 폴더 안의 보관 폴더를 다시 찾아 사본을 또 셈 → 옮긴 목록이 든 폴더는 건너뜀 ③ 시험에서 '보고서 - 복사본.txt'의 ' - '가 메시지 구분자와 겹쳐 rsplit으로 고침 ④ 기대값의 바이트 수(17 B)를 실제 출력으로 바로잡음.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(SHA-256·드라이런·CSV·하드 링크·심볼릭 링크·CLI·에이전트·종료 코드·결함 사본·file index), 선행 지식은 용어 사전 표기(터미널·경로·해시)와 가이드 제목(AU-001). 자동 설명이 '파일 인덱스'를 사전 '인덱스'(다른 뜻)에 붙여 'file index'로 적음.
+- 검사: check:content 오류 0·경고 0 · check:render 34개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 3라운드 첫 순환 DA.
+
+### DA-002 기록 (3라운드 첫 순환 셋째 글)
+
+- 선정 이유: DA는 입문(DA-001)·중급(DA-005)·고급(DA-010)·전문가(DA-015)가 하나씩 있음. 비전공자 지원에 맞춰 **입문** DA-002를 먼저 고름(다음 순환은 DA-007 중급·DA-014 전문가 예정). Python 표준 라이브러리(statistics)로 이 PC에서 끝까지 검증 가능.
+- 도구 지원: DA-001과 같이 두 도구 `integration`(통계 기능이 내장된 것이 아니라 Python 스크립트를 실행).
+- 출처(2026-11-29 직접 확인 8개): Python statistics(mean의 이상값 민감, median 짝수, stdev·pstdev, variance 베셀 보정, quantiles 방법과 10분위수 예, StatisticsError), csv(newline=''), NIST e-Handbook 7.1.6(울타리 1.5·3×IQ, 약한·극단)·1.3.5.1(평균·중앙값, 꼬리에 극단값이면 중앙값)·1.3.5.6(표준편차 N−1, IQR), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: NIST e-Handbook의 이용 조건(공공 저작물이라는 문장을 찾지 못해 링크만 걸고 문장은 옮기지 않음), 엑셀 사분위수 함수와의 대응(본문에 밝힘).
+- 실습: 단위 테스트 7개, 예시 자료(가상 지점 3곳 × 10일) 보고서(종료 코드 1, 극단 이상값 2, 평균 150.4·중앙값 123), 사분위수 방법 비교(Q1 96·94.5), 고친 자료 종료 코드 0·마크다운, 입력 오류 4종, 결함 사본 17종 모두 검출, cp949 캡처 — passed.
+- 작성 중 발견: ① 울타리 경계 시험이 값을 더하면 사분위수가 바뀌어 되지 않음 → 울타리 위에 값이 있는 자료를 찾아 시험 ② 보고서 문장의 조사가 열 이름에 따라 틀림('매출(원)는') → 조사가 필요 없는 문장으로 ③ envguard가 변수 이름 key를 비밀 대입으로 봄 → gname으로 바꿈 ④ 셸 명령 치환 안에서 CR 세기가 잘못 나와 Python으로 다시 셈(모두 LF).
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(평균·중앙값·표준편차·사분위수·이상값·IQR·베셀 보정·CLI·에이전트·마크다운·BOM), 선행 지식은 용어 사전 표기(CSV·터미널)와 가이드 제목(DA-001). 자동 설명 흉내로 첫 등장 20곳이 맞는 뜻인지 확인.
+- 검사: check:content 오류 0·경고 0 · check:render 35개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 3라운드 첫 순환 AI.
+
+### AI-010 기록 (3라운드 첫 순환 넷째 글)
+
+- 선정 이유: AI는 입문(AI-002)·중급(AI-006)·고급(AI-012)·전문가(AI-014)가 하나씩 있음. 이번 순환에 입문이 연달아 나와(AU-002·DA-002) 총괄 요청대로 **고급** AI-010을 고름. 실제 API 없이 모의 모델로 형식 규칙까지 이 PC에서 끝까지 검증 가능.
+- 도구 지원: 두 도구 `integration`(루프가 내장 기능이 아니라 Python 스크립트를 쓰고 실행).
+- 출처(2026-11-29 직접 확인 8개): Claude 도구 사용 문서 overview(클라이언트·서버 도구, stop_reason tool_use, strict)·define tools(name 정규식, description, input_schema)·handle tool calls(tool_use·tool_result 필드, 결과는 바로 다음에·글보다 먼저 — 어기면 400, 빠진 결과의 오류 문장, is_error와 재시도 한도)·parallel tool use(결과를 다음 user 메시지에 모두 함께, 나눠 보내면 병렬 호출이 줄어듦, disable_parallel_tool_use), stop reason 문서(종류와 뜻, 잘린 tool_use는 더 큰 max_tokens로 다시, refusal은 HTTP 200), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: 결과 순서가 tool_use 순서와 같아야 하는지(문서에서 규칙을 찾지 못해 '이 도구의 선택'으로 밝힘), strict: true의 실제 동작(API를 부르지 않음), SDK의 도구 실행 기능(소개만 하고 실행하지 않음).
+- 실습: 단위 테스트 9개, 시나리오 7개 종료 코드(0·0·0·1·1·1·0), 승인 없이 바꾸는 도구 0개 실행, 잘못 만든 루프 세 가지 모의 400·바른 꼴 통과, JSON 감사 기록, 모르는 시나리오 종료 코드 2, 결함 사본 17종 모두 검출, cp949 캡처 — passed. 실제 Claude API는 부르지 않음(not-run, 본문에 밝힘).
+- 작성 중 발견: 모의 API가 tool_use가 있는 assistant 메시지 다음만 검사해 '응답의 tool_use를 빼고 이어 붙임' 결함 사본이 살아남음 → tool_result마다 바로 앞 assistant 메시지의 tool_use에 대한 답인지 검사
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(LLM·JSON·CLI·JSON Schema·max_tokens·결함 사본·종료 코드·에이전트), 선행 지식은 용어 사전 표기(API·JSON·Python)와 가이드 제목(AI-012). 본문의 가이드 언급에 제목을 붙임(AD-007·AD-009·IN-006). 자동 설명 흉내로 첫 등장 23곳 확인('클라이언트'는 '서버' 항목의 별칭으로 연결되며 풀이에 클라이언트 설명이 있어 그대로 둠).
+- 검사: check:content 오류 0·경고 0 · check:render 36개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 3라운드 첫 순환 EN.
+
+### EN-005 기록 (3라운드 첫 순환 다섯째 글)
+
+- 선정 이유: EN은 입문(EN-001·EN-004)·중급(EN-007)·고급(EN-009)이 있음. 이번 순환의 앞 글이 입문·입문·고급이라 **중급** EN-005를 고름. 하드웨어·유료 프로그램 없이 Python 표준 라이브러리와 손으로 만든 예시 파일로 이 PC에서 끝까지 검증 가능(EN-010 MATLAB·EN-011 Arduino·EN-012 Raspberry Pi·EN-013 ROS2는 이 PC에서 검증할 수 없어 제외). 다음 순환은 EN-014 전문가·EN-002 입문 예정.
+- 도구 지원: 두 도구 `integration`(CAD 기능이 내장된 것이 아니라 Python 스크립트를 쓰고 실행).
+- 출처(2026-11-29 직접 확인 15개): ISO 10303-21 제3판 작업 그룹 문서(WG11 N304, 2015-07-30, STEP Tools 사본 — 6.2·8.1·8.2.2~8.2.4·6.4.3·5.6·6.4.5·12.2.5.3·머리말), STEP Tools EXPRESS 문서 5쪽(si_unit·si_prefix·si_unit_name·length_unit·conversion_based_unit, step_merged_ap_schema), Autodesk AutoCAD 2024 DXF Reference 6쪽(General DXF File Structure·About Group Codes·HEADER Section Group Codes·Special Handling of Date/Time Variables·Writing a DXF File·About Binary DXF Files — 브라우저로 열어 확인, 자바스크립트로 그리는 쪽이라 web-fetch로는 빈 쪽), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: 발행된 ISO 표준 본문(유료 — 작업 문서로 확인했다고 본문에 밝힘), 스키마 이름과 AP 번호의 대응, 모델 전체의 단위를 묶는 인스턴스, DXF 파일의 글자 인코딩 규칙, HEADER 표에 없는 변수($LASTSAVEDBY는 표에 없어 다루지 않음), measure_with_unit의 값 위치(환산 값은 읽지 않고 가리키는 단위만 봄).
+  - 라이선스: ISO 작업 문서는 ISO 저작권, Autodesk 문서는 CC BY-NC-SA 3.0(별도 표시 없는 부분) — 문장을 옮기지 않고 사실만 요약·링크.
+- 실습: 단위 테스트 10개, 예시 폴더(STEP 2·DXF 1) 검사 종료 코드 1, 작성자 칸만 비운 사본(5번째 줄만 바뀜·DATA 해시 같음·덮어쓰기 거부), 형식 오류 5종 종료 코드 2, cp949 DXF는 --encoding으로 읽음, JSON, --internal, 문서의 날짜 예(2451544.91568287 = 1999-12-31 21:58:35) 재현, 결함 사본 22종 모두 검출, cp949 캡처 — passed. 예시 파일은 손으로 만든 가짜라 실제 CAD 출력은 not-run(본문에 밝힘).
+- 설계에서 정한 것: ① 인치 환산 단위는 mm를 기준으로 정의되므로, LENGTH_UNIT을 모두 후보로 보면 늘 '단위가 여럿' 경고가 남 → 환산 값이 가리키는 단위는 '환산 기준'으로 따로 둠(시험·결함 사본) ② 사본 만들기가 원본의 위치를 그대로 쓰도록 주석을 같은 길이의 공백으로 바꿈(시험).
+- 작성 중 있었던 일: 처음에는 $LASTSAVEDBY(마지막 저장자)도 검사하려 했으나 Autodesk HEADER 표에 없어 다루지 않음. 셸 heredoc 안에서 정규식의 탭·줄바꿈 표기(역슬래시 t·n)가 실제 탭·줄바꿈으로 바뀌어 코드가 깨짐 → Python 스크립트 파일로 고침.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(STEP·스키마·DXF·해시·CLI·복합 인스턴스·그룹 코드·줄리안 날짜·종료 코드·에이전트), 선행 지식은 용어 사전 표기(Python)와 가이드 제목(EN-007). 자동 설명 흉내로 첫 등장 23곳 확인(header 항목은 '머리 구역'과 맞물리지 않음).
+- 검사: check:content 오류 0·경고 0 · check:render 37개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 3라운드 첫 순환 IN.
+
+### IN-015 기록 (3라운드 첫 순환 여섯째 글)
+
+- 선정 이유: IN은 입문(IN-001·IN-002)·중급(IN-006)·고급(IN-012)이 있고 전문가가 없어 **전문가** IN-015를 고름. 127.0.0.1의 표준 라이브러리 서버와 가짜 시계로 이 PC에서 끝까지 검증 가능(IN-007·008 Docker, IN-009 Cloudflare 배포는 이 PC·무료 범위에서 검증할 수 없어 제외). 다음 순환은 IN-004·IN-011 등에서 고를 예정.
+- 도구 지원: 두 도구 `integration`(캐시 기능이 내장된 것이 아니라 Python 스크립트를 쓰고 실행).
+- 출처(2026-11-29 직접 확인 9개): RFC 9111(3·4.1·4.2·4.2.1~4.2.4·4.3.1·4.3.3·4.3.4·5.1·5.2.2·5.3), RFC 9110(8.8.1·8.8.2.1·8.8.3·8.8.3.2·8.8.3.3·13.1.2·13.1.3·13.2.2·15.4.5·12.5.5·8.4·6.6.1·5.6.7), RFC 8246(2), Python 3.14 http.server(운영 경고·ThreadingHTTPServer·protocol_version)·gzip(compress의 mtime 기본값 0 — 3.14에서 바뀜)·email.utils(formatdate usegmt·parsedate_to_datetime), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: 실제 브라우저의 휴리스틱·새로고침 동작, CDN(공유 캐시) 동작, Codex 샌드박스에서 127.0.0.1 연결이 되는지. RFC 9110에 'Accept-Encoding으로 고르면 Vary를 보내야 한다'는 별도 문장은 없음(일반 규칙과 예만 있음 — 본문은 예와 일반 규칙으로만 씀). no-cache를 '저장은 되지만 확인 필요'로 적은 문장은 RFC에 없어, 본문은 '확인 전에는 쓰면 안 됨, 저장을 막는 뜻은 아님'으로 씀.
+- 실습: 단위 테스트 9개, 예시 사이트 빌드(CSS·JS 이름에 해시), 경로별 응답 헤더 6가지와 같은 ETag의 304, 127.0.0.1 원 서버로 다섯 번 방문(캐시 없음 30회·47,920B → 정책 20회·14,483B → 정책+gzip 20회·2,145B, 가정한 시간 1.55s → 1.00s — 측정값 아님), JSON, 입력 오류 4종, 결함 사본 20종 모두 검출, cp949 캡처 — passed.
+- 작성 중 발견: ① 캐시가 헤더 이름을 소문자로만 찾아 원 서버 응답을 그대로 넘기면 Cache-Control·Vary를 못 읽음(시험이 잡음) → 저장할 때 소문자로 ② 처음에는 SVG에도 해시 이름을 붙여 기본 규칙(max-age=300)이 한 번도 쓰이지 않음 → CSS·JS만 해시 이름으로 바꿔 짧은 max-age의 재검증 비용도 보이게 함 ③ 새 배포 때 바뀐 파일의 수정 시각을 그대로 두면 Last-Modified가 바뀌지 않음 → 바뀐 파일은 배포 시각, 고친 HTML은 가리키는 파일 중 가장 늦은 시각 ④ Git Bash에서 /index.html 인자가 Windows 경로로 바뀌어 404(사이트 밖 경로를 막는 검사가 동작) → 본문에 PowerShell에서 실행하라고 적음 ⑤ 분야 이름을 infrastructure로 적어 check:content가 막음 → infra.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(원 서버·개인 캐시·immutable·휴리스틱·결함 사본·에이전트 등), 선행 지식은 용어 사전 표기(HTTP·HTTP 상태 코드·헤더·Python·해시). 자동 설명 흉내로 첫 등장 28곳 확인('예외'가 '제외'의 뜻으로 잡혀 문장을 바꿈).
+- 검사: check:content 오류 0·경고 0 · check:render 38개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 3라운드 첫 순환 AD.
+
+### AD-008 기록 (3라운드 첫 순환 일곱째 글)
+
+- 선정 이유: AD는 입문(AD-003)·중급(AD-007)·고급(AD-009)·전문가(AD-013)가 하나씩 있음. 이번 순환에 입문이 많아 **중급** AD-008을 고름. 두 CLI 없이도 문서의 규칙(이름·설명·필드·읽는 곳)을 점검 도구로 흉내 내어 이 PC에서 끝까지 검증 가능. 다음 순환은 AD-004 입문·AD-014 전문가 예정.
+- 도구 지원: 두 도구 `official`(두 공식 문서가 스킬을 지원) — 다만 실제 스킬 실행은 not-run·blocked이고, 공통 실습은 점검 도구.
+- 출처(2026-11-29 직접 확인 6개): Claude Code Skills 문서(위치 표·같은 이름·중첩·frontmatter 표·문자열 치환·!명령·부르는 방식 표·allowed-tools·500줄·Agent Skills 표준), ChatGPT Learn Build skills(영어 원문 ?site_locale=en을 브라우저로 직접 확인 — 기본 주소는 AI 번역 한국어 쪽으로 넘어감, web-fetch는 일부만 요약으로 받아 다시 확인함), Agent Skills 사양(이름·설명·선택 필드·점진적 공개·폴더·참조 깊이·skills-ref validate), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: Claude Code의 이름 글자 규칙과 길이(읽은 범위에 없음 — 사양을 따름), 시작 폴더와 부모 폴더에 같은 이름이 있을 때 Claude Code의 선택, Codex가 Claude Code 전용 필드를 어떻게 다루는지, 사양 문서의 라이선스(표시 없음), skills-ref validate 실행(설치하지 않음), Windows 심볼릭 링크로 한 벌만 두는 방법.
+- 실습: 단위 테스트 8개, 예시 스킬 3개(경고 0·9·0), 새 뼈대 경고 0·덮어쓰기 거부, 가짜 저장소의 읽는 곳(시작 폴더 둘), 두 사본 비교, JSON, 입력 오류 5종, 결함 사본 21종 모두 검출, cp949 캡처 — passed.
+- 작성 중 발견: ① discover가 시작 폴더 자신의 .claude/skills를 중첩으로 분류(부모 폴더 비교를 한 단계 잘못함 — 손으로 돌려 보다 발견) → 고치고 시험·결함 사본 ② 보고 문장에서 따옴표 친 이름 뒤 조사가 틀림('Release_Notes'은) → 조사가 필요 없는 꼴로 ③ 결함 사본 출력의 KeyError: '…' 줄을 envguard가 비밀 대입으로 봄 → 실행기가 KeyError(… 없음) 꼴로 적게 함 ④ heredoc 안의 \n이 실제 줄바꿈으로 바뀌어 시험 수정이 실패 → Edit 도구로 고침.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(frontmatter·Agent Skills 사양·CLI·에이전트·문맥·점진적 공개·종료 코드·결함 사본), 선행 지식은 용어 사전 표기(마크다운·Python)와 가이드 제목(AD-003·AD-007). 자동 설명 흉내로 첫 등장 25곳 확인.
+- 검사: check:content 오류 0·경고 0 · check:render 39개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 3라운드 첫 순환 CR(이 순환의 마지막).
+
+### CR-010 기록 (3라운드 첫 순환 여덟째 글 — 순환 끝)
+
+- 선정 이유: CR은 입문(CR-003)·중급(CR-005)·고급(CR-011)·전문가(CR-016)가 하나씩 있음. 이번 순환이 입문 셋·중급 둘·고급 하나·전문가 하나여서 **고급** CR-010을 골라 맞춤. 원문(SM-2)과 표준 라이브러리만으로 이 PC에서 끝까지 검증 가능. 다음 순환은 CR-004 입문·CR-014 전문가 예정.
+- 도구 지원: 두 도구 `integration`(퀴즈·복습 기능이 내장된 것이 아니라 Python 스크립트를 쓰고 실행).
+- 출처(2026-11-29 직접 확인 4개): SuperMemo 2: Algorithm(P. A. Wozniak, 1990 석사 논문을 1998년 웹에 옮김 — 1~7단계, 간격과 올림, 점수 0~5, E-Factor 식 두 꼴과 q=4, 하한 1.3, 3점 미만·4점 미만, 글 앞부분의 1.1~2.5), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: 원문의 이용 조건(표시 없음 — 식과 규칙만 요약·링크), 간격을 바뀐 EF로 계산할지(원문이 분명히 적지 않음 — 바뀐 값으로, 본문에 밝힘), 같은 날 다시 푼 답이 일정에 주는 영향(원문에 없음 — 일정은 첫 답으로, 본문에 밝힘), 다른 플래시카드 프로그램의 가져오기 형식.
+  - 원문 안의 차이: 앞부분 'E-Factor 1.1~2.5' ↔ 알고리즘 '1.3 아래로 내려가지 않음' — 알고리즘 단계를 따름(evidence 항목에 적음).
+- 실습: 단위 테스트 10개, 예시 퀴즈 5문제·체크리스트 점검, SM-2 점수 열(1·6·17·48·128·1·6·16일), 가짜 날짜 사흘 복습(같은 날 다시, 1·6·15일), 체크리스트 진행률, 입력 오류 4종(깨진 기록은 그대로), 결함 사본 21종 모두 검출, cp949 캡처 — passed.
+- 작성 중 발견: ① 진행률 기준을 처음에 '두 번 이상 연달아 맞힘'으로 적었으나, 틀린 답도 n=1(새로 외운 것으로 봄)이 되어 맞지 않는 말이었음 → '두 번째 복습 통과(n≥2)'로 고침 ② 시험 기대값을 잘못 적음(q-304는 n 1이라 아직 0/2) → 시험을 고침 ③ 표 안의 인라인 코드 속 세로 막대(\|)가 렌더에서 어떻게 보일지 확인할 수 없어(in_review 쪽은 dist에 없음) 말로 바꿈.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(간격 반복·E-Factor·CLI·JSON·에이전트·종료 코드·결함 사본), 선행 지식은 용어 사전 표기(마크다운·JSON·Python)와 가이드 제목(IN-015). 자동 설명 흉내로 첫 등장 24곳 확인.
+- 검사: check:content 오류 0·경고 0 · check:render 40개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 3라운드 두 번째 순환 SW(SW-005 중급 예정).
+
+### 3라운드 검토 반영: AU-002 · DA-002
+
+- **AU-002 `acb9564`** (review/step02 `b3b6be7`, 수정 후 승인 → 재확인 대기, in_review 유지)
+  - M-1(중간): Windows의 os.walk(followlinks=False)가 정션 안으로 들어가고 os.path.islink가 정션에 거짓이라, 찾을 폴더 안 정션 너머(밖)의 파일을 보관 폴더로 옮기던 문제.
+    - 고침: 폴더마다 link_kind()로 링크·정션(os.path.isjunction)·재분석 지점(isjunction이 없으면 os.lstat의 FILE_ATTRIBUTE_REPARSE_POINT)을 보고 건너뜀. 옮기기 직전 plan_moves에서 실제 위치(realpath)가 찾을 폴더 안인지 다시 확인(두 겹).
+    - 시험 2개(mklink /J로 만든 정션 — 관리자 권한 없이, 3.12 미만 대비 재분석 지점 확인, 찾을 폴더 밖 파일), 결함 사본 3종(정션을 따라감, 재분석 지점을 못 봄, 옮기기 전 재확인 없음).
+    - 실습 10단계에서 검토자 재현(자료\연결 → 바깥, 바깥\원본.jpg가 옮겨짐)이 막힘: '정션 폴더 건너뜀', '중복 파일이 없습니다', 바깥 파일 해시 그대로, 보관 폴더 생기지 않음.
+  - L-1: KiB(키비바이트, 1 KiB = 1,024바이트)·정션·재분석 지점 풀이, 핵심 교훈에 '고른 폴더 밖으로 나가지 않기', 흔한 오류에 '정션 폴더 건너뜀' 줄.
+  - 참고 반영: OneDrive 등 온라인 전용 파일이 찾기의 SHA-256 계산 때문에 내려받힐 수 있음 → '하지 못하는 것'에 주의, evidence·검증 표에 not-run으로 적음(확인하지 못함). --exclude 대소문자 참고는 이번에 고치지 않음.
+  - 실습 재실행 passed: 시험 11개(건너뛴 것 없음), 결함 사본 21종 모두 검출, check:content·check:render·astro check·build·lint·envguard 통과.
+- **DA-002 `e340541`** (review/step02 `ddba6ff`, 승인 가능 → 재확인 대기, in_review 유지)
+  - L-1: '숫자가 하나라도 있으면 숫자 열' → 빈칸이 아닌 값의 절반 이상이 숫자이고 앞에 0이 붙은 정수(01234)가 없을 때만 숫자 열. --text 열,열로 글자 열을 정할 수 있고, 글자 열로 본 까닭을 보고서에 적음. 본문 '하지 못하는 것'에 앞에 0이 없는 숫자 코드 열의 한계와 피하는 법(--text·--columns).
+  - L-2: 보고서 숫자 fmt를 소수 둘째 자리까지 반올림(끝의 0은 지움, 지수 표기 없음, 0.01 미만은 유효 숫자 3자리)으로. 9999.6 → 9,999.6, 1234.5 → 1,234.5, 0.00001234 → 0.0000123. 예시 보고서 값도 바뀜(평균 150.4 → 150.45 등 — 본문·결과 블록을 증거와 맞춤).
+  - L-3: 표본·모집단(표본은 전체 가운데 일부를 모은 자료, 모집단은 알고 싶은 전체), NIST(미국 국립표준기술연구소의 통계 안내서) 풀이.
+  - 참고 반영: 밑줄 숫자(1_000)는 숫자로 보지 않음.
+  - 시험 9개(코드 열 판정·보고서 숫자 표기 추가), 결함 사본 23종(6종 추가), 실습 9단계에서 검토자 재현(상품·우편번호·사번 열, 9999.6·1234.5·0.00001234) 확인. check 전부 통과.
+- 작성 중 있었던 일: DA-002 9단계의 기대 평균을 손으로 잘못 셈(7,744.57) → 실제 (9999.6×2 + 1234.5)/3 = 7,077.9로 고침(도구는 맞았음).
+
+### 3라운드 검토 반영(둘째 묶음): EN-005 · AD-008 · AI-010 · IN-015 · CR-010
+
+- **EN-005 `05a3702`** (review/step02 `6d80390`, 수정 후 승인 → 재확인 대기, in_review 유지)
+  - M-1: STEP DATA 구역의 PERSON·ORGANIZATION·ADDRESS(PERSONAL_ADDRESS·ORGANIZATIONAL_ADDRESS 등) 레코드를 보지 않아, 작성자 칸만 비운 사본이 '경고 없음'(종료 코드 0)으로 나옴 → 이 레코드의 글자 값을 경고(--internal이면 참고), redact는 사본에 남은 레코드를 알리고 종료 코드 1. 예시 파일 bracket_mm.step에 가짜 사람·조직·주소 레코드(example.com) 추가. 출처: STEP Tools EXPRESS person·organization·address·personal_address·organizational_address·global_unit_assigned_context(직접 확인, source_urls 5개 추가).
+  - L-1: 모델이 쓰는 mm(GLOBAL_UNIT_ASSIGNED_CONTEXT가 가리킴)를 환산 기준으로만 봐 INCH 하나로 보고함 → 환산 값 말고 다른 문장도 가리키면 후보에 남겨 '여럿' 경고.
+  - L-2: DXF 날짜 inf·1e400·너무 큰 수에서 처리되지 않은 예외(종료 코드 1) → '날짜로 읽지 못함'(참고), jdate는 종료 코드 2.
+  - L-3: 전제에 EN-007, 16진수·엔터티·EXPRESS 풀이. N304 표기: '작업 그룹 문서'·'발행된 표준 본문이 아님' → 'WG11이 N304로 배포한 제3판 본문(문서 스스로 국제 표준 본문이라고 적음), ISO 발행본과 편집상 다를 수 있음'으로 바로잡음. 이 기록의 EN-005 항목('발행된 ISO 표준 본문(유료 — 작업 문서로 확인했다고 본문에 밝힘)')도 같은 뜻으로 읽어 주세요.
+  - 참고 반영: 정책 단위 대소문자 무시(DXF), \P…\ 지시는 '하지 못하는 것'에 적음.
+  - 시험 11개·결함 사본 26종, 실습 재실행 passed.
+- **AD-008 `2b87a40`** (review/step02 `7f10e15`, 수정 후 승인 → 재확인 대기)
+  - M-1: 따옴표 없는 값에 ': '가 있거나 ':'로 끝나거나 YAML 예약 문자(백틱·@·*·&·!·%·#·{·}·|·>·,·?)로 시작하면 표준 YAML이 읽지 못하는데 통과시킴 → 형식 오류(종료 코드 2)와 '따옴표로 감쌀 것'. 본문에 Claude Code 문서의 'YAML이 읽히지 않으면 필드 없이 읽힘'과 그 결과(disable-model-invocation 등이 빠질 수 있음)를 적음. 실습 7단계에 'Use when:' 스킬(종료 코드 2) 추가.
+  - L-1: 여러 줄 명령 블록(```!)도 먼저 실행되는 명령으로 알림. L-2: 전제에 Python, 턴·YAML·map 풀이.
+  - 참고 반영: Codex 출처 주소를 ?site_locale=en으로, 중급 실습을 임시 폴더에서, Claude Code의 이름 규칙 문장 바로잡음. 이름 대소문자 비교·claude.ai 업로드는 이번에 고치지 않음.
+  - 시험 9개·결함 사본 24종, 실습 재실행 passed.
+- **AI-010 `871a624`** (review/step02 `b506648`, 승인 가능 → 재확인 대기)
+  - L-1: '결과를 user 메시지 여러 개로 나누면 400'은 문서 근거 없음 → Messages API 참조(직접 확인: 연속한 user·assistant 차례는 하나로 합쳐짐)대로 모의 API가 먼저 합침. 본문은 '오류는 아닐 수 있으나 병렬 호출이 줄어듦(병렬 도구 문서)'으로. source_urls에 Messages API 참조 추가.
+  - L-2: 모의 API가 첫 결과 앞의 글만 보던 것 → 마지막 결과 앞까지(결과 사이의 글도 400). L-3: 400·user·assistant 차례 풀이.
+  - 참고 반영: --max-iterations 1 이상, 그 밖의 stop_reason도 종료 코드 1, '모델의 글은 정해 둔 것 — 결과 줄로 판단', 증거 명령에 -B. 승인 화면의 보이지 않는 서식 문자·빈 content·같은 id 두 번은 이번에 다루지 않음.
+  - 결함 사본 19종, 실습 재실행 passed.
+- **IN-015 `8ab3ab0`** (review/step02 `9ae1a84`, 승인 가능 → 재확인 대기)
+  - L-1: 잘못된 Expires(0·-1·abc)를 휴리스틱으로 하루 신선하게 둠 → RFC 9111 5.3(직접 확인: 잘못된 날짜, 특히 0은 이미 만료)대로 0초, Date가 없으면 받은 시각(4.2.1).
+  - L-2: 빌드가 상대 경로 참조를 고치지도 검사하지도 않음 → HTML 위치 기준으로 풀어 고치고 없는 파일을 막음, 작은따옴표 속성은 멈춤, https: 등은 그대로, href="/"는 index.html 확인.
+  - L-3: immutable의 HTTPS 조건(RFC 8246 3절, 직접 확인)을 본문에, http://로 브라우저 확인할 때의 차이도 적음. L-4: 전제에 해시·dict·예외, 신선도·나이 풀이.
+  - 참고 반영: no-store 응답이 오면 이 요청의 옛 항목을 지움, 'POST는 405, PUT·DELETE·OPTIONS는 501'(이 PC에서 확인). CSS url()·JS import는 '하지 못하는 것'에.
+  - 결함 사본 25종, 실습 재실행 passed.
+- **CR-010 `ed7f4fe`** (review/step02 `d591d0b`, 승인 가능 → 재확인 대기)
+  - L-1: 부동소수 오차로 딱 정수인 곱이 하루 길어짐(225 × 2.24 = 504일인데 505일) → Fraction으로 곱한 뒤 올림, 점수 열 3,3,3,3,4,5,5,5 시험(… 225 → 504)·결함 사본.
+  - L-2: 전제에 IN-015·dict·datetime, id 풀이. 참고 반영: 마지막 복습보다 이른 --today는 멈춤, --new 0 이상, sm2의 잘못된 점수는 종료 코드 2, E-Factor 위쪽 끝(2.5 넘음)과 바뀐 EF의 예(5,5,5,5 → 50일 대 옛 EF 48일), 요약의 '(원문 6단계 …)'.
+  - 결함 사본 23종, 실습 재실행 passed.
+- 공통: 네 글(EN-005·IN-015·AD-008·CR-010)의 본문 '전제'를 frontmatter prerequisites와 맞춤. 같은 문제를 찾는 검사는 §6 개발 요청 10.
+- 검사(다섯 글 모두): check:content 오류 0·경고 0 · check:render 40개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 작성 중 있었던 일: ① EN-005 실행기의 옛 결함 사본 한 줄이 바뀐 코드와 맞지 않아(단위 비교에 lower 추가) 실행기가 멈춤 → 고쳐 다시 실행 ② AI-010 결함 사본 두 줄을 실행기의 꼴과 다르게 적음 → 바로잡음 ③ IN-015의 no-store 시험이 Vary 값 비교에 걸려 실패 → '이 요청에 쓰였을 항목'을 지우는 쪽으로 고침(설계가 더 정확함).
