@@ -276,6 +276,7 @@
 | 16 | CR-016 | 문서 링크·일관성 자동 감사 (`docs-link-consistency-audit`) | 전문가 | **published**(통합 `12822e7`) | passed | not-run | blocked | 17 | `docs/practice/CR-016/evidence/run-2026-11-26.txt` |
 | 17 | SW-010 | 전자상거래 데모(결제 모의) (`ecommerce-mock-payment-idempotency`) | 고급 | in_review | passed | not-run | blocked | 12 | `docs/practice/SW-010/evidence/run-2026-11-26.txt` |
 | 18 | AU-016 | 안전한 자동 백업·복원 검사 (`safe-backup-restore-verification`) | 전문가 | in_review | passed | not-run | blocked | 13 | `docs/practice/AU-016/evidence/run-2026-11-29.txt` |
+| 19 | DA-005 | 공정 품질 관리도 분석 (`control-chart-spc-weco`) | 중급 | in_review | passed | not-run | blocked | 9 | `docs/practice/DA-005/evidence/run-2026-11-29.txt` |
 
 ### SW-006 기록
 
@@ -637,3 +638,12 @@
 - 작성 중 발견·수정: ① 드라이런이 같은 실행 안의 같은 내용을 따로 세어 6개로 보임(실제 5개) → 고치고 시험 ② 실행기가 시험 이름의 skipped를 건너뛴 시험으로 읽음 → unittest의 "... skipped" 상태로 확인 ③ 소스·저장소 관계 검사 식이 엉켜 있던 것을 정리(원본이 저장소이거나 저장소 안이면 거절, 저장소가 원본 안이면 그 폴더만 건너뜀).
 - 작업 스케줄러 등록은 하지 않음(not-run, 시스템 설정 변경). 도구 지원: 두 도구 `integration`.
 - 검사: check:content 오류 0·경고 0(문서 26개) · check:render 26개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+
+### DA-005 기록 (2라운드 세 번째 순환 셋째 글)
+
+- 선정 이유: DA-010(고급)·DA-015(전문가)·DA-001(입문)과 다른 **중급**(백로그 DA-005 '공정 품질 관리도 분석'). Python 표준 라이브러리와 시드를 고정한 가짜 자료로 끝까지 검증 가능.
+- 출처(2026-11-29 직접 확인 9개): NIST/SEMATECH e-Handbook 6.3.1(3σ·0.0027)·6.3.2(WECO 규칙, 오경보 371 → 91.75, 관리 한계 대 규격 한계, 표본 25개)·6.3.2.1(A2·D3·D4 표 n=2~5, ARL 371)·6.3.2.2(MR, x̄ ± 3·MR̄/1.128), Python statistics, Claude Code 권한 모드, Codex 보안, 비용 문장 근거 2개. MR 관리도 상한 3.267·MR̄는 상수표의 n=2 D4를 적용한 것(본문 표시), `all` 규칙 묶음의 오경보 간격은 문서에 없어 재지 않음.
+- 실습: 단위 테스트 11개, I-MR(1.5σ 옮겨 간 뒤 둘째 점에서 신호·모든 점 규격 안), σ 추정 비교, 기준 구간 비교(26점 → 2점), 평균 런 길이 흉내(371.7·90.1 대 NIST 371·91.75), X̄-R(n=5), 입력 검증, 결함 사본 12종, cp949 캡처 — passed. 그림 `evidence/imr-2026-11-29.svg` 저장.
+- 작성 중 발견·수정: ① 시험 두 곳의 기대값을 잘못 계산(MR̄의 이어지는 차, [0.5]*8+[3.5]는 규칙 3이 아님) — 도구가 맞았고 시험을 고침 ② cp949 캡처에서 긴 줄표(—)가 ?로 바뀜 → 도구가 콘솔에 쓰는 글은 ASCII 하이픈으로.
+- 도구 지원: 두 도구 `integration`.
+- 검사: check:content 오류 0·경고 0(문서 27개) · check:render 27개 · astro check 0 errors · build·lint 통과 · envguard 0건.

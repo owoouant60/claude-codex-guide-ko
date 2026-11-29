@@ -1,0 +1,115 @@
+# DA-005 실습 실행 기록 - 2026-11-29T11:06:20+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7
+
+## 1. 단위 테스트
+test_csv_problems_and_exit_codes (test_da005.Io.test_csv_problems_and_exit_codes) ... ok
+test_subgroups (test_da005.Io.test_subgroups) ... ok
+test_svg (test_da005.Io.test_svg) ... ok
+test_imr_formula (test_da005.Limits.test_imr_formula) ... ok
+test_sigma_from_mr_not_stdev (test_da005.Limits.test_sigma_from_mr_not_stdev) ... ok
+test_xbar_constants (test_da005.Limits.test_xbar_constants) ... ok
+test_baseline_only_limits_catch_shift (test_da005.Phases.test_baseline_only_limits_catch_shift) ... ok
+test_spec_vs_control (test_da005.Phases.test_spec_vs_control) ... ok
+test_each_rule_and_near_misses (test_da005.Rules.test_each_rule_and_near_misses) ... ok
+test_false_alarm_run_length (test_da005.Rules.test_false_alarm_run_length) ... ok
+test_rule_sets (test_da005.Rules.test_rule_sets) ... ok
+Ran 11 tests in <시간>s
+OK
+  - 기대: 단위 테스트 11개 통과 -> OK
+
+## 2. 예제 자료(가짜 충전 무게 g, 목표 500, 공정 σ 0.6)
+  1~49번째: 관리 상태 · 50~69번째: 평균이 +0.9g(1.5σ) 옮겨 감 · 70~80번째: 다시 맞췄지만 조금씩 오름
+  앞 10개: 499.29, 499.31, 500.40, 498.62, 499.91, 498.65, 500.66, 500.12, 500.81, 499.70 … (모두 80개)
+  규격 한계(고객 요구) 498.0~502.0g
+
+## 3. I-MR 관리도 - 처음 30개로 한계를 정하고(Phase I) 나머지를 감시(Phase II)
+$ python spc.py imr fill.csv --column 무게 --baseline 30 --spec 498,502 --svg imr.svg   (종료 코드 1)
+I 관리도: 점 80개(기준 구간 30개) · 중심선 499.950 · 관리 한계 497.985 ~ 501.916 (σ 추정 0.6551)
+MR 관리도: MR̄ 0.7390 · 상한 2.4142 · 상한을 넘은 이동 범위 0개
+  신호  51번째 점(52행)(감시)  값 500.630  규칙 3(5점 중 4점이 같은 쪽 1σ 밖)
+  신호  52번째 점(53행)(감시)  값 501.340  규칙 3(5점 중 4점이 같은 쪽 1σ 밖)
+  신호  53번째 점(54행)(감시)  값 501.190  규칙 3(5점 중 4점이 같은 쪽 1σ 밖)
+  신호  55번째 점(56행)(감시)  값 500.620  규칙 3(5점 중 4점이 같은 쪽 1σ 밖), 4(8점 연속 한쪽)
+  … (신호 26점 중 앞 4점만 보임)
+규격 한계 498.0 ~ 502.0: 벗어난 점 0개 (관리 한계 신호 26점과 따로 봄)
+결과: 신호 26점 - 원인을 조사할 것(관리 상태가 아닐 수 있음)
+그림: <임시>\imr.svg
+  옮겨 간 뒤(50번째부터) 첫 신호: 51번째 점 · 기준 구간 신호 0점
+  - 기대: 옮겨 간 지 몇 점 안에 신호, 기준 구간에는 신호 없음, 모든 점이 규격 안이어도 관리 상태가 아님을 알림 -> OK
+
+## 4. σ를 어떻게 추정하나 - 이동 범위(MR̄/1.128) 대 표준편차
+  MR̄/1.128(기준 30개): σ 0.6551 → 한계 497.985~501.916 · 규칙 1 신호 1점
+  표준편차(기준 30개): σ 0.6112 → 한계 498.117~501.784 · 규칙 1 신호 1점
+  표준편차(전체 80개, 잘못): σ 0.7263 → 한계 497.772~502.129 · 규칙 1 신호 0점
+  - 기대: 옮겨 간 구간까지 섞은 표준편차는 σ를 부풀려 한계가 넓어지고 신호가 줄어듦 -> OK
+
+## 5. 기준 구간 - 옮겨 간 구간까지 넣어 한계를 다시 계산하면
+  처음 30개로: 한계 497.985~501.916 · 신호 26점
+  80개 전부로: 한계 498.538~502.153 · 신호 2점
+  - 기대: 문제 구간을 한계 계산에 넣으면 중심선이 따라 움직여 신호를 덜 냄 — 한계는 관리 상태였던 구간으로 -> OK
+
+## 6. 규칙을 더하면 빨리 잡지만 오경보도 늘어남(평균 런 길이 흉내, 평균·σ를 아는 관리 상태 공정)
+  basic(1번): 오경보까지 평균 371.7점(3,000번 흉내)
+  weco(1~4번): 오경보까지 평균 90.1점(3,000번 흉내)
+  참고: NIST e-Handbook — 1번 규칙만이면 평균 약 371점마다, WECO 규칙을 더하면 약 91.75점마다 오경보
+  예제 자료에서 옮겨 간 뒤 첫 신호: basic 63번째 · weco 51번째 · all 51번째
+  - 기대: 흉내 낸 오경보 간격이 NIST 값(371·91.75) 근처, WECO는 옮겨 간 것을 1번 규칙보다 빨리(또는 같이) 잡음 -> OK
+
+## 7. 규격 한계와 관리 한계는 다른 질문
+  모든 점이 규격(498.0~502.0g) 안: True · 관리 한계 신호: 26점
+  규격 한계: 제품이 쓸 만한가 / 관리 한계: 공정이 늘 같은 방식으로 만들고 있는가(NIST e-Handbook)
+  - 기대: 규격 안의 제품이어도 공정은 바뀌었을 수 있음 -> OK
+
+## 8. X̄-R 관리도 - 한 시간에 5개씩(n=5) 잰 지름
+$ python spc.py xbar dia.csv --column 지름 --subgroup 시간 --baseline-groups 25   (종료 코드 1)
+X̄ 관리도: 점 40개(기준 구간 25개) · 중심선 25.000 · 관리 한계 24.986 ~ 25.014 (σ 추정 0.0047)
+R 관리도(n=5): R̄ 0.0244 · 한계 0.0000 ~ 0.0517 · 벗어난 묶음 0개
+  신호  묶음 31(감시)  값 25.018  규칙 1(±3σ 밖)
+  신호  묶음 32(감시)  값 25.018  규칙 1(±3σ 밖), 2(3점 중 2점이 같은 쪽 2σ 밖)
+  … (신호 10묶음 중 앞 2개만 보임)
+결과: 신호 10점 - 원인을 조사할 것(관리 상태가 아닐 수 있음)
+  - 기대: 31번째 묶음부터 평균이 커진 것을 그 묶음에서 바로 잡음, 기준 묶음에는 신호 없음 -> OK
+
+## 9. 입력 검증
+$ python spc.py imr bad.csv --column 무게 --baseline 25   (빈 칸·글자·nan이 든 자료, 종료 코드 0)
+I 관리도: 점 30개(기준 구간 25개) · 중심선 500.100 · 관리 한계 499.745 ~ 500.455 (σ 추정 0.1182)
+  주의  32행: ''은(는) 숫자가 아님 - 건너뜀
+  주의  33행: 'abc'은(는) 숫자가 아님 - 건너뜀
+  주의  34행: 'nan'은(는) 숫자가 아님 - 건너뜀
+$ … --baseline 10   (종료 코드 2) 입력 오류: 기준 구간은 20개 이상이고 자료 수(30개) 이하여야 함
+$ python spc.py xbar uneven.csv …   (3번 묶음만 4개, 종료 코드 2) 입력 오류: 묶음 크기가 서로 다름([4, 5]) - 같은 크기의 묶음만 다룸
+  - 기대: 숫자가 아닌 칸은 건너뛰고 알림, 기준 구간이 20개 미만이거나 묶음 크기가 다르면 거절(2) -> OK
+
+## 10. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest Limits.test_imr_formula   (결함 사본: d2(1.128)로 나누지 않음, 종료 코드 1) -> AssertionError: 16.35 != 15.810992907801419 within 7 places (0.5390070921985828 difference) / FAILED (failures=1)
+  - 기대: 결함 사본(d2(1.128)로 나누지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Limits.test_sigma_from_mr_not_stdev   (결함 사본: σ를 표준편차로 추정, 종료 코드 1) -> AssertionError: 2.523113492277994 not less than 1.261556746138997 / FAILED (failures=1)
+  - 기대: 결함 사본(σ를 표준편차로 추정)에서 시험이 실패한다 -> OK
+$ python -m unittest Limits.test_xbar_constants   (결함 사본: X̄ 한계에 A2를 쓰지 않음, 종료 코드 1) -> AssertionError: 7.0 != 5.308 within 7 places (1.6920000000000002 difference) / FAILED (failures=1)
+  - 기대: 결함 사본(X̄ 한계에 A2를 쓰지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Rules.test_each_rule_and_near_misses   (결함 사본: 규칙 2·3에서 같은 쪽인지 보지 않음, 종료 코드 1) -> AssertionError: 3 unexpectedly found in {3: [2]} / FAILED (failures=1)
+  - 기대: 결함 사본(규칙 2·3에서 같은 쪽인지 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Rules.test_each_rule_and_near_misses   (결함 사본: 8점 대신 7점 연속, 종료 코드 1) -> AssertionError: {6: [4], 7: [4]} != {7: [4]} / FAILED (failures=1)
+  - 기대: 결함 사본(8점 대신 7점 연속)에서 시험이 실패한다 -> OK
+$ python -m unittest Rules.test_each_rule_and_near_misses   (결함 사본: 추세 규칙(5번) 끔, 종료 코드 1) -> FAILED (errors=1)
+  - 기대: 결함 사본(추세 규칙(5번) 끔)에서 시험이 실패한다 -> OK
+$ python -m unittest Rules.test_each_rule_and_near_misses   (결함 사본: 번갈아 규칙(6번) 끔, 종료 코드 1) -> FAILED (errors=1)
+  - 기대: 결함 사본(번갈아 규칙(6번) 끔)에서 시험이 실패한다 -> OK
+$ python -m unittest Phases.test_baseline_only_limits_catch_shift   (결함 사본: 기준 구간 대신 전체로 한계, 종료 코드 1) -> AssertionError: 66 not less than or equal to 55 / FAILED (failures=1)
+  - 기대: 결함 사본(기준 구간 대신 전체로 한계)에서 시험이 실패한다 -> OK
+$ python -m unittest Io.test_csv_problems_and_exit_codes   (결함 사본: 기준 구간 최소 개수 확인 끔, 종료 코드 1) -> AssertionError: 0 != 2 / FAILED (failures=1)
+  - 기대: 결함 사본(기준 구간 최소 개수 확인 끔)에서 시험이 실패한다 -> OK
+$ python -m unittest Io.test_subgroups   (결함 사본: 묶음 크기가 달라도 계산, 종료 코드 1) -> AssertionError: 1 != 2 / FAILED (failures=1)
+  - 기대: 결함 사본(묶음 크기가 달라도 계산)에서 시험이 실패한다 -> OK
+$ python -m unittest Io.test_csv_problems_and_exit_codes   (결함 사본: 숫자가 아닌 칸을 0으로, 종료 코드 1) -> AssertionError: "32행: ''은(는) 숫자가 아님" not found in 'I 관리도: 점 34개(기준 구간 25개) · 중심선 500.100 · 관리 한계 499.745 ~ 500.455 (σ 추정 …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(숫자가 아닌 칸을 0으로)에서 시험이 실패한다 -> OK
+$ python -m unittest Io.test_svg   (결함 사본: SVG 글자를 이스케이프하지 않음, 종료 코드 1) -> xml.etree.ElementTree.ParseError: not well-formed (invalid token): line 2, column 19 / FAILED (errors=1)
+  - 기대: 결함 사본(SVG 글자를 이스케이프하지 않음)에서 시험이 실패한다 -> OK
+
+## 11. 출력 캡처 상태(UTF-8 모드 없이)
+$ (UTF-8 모드 없이) python spc.py imr fill.csv --column 무게 --baseline 30   (종료 코드 1, cp949로 읽은 첫 줄·끝 줄)
+I 관리도: 점 80개(기준 구간 30개) · 중심선 499.950 · 관리 한계 497.985 ~ 501.916 (σ 추정 0.6551)
+결과: 신호 26점 - 원인을 조사할 것(관리 상태가 아닐 수 있음)
+  - 기대: 콘솔 인코딩으로 캡처해도 중단·깨짐 없이 끝까지 출력 -> OK
+
+결과: 모든 기대값 일치 (passed)
