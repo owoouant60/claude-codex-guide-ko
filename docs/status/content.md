@@ -281,6 +281,7 @@
 | 19 | DA-005 | 공정 품질 관리도 분석 (`control-chart-spc-weco`) | 중급 | in_review | passed | not-run | blocked | 9 | `docs/practice/DA-005/evidence/run-2026-11-29.txt` |
 | 20 | AI-014 | LLM API 예산·요청 제한 (`llm-api-budget-rate-limit`) | 전문가 | in_review | passed | not-run | blocked | 8 | `docs/practice/AI-014/evidence/run-2026-11-29.txt` |
 | 21 | EN-009 | FEA 해석 결과 후처리 (`fea-results-postprocessing-gci`) | 고급 | in_review | passed | not-run | blocked | 7 | `docs/practice/EN-009/evidence/run-2026-11-29.txt` |
+| 22 | IN-001 | Windows 개발 환경 초기 구성 (`windows-dev-environment-check`) | 입문 | in_review | passed | not-run | blocked | 12 | `docs/practice/IN-001/evidence/run-2026-11-29.txt` |
 
 ### SW-006 기록
 
@@ -807,3 +808,14 @@
 - 남은 것(제외 필드 `exclude`가 개발에서 통합되면 넣음): `exception`의 일상어 첫 등장(AD-013 '예외는', CR-005 '큰 글자 예외'), `log`의 '로그 할인'(AI-006, 로그 함수). `hook`도 제외 필드가 생기면 '훅의 법칙'을 넣는 쪽을 함께 검토.
 - 자동 설명 조건(보고서 §5 — 한글은 어절 첫머리·조사만, 가장 긴 일치 먼저, 영문 약어는 대문자 그대로, 제외 표기)은 §6 개발 요청 9와 같은 내용이라 개발 담당 몫으로 둠.
 - 검사: 61개 표기 겹침 0·관련 가이드 실재(직접 검사), check:content 오류 0·경고 0, astro check 0 errors, build 통과, glossary 단위 시험 4개, envguard 0건.
+
+### IN-001 기록 (2라운드 세 번째 순환 여섯째 글, 쉬운 말 쓰기 규칙을 처음부터 적용)
+
+- 선정 이유: IN-002(입문, 1라운드)·IN-006(중급)·IN-012(고급)과 겹치지 않는 주제 중, 비전공자 지원 결정(2026-11-29)에 가장 맞는 **입문** IN-001 'Windows 개발 환경 초기 구성'. 설치·설정 변경 없이 이 PC를 읽기만 해서 끝까지 검증 가능.
+- 출처(2026-11-29 직접 확인 12개): Microsoft about_Execution_Policies(어느 범위에도 없으면 Restricted — Windows 클라이언트 기본, RemoteSigned, `-Scope CurrentUser` 예, `-List`)·about_Environment_Variables(PATH), Python 'Using Python on Windows'(Python install manager 권장, `py`)·os UTF-8 Mode(3.15부터 기본, `-X utf8=0`·`PYTHONUTF8=0`), WinGet(App Installer에 포함, 첫 로그인 전에는 안 됨), Pro Git 첫 설정·git-scm Windows 설치(`winget install --id Git.Git -e --source winget`), Microsoft 최대 경로 길이, Claude Code 설치(Windows 10 1809+, Git for Windows 권장·필수 아님, 설치 명령, 관리자 필요 없음), Claude Code 권한 모드, Codex 보안, 요금(비용 문장).
+  - 확인하지 못한 것: Python 문서의 'python이 Store를 연다' 문제 해결 줄은 요약으로만 봄(본문에 인용하지 않음), 실행 정책 문서에 'Default' 항목 설명이 둘로 읽히는 곳이 있어 '어느 범위에도 없으면 Restricted' 문장만 씀, 환경 변수 편집 화면 경로는 확인하지 않음(본문 표시).
+- 실습: 단위 테스트 8개(실제 PC 읽기 포함), 이 PC 점검 13항목(준비됨 10·주의 1·참고 2, 종료 코드 1 — PATH 겹침 8·없는 폴더 5, Claude Code가 연 Git Bash 창의 PATH), JSON, 가짜 처음 산 PC(종료 코드 2), 실제로 부른 명령 9개가 모두 읽기, 개인정보 가리기, 결함 사본 12종, cp949 캡처 — passed.
+- 작성 중 발견·수정: ① 이 PC의 `python`은 WindowsApps 폴더에 있지만 정상(새 Python install manager의 별칭으로 보임) → 경로가 아니라 버전이 실제로 나오는지로 판단 ② 사용자 폴더 가리기를 두 곳에서 해 결함 사본이 살아남음 → 한 곳으로 모음 ③ 실행기의 '부른 명령 수' 기준이 틀림(없는 프로그램은 부르지 않음) → 고침.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(표준 라이브러리·실행 정책·터미널·Git·인코딩·winget·PATH·CLI·커밋·권한 모드·에이전트·샌드박스·종료 코드·JSON·레지스트리), 선행 지식은 용어 사전 표기(터미널·PowerShell·경로).
+- 도구 지원: 두 도구 `integration`. 설치·설정 변경 명령은 not-run(문서 명령을 옮겨 적기만).
+- 검사: check:content 오류 0·경고 0(문서 30개) · check:render 30개 · astro check 0 errors · build·lint 통과 · envguard 0건.
