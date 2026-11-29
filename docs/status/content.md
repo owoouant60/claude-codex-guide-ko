@@ -939,6 +939,7 @@
 | 1 | SW-003 | 테스트를 포함한 할 일 관리 앱 (`todo-app-with-tests`) | 입문 | in_review | passed | not-run | blocked | 10 | `docs/practice/SW-003/evidence/run-2026-11-29.txt` |
 | 2 | AU-002 | 중복 파일 탐색 및 백업 (`duplicate-files-hold-and-undo`) | 입문 | in_review | passed | not-run | blocked | 8 | `docs/practice/AU-002/evidence/run-2026-11-29.txt` |
 | 3 | DA-002 | 기초 기술통계 자동화 (`descriptive-statistics-report`) | 입문 | in_review | passed | not-run | blocked | 8 | `docs/practice/DA-002/evidence/run-2026-11-29.txt` |
+| 4 | AI-010 | 도구 호출과 승인 단계 (`tool-calls-with-approval`) | 고급 | in_review | passed | not-run | blocked | 8 | `docs/practice/AI-010/evidence/run-2026-11-29.txt` |
 
 ### 용어 사전 추가 후보 (새 글에 나왔지만 사전에 없는 말 — 나중에 묶어서 추가)
 
@@ -966,6 +967,13 @@
 | 사분위수 | quartile, Q1, Q3 | DA-002 | 크기 순으로 4등분하는 점 | 계산 방법(inclusive·exclusive)에 따라 다름 |
 | 사분범위 | IQR, interquartile range | DA-002 | Q3에서 Q1을 뺀 값 | NIST 1.3.5.6 |
 | 이상값 | outlier, 이상치 | DA-002 | 다른 값들과 동떨어진 값 | NIST 7.1.6 울타리 |
+| LLM | large language model, 대규모 언어 모델 | AI-010 | 글을 읽고 써 주는 대규모 언어 모델 | 본문에서 직접 풀이함 |
+| 도구 호출 | tool use, function calling, 함수 호출 | AI-010 | 모델이 정해 둔 도구를 불러 달라고 요청하고, 내 프로그램이 실행해 결과를 돌려주는 방식 | Claude 문서 'Tool use' |
+| stop_reason | 멈춤 이유 | AI-010 | 응답이 왜 끝났는지 알려 주는 값(end_turn·tool_use·max_tokens·refusal 등) | Claude 문서 'Handling stop reasons' |
+| JSON Schema | 입력 스키마, input_schema | AI-010 | JSON 값의 모양(항목·형식·필수 여부)을 적는 규칙 | 기존 '스키마' 항목의 별칭으로 둘지 검토 |
+| 승인 단계 | approval, human in the loop | AI-010 | 위험한 일을 실행하기 전에 사람에게 묻는 단계 | 기존 '권한 모드'와 관계 정리 필요 |
+| 병렬 도구 호출 | parallel tool use | AI-010 | 한 응답에서 도구 여러 개를 함께 부르는 것 | 결과는 다음 메시지에 모두 함께 |
+| 모의 모델 | mock model, 가짜 모델 | AI-010 | 실제 API 대신 정해 둔 응답을 돌려주는 시험용 객체 | 이 가이드의 말 — 사전에 넣을지 검토 |
 
 ### SW-003 기록 (3라운드 첫 순환 첫 글)
 
@@ -1047,3 +1055,15 @@
 - 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(평균·중앙값·표준편차·사분위수·이상값·IQR·베셀 보정·CLI·에이전트·마크다운·BOM), 선행 지식은 용어 사전 표기(CSV·터미널)와 가이드 제목(DA-001). 자동 설명 흉내로 첫 등장 20곳이 맞는 뜻인지 확인.
 - 검사: check:content 오류 0·경고 0 · check:render 35개 · astro check 0 errors · build·lint 통과 · envguard 0건.
 - 다음: 3라운드 첫 순환 AI.
+
+### AI-010 기록 (3라운드 첫 순환 넷째 글)
+
+- 선정 이유: AI는 입문(AI-002)·중급(AI-006)·고급(AI-012)·전문가(AI-014)가 하나씩 있음. 이번 순환에 입문이 연달아 나와(AU-002·DA-002) 총괄 요청대로 **고급** AI-010을 고름. 실제 API 없이 모의 모델로 형식 규칙까지 이 PC에서 끝까지 검증 가능.
+- 도구 지원: 두 도구 `integration`(루프가 내장 기능이 아니라 Python 스크립트를 쓰고 실행).
+- 출처(2026-11-29 직접 확인 8개): Claude 도구 사용 문서 overview(클라이언트·서버 도구, stop_reason tool_use, strict)·define tools(name 정규식, description, input_schema)·handle tool calls(tool_use·tool_result 필드, 결과는 바로 다음에·글보다 먼저 — 어기면 400, 빠진 결과의 오류 문장, is_error와 재시도 한도)·parallel tool use(결과를 다음 user 메시지에 모두 함께, 나눠 보내면 병렬 호출이 줄어듦, disable_parallel_tool_use), stop reason 문서(종류와 뜻, 잘린 tool_use는 더 큰 max_tokens로 다시, refusal은 HTTP 200), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: 결과 순서가 tool_use 순서와 같아야 하는지(문서에서 규칙을 찾지 못해 '이 도구의 선택'으로 밝힘), strict: true의 실제 동작(API를 부르지 않음), SDK의 도구 실행 기능(소개만 하고 실행하지 않음).
+- 실습: 단위 테스트 9개, 시나리오 7개 종료 코드(0·0·0·1·1·1·0), 승인 없이 바꾸는 도구 0개 실행, 잘못 만든 루프 세 가지 모의 400·바른 꼴 통과, JSON 감사 기록, 모르는 시나리오 종료 코드 2, 결함 사본 17종 모두 검출, cp949 캡처 — passed. 실제 Claude API는 부르지 않음(not-run, 본문에 밝힘).
+- 작성 중 발견: 모의 API가 tool_use가 있는 assistant 메시지 다음만 검사해 '응답의 tool_use를 빼고 이어 붙임' 결함 사본이 살아남음 → tool_result마다 바로 앞 assistant 메시지의 tool_use에 대한 답인지 검사
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(LLM·JSON·CLI·JSON Schema·max_tokens·결함 사본·종료 코드·에이전트), 선행 지식은 용어 사전 표기(API·JSON·Python)와 가이드 제목(AI-012). 본문의 가이드 언급에 제목을 붙임(AD-007·AD-009·IN-006). 자동 설명 흉내로 첫 등장 23곳 확인('클라이언트'는 '서버' 항목의 별칭으로 연결되며 풀이에 클라이언트 설명이 있어 그대로 둠).
+- 검사: check:content 오류 0·경고 0 · check:render 36개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 3라운드 첫 순환 EN.
