@@ -30,14 +30,19 @@ failures: list[str] = []
 TMP_MARK: list[str] = []
 
 
-def mask(s: str) -> str:
+def mask(s: str, narrow: bool = False) -> str:
     for m in TMP_MARK:
         s = s.replace(m, "<임시>").replace(m.replace("\\", "/"), "<임시>")
+    if narrow:  # 결함 사본의 시험 메시지: 시험의 가짜 이름은 그대로 두고, 이 PC의 사용자 폴더·이름만 가림
+        home = str(Path.home())
+        s = re.sub(re.escape(home), "~", s, flags=re.IGNORECASE)
+        name = Path(home).name
+        return re.sub(re.escape(name), "<사용자>", s, flags=re.IGNORECASE) if len(name) >= 3 else s
     return ec.mask(s, str(Path.home()))
 
 
-def log(s: str = "") -> None:
-    s = mask(s)
+def log(s: str = "", narrow: bool = False) -> None:
+    s = mask(s, narrow)
     print(s)
     out.write(s + "\n")
 
@@ -76,11 +81,13 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "8" and not re.search(r" \.\.\. skipped", text),
-           "단위 테스트 8개 통과(실제 PC를 읽는 시험 포함, 건너뛴 것 없음)")
+    expect(code == 0 and ran is not None and ran.group(1) == "11" and not re.search(r" \.\.\. skipped", text),
+           "단위 테스트 11개 통과(실제 PC를 읽는 시험 포함, 건너뛴 것 없음)")
 
     log("")
     log("## 2. 이 PC 점검 - 읽기만(PATH는 이 도구를 실행한 창의 값이라, 직접 여는 PowerShell 창과 다를 수 있음)")
+    msys = os.environ.get("MSYSTEM")
+    log(f"(이 실행기를 연 창: {'Git Bash 창, MSYSTEM=' + msys if msys else 'MSYSTEM 없음 - Git Bash 창이 아님'})")
     code, text = run([str(HERE / "envcheck.py")])
     log(f"$ python envcheck.py   (종료 코드 {code})\n{text}")
     expect(code in (0, 1) and "Python: " in text and "읽기만 했고" in text and str(Path.home()) not in text,
@@ -112,16 +119,20 @@ def main() -> int:
     log("## 5. 실제로 부른 명령 - 읽기만인가")
     p = ec.Probe()
     ec.run_all(p)
-    for cmd in p.calls:
-        log("  " + " ".join(cmd))
+    for cmd, extra in zip(p.calls, p.call_env):
+        added = f"   (덧붙인 환경 변수: {', '.join(f'{k}={v}' for k, v in extra.items())})" if extra else ""
+        log("  " + " ".join(cmd) + added)
     bad = [c for c in p.calls if not (" ".join(c).endswith("--version") or "--get" in c
                                        or " ".join(c).startswith("powershell -NoProfile -Command Get-ExecutionPolicy -List"))]
-    log("  + 레지스트리 1곳 읽기(HKLM ... FileSystem\\LongPathsEnabled), 환경 변수 PATH 읽기, 디스크 남은 공간 읽기")
+    log("  + 레지스트리 1곳 읽기(HKLM ... FileSystem\\LongPathsEnabled), 환경 변수 PATH·MSYSTEM 읽기, 디스크 남은 공간 읽기")
     log(f"  (없는 프로그램은 부르지 않음: claude·codex는 PATH에서 찾지 못해 건너뜀) · 부른 명령 {len(p.calls)}개")
     expect(not bad and len(p.calls) >= 8, "버전 묻기·설정 '읽기'(--get)·정책 '목록 보기'만 부르고, 바꾸거나 설치하는 명령은 없음")
+    py = [e for c, e in zip(p.calls, p.call_env) if c[0] in ("python", "py")]
+    expect(len(py) == 2 and all(e == ec.NO_AUTO_INSTALL for e in py),
+           "python·py는 자동 설치를 끈 채(PYTHON_MANAGER_AUTOMATIC_INSTALL=false) 버전만 물음")
 
     log("")
-    log("## 6. 개인정보 가리기 - 가짜 사용자 폴더·이름·이메일")
+    log("## 6. 개인정보 가리기 - 가짜 사용자 폴더·이름·이메일, 여러 꼴의 경로, Git Bash 창")
     fake = t.Fake(path=";".join([t.HOME + r"\AppData\Local\bin", t.HOME + r"\AppData\Local\bin", r"C:\Users\다른사람\tools"]),
                   dirs=[t.HOME + r"\AppData\Local\bin"])  # 내 폴더가 두 번(겹침), 다른 사용자 폴더는 없음
     shown = ec.render(ec.run_all(fake))
@@ -129,6 +140,21 @@ def main() -> int:
     expect("예시사용자" not in shown and "다른사람" not in shown and "someone@example.invalid" not in shown
            and "~\\AppData" in shown and "<사용자>" in shown,
            "사용자 폴더는 ~, 다른 사용자 폴더는 <사용자>, Git 이름·이메일 값은 나오지 않음")
+    demo_home = r"C:\Users\demouser"  # 가짜 사용자 이름(영문), Git Bash 창이라고 가정
+    demo = t.Fake(path=r"D:\demouser\tools;D:\demouser\tools", home=demo_home, env={"MSYSTEM": "UCRT64"})
+    shown = ec.render(ec.run_all(demo))
+    path_lines = [ln for ln in shown.splitlines() if "PATH:" in ln]
+    fix_line = shown.splitlines()[shown.splitlines().index(path_lines[0]) + 1] if path_lines else ""
+    log("  (가짜 Git Bash 창, 사용자 demouser)")
+    log("\n".join("  " + ln for ln in path_lines + [fix_line]))
+    samples = [("C:\\Users 밖의 내 사용자 이름", r"D:\demouser\tools"), ("슬래시(/)로 적은 다른 사용자 폴더", "C:/Users/otheruser/bin"),
+               ("회사 OneDrive 폴더", r"~\OneDrive - 예시회사\bin"), ("한계 - C:\\Users 밖의 다른 사람 이름은 그대로", r"D:\otheruser\tools")]
+    masked = [ec.mask(raw, demo_home) for _, raw in samples]
+    for (label, _), m in zip(samples, masked):
+        log(f"  {label}: {m}")
+    expect("demouser" not in shown and "Git Bash 창의 값" in shown and "새 PowerShell 창에서 다시 점검해" in fix_line
+           and masked[:3] == [r"D:\<사용자>\tools", "C:/Users/<사용자>/bin", r"~\OneDrive - <조직>\bin"] and masked[3] == samples[3][1],
+           "C:\\Users 밖의 내 이름·슬래시 경로·회사 OneDrive 이름도 가리고, Git Bash 창이면 새 PowerShell 창에서 다시 보라고 알림(한계 1개는 그대로 보임)")
 
     with tempfile.TemporaryDirectory(prefix="in001-", ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
@@ -155,8 +181,21 @@ def main() -> int:
              "test_in001.System.test_path_duplicates_missing_and_mask"),
             ("PATH의 없는 폴더를 보지 않음", "        if not p.is_dir(os.path.expandvars(x.strip())):", "        if False:",
              "test_in001.System.test_path_duplicates_missing_and_mask"),
-            ("다른 사용자 폴더를 가리지 않음", r'    return re.sub(r"(?i)([A-Z]:\\Users\\)[^\\\s;]+", r"\1<사용자>", text)',
-             "    return text", "test_in001.System.test_path_duplicates_missing_and_mask"),
+            ("다른 사용자 폴더를 가리지 않음", r'    text = re.sub(r"(?i)([A-Z]:[\\/]Users[\\/])[^\\/;\n)]+", r"\1<사용자>", text)',
+             "    text = text", "test_in001.System.test_path_duplicates_missing_and_mask"),
+            ("슬래시(/)로 적은 다른 사용자 폴더를 가리지 않음", r'    text = re.sub(r"(?i)([A-Z]:[\\/]Users[\\/])[^\\/;\n)]+", r"\1<사용자>", text)',
+             r'    text = re.sub(r"(?i)([A-Z]:\\Users\\)[^\\/;\n)]+", r"\1<사용자>", text)', "test_in001.System.test_mask_other_forms"),
+            ("회사 OneDrive 폴더 이름을 가리지 않음", r'    text = re.sub(r"(?i)(OneDrive - )[^\\/;\n)]+", r"\1<조직>", text)' + "\n", "",
+             "test_in001.System.test_mask_other_forms"),
+            ("C:\\Users 밖의 내 사용자 이름을 가리지 않음", '    name = parts[-1] if len(parts) > 1 else ""', '    name = ""',
+             "test_in001.System.test_mask_other_forms"),
+            ("python·py를 부를 때 자동 설치 끄기를 넘기지 않음",
+             "        r = p.run(cmd, extra_env=NO_AUTO_INSTALL)  # 버전만 묻고, 런타임이 없어도 설치를 시작하지 않게",
+             "        r = p.run(cmd)", "test_in001.Tools.test_python_never_installs"),
+            ("실제 명령에 덧붙인 환경 변수를 넘기지 않음", "        env = {**os.environ, **(extra_env or {})}", "        env = dict(os.environ)",
+             "test_in001.Tools.test_python_never_installs"),
+            ("Git Bash 창의 PATH인지 알리지 않음", '        if p.env("MSYSTEM"):  # Git Bash 창은 이 값을 세우고, 그 창에만 폴더를 더한다',
+             "        if False:", "test_in001.System.test_path_git_bash_window"),
             ("꼭 필요한 것이 없어도 종료 코드 1", "        return 2\n", "        return 1\n", "test_in001.System.test_exit_codes_and_json"),
             ("Windows 최소 빌드를 보지 않음", "    if build < MIN_WIN_BUILD:", "    if False:",
              "test_in001.System.test_windows_longpath_disk_encoding"),
@@ -173,7 +212,8 @@ def main() -> int:
             code, text = run(["-m", "unittest", test], cwd=m_dir)
             last = [ln if len(ln) <= 120 else ln[:120] + " …(생략)" for ln in text.splitlines()
                     if ln.startswith(("FAILED", "AssertionError", "TypeError"))]
-            log(f"$ python -m unittest {test.split('.', 1)[1]}   (결함 사본: {label}, 종료 코드 {code}) -> {' / '.join(last[-2:])}")
+            log(f"$ python -m unittest {test.split('.', 1)[1]}   (결함 사본: {label}, 종료 코드 {code}) -> {' / '.join(last[-2:])}",
+                narrow=True)
             caught += code != 0
             expect(code != 0, f"결함 사본({label})에서 시험이 실패한다")
         log(f"  결함 사본 {len(mutants)}개 중 {caught}개를 시험이 잡음")

@@ -281,7 +281,7 @@
 | 19 | DA-005 | 공정 품질 관리도 분석 (`control-chart-spc-weco`) | 중급 | in_review | passed | not-run | blocked | 9 | `docs/practice/DA-005/evidence/run-2026-11-29.txt` |
 | 20 | AI-014 | LLM API 예산·요청 제한 (`llm-api-budget-rate-limit`) | 전문가 | in_review | passed | not-run | blocked | 8 | `docs/practice/AI-014/evidence/run-2026-11-29.txt` |
 | 21 | EN-009 | FEA 해석 결과 후처리 (`fea-results-postprocessing-gci`) | 고급 | in_review | passed | not-run | blocked | 7 | `docs/practice/EN-009/evidence/run-2026-11-29.txt` |
-| 22 | IN-001 | Windows 개발 환경 초기 구성 (`windows-dev-environment-check`) | 입문 | in_review | passed | not-run | blocked | 12 | `docs/practice/IN-001/evidence/run-2026-11-29.txt` |
+| 22 | IN-001 | Windows 개발 환경 초기 구성 (`windows-dev-environment-check`) | 입문 | in_review | passed | not-run | blocked | 18 | `docs/practice/IN-001/evidence/run-2026-11-29.txt` |
 
 ### SW-006 기록
 
@@ -826,3 +826,27 @@
 - 용어 사전 `4ae1a12`(용어 파일만): R-1 `hookes-law` plain을 권고 문장으로('조금 늘이거나 줄이면 … 가한 힘에 비례', '너무 크게 늘이면 맞지 않음'), 출처 OpenStax University Physics 12.3 원문 확인(낮은 응력에서만 비례, 비례 상수 = 탄성 계수 — 책의 라이선스는 CC BY-NC-SA라 문장은 옮기지 않고 링크만). EN-009 선행 지식 연결용 `fea` 항목 추가(62개).
 - EN-009 `8ef9dda`(그 글 파일만): R-1 선행 지식을 '훅의 법칙(응력·변형률)'·'FEA(격자·요소, 돌려 본 경험)'로, 본문 '전제'도 같게, '직선 보간'에 풀이.
 - 세 건 모두 코드·증거는 바뀌지 않음. AI-014·EN-009 실습 재실행 passed, check:content 오류 0·경고 0, check:render 30개. 상태 in_review.
+
+### IN-001 검토 반영 (review/step02 `4b59576` '승인 가능', 낮음 4건 정정 — 총괄 전달 2026-11-29)
+
+- 커밋 `1121039`(IN-001 파일만: 실습 4개 파일·증거·글).
+- L-1 읽기만의 빈틈: Python install manager에 런타임이 하나도 없으면 `python`·`py --version`만으로 설치가 시작될 수 있었음.
+  - 출처 확인: Python 문서 4.1.2의 "When no runtimes are installed, any launch command will try to install…", 4.1.8의 `automatic_install`(`PYTHON_MANAGER_AUTOMATIC_INSTALL`, 기본 true).
+  - 값의 형식은 문서에 없어 install manager 소스(`src/manage/config.py`의 `config_bool`)를 읽음. t·y·1로 시작하는 문자열만 참이므로 'false'를 씀.
+  - 고침: `python`·`py`를 부를 때 이 값을 false로 넘김. 시험 2곳(가짜 Probe가 받은 값, 바깥 값이 true여도 실제 하위 프로세스가 false를 받는지)과 결함 사본 2종을 더함. 실행기 5단계에 부른 명령마다 덧붙인 값을 적음.
+  - 남는 한계(본문에 밝힘): 설정 파일에서 이 값을 직접 정해 두면 환경 변수를 쓰지 않음(문서). 런타임이 없는 PC에서 실제로 시험하지는 않음.
+- L-2 창마다 다른 PATH:
+  - `MSYSTEM`이 있으면 PATH 줄에 'Git Bash 창의 값' 안내를 붙임.
+  - 고치는 법은 '새 PowerShell 창에서 다시 점검해 같은 줄이 보일 때만 한 줄씩 지움'으로 바꿈.
+  - 증거는 Claude Code가 연 PowerShell 창(MSYSTEM 없음)에서 다시 받음: 폴더 23·겹침 3·없는 폴더 2로, 검토의 PowerShell 창 값과 같음. 처음 기록(Git Bash 창)의 33·8·5는 본문에 비교로 남김.
+- L-3 가리기의 빈틈:
+  - 새로 가리는 것: `C:\Users` 밖의 내 사용자 이름(3자 이상이면 어디에 있든, 짧으면 경로 한 칸일 때만), 슬래시(`/`) 경로, 이름에 빈칸이 있는 사용자 폴더, 회사 OneDrive 이름(`<조직>`).
+  - `C:\Users` 밖에 있는 다른 사람 이름은 가리지 않는 한계로 남기고, 본문 요약·성공 기준·안전 절의 약속을 그만큼 좁힘.
+  - 결함 사본 3종을 더함. 실행기 6단계에 가짜 Git Bash 창(사용자 demouser)과 여러 꼴의 경로를 더함.
+  - 결함 사본의 시험 메시지는 이 PC의 사용자 폴더·이름만 가리게 함. 넓은 가리기를 쓰면 가짜 이름까지 가려져 '같은 값 != 같은 값'처럼 보였기 때문.
+- L-4 비전공자 점검:
+  - 자동 설명이 다른 뜻에 걸리던 두 곳을 고침: '설정 저장소' → 'Windows의 설정을 모아 둔 곳', 'Windows 클라이언트' → 'PC용 Windows'.
+  - 풀이를 붙임: Node.js·npm·스크립트(.ps1)·Store를 여는 바로 가기·Restricted(원문 "Permits individual commands, but doesn't allow scripts." 확인).
+- 참고 반영: git-scm 원문 "The `Git.Git` package in winget is not maintained by the Git for Windows project…"를 확인하고 설치 안내에 한 줄을 더함. 'Python 문서의 권장 방법'은 '안내'로 고침(문서에 '권장'이라는 낱말이 없음).
+- 실습: 단위 테스트 11개, 결함 사본 18종 모두 검출, cp949 캡처 — passed.
+- 검사: check:content 오류 0·경고 0, check:render 30개, astro check 0 errors, lint, envguard 0건. 상태 in_review.

@@ -4,7 +4,10 @@
 - Windows 버전(Claude Code 문서: Windows 10 1809+ 필요), PowerShell 실행 정책(Get-ExecutionPolicy -List),
   Python(버전이 실제로 나오는지, 3.11 이상인지), 출력 인코딩(UTF-8 모드·locale), Git(설치·user.name/user.email이 정해졌는지),
   Node.js·npm, winget, Claude Code·Codex CLI, PATH(겹침·없는 폴더), 긴 경로 설정(LongPathsEnabled), 남은 디스크 공간.
-개인정보: 사용자 이름·이메일·전체 경로는 출력하지 않는다. 사용자 폴더는 ~로, 다른 사용자 폴더는 <사용자>로 가린다.
+개인정보: Git 이름·이메일 값은 출력하지 않는다. 내 사용자 폴더는 ~로, C:\\Users 아래 다른 사용자 폴더와 내 사용자 이름은 <사용자>로,
+  회사 OneDrive 폴더('OneDrive - 이름')의 이름은 <조직>으로 가린다. 그 밖의 경로(예: D:\\다른사람\\tools)는 그대로 나올 수 있다.
+설치하지 않음: python·py를 부를 때 PYTHON_MANAGER_AUTOMATIC_INSTALL=false를 넘긴다(Python install manager는 런타임이 하나도 없으면
+  python·py 실행만으로 설치를 시작하는 것이 기본 — Python 문서의 설정 automatic_install).
 고치는 방법은 '사람이 직접 실행할 명령'으로만 보여 준다.
 
     python envcheck.py            # 사람이 읽는 표
@@ -28,6 +31,8 @@ MIN_PYTHON = (3, 11)       # 이 사이트의 실습이 쓰는 최소 판
 MIN_WIN_BUILD = 17763      # Windows 10 1809 = 빌드 17763 (Claude Code 문서의 최소 요구)
 LOW_DISK_GB = 10           # 이 가이드가 정한 주의 기준
 POLICY_ORDER = ["MachinePolicy", "UserPolicy", "Process", "CurrentUser", "LocalMachine"]
+# Python install manager: 런타임이 없을 때 python·py가 내려받기·설치를 시작하지 않게 한다(Python 문서 설정 automatic_install, 기본 true)
+NO_AUTO_INSTALL = {"PYTHON_MANAGER_AUTOMATIC_INSTALL": "false"}
 OK, WARN, MISSING, INFO = "ok", "warn", "missing", "info"
 MARK = {OK: "[준비됨]", WARN: "[주의]", MISSING: "[없음]", INFO: "[참고]"}
 
@@ -43,19 +48,23 @@ class Check:
 
 
 class Probe:
-    """실제 PC를 읽는 쪽. 시험에서는 같은 이름의 메서드를 가진 가짜로 바꾼다. 부른 명령은 calls에 남긴다."""
+    """실제 PC를 읽는 쪽. 시험에서는 같은 이름의 메서드를 가진 가짜로 바꾼다.
+    부른 명령은 calls에, 그 명령에 덧붙인 환경 변수는 call_env에 같은 순서로 남긴다."""
 
     def __init__(self):
         self.calls: list[list[str]] = []
+        self.call_env: list[dict[str, str]] = []
 
-    def run(self, cmd: list[str], timeout: float = 15.0) -> tuple[int, str] | None:
-        """명령을 찾지 못하거나 시간이 넘으면 None. 셸을 거치지 않고 실행한다."""
+    def run(self, cmd: list[str], timeout: float = 15.0, extra_env: dict[str, str] | None = None) -> tuple[int, str] | None:
+        """명령을 찾지 못하거나 시간이 넘으면 None. 셸을 거치지 않고, 지금 환경 변수에 extra_env를 덧붙여 실행한다."""
         exe = shutil.which(cmd[0])
         if exe is None:
             return None
         self.calls.append(cmd)
+        self.call_env.append(dict(extra_env or {}))
+        env = {**os.environ, **(extra_env or {})}
         try:
-            p = subprocess.run([exe, *cmd[1:]], capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
+            p = subprocess.run([exe, *cmd[1:]], capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL, env=env)
         except (OSError, subprocess.TimeoutExpired):
             return None
         text = (p.stdout + p.stderr).decode(locale.getencoding(), "replace")
@@ -94,10 +103,19 @@ class Probe:
 
 
 def mask(text: str, home: str) -> str:
-    """사용자 폴더를 ~로, 다른 C:\\Users\\이름은 <사용자>로 가린다."""
-    if home:
-        text = re.sub(re.escape(home), "~", text, flags=re.IGNORECASE)
-    return re.sub(r"(?i)([A-Z]:\\Users\\)[^\\\s;]+", r"\1<사용자>", text)
+    """내 사용자 폴더는 ~로, C:\\Users 아래 다른 사용자 폴더와 내 사용자 이름은 <사용자>로, 'OneDrive - 이름'은 <조직>으로.
+    역슬래시(\\)와 슬래시(/) 경로를 모두 보고, 대소문자는 가리지 않는다."""
+    parts = [x for x in re.split(r"[\\/]+", home or "") if x]
+    if parts:
+        text = re.sub(r"[\\/]".join(map(re.escape, parts)) + r"(?=[\\/;\s)]|$)", "~", text, flags=re.IGNORECASE)
+    text = re.sub(r"(?i)([A-Z]:[\\/]Users[\\/])[^\\/;\n)]+", r"\1<사용자>", text)
+    text = re.sub(r"(?i)(OneDrive - )[^\\/;\n)]+", r"\1<조직>", text)
+    name = parts[-1] if len(parts) > 1 else ""
+    if len(name) >= 3:  # 내 사용자 이름은 어디에 있든 가림(짧은 이름은 경로 한 칸 전체일 때만)
+        text = re.sub(re.escape(name), "<사용자>", text, flags=re.IGNORECASE)
+    elif name:
+        text = re.sub(rf"(?i)(?<=[\\/]){re.escape(name)}(?=[\\/;\n)]|$)", "<사용자>", text)
+    return text
 
 
 def version_of(out: str) -> tuple[int, ...] | None:
@@ -145,12 +163,14 @@ def check_policy(p: Probe) -> Check:
 def check_python(p: Probe) -> Check:
     found = []
     for cmd in (["python", "--version"], ["py", "--version"]):
-        r = p.run(cmd)
+        r = p.run(cmd, extra_env=NO_AUTO_INSTALL)  # 버전만 묻고, 런타임이 없어도 설치를 시작하지 않게
         if r and r[0] == 0 and version_of(r[1]):
             found.append((cmd[0], version_of(r[1])))
     if not found:
-        return Check("python", "Python", MISSING, "python·py 명령으로 버전이 나오지 않음(없거나, Store를 여는 별칭만 있을 수 있음)",
-                     "python.org에서 Python install manager를 받아 설치(Python 문서의 권장 방법)", required=True)
+        return Check("python", "Python", MISSING,
+                     "python·py 명령으로 버전이 나오지 않음(없거나, Microsoft Store를 여는 바로 가기(별칭)만 있거나, install manager에 Python이 아직 없음)",
+                     "python.org에서 Python install manager를 받아 설치(Python 문서의 안내) - install manager만 있으면 py install default",
+                     required=True)
     name, ver = found[0]
     shown = ", ".join(f"{n} {'.'.join(map(str, v))}" for n, v in found)
     if ver[:2] < MIN_PYTHON:
@@ -215,8 +235,11 @@ def check_path(p: Probe) -> Check:
     detail = f"폴더 {len(parts)}개 · 겹침 {len(dups)}개 · 없는 폴더 {len(gone)}개"
     if dups or gone:
         examples = list(dict.fromkeys(dups + gone))[:3]  # 같은 줄은 한 번만(사용자 폴더 가리기는 run_all 끝에서 한 번에)
-        return Check("path", "PATH", WARN, f"{detail} (예: {'; '.join(examples)})",
-                     "설정 > 시스템 > 정보 > 고급 시스템 설정 > 환경 변수에서 겹치거나 없는 줄을 직접 지움")
+        where = ""
+        if p.env("MSYSTEM"):  # Git Bash 창은 이 값을 세우고, 그 창에만 폴더를 더한다
+            where = " - Git Bash 창의 값이라 이 창이 더한 폴더가 섞임, 새 PowerShell 창에서 다시 점검할 것"
+        return Check("path", "PATH", WARN, f"{detail} (예: {'; '.join(examples)}){where}",
+                     "새 PowerShell 창에서 다시 점검해 같은 줄이 보일 때만, 설정 > 시스템 > 정보 > 고급 시스템 설정 > 환경 변수에서 그 줄을 한 줄씩 직접 지움")
     return Check("path", "PATH", OK, detail)
 
 
