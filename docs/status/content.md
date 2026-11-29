@@ -1275,3 +1275,19 @@
 - 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(.eml·해시·CLI·머리글·Message-ID·Cc·Bcc·SMTP·base64·RFC·encoded word·사전(dict)·8bit·에이전트·결함 사본), 선행 지식은 용어 사전 표기(CSV·JSON·해시·Python)와 가이드 제목(AD-007). 자동 설명 흉내로 첫 등장 확인.
 - 검사: check:content 오류 0·경고 0 · check:render 42개 · astro check 0 errors · build·lint 통과 · envguard 0건(글·실습 폴더).
 - 다음: 두 번째 순환 DA.
+
+### SW-005 검토 반영 (review/step02 `414bb27` '수정 후 승인', 중간 1·낮음 3·참고 — 총괄 전달 2026-11-29)
+
+- **SW-005 `38dffe3`** (in_review 유지)
+  - M-1 잠금의 경쟁 조건: 실패 셈을 읽고 → 비밀번호 확인 → '읽은 값+1'을 써서, 동시 요청이 잠금 검사를 한꺼번에 지나가고 셈이 사라짐(검토자: 틀린 40개 동시 → 40개 모두 확인·셈 4, 30개 묶음의 마지막 맞는 비밀번호 → 로그인).
+    - 고침: 비밀번호 확인 **전에** 한 쓰기 트랜잭션(`BEGIN IMMEDIATE`) 안에서 잠금을 보고 이번 시도를 셈에 먼저 더함(`count_attempt`). 잠겨 있으면 확인하지 않음. 성공하면 셈을 지움. 동시에 도는 비밀번호 확인은 2개까지(`threading.BoundedSemaphore`, 10초 넘게 자리를 못 얻으면 503) — 동시 로그인마다 128 MiB를 쓰던 메모리 문제도 함께.
+    - 시험: 틀린 29개의 확인을 붙잡아 둔 채 같은 묶음의 맞는 비밀번호를 보냄 → 401, 확인까지 간 요청 4개, 셈 4, 동시 확인 최대 2(세 번 되풀이해 모두 통과). 결함 사본 '셈을 확인 뒤에 더함'·'동시 확인 수를 제한하지 않음'.
+  - L-1: 비밀번호 15~128자(OWASP Authentication — MFA가 없으면 15자 미만은 약함, 최대 길이는 64자 이상 허용, NIST SP800-63B를 근거로 듦). 요청문도 15~128자로.
+  - L-2: 메모 번호 경로를 `\d{1,18}`로(더 길면 없는 경로 404), 숫자가 아닌 `Content-Length`는 400과 연결 닫기, `handle`이 `sqlite3.OperationalError`는 503, 그 밖의 예외는 500(내용은 서버 쪽 출력에 예외 이름만). 시험 1개(실제 서버에 `abc`·`-1`)·조건 2개·결함 사본 3종.
+  - L-3: MiB·KiB·scrypt의 N·r·p(OWASP 원문의 'CPU/memory cost·block size·parallelization')·PBKDF2·OpenSSL·`nosniff` 첫 등장에 풀이.
+  - 참고 반영: 가짜 해시를 서버를 열 때 미리 만듦(첫 '없는 아이디'만 느리던 것), `http://localhost:포트` 출처도 받음(시험·결함 사본), '하지 못하는 것'에 잠금으로 남을 막을 수 있음(OWASP: 잠금이 서비스 거부에 쓰이지 않게)·없는 아이디의 셈 줄이 쌓임·많은 요청(OWASP: 해시 비용이 크면 CPU를 바닥내는 서비스 거부)·여러 서버면 공유 저장소에서 셈, 고급 확장에 `secure_cookie`는 코드에서 `App(…, secure_cookie=True, origin=…)`로(serve 옵션은 넣지 않음 — HTTPS로 확인하지 못해서), 로그인 화면을 붙이면 로그인 전 세션의 토큰(OWASP CSRF 'Login CSRF').
+  - 출처 다시 확인(2026-11-29, 내장 브라우저): OWASP Authentication(15자·64자·잠금의 서비스 거부), Password Storage(해시 비용과 서비스 거부, 1초 기준, scrypt 매개변수의 뜻), CSRF Prevention(로그인 전 세션 pre-session).
+  - 재실행 passed: 시험 10개(8 → 10), 28장면, 결함 사본 28종(21 → 28). 검사: check:content 오류 0·경고 0 · check:render 42개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+  - 작성 중 있었던 일: 새 시험이 처음에는 동시 확인 수를 `ca.MAX_HASHING`과 비교해, 그 값을 바꾼 결함 사본이 살아남음 → 시험에 기대값 2를 직접 적음.
+- **다음에 고칠 때 함께(총괄 전달, 지금은 손대지 않음):** AU-002 재확인 2의 낮음(review/step02 `04eb031`) — `undo`가 원래 자리 경로에 나중에 생긴 정션을 보지 않음. AU-002는 승인 단계로 가므로 이번에는 기록만 함.
+- 다음: 3라운드 두 번째 순환 DA.
