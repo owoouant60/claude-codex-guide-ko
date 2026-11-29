@@ -114,6 +114,7 @@
 4. **가이드 이미지 자산 규칙:** SW-001 스크린샷처럼 실제 캡처를 본문에 넣으려면, 승인 전에는 배포물에 포함되지 않는 위치(예: `src/assets/guides/<ID>/`를 `published`일 때만 참조)와 캡처 기록(경로·시점·도구) 필드가 필요하다. 지금은 파일 경로만 본문에 적었다.
 5. **구조화된 출처 필드(선택):** 스키마는 `source_urls`(URL 목록)만 있어 문서명·확인 섹션·확인일은 본문 표에 적었다. `sources: [{url, title, section, checked_at}]` 같은 필드가 있으면 출처 변경 감지(STEP 06)와 연결하기 쉽다.
 6. **실습 파일 다운로드:** `docs/practice/<ID>/`의 파일을 가이드 페이지에서 내려받게 할지, 위치를 옮길지 결정 필요(현재 페이지에는 링크 버튼 없음, 경로만 텍스트로 안내).
+8. **쉬운 말 쓰기 검사(2026-11-29, 선택 — 총괄 판단, 7번은 아래 날짜 검사 요청):** `docs/CONTENT_STANDARD.md` '쉬운 말 쓰기'를 돕는 경고. ① 규칙을 정한 뒤 새로 만든 글의 30초 요약 첫 항목이 '한 줄로:'인지 ② 선행 지식 항목이 용어 사전 이름·가이드 제목과 맞는지(사전 형식 확정 뒤). 자세한 목록은 아래 '용어 사전 1차 목록'.
 
 ## 7. 다른 역할에 유용한 발견 (이 PC에서 실제로 겪은 것)
 
@@ -275,6 +276,10 @@
 | 15 | AD-009 | Claude Code Hooks 활용 (`claude-code-hooks-guard-audit`) | 고급 | **published**(통합 `12822e7`) | passed | not-run | blocked | 7 | `docs/practice/AD-009/evidence/run-2026-11-26.txt` |
 | 16 | CR-016 | 문서 링크·일관성 자동 감사 (`docs-link-consistency-audit`) | 전문가 | **published**(통합 `12822e7`) | passed | not-run | blocked | 17 | `docs/practice/CR-016/evidence/run-2026-11-26.txt` |
 | 17 | SW-010 | 전자상거래 데모(결제 모의) (`ecommerce-mock-payment-idempotency`) | 고급 | in_review | passed | not-run | blocked | 12 | `docs/practice/SW-010/evidence/run-2026-11-26.txt` |
+| 18 | AU-016 | 안전한 자동 백업·복원 검사 (`safe-backup-restore-verification`) | 전문가 | in_review | passed | not-run | blocked | 13 | `docs/practice/AU-016/evidence/run-2026-11-29.txt` |
+| 19 | DA-005 | 공정 품질 관리도 분석 (`control-chart-spc-weco`) | 중급 | in_review | passed | not-run | blocked | 9 | `docs/practice/DA-005/evidence/run-2026-11-29.txt` |
+| 20 | AI-014 | LLM API 예산·요청 제한 (`llm-api-budget-rate-limit`) | 전문가 | in_review | passed | not-run | blocked | 8 | `docs/practice/AI-014/evidence/run-2026-11-29.txt` |
+| 21 | EN-009 | FEA 해석 결과 후처리 (`fea-results-postprocessing-gci`) | 고급 | in_review | passed | not-run | blocked | 7 | `docs/practice/EN-009/evidence/run-2026-11-29.txt` |
 
 ### SW-006 기록
 
@@ -499,6 +504,8 @@
 | CR-016 | `6655e08` | review/step02 `64ad886` **승인 가능**(낮음 3) → 반영 | L-1 제목의 HTML 엔티티를 풀고 인용·목록 속 `#` 제목도 앵커로, L-2 뾰족 괄호 없이 공백이 든 주소를 `space-in-destination`으로 경고(파일이 있으면 `<…>` 패치), L-3 429(·Retry-After 있는 503) 뒤 같은 호스트는 Retry-After만큼 쉬거나(`--max-retry-wait`, 기본 30초) 남은 주소를 건너뜀·`--exclude-host`·robots.txt 방침 본문에. 참고 반영: NFC·NFD 정규화만 다른 이름 알림. 시험 18개·결함 사본 18종 | in_review |
 | AD-009 | `167ce5b` | 재확인 review/step02 `97eb0bd` **승인 가능**(새 낮음 2) → R-1·R-2 반영 | R-1 비밀 파일 보내기·묶기(명령과 관계없이 `@.env`, `curl -T`·`wget --post-file`·`zip`·`tar`·`scp`·`Compress-Archive`)와 `… | powershell`(`-`)·`pwsh -Command -`·`… | cmd` 막음(시험 14개). R-2 감사 기록의 붙여 쓴 `curl -u`·키 머리글 값 가림(Bearer가 닫는 따옴표를 먹던 것도 고침). 참고 반영: 예시 파일(`.env.example` 등)은 비밀로 보지 않고 복사는 원본만 봐서 IN-006의 `cp .env.example .env` 허용, Codex 예시에 `commandWindows`. 위험 73·안전 36·ask 3, 결함 사본 18종 | in_review |
 | SW-010 | `5b18461` | review/step02 `8b456f7` **승인 가능**(낮음 3) → 반영 | L-1 결제된 주문은 금액 다른 성공으로 바뀌지 않음(열린 주문만 `needs_review`), L-2 음수·숫자 아닌 `Content-Length` 400·64 KB 초과 413·서명 `t`·`v1` 형식 검사(ASCII 아닌 값 500 → 400)·nosniff, L-3 `add_product` 형 검사와 `CHECK(typeof(price) = 'integer')`. 참고 반영: 멱등 키·주문 번호 범위, 화면 이스케이프, 재고 부족 저장 선택, 콘솔 기호 문장. 시험 14개·결함 사본 18종, 증거를 `run-2026-11-29.txt`로 교체 | in_review |
+| AU-016 | `1386898` | review/step02 `3180862` **수정 후 승인**(중간 1·낮음 3) → 반영 | M-1 `prune --yes`가 백업과 같은 `lock`을 잡아 진행 중이면 거절(백업 도중 정리 시험·결함 사본, 실습 10-1단계), verify·restore-test·계획은 lock이 있으면 알림. L-1 목록마다 `<ID>.sha256` 확인 값(쓰기 순서: 확인 값 → 목록), load가 대조, 같은 경로·대소문자만 다른 경로 겹침은 복원 거절. L-2 저장소·원본에 닿지 못하면 종료 코드 2('멈춤'), 예약 예시를 `$env:LOCALAPPDATA` 아래로·스크립트 폴더 권한(이 PC `C:\` 상속 icacls로 확인)·`/it`·`schtasks /run`(문서 다시 확인, 놓친 실행은 문서에서 못 찾음 → 검증 필요). L-3 안전 절 문장을 CPG 2.0 3.O 권장 조치(복원 전 무결성 확인, 쓰기 전 침해 흔적·손상 점검)로. 시험 14개·결함 사본 17종 | in_review |
+| DA-005 | `e6cb87d` | review/step02 `3b6da21` **수정 후 승인**(중간 1·낮음 3) → 반영 | M-1 MR 상한·R 한계 밖도 신호로 세어 결과 줄(`신호 I n점 · MR m개`)·종료 코드에 넣고 '변동부터 볼 것' 알림(퍼짐만 커진 자료 시험·결함 사본, 실습 9-1단계). L-1 기준 구간 sigma 추정 0은 입력 오류(2). L-2 X̄-R 규격은 측정값 하나하나로(125개 중 50개). L-3 NIST 6.3.2.2의 'Phase 2 시작에는 이렇게'는 글 순서상 s/c4 방식(원문 다시 확인)으로 고침. 참고 반영: 콘솔 기호 MR-bar·R-bar·X-bar(cp949 `?` 없음을 실행기가 확인), 4단계 중심선 설명. 시험 14개·결함 사본 15종 | in_review |
 
 - AD-013 실습 첫 실행은 저장 전 실패(임시 폴더 정리 중 Windows 파일 잠금으로 추정, 확인 안 함) → `ignore_cleanup_errors=True`로 바꾸고 다시 실행해 passed.
 - 운영 방식 변경 안내(총괄, 2026-11-26): 관리자 워크플로가 운영에 올라가면 published 전환은 사용자가 `/admin/`에서 승인하고 총괄이 `publish:apply`로 맞춘다. **콘텐츠 담당은 in_review까지만 올린다.**
@@ -627,3 +634,142 @@
 - SW-010 검토 반영(`5b18461`)은 SW-010 파일만 담은 별도 커밋. 날짜가 바뀌어 실습을 2026-11-29에 다시 돌렸고, 증거 파일을 `run-2026-11-29.txt`로 바꿈(본문의 참조·`content_updated_at`도 함께). 출처 확인일은 2026-11-26 그대로.
 - 검사: 실습 passed · `npm run check:content` 오류 0·경고 0 · `npm run check:render` 25개 · `npx astro check` 0 errors · build·lint 통과 · envguard 0건.
 - 다음: 세 번째 순환 AU(AU-011 고급·AU-007 중급과 다른 난이도).
+
+### AU-016 기록 (2라운드 세 번째 순환 둘째 글)
+
+- 선정 이유: AU-011(고급)·AU-007(중급)·AU-001(입문)과 다른 **전문가**(백로그 AU-016 '안전한 자동 백업·복원 검사'). Python 표준 라이브러리와 이 PC의 임시 폴더로 끝까지 검증 가능.
+- 출처(2026-11-29 직접 확인 13개): CISA 사업 자료 백업(전체·일부 복원 시험, 최소 7일, 오프라인 사본, 3-2-1)·CPG 2.0(오프라인 보관, 적어도 1년에 한 번 시험), Python os(replace의 원자성은 POSIX 요구 사항 — Windows 문장은 찾지 못해 **검증 필요**)·shutil(메타데이터 한계)·hashlib·msvcrt(다른 핸들의 동작은 문서에 없음 → 이 PC 관찰로만), Microsoft schtasks·robocopy(/mir = /e + /purge)·경로 길이, Claude Code 권한 모드, Codex 보안, 비용 문장 근거 2개(Plus 가격은 11-26 확인).
+- 실습: 단위 테스트 12개(건너뜀 없음), 증분(새로 저장 5 → 2), 1바이트 손상·없어진 보관본 검증, 전체·일부 복원과 거절, 복원 시험, 위험한 목록 거절, 계속 바뀜·잠김(msvcrt.locking → PermissionError)·원본 안 저장소, 강제 종료 시 스냅숏 없음·lock 남음, 보관 정리(40 → 10개), 거울 복사 비교, 결함 사본 13종, cp949 캡처 — passed.
+- 작성 중 발견·수정: ① 드라이런이 같은 실행 안의 같은 내용을 따로 세어 6개로 보임(실제 5개) → 고치고 시험 ② 실행기가 시험 이름의 skipped를 건너뛴 시험으로 읽음 → unittest의 "... skipped" 상태로 확인 ③ 소스·저장소 관계 검사 식이 엉켜 있던 것을 정리(원본이 저장소이거나 저장소 안이면 거절, 저장소가 원본 안이면 그 폴더만 건너뜀).
+- 작업 스케줄러 등록은 하지 않음(not-run, 시스템 설정 변경). 도구 지원: 두 도구 `integration`.
+- 검사: check:content 오류 0·경고 0(문서 26개) · check:render 26개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+
+### DA-005 기록 (2라운드 세 번째 순환 셋째 글)
+
+- 선정 이유: DA-010(고급)·DA-015(전문가)·DA-001(입문)과 다른 **중급**(백로그 DA-005 '공정 품질 관리도 분석'). Python 표준 라이브러리와 시드를 고정한 가짜 자료로 끝까지 검증 가능.
+- 출처(2026-11-29 직접 확인 9개): NIST/SEMATECH e-Handbook 6.3.1(3σ·0.0027)·6.3.2(WECO 규칙, 오경보 371 → 91.75, 관리 한계 대 규격 한계, 표본 25개)·6.3.2.1(A2·D3·D4 표 n=2~5, ARL 371)·6.3.2.2(MR, x̄ ± 3·MR̄/1.128), Python statistics, Claude Code 권한 모드, Codex 보안, 비용 문장 근거 2개. MR 관리도 상한 3.267·MR̄는 상수표의 n=2 D4를 적용한 것(본문 표시), `all` 규칙 묶음의 오경보 간격은 문서에 없어 재지 않음.
+- 실습: 단위 테스트 11개, I-MR(1.5σ 옮겨 간 뒤 둘째 점에서 신호·모든 점 규격 안), σ 추정 비교, 기준 구간 비교(26점 → 2점), 평균 런 길이 흉내(371.7·90.1 대 NIST 371·91.75), X̄-R(n=5), 입력 검증, 결함 사본 12종, cp949 캡처 — passed. 그림 `evidence/imr-2026-11-29.svg` 저장.
+- 작성 중 발견·수정: ① 시험 두 곳의 기대값을 잘못 계산(MR̄의 이어지는 차, [0.5]*8+[3.5]는 규칙 3이 아님) — 도구가 맞았고 시험을 고침 ② cp949 캡처에서 긴 줄표(—)가 ?로 바뀜 → 도구가 콘솔에 쓰는 글은 ASCII 하이픈으로.
+- 도구 지원: 두 도구 `integration`.
+- 검사: check:content 오류 0·경고 0(문서 27개) · check:render 27개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+
+### AI-014 기록 (2라운드 세 번째 순환 넷째 글)
+
+- 선정 이유: AI-006(중급)·AI-012(고급)·AI-002(입문)와 다른 **전문가**(백로그 AI-014 'LLM API 예산·요청 제한'). 실제 API를 부르지 않고 Python 표준 라이브러리와 127.0.0.1 모의 서버로 끝까지 검증 가능(비용 0).
+- 출처(2026-11-29 직접 확인 8개): Claude API Rate limits(토큰 버킷, 60 RPM이 초당 1번처럼, 캐시 인식 ITPM, OTPM과 max_tokens, 급증 제한 ramp_limit_exceeded와 대응, 월 상한 Start $500·Build $1,000·Scale $200,000, 상한 429는 retry-after 없음·enforced_spend_limit_reached·다음 달 1일 00:00 UTC까지, 직접 정한 한도 400, 머리글)·Errors(상태 코드, SDK 재시도 기본 두 번·max_retries 0이면 끔·x-should-retry·408·409·429·5xx·0.5~8초, SDK 없이 쓸 때의 안내, 스트림 안 오류, request-id)·Pricing(Opus 5.5·Sonnet 5.5·Haiku 5.5, Haiku 10만 토큰 경계에 캐시 읽기·쓰기 포함)·Token counting(추정치), Claude Code 권한 모드, Codex 보안, 비용 문장 근거 2개(Plus 가격은 11-26 확인).
+- 실습: 단위 테스트 16개, 가격 계산, HTTP 모의 서버 몰아 보내기(429 12개) 대 Guard(0개), 캐시 읽기 환급, 출력 예약 맞춤, 남은 양 머리글, 재시도 판단 8가지, 급증 제한, 지출 한도 429·400 멈춤과 장부 막힘, 회로 차단기, 최악 비용 예약·깨진 장부 거절, 기록에 프롬프트 없음, 결함 사본 18종, cp949 캡처 — passed. 대부분 가짜 시계로 돌림(HTTP 부분만 실제 시간 약 4초).
+- 작성 중 발견·수정: ① '요청 간격 없이 몰아 보냄' 결함 사본을 처음 시험이 못 잡음 — 남은 양 머리글을 따르는 기능이 결함을 가림 → 머리글 없는 상황(동시 요청)을 따로 시험 ② cp949 캡처 단계가 가짜 시계로 12월로 넘어간 장부를 다시 써서 기대와 어긋남 → 막힌 상태의 사본을 따로 둠 ③ envguard가 토큰 개수 필드 이름(max_tokens 등)을 비밀 같은 대입으로 잡음 → 두 줄에 허용 표시.
+- 한계(본문 표시): 실제 API로 확인 안 함(not-run, 비용·키 필요), 모의 서버의 버킷 크기는 실제와 같다고 볼 수 없음, 장부는 한 프로세스용, 스트리밍 없음. 실제 SDK 연결은 요청문으로만 제시(SDK 함수 이름은 본문에 쓰지 않음).
+- 도구 지원: 두 도구 `integration`.
+- 검사: check:content 오류 0·경고 0(문서 28개) · check:render 28개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+
+### EN-009 기록 (2라운드 세 번째 순환 다섯째 글)
+
+- 선정 이유: EN-004(입문)·EN-007(중급)·EN-001(입문)과 다른 **고급**(백로그 EN-009 'FEA 해석 결과 후처리'). 상용 FEA 없이 직접 만든 1차원 막대 해석기(손 계산 있음)와 Python 표준 라이브러리로 끝까지 검증 가능. EN-011·EN-012(하드웨어)·EN-013(ROS2)은 이 PC에서 실행할 수 없어 고르지 않음.
+- 출처(2026-11-29 직접 확인 7개): NASA Glenn NPARC Alliance 'Examining Spatial (Grid) Convergence'(격자 1이 가장 촘촘, 일정한 r의 세 해로 p, 예 p 1.786170·외삽·GCI12 0.103083%·GCI23 0.356249%·점근 비 1.002019, Fs 3.0·1.25, r ≥ 1.1 — 식 대부분이 그림이라 예제 글로 확인), NIST SP 811 부록 B.8(in·ft 정확값, psi·ksi 반올림값), Python csv(newline='', DictReader restkey·restval), Claude Code 권한 모드, Codex 보안, 비용 문장 근거 2개(Plus 가격은 11-26 확인).
+- 실습: 단위 테스트 10개, NASA 예 다시 계산, 막대 해석(요소 10·20·40개)과 손 계산, 끝 변위 p 1.9971·최대 응력 p 0.9475와 참값이 GCI 띠 안, 여유 1.233배, 점근 비 = f1/f2와 이론 차수 비교, 가짜 발산·진동, in·psi 환산, 입력 검증, 간격 비, 결함 사본 20종, cp949 캡처 — passed.
+- 작성 중 발견·수정: ① 시험 기대값(점근 범위 밖 예)이 틀려 따져 보니, 같은 세 값에서 p를 구하면 점근 비가 늘 f1/f2와 같음(이 가이드의 유도, 본문 표시) → 이론 차수와 견주는 `--expected-order`를 더하고 시험·결함 사본 추가 ② NASA 쪽의 점근 비 1.002019는 반올림한 중간값으로 계산한 것(전체 정밀도로는 1.002024 = f1/f2) — 본문에 적음 ③ envguard가 번호 열 변수 이름(key)을 비밀 같은 대입으로 잡음 → 이름을 바꿈.
+- 한계(본문 표시): 상용 FEA 결과 파일로는 확인 안 함(not-run), 등가 응력 계산 없음, 일정한 r만, 발산 예는 지어낸 숫자, 판정 허용값(점근 비 0.1·차수 0.3)과 여유 식은 이 가이드가 정한 값.
+- 도구 지원: 두 도구 `integration`.
+- 검사: check:content 오류 0·경고 0(문서 29개) · check:render 29개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+
+### AU-016·DA-005 검토 반영 (총괄 전달 2026-11-29, AI-014·EN-009 커밋 뒤 처리)
+
+- 각 글 파일만 담은 별도 커밋: AU-016 `1386898`, DA-005 `e6cb87d`. 이 기록은 별도 커밋.
+- 출처 다시 확인(2026-11-29): Microsoft schtasks create(`/ru` 기본 권한, `/it`)·schtasks run, CISA CPG 2.0 3.O(복원 전 무결성 확인, 침해 흔적·손상 점검 — 악성 코드 검사 문장은 찾지 못함), NIST 6.3.2.2(s/c4 식 바로 뒤의 Phase 2 문장).
+- 작성 중 발견: DA-005 새 시험의 기대값(MR 10개)이 틀림 — 기준 끝(500.375)에서 498.5로 가는 이동 범위 1.875는 상한 안이라 9개가 맞음(도구가 맞고 시험을 고침).
+- AU-016 증거를 다시 저장해 스냅숏 ID(실행 시각)가 바뀌어, 본문 결과 블록도 새 줄로 맞춤(블록 11줄 모두 증거와 같음을 스크립트로 확인). DA-005 그림(SVG)은 바뀌지 않음.
+- 검사: 두 글 모두 실습 passed · check:content 오류 0·경고 0(문서 29개) · check:render 29개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+
+### 용어 사전 1차 목록 (2026-11-29, 총괄 배정 — plain은 사전 형식 확정 뒤 작성)
+
+- 모은 범위: 공개된 25개 글(1라운드 8개, 2라운드 첫 순환 8개·두 번째 순환 8개, SW-010)의 선행 지식과 본문(frontmatter 제외). '쓰인 글 수'는 그 용어(또는 '찾을 말'의 하나)가 본문에 한 번이라도 나온 글 수를 스크립트로 센 값이라, 다른 뜻으로 쓰인 경우도 섞여 있을 수 있다.
+- 고른 기준: 여러 글에 나오는 말, 선행 지식에 쓰인 말, 총괄 예시(터미널·PowerShell·경로·환경 변수·Git·커밋·브랜치·API·HTTP 상태 코드·JSON·정규식·테스트·의존성·패키지 관리자·가상 환경·패스키). 한 글에서만 쓰는 말(worktree·robots.txt·STL·NFC 등)은 그 글이 풀이하는 것으로 두고 뺐다.
+- '비고'의 문서 이름은 plain을 쓸 때 확인할 **출처 후보**다. 아직 원문을 열어 확인하지 않았다(확인 전에는 출처로 쓰지 않음).
+- 가상 환경·패스키는 공개 글 본문에 아직 나오지 않지만 총괄 예시라 넣었다.
+- 두 뜻이 있는 용어(저장소·헤더·인덱스·토큰)는 사전 항목에서 뜻을 나눠 쓴다.
+
+| 번호 | 묶음 | 사전 표기 | 원어 | 쓰인 글 수(25개 중) | 예 | 선행 지식에 쓰인 글 | 비고 |
+|---|---|---|---|---|---|---|---|
+| 1 | 컴퓨터와 명령 | 터미널 | terminal, shell | 15 | AU-001, DA-001, IN-002, AD-003 등 | AD-009 | 셸 포함 |
+| 2 | 컴퓨터와 명령 | 명령줄 | command line, CLI | 25 | SW-001, AU-001, DA-001, AI-002 등 | AU-007, AI-012, IN-006 | - |
+| 3 | 컴퓨터와 명령 | PowerShell | PowerShell | 9 | AU-001, AI-002, IN-002, AD-003 등 | AU-001, AI-002, IN-002, AD-003, CR-003 | - |
+| 4 | 컴퓨터와 명령 | 경로 | path | 21 | SW-001, AU-001, AI-002, EN-001 등 | AU-011 | 절대·상대 경로 포함 |
+| 5 | 컴퓨터와 명령 | 환경 변수 | environment variable | 5 | AD-003, AI-012, IN-006, AD-009 등 | IN-006 | PATH 포함 — Microsoft 문서 |
+| 6 | 컴퓨터와 명령 | 종료 코드 | exit code | 20 | SW-001, DA-001, AI-002, EN-001 등 | AD-009 | - |
+| 7 | 컴퓨터와 명령 | 표준 출력·표준 오류 | stdout·stderr | 3 | DA-001, AI-012, AD-009 | - | - |
+| 8 | 컴퓨터와 명령 | 인코딩 | encoding | 19 | AU-001, DA-001, EN-001, AU-011 등 | - | UTF-8·cp949·BOM — 미묘(Python·Microsoft 문서) |
+| 9 | 컴퓨터와 명령 | 실행 정책 | execution policy | 4 | AU-001, AI-002, IN-002, AD-003 | - | Microsoft 문서(about_Execution_Policies)로 뜻 확인 |
+| 10 | 컴퓨터와 명령 | 로그 | log | 20 | AU-001, DA-001, EN-001, IN-002 등 | - | - |
+| 11 | Git | Git | Git | 9 | AU-001, IN-002, AD-003, CR-003 등 | IN-002, AD-003, AD-013, SW-015, IN-006, CR-016 | - |
+| 12 | Git | 저장소 | repository | 25 | SW-001, AU-001, DA-001, AI-002 등 | - | Git 저장소·백업 저장소 두 뜻 — 구분 |
+| 13 | Git | 커밋 | commit | 13 | SW-001, DA-001, AI-002, IN-002 등 | AD-013, SW-015, IN-006 | - |
+| 14 | Git | 브랜치 | branch | 6 | AI-002, IN-002, AD-013, SW-015 등 | AD-013, SW-015 | - |
+| 15 | Git | 병합 | merge | 3 | AI-002, IN-002, AD-013 | AD-013 | - |
+| 16 | Git | 충돌 | merge conflict | 7 | AU-001, IN-002, AD-003, SW-006 등 | - | - |
+| 17 | Git | 스테이징 | staging area | 2 | IN-002, IN-006 | IN-006 | Git 문서(index) |
+| 18 | Git | diff | diff | 21 | AI-002, EN-001, IN-002, AD-003 등 | CR-016 | - |
+| 19 | Git | .gitignore | .gitignore | 4 | AD-003, AD-013, IN-006, AD-009 | - | - |
+| 20 | Git | 원격 저장소 | remote, push | 5 | IN-002, AD-013, AI-012, IN-006 등 | - | - |
+| 21 | 프로그래밍 | Python | Python | 22 | SW-001, DA-001, AI-002, EN-001 등 | DA-001, AI-002, EN-001, AD-003, CR-003, AU-011, DA-015, AI-006, EN-004, IN-012, AD-013, CR-005, SW-015, AU-007, DA-010, AI-012, EN-007, IN-006, AD-009, CR-016, SW-010 | - |
+| 22 | 프로그래밍 | 표준 라이브러리 | standard library | 18 | DA-001, EN-001, AD-003, AU-011 등 | - | - |
+| 23 | 프로그래밍 | 라이브러리 | library, package | 22 | DA-001, AI-002, EN-001, AD-003 등 | - | 모듈·패키지 포함 |
+| 24 | 프로그래밍 | 패키지 관리자 | package manager | 9 | IN-002, AD-003, CR-003, SW-006 등 | - | - |
+| 25 | 프로그래밍 | 의존성 | dependency | 3 | AD-003, AU-011, AD-013 | - | - |
+| 26 | 프로그래밍 | 가상 환경 | virtual environment | 0 | - | - | Python venv 문서 |
+| 27 | 프로그래밍 | 예외 | exception | 10 | DA-001, EN-001, AU-011, AI-006 등 | AU-007, AI-012, AD-009, SW-010 | - |
+| 28 | 프로그래밍 | 정규식 | regular expression | 3 | AU-001, DA-001, AD-009 | AU-001, CR-016 | - |
+| 29 | 프로그래밍 | 테스트 | test, unit test | 22 | DA-001, AI-002, EN-001, IN-002 등 | SW-015, SW-010 | 단위 테스트 포함 |
+| 30 | 프로그래밍 | 결함 사본 | mutant(mutation testing) | 17 | SW-006, AU-011, DA-015, AI-006 등 | - | 이 사이트의 번역어 — 뜻 정의 필요 |
+| 31 | 프로그래밍 | 드라이런 | dry run | 3 | AU-001, AI-002, IN-012 | - | - |
+| 32 | 데이터 형식 | JSON | JSON | 8 | DA-001, SW-006, AI-006, AI-012 등 | AI-006, AI-012 | RFC 8259 |
+| 33 | 데이터 형식 | CSV | CSV | 7 | AU-001, DA-001, EN-001, DA-015 등 | DA-001, EN-004, DA-010 | RFC 4180 |
+| 34 | 데이터 형식 | 마크다운 | Markdown | 4 | DA-001, CR-003, CR-005, CR-016 | AI-002, AD-003, CR-003, CR-016 | 표기 통일(마크다운/Markdown) |
+| 35 | 데이터 형식 | HTML | HTML | 8 | SW-001, AD-003, CR-003, SW-006 등 | SW-001, CR-005 | CSS 포함 |
+| 36 | 데이터 형식 | 해시 | hash, SHA-256 | 8 | AU-001, AI-002, IN-002, IN-012 등 | - | 미묘(암호 해시 vs 체크섬) — Python hashlib·NIST |
+| 37 | 웹 | API | API | 17 | AD-003, SW-006, DA-015, AI-006 등 | SW-010 | - |
+| 38 | 웹 | API 키 | API key | 16 | AD-003, DA-015, AI-006, EN-004 등 | - | - |
+| 39 | 웹 | HTTP | HTTP | 5 | SW-006, AU-007, AI-012, CR-016 등 | SW-006, AU-007, CR-016, SW-010 | 요청·응답·메서드 — RFC 9110 |
+| 40 | 웹 | HTTP 상태 코드 | HTTP status code | 4 | SW-006, AU-007, CR-016, SW-010 | SW-006, AU-007, CR-016, SW-010 | RFC 9110 |
+| 41 | 웹 | 헤더 | header | 14 | SW-001, DA-001, CR-003, SW-006 등 | DA-001 | HTTP 헤더·CSV 머리글 두 뜻 |
+| 42 | 웹 | localhost | localhost, port | 6 | SW-001, SW-006, AU-007, AI-012 등 | - | 포트 포함 |
+| 43 | 웹 | 서버 | server, client | 7 | SW-001, SW-006, AU-007, AI-012 등 | - | - |
+| 44 | 데이터베이스 | 데이터베이스 | database, SQLite | 5 | SW-006, AU-011, AI-006, IN-012 등 | - | - |
+| 45 | 데이터베이스 | SQL | SQL | 2 | AU-011, IN-012 | AU-011, IN-012, SW-010 | - |
+| 46 | 데이터베이스 | 스키마 | schema | 4 | DA-001, SW-006, IN-012, AI-012 | - | - |
+| 47 | 데이터베이스 | 트랜잭션 | transaction | 3 | AU-011, IN-012, SW-010 | IN-012, SW-010 | 미묘 — SQLite 문서 |
+| 48 | 데이터베이스 | 인덱스 | index | 3 | IN-012, AD-013, IN-006 | - | DB 인덱스·검색 색인 두 뜻 |
+| 49 | AI 도구 | 에이전트 | agent | 18 | SW-001, AU-001, DA-001, AI-002 등 | - | Claude Code·Codex 문서 |
+| 50 | AI 도구 | 프롬프트 | prompt | 25 | SW-001, AU-001, DA-001, AI-002 등 | - | - |
+| 51 | AI 도구 | 토큰 | token | 6 | AU-011, AI-006, AU-007, AI-012 등 | - | LLM 토큰·인증 토큰 두 뜻 — 구분, Claude 문서 |
+| 52 | AI 도구 | 컨텍스트 | context window | 2 | AI-002, AD-003 | - | Claude 문서 |
+| 53 | AI 도구 | MCP | Model Context Protocol | 1 | AI-012 | - | MCP 사양 |
+| 54 | AI 도구 | 샌드박스 | sandbox | 25 | SW-001, AU-001, DA-001, AI-002 등 | - | Codex 문서 |
+| 55 | AI 도구 | 권한 모드 | permission mode | 20 | SW-001, AU-001, DA-001, AI-002 등 | - | Claude Code 문서 |
+| 56 | AI 도구 | 훅 | hook | 5 | AD-003, IN-006, AD-009, CR-016 등 | - | Claude Code 문서 |
+| 57 | 보안·공개 | 비밀정보 | secret, .env | 5 | AI-002, AD-003, AD-013, IN-006 등 | AD-009, SW-010 | - |
+| 58 | 보안·공개 | 패스키 | passkey | 0 | - | - | 미묘 — FIDO Alliance·W3C WebAuthn |
+| 59 | 보안·공개 | 라이선스 | license, open source | 25 | SW-001, AU-001, DA-001, AI-002 등 | - | CC BY·MIT 포함 |
+| 60 | 보안·공개 | 접근성 | accessibility | 3 | SW-001, CR-005, CR-016 | CR-016 | W3C WCAG |
+
+**선행 지식 표기 정리 제안(공개 글 보완 묶음 때 함께, 쉬운 말 쓰기 규칙 3):**
+
+| 지금 표기(글) | 제안 표기 |
+|---|---|
+| 'PowerShell 기본 명령'(AU-001·IN-002) | 'PowerShell(기본 명령)' |
+| 'PowerShell에서 Python 실행'(AI-002·AD-003·CR-003), '명령줄에서 Python 실행'(AU-007·AI-012) | 'Python(명령줄에서 실행)'으로 통일 |
+| 'Python 기초 문법'·'Python 기초'·'Python 기초(…)' | 'Python(기초)'·'Python(클래스·예외)'처럼 괄호로 범위 |
+| '정규식(regular expression) 기초'(AU-001) | '정규식(기초)' |
+| 'Git 기본'·'Git 기본(브랜치·커밋·병합, IN-002)' 등 | 'Git(커밋·브랜치)' + 'Git 기본과 충돌 해결(IN-002)' |
+| '마크다운 문법'·'Markdown 문법(…)' | '마크다운(문법)'으로 표기 통일 |
+| 'HTTP 메서드·상태 코드 기초'·'HTTP 요청·응답과 상태 코드 개념'·'HTTP 상태 코드 개념' | 'HTTP(요청·응답·메서드)' + 'HTTP 상태 코드' |
+| 'JSON 형식'·'JSON과 JSON-RPC 요청·응답 개념' | 'JSON' (+ 'JSON-RPC'는 AI-012 본문 풀이) |
+| 'CSV 파일 구조(헤더·행·구분자)'·'CSV가 무엇인지 아는 정도' | 'CSV' |
+| '파일·폴더 경로 개념'(AU-011) | '경로' |
+| '셸 명령과 종료 코드 개념'(AD-009) | '터미널' + '종료 코드' |
+| '명령줄에서 환경 변수를 써 본 경험'(IN-006) | '환경 변수' |
+| '비밀정보 관리(IN-006, 있으면 좋음)'(AD-009·SW-010) | '환경 변수와 비밀정보 관리(IN-006, 있으면 좋음)' — 가이드 제목 그대로 |
+| 'CSV 데이터 점검(DA-001)'(DA-010) | 'CSV 데이터 품질 점검(DA-001)' |
+| '명령줄에서 Python 실행(AU-001)'(AU-007) | 'Python(명령줄에서 실행)' — AU-001의 제목('폴더 파일 일괄 이름 변경과 드라이런')과 이어지지 않으므로 ID를 빼거나 제목으로 |
+
+**개발 요청 후보(검사 자동화, 총괄 판단 — §6 개발 요청 8에도 적음):** ① 새 글의 30초 요약 첫 항목이 '한 줄로:'인지 `check:content`가 경고 ② 선행 지식 항목 중 사전 용어·가이드 제목과 맞지 않는 것을 경고(사전 형식 확정 뒤).
