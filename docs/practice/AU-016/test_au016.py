@@ -175,18 +175,41 @@ class VerifyRestore(Base):
     def test_unsafe_manifest_refused_before_writing(self):
         self.backup()
         sid = self.repo.ids()[-1]
-        path = self.repo.snaps / f"{sid}.json"
-        m = json.loads(path.read_text(encoding="utf-8"))
+        m = self.repo.load(sid)
         good = m["files"][0]
         for evil in ("../밖.txt", "C:/Windows/x.txt", "/etc/x", "a/../../b", "설정/CON.txt", "a:b.txt", "끝 점.", "a\\b.txt"):
             with self.subTest(evil=evil):
-                m["files"] = [good, {**good, "path": evil}]
-                path.write_text(json.dumps(m, ensure_ascii=False), encoding="utf-8")
+                scenario.craft_manifest(self.repo, sid, {**m, "files": [good, {**good, "path": evil}]})  # 확인 값까지 맞춘 목록
                 target = self.base / "대상"
                 with self.assertRaises(sb.Refused):
                     self.repo.restore(sid, target)
                 self.assertFalse(target.exists())
         self.assertFalse((self.base / "밖.txt").exists())
+
+    def test_manifest_integrity_and_case_clash(self):
+        self.backup()
+        sid = self.repo.ids()[-1]
+        path = self.repo.snaps / f"{sid}.json"
+        original = path.read_bytes()
+        path.write_bytes(original.replace("메모.txt".encode("utf-8"), "메로.txt".encode("utf-8"), 1))  # 목록만 한 글자 바뀜
+        with self.assertRaises(sb.Refused) as cm:
+            self.repo.load(sid)
+        self.assertIn("확인 값이 다름", str(cm.exception))
+        self.assertEqual(self.cli("verify", self.repo.root)[0], 2)
+        self.assertEqual(self.cli("restore-test", self.repo.root)[0], 2)
+        path.write_bytes(original)
+        (self.repo.snaps / f"{sid}.sha256").unlink()
+        with self.assertRaises(sb.Refused) as cm:
+            self.repo.load(sid)
+        self.assertIn("확인 값 파일", str(cm.exception))
+        m = json.loads(original.decode("utf-8"))
+        memo = next(f for f in m["files"] if f["path"] == "메모.txt")
+        scenario.craft_manifest(self.repo, sid, {**m, "files": m["files"] + [{**memo, "path": "메모.TXT"}]})
+        target = self.base / "겹침"
+        with self.assertRaises(sb.Refused) as cm:
+            self.repo.restore(sid, target)
+        self.assertIn("대소문자만 다른", str(cm.exception))
+        self.assertFalse(target.exists())
 
     def test_restore_test_and_diff(self):
         self.backup()
@@ -230,6 +253,35 @@ class Prune(Base):
         with self.assertRaises(sb.Refused):
             self.repo.prune(keep_last=1, yes=True)  # 읽지 못하는 목록이 있으면 정리하지 않음
 
+    def test_prune_refused_while_backup_runs(self):
+        self.backup()
+        for rel in ("메모.txt", "설정/app.ini", "빈 파일.txt"):
+            (self.src.joinpath(*rel.split("/"))).write_text(f"{rel} 바뀜\n", encoding="utf-8")
+        other = sb.Repo(self.repo.root, self.clock)  # 같은 저장소를 다른 프로세스가 연 것처럼
+        seen = {}
+
+        def during(p, attempt):  # 두 번째 백업이 '설정/app.ini'를 막 저장한 뒤
+            if p.name == "app.ini" and not seen:
+                try:
+                    other.prune(keep_last=1, yes=True)
+                    seen["apply"] = "지움"
+                except sb.Refused as e:
+                    seen["apply"] = str(e)
+                seen["plan"] = other.prune(keep_last=1)
+                seen["verify_locked"] = other.verify(other.ids())["locked"]
+
+        res = self.repo.backup(self.src, ["*.tmp"], after_copy=during)
+        self.assertIn("진행 중", seen["apply"])  # 정리는 거절
+        self.assertTrue(seen["plan"]["locked"] and not seen["plan"]["applied"])
+        self.assertTrue(seen["verify_locked"])
+        self.assertEqual(res["manifest"]["skipped"], [])
+        v = self.repo.verify(self.repo.ids())
+        self.assertEqual((v["problems"], v["locked"]), ([], False))  # 새 스냅숏의 보관본이 모두 있음
+        self.clock.advance(hours=1)
+        self.assertEqual(self.repo.prune(keep_last=1, yes=True)["applied"], True)  # 백업이 끝난 뒤에는 정리됨
+        self.assertEqual(self.repo.verify(self.repo.ids())["problems"], [])
+        self.assertFalse((self.repo.root / "lock").exists())
+
 
 class Cli(Base):
     def test_exit_codes_and_dry_run(self):
@@ -242,6 +294,12 @@ class Cli(Base):
         code, out = self.cli("restore", self.repo.root, "latest", self.base / "r", "--dry-run")
         self.assertEqual(code, 0)
         self.assertFalse((self.base / "r").exists())
+        blocker = self.base / "드라이브 없음"  # 저장소 자리에 파일이 있어 폴더를 만들 수 없음(빠진 드라이브 흉내)
+        blocker.write_text("x", encoding="utf-8")
+        code, out = self.cli("backup", self.src, blocker / "저장소")
+        self.assertEqual(code, 2)  # 추적(1)이 아니라 '닿지 못함'(2)
+        self.assertIn("닿지 못함", out)
+        self.assertNotIn("Traceback", out)
 
 
 if __name__ == "__main__":

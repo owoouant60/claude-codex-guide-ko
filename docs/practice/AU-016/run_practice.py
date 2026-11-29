@@ -93,7 +93,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "12" and not re.search(r" \.\.\. skipped", text), "단위 테스트 12개 통과(건너뛴 것 없음)")
+    expect(code == 0 and ran is not None and ran.group(1) == "14" and not re.search(r" \.\.\. skipped", text), "단위 테스트 14개 통과(건너뛴 것 없음)")
 
     with tempfile.TemporaryDirectory(prefix="au016-", ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
@@ -169,20 +169,29 @@ def main() -> int:
                "복원 시험은 통과하고 지금 원본과의 차이(제외한 cache/run.tmp)를 알려 줌, 보관본이 망가지면 실패(1)")
 
         log("")
-        log("## 7. 위험한 목록 - 복원 대상 밖을 가리키는 경로")
+        log("## 7. 위험한 목록 - 망가진 목록, 대상 밖을 가리키는 경로, 겹치는 경로")
         evil_repo = base / "변조 저장소"
         shutil.copytree(repo_dir, evil_repo)
+        evil = sb.Repo(evil_repo)
         mpath = evil_repo / "snapshots" / f"{second}.json"
-        m = json.loads(mpath.read_text(encoding="utf-8"))
+        raw = mpath.read_bytes()
+        m = json.loads(raw.decode("utf-8"))
+        mpath.write_bytes(raw.replace("메모.txt".encode("utf-8"), "메로.txt".encode("utf-8"), 1))
+        cm, tm = tool("verify", evil_repo, "--snapshot", second)
+        log(f"  목록(JSON)의 경로 한 글자만 바꿈(확인 값은 그대로) → verify 종료 코드 {cm} · {tm}")
         results = []
-        for evil in ("../밖.txt", "C:/Windows/x.txt", "설정/CON.txt", "a:b.txt"):
-            m2 = {**m, "files": [m["files"][0], {**m["files"][0], "path": evil}]}
-            mpath.write_text(json.dumps(m2, ensure_ascii=False), encoding="utf-8")
+        for bad in ("../밖.txt", "C:/Windows/x.txt", "설정/CON.txt", "a:b.txt"):
+            scenario.craft_manifest(evil, second, {**m, "files": [m["files"][0], {**m["files"][0], "path": bad}]})  # 확인 값까지 맞춘 목록
             c, t = tool("restore", evil_repo, second, base / "변조 대상")
             results.append(c)
-            log(f"  경로 {evil!r} → 종료 코드 {c} · {t}")
-        expect(results == [2, 2, 2, 2] and not (base / "변조 대상").exists() and not (base / "밖.txt").exists(),
-               "목록에 대상 밖(..)·절대 경로·예약 이름·':'가 있으면 아무것도 쓰기 전에 거절")
+            log(f"  경로 {bad!r}(확인 값까지 맞춘 목록) → 종료 코드 {c} · {t}")
+        memo = next(f for f in m["files"] if f["path"] == "메모.txt")
+        scenario.craft_manifest(evil, second, {**m, "files": m["files"] + [{**memo, "path": "메모.TXT"}]})
+        cc, tc = tool("restore", evil_repo, second, base / "변조 대상")
+        log(f"  '메모.txt'와 '메모.TXT'가 함께 든 목록 → 종료 코드 {cc} · {tc}")
+        expect(cm == 2 and "확인 값이 다름" in tm and results == [2, 2, 2, 2] and cc == 2 and "대소문자만 다른" in tc
+               and not (base / "변조 대상").exists() and not (base / "밖.txt").exists(),
+               "망가진 목록은 확인 값으로 거절, 대상 밖(..)·절대 경로·예약 이름·':'·대소문자만 다른 겹침은 아무것도 쓰기 전에 거절")
 
         log("")
         log("## 8. 백업하는 동안 바뀐 파일, 잠긴 파일, 원본 안의 저장소")
@@ -210,9 +219,14 @@ def main() -> int:
         ci, ti = tool("backup", src, src / "백업", "--exclude", "*.tmp")
         show("backup <임시>/원본 <임시>/원본/백업   (저장소가 원본 안)", ci, ti)
         shutil.rmtree(src / "백업")
+        blocker = base / "빠진 드라이브"
+        blocker.write_text("x", encoding="utf-8")
+        cd, td = tool("backup", src, blocker / "저장소", "--exclude", "*.tmp")
+        show("backup <임시>/원본 <임시>/빠진 드라이브/저장소   (저장소 자리에 폴더를 만들 수 없음 - 빠진 외장 디스크 흉내)", cd, td)
         expect(res["manifest"]["skipped"] == [{"path": "새 파일.txt", "reason": "백업하는 동안 계속 바뀜"}] and locked_ok is not False
-               and ci == 1 and "저장소 자신" in ti,
-               "계속 바뀌는 파일·잠긴 파일은 건너뛰고 종료 코드 1로 알림(조용히 빠뜨리지 않음), 원본 안의 저장소는 백업하지 않음")
+               and ci == 1 and "저장소 자신" in ti and cd == 2 and "닿지 못함" in td and "Traceback" not in td,
+               "계속 바뀌는 파일·잠긴 파일은 건너뛰고 종료 코드 1로 알림(조용히 빠뜨리지 않음), 원본 안의 저장소는 백업하지 않음, "
+               "저장소에 닿지 못하면 '백업 못 함'(2)")
 
         log("")
         log("## 9. 중간에 죽은 백업 - 목록(스냅숏)은 맨 마지막에")
@@ -254,6 +268,28 @@ def main() -> int:
         log(f"  남은 스냅숏 {len(r4.ids())}개, 날짜: {', '.join(d[5:] for d in days)}")
         expect(n_before == 40 and n_mid == 40 and cp2 == 0 and cv4 == 0 and "어디에도 쓰이지 않는 보관본 0개" in tv4 and len(days) >= 7,
                "--yes 없이는 지우지 않고, 지운 뒤에도 남은 스냅숏은 모두 검증 통과·쓰이지 않는 보관본 0개, 최근 7일 이상으로 되돌릴 수 있음")
+
+        log("")
+        log("## 10-1. 백업이 도는 동안 정리(prune --yes)를 부르면")
+        for rel in ("메모.txt", "설정/app.ini"):
+            src.joinpath(*rel.split("/")).write_text(f"{rel} 또 바뀜\n", encoding="utf-8")
+        seen: dict = {}
+
+        def during(p, attempt):
+            if p.name == "app.ini" and not seen:
+                seen["prune"] = tool("prune", r4.root, "--keep-last", 1, "--yes")
+                seen["verify"] = tool("verify", r4.root)
+
+        clock.advance(hours=1)
+        r4.backup(src, ["*.tmp"], after_copy=during)
+        cpz, tpz = seen["prune"]
+        show("prune <임시>/저장소4 --keep-last 1 --yes   (다른 백업이 '설정/app.ini'를 막 저장한 순간)", cpz, tpz)
+        cvz, tvz = seen["verify"]
+        show("verify <임시>/저장소4   (같은 순간)", cvz, tvz)
+        cva, tva = tool("verify", r4.root, "--all")
+        show("verify <임시>/저장소4 --all   (백업이 끝난 뒤)", cva, tva)
+        expect(cpz == 2 and "진행 중" in tpz and "lock이 있음" in tvz and cva == 0 and "문제 0건" in tva and not (r4.root / "lock").exists(),
+               "정리는 백업과 같은 lock을 잡아, 백업이 도는 동안에는 거절 - 그 백업의 보관본이 모두 남음")
 
         log("")
         log("## 11. 거울 복사(원본에서 지운 파일을 사본에서도 지우는 동기화)와 비교")
@@ -319,6 +355,14 @@ def main() -> int:
             ("--keep-last 0(모두 지우기)을 허용", "        if keep_last < 1:", "        if False:", "test_au016.Prune.test_retention_and_garbage"),
             ("쓰이지 않게 된 보관본을 지우지 않음", "            for name in garbage:", "            for name in []:",
              "test_au016.Prune.test_retention_and_garbage"),
+            ("정리가 잠금을 잡지 않음", "        with (self.lock() if yes else nullcontext()):", "        with nullcontext():",
+             "test_au016.Prune.test_prune_refused_while_backup_runs"),
+            ("목록 확인 값을 보지 않음", "            if hashlib.sha256(raw).hexdigest() != want:", "            if False:",
+             "test_au016.VerifyRestore.test_manifest_integrity_and_case_clash"),
+            ("대소문자만 다른 경로를 받음", "        if clash:", "        if False:",
+             "test_au016.VerifyRestore.test_manifest_integrity_and_case_clash"),
+            ("저장소에 닿지 못하면 추적으로 끝남", "    except OSError as e:  # 저장소 드라이브가", "    except ZeroDivisionError as e:  # 저장소 드라이브가",
+             "test_au016.Cli.test_exit_codes_and_dry_run"),
         ]
         src_code = (HERE / "safebackup.py").read_text(encoding="utf-8")
         m_dir = base / "결함사본"

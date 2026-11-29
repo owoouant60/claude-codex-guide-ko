@@ -22,6 +22,11 @@ class Clock:
         self.t += dt.timedelta(**kw)
 
 
+def craft_manifest(repo, sid: str, manifest: dict) -> None:
+    """목록을 바꾸고 확인 값도 함께 맞춰 씀 - 저장소 전체를 손에 쥔 사람이 만든 목록을 흉내(경로 검사 시험용)."""
+    repo.write_manifest(sid, manifest)
+
+
 def build(base: Path) -> Path:
     src = base / "원본"
     rng = random.Random(16)

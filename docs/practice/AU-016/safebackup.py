@@ -7,14 +7,19 @@
     python safebackup.py restore-test <저장소> [--snapshot ID] [--source <원본>] [--only 패턴]...
     python safebackup.py prune <저장소> --keep-last N [--keep-daily D] [--keep-weekly W] [--yes]
 
-저장소 구조: objects/<앞 2자>/<SHA-256>(파일 내용, 같은 내용은 한 번만) · snapshots/<ID>.json(목록) · tmp/(쓰는 중).
+저장소 구조: objects/<앞 2자>/<SHA-256>(파일 내용, 같은 내용은 한 번만) · snapshots/<ID>.json(목록)
+· snapshots/<ID>.sha256(목록 자체의 확인 값) · tmp/(쓰는 중) · lock(백업·정리가 진행 중).
 - 원본은 읽기만 한다. 파일 내용은 tmp에 다 쓴 뒤 os.replace로 옮기고, 목록(스냅숏)은 맨 마지막에 같은 방식으로 쓴다.
   그래서 중간에 멈춰도 '반쯤 쓴 스냅숏'은 생기지 않는다(목록이 없으면 스냅숏이 아님).
+- 목록을 읽을 때마다 확인 값과 맞춰 본다(목록이 망가지면 거절). 확인 값은 서명이 아니라서, 목록과 확인 값을 함께 바꾼 경우는 잡지 못한다.
+- 백업과 정리(prune --yes)는 같은 lock을 잡는다. 한쪽이 도는 동안 다른 쪽은 거절한다(진행 중인 백업의 보관본을 지우지 않게).
 - 바뀌지 않은 파일(크기·수정 시각이 지난 스냅숏과 같음)은 다시 읽지 않는다. --rehash면 모두 다시 읽는다.
 - 읽는 동안 바뀐 파일은 한 번 다시 읽고, 그래도 바뀌면 건너뛰고 알린다. 잠긴 파일·링크도 건너뛰고 알린다(종료 코드 1).
-- 복원은 비어 있는 대상 폴더에만 한다. 목록의 경로가 대상 밖(.., 절대 경로, 드라이브)이나 Windows 예약 이름이면 아무것도 쓰기 전에 거절한다.
+- 복원은 비어 있는 대상 폴더에만 한다. 목록의 경로가 대상 밖(.., 절대 경로, 드라이브)이나 Windows 예약 이름이면,
+  또는 같은 경로·대소문자만 다른 경로가 겹치면(Windows에서 서로 덮어씀) 아무것도 쓰기 전에 거절한다.
 - 정리(prune)는 --yes가 없으면 계획만 보여 준다. 읽지 못하는 스냅숏이 하나라도 있으면 정리하지 않는다.
-종료 코드: 0 문제 없음 · 1 끝냈지만 문제 있음(건너뜀·손상·불일치) · 2 쓰는 법이 틀렸거나 안전을 위해 거절.
+종료 코드: 0 문제 없음 · 1 끝냈지만 문제 있음(건너뜀·손상·불일치) · 2 쓰는 법이 틀렸거나, 안전을 위해 거절했거나,
+저장소·원본에 닿지 못함(드라이브가 빠짐 등 - 백업을 전혀 하지 못함).
 """
 from __future__ import annotations
 
@@ -36,6 +41,7 @@ from pathlib import Path
 CHUNK = 1024 * 1024
 FORMAT = 1
 RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+LOCK_NOTE = "  알림: lock이 있음 - 백업·정리가 진행 중이면 결과(쓰이지 않는 보관본·임시 파일 수 등)가 달라질 수 있음"
 
 
 class Refused(Exception):
@@ -99,7 +105,14 @@ class Repo:
 
     def load(self, sid: str) -> dict:
         try:
-            m = json.loads((self.snaps / f"{sid}.json").read_text(encoding="utf-8"))
+            raw = (self.snaps / f"{sid}.json").read_bytes()
+            try:
+                want = (self.snaps / f"{sid}.sha256").read_text(encoding="ascii").split()[0]
+            except (OSError, IndexError, UnicodeDecodeError):
+                raise ValueError("목록의 확인 값 파일(.sha256)이 없거나 읽을 수 없음") from None
+            if hashlib.sha256(raw).hexdigest() != want:
+                raise ValueError("목록의 확인 값이 다름 - 목록이 망가졌거나 바뀜")
+            m = json.loads(raw.decode("utf-8"))
             if m.get("format") != FORMAT or not isinstance(m.get("files"), list):
                 raise ValueError("형식")
             for f in m["files"]:
@@ -127,13 +140,27 @@ class Repo:
         try:
             fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         except FileExistsError:
-            raise Refused("다른 백업이 진행 중이거나, 지난 실행이 남긴 잠금 파일(lock)이 있음 — 진행 중인 백업이 없으면 lock을 지운 뒤 다시") from None
+            raise Refused("다른 백업·정리가 진행 중이거나, 지난 실행이 남긴 잠금 파일(lock)이 있음 — 진행 중인 것이 없으면 lock을 지운 뒤 다시") from None
         os.write(fd, str(os.getpid()).encode())
         os.close(fd)
         try:
             yield
         finally:
             path.unlink(missing_ok=True)
+
+    def locked(self) -> bool:
+        return (self.root / "lock").exists()
+
+    def write_manifest(self, sid: str, manifest: dict) -> None:
+        """확인 값(.sha256)을 먼저, 목록(.json)을 맨 마지막에 옮긴다 - 목록이 있으면 확인 값도 있음."""
+        data = json.dumps(manifest, ensure_ascii=False, indent=1).encode("utf-8")
+        for name, body in ((f"{sid}.sha256", (hashlib.sha256(data).hexdigest() + "\n").encode("ascii")), (f"{sid}.json", data)):
+            part = self.tmp / f"{name}.part"
+            with open(part, "wb") as f:
+                f.write(body)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(part, self.snaps / name)
 
     # ---------- 백업 ----------
     def store(self, p: Path, rel: str, prev: dict | None, rehash: bool, dry_run: bool, after_copy) -> tuple[dict, str]:
@@ -231,12 +258,7 @@ class Repo:
             manifest = {"format": FORMAT, "id": sid, "created": created.isoformat(), "source": str(src_res),
                         "files": files, "dirs": dirs, "skipped": skipped}
             if not dry_run:
-                part = self.tmp / f"{sid}.json.part"
-                with open(part, "w", encoding="utf-8", newline="\n") as f:
-                    json.dump(manifest, f, ensure_ascii=False, indent=1)
-                    f.flush()
-                    os.fsync(f.fileno())
-                os.replace(part, self.snaps / f"{sid}.json")  # 목록은 맨 마지막에 한 번에
+                self.write_manifest(sid, manifest)  # 목록은 맨 마지막에 한 번에
         return {"manifest": manifest, "stats": stats}
 
     # ---------- 검증 ----------
@@ -258,7 +280,8 @@ class Repo:
                     problems.append({"snapshot": sid, "path": f["path"], "problem": cache[sha]})
         all_objs = {p.name for p in self.objects.glob("*/*")} if self.objects.is_dir() else set()
         leftovers = sorted(p.name for p in self.tmp.glob("*")) if self.tmp.is_dir() else []
-        return {"checked": len(cache), "problems": problems, "orphans": len(all_objs - refs), "leftovers": leftovers}
+        return {"checked": len(cache), "problems": problems, "orphans": len(all_objs - refs), "leftovers": leftovers,
+                "locked": self.locked()}
 
     # ---------- 복원 ----------
     def restore(self, sid: str, target: Path, only=(), dry_run: bool = False) -> dict:
@@ -268,6 +291,10 @@ class Repo:
         bad = [f["path"] for f in entries if not safe_rel(f["path"])] + [d for d in dirs if not safe_rel(d)]
         if bad:
             raise Refused(f"목록에 대상 폴더 밖을 가리키거나 쓸 수 없는 경로가 있어 복원하지 않음: {bad[:3]}")
+        folded = Counter(p.casefold() for p in [f["path"] for f in entries] + dirs)
+        clash = sorted(p for p in [f["path"] for f in entries] + dirs if folded[p.casefold()] > 1)
+        if clash:  # Windows는 대소문자를 가리지 않아 뒤의 것이 앞의 것을 덮어씀
+            raise Refused(f"목록에 같은 경로나 대소문자만 다른 경로가 겹쳐 복원하지 않음: {clash[:4]}")
         target = Path(target)
         if target.exists() and (not target.is_dir() or any(target.iterdir())):
             raise Refused(f"대상 폴더가 비어 있지 않음 — 덮어쓰지 않음: {target}")
@@ -320,12 +347,19 @@ class Repo:
                              if (now[r].stat().st_size, now[r].stat().st_mtime_ns) != (snap[r]["size"], snap[r]["mtime_ns"]))
             diff = {"changed": changed, "new": sorted(now.keys() - snap.keys()), "gone": sorted(snap.keys() - now.keys())}
         return {"snapshot": sid, "restored": len(res["restored"]), "planned": len(res["planned"]), "problems": res["problems"],
-                "mismatch": mismatch, "diff": diff, "seconds": round(time.monotonic() - t0, 2)}
+                "mismatch": mismatch, "diff": diff, "seconds": round(time.monotonic() - t0, 2), "locked": self.locked()}
 
     # ---------- 보관 정리 ----------
     def prune(self, keep_last: int, keep_daily: int = 0, keep_weekly: int = 0, yes: bool = False) -> dict:
         if keep_last < 1:
             raise Refused("--keep-last는 1 이상(스냅숏을 모두 지우는 정리는 하지 않음)")
+        # 지울 때는 백업과 같은 lock을 잡는다: 진행 중인 백업이 막 넣은 보관본(아직 어느 목록에도 없음)과 tmp를 지우지 않게
+        with (self.lock() if yes else nullcontext()):
+            res = self._prune(keep_last, keep_daily, keep_weekly, yes)
+        res["locked"] = (not yes) and self.locked()
+        return res
+
+    def _prune(self, keep_last: int, keep_daily: int, keep_weekly: int, yes: bool) -> dict:
         ids = self.ids()
         metas = {sid: self.load(sid) for sid in ids}  # 하나라도 읽지 못하면 Refused — 그 목록이 가리키는 내용을 지울 수 있으므로
         created = {sid: dt.datetime.fromisoformat(m["created"]) for sid, m in metas.items()}
@@ -348,6 +382,10 @@ class Repo:
         if yes:
             for sid in remove:
                 (self.snaps / f"{sid}.json").unlink()
+                (self.snaps / f"{sid}.sha256").unlink(missing_ok=True)
+            for p in self.snaps.glob("*.sha256") if self.snaps.is_dir() else []:
+                if not p.with_suffix(".json").exists():  # 목록을 쓰기 전에 멈춘 백업이 남긴 확인 값
+                    p.unlink()
             for name in garbage:
                 objs[name].unlink()
             for p in self.tmp.glob("*") if self.tmp.is_dir() else []:
@@ -410,6 +448,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  문제  {pr['snapshot']}  {pr['path']}  {pr['problem']}")
             print(f"검증: 스냅숏 {len(sids)}개 · 보관본 {res['checked']}개 확인 · 문제 {len(res['problems'])}건 · 어디에도 쓰이지 않는 보관본 {res['orphans']}개"
                   + (f" · 쓰다 남은 임시 파일 {len(res['leftovers'])}개" if res["leftovers"] else ""))
+            if res["locked"]:
+                print(LOCK_NOTE)
             return 1 if res["problems"] else 0
         if a.cmd == "restore":
             res = repo.restore(repo.resolve_id(a.snapshot), Path(a.target), a.only, a.dry_run)
@@ -428,6 +468,8 @@ def main(argv: list[str] | None = None) -> int:
             if res["diff"] is not None:
                 d = res["diff"]
                 print(f"  지금 원본과 비교: 바뀜 {len(d['changed'])} · 새 파일 {len(d['new'])} · 없어짐 {len(d['gone'])}")
+            if res["locked"]:
+                print(LOCK_NOTE)
             return 0 if ok else 1
         if a.cmd == "prune":
             res = repo.prune(a.keep_last, a.keep_daily, a.keep_weekly, a.yes)
@@ -435,9 +477,15 @@ def main(argv: list[str] | None = None) -> int:
                   f" · 쓰이지 않게 되는 보관본 {res['garbage']}개")
             for sid in res["remove"]:
                 print(f"  지움  {sid}")
+            if res["locked"]:
+                print(LOCK_NOTE)
             return 0
     except Refused as e:
         print(f"거절: {e}", file=sys.stderr)
+        return 2
+    except OSError as e:  # 저장소 드라이브가 빠졌거나 경로가 틀림 - '끝냈지만 문제 있음(1)'과 구분
+        where = f": {e.filename}" if getattr(e, "filename", None) else ""
+        print(f"멈춤: 저장소·원본·대상에 닿지 못함({type(e).__name__}{where}) - 드라이브가 연결돼 있는지, 경로가 맞는지 확인", file=sys.stderr)
         return 2
     return 2
 

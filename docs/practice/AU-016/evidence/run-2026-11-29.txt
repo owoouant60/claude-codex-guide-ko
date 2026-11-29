@@ -1,4 +1,4 @@
-# AU-016 실습 실행 기록 - 2026-11-29T10:58:52+09:00
+# AU-016 실습 실행 기록 - 2026-11-29T11:58:51+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7
 
 ## 1. 단위 테스트
@@ -9,14 +9,16 @@ test_incremental_and_old_snapshot_kept (test_au016.Backup.test_incremental_and_o
 test_locked_file_skipped_not_crash (test_au016.Backup.test_locked_file_skipped_not_crash) ... ok
 test_repo_inside_source_and_lock (test_au016.Backup.test_repo_inside_source_and_lock) ... ok
 test_exit_codes_and_dry_run (test_au016.Cli.test_exit_codes_and_dry_run) ... ok
+test_prune_refused_while_backup_runs (test_au016.Prune.test_prune_refused_while_backup_runs) ... ok
 test_retention_and_garbage (test_au016.Prune.test_retention_and_garbage) ... ok
+test_manifest_integrity_and_case_clash (test_au016.VerifyRestore.test_manifest_integrity_and_case_clash) ... ok
 test_restore_full_partial_and_refusals (test_au016.VerifyRestore.test_restore_full_partial_and_refusals) ... ok
 test_restore_test_and_diff (test_au016.VerifyRestore.test_restore_test_and_diff) ... ok
 test_unsafe_manifest_refused_before_writing (test_au016.VerifyRestore.test_unsafe_manifest_refused_before_writing) ... ok
 test_verify_detects_corruption_and_missing (test_au016.VerifyRestore.test_verify_detects_corruption_and_missing) ... ok
-Ran 12 tests in <시간>s
+Ran 14 tests in <시간>s
 OK
-  - 기대: 단위 테스트 12개 통과(건너뛴 것 없음) -> OK
+  - 기대: 단위 테스트 14개 통과(건너뛴 것 없음) -> OK
 
 ## 2. 원본 폴더(가짜 내용)
   cache/
@@ -34,12 +36,12 @@ OK
 
 ## 3. 백업과 증분 백업
 $ python safebackup.py backup <임시>/원본 <임시>/저장소 --exclude *.tmp   (종료 코드 0)
-스냅숏 20261129T015855Z: 파일 6개 — 새로 저장 5 · 바뀌지 않아 재사용 0 · 같은 내용이 이미 있음 1 · 제외 1 · 건너뜀 0
+스냅숏 20261129T025855Z: 파일 6개 — 새로 저장 5 · 바뀌지 않아 재사용 0 · 같은 내용이 이미 있음 1 · 제외 1 · 건너뜀 0
 $ python safebackup.py backup … (메모.txt 고침·새 파일 1개·app.ini 지움 뒤)   (종료 코드 0)
-스냅숏 20261129T015855Z-2: 파일 6개 — 새로 저장 2 · 바뀌지 않아 재사용 4 · 같은 내용이 이미 있음 0 · 제외 1 · 건너뜀 0
+스냅숏 20261129T025855Z-2: 파일 6개 — 새로 저장 2 · 바뀌지 않아 재사용 4 · 같은 내용이 이미 있음 0 · 제외 1 · 건너뜀 0
 $ python safebackup.py list <임시>/저장소   (종료 코드 0)
-20261129T015855Z  파일 6개  200,148바이트  건너뜀 0
-20261129T015855Z-2  파일 6개  200,134바이트  건너뜀 0
+20261129T025855Z  파일 6개  200,148바이트  건너뜀 0
+20261129T025855Z-2  파일 6개  200,134바이트  건너뜀 0
   보관본(objects) 7개 — 같은 내용은 한 번만, 바뀌지 않은 파일은 다시 읽지 않음
   - 기대: 첫 백업은 내용 5개(사본 1개는 같은 내용), 두 번째는 바뀐·새 파일 2개만 새로 저장하고 나머지 4개는 재사용 -> OK
 
@@ -47,17 +49,17 @@ $ python safebackup.py list <임시>/저장소   (종료 코드 0)
 $ python safebackup.py verify <임시>/저장소 --all   (종료 코드 0)
 검증: 스냅숏 2개 · 보관본 7개 확인 · 문제 0건 · 어디에도 쓰이지 않는 보관본 0개
 $ python safebackup.py verify … (사진/a.bin 보관본 1바이트 바꿈, 결산 보관본 치움)   (종료 코드 1)
-  문제  20261129T015855Z  보고서/2026-11 결산 사본.txt  보관본 없음
-  문제  20261129T015855Z  보고서/2026-11 결산.txt  보관본 없음
-  문제  20261129T015855Z  사진/a.bin  손상(해시 다름)
-  문제  20261129T015855Z-2  보고서/2026-11 결산 사본.txt  보관본 없음
-  문제  20261129T015855Z-2  보고서/2026-11 결산.txt  보관본 없음
-  문제  20261129T015855Z-2  사진/a.bin  손상(해시 다름)
+  문제  20261129T025855Z  보고서/2026-11 결산 사본.txt  보관본 없음
+  문제  20261129T025855Z  보고서/2026-11 결산.txt  보관본 없음
+  문제  20261129T025855Z  사진/a.bin  손상(해시 다름)
+  문제  20261129T025855Z-2  보고서/2026-11 결산 사본.txt  보관본 없음
+  문제  20261129T025855Z-2  보고서/2026-11 결산.txt  보관본 없음
+  문제  20261129T025855Z-2  사진/a.bin  손상(해시 다름)
 검증: 스냅숏 2개 · 보관본 7개 확인 · 문제 6건 · 어디에도 쓰이지 않는 보관본 0개
   - 기대: 1바이트 손상과 없어진 보관본을 스냅숏마다 찾아냄(같은 보관본을 쓰는 사본까지) -> OK
 
 ## 5. 복원 - 전체·일부, 그리고 거절
-$ python safebackup.py restore <임시>/저장소 20261129T015855Z <임시>/복원-전체   (종료 코드 0)
+$ python safebackup.py restore <임시>/저장소 20261129T025855Z <임시>/복원-전체   (종료 코드 0)
 복원: 6개 / 대상 6개 · 문제 0건
 $ python safebackup.py restore <임시>/저장소 latest <임시>/복원-일부 --only 보고서/*   (종료 코드 0)
 복원: 2개 / 대상 2개 · 문제 0건
@@ -71,38 +73,42 @@ $ python safebackup.py restore … latest <임시>/복원-손상   (사진/a.bin
 
 ## 6. 복원 시험(restore-test) - 임시 폴더에 복원해 하나씩 대조
 $ python safebackup.py restore-test <임시>/저장소 --source <임시>/원본   (종료 코드 0)
-복원 시험 20261129T015855Z-2: 6/6개 복원·대조 — 통과 (<초>, 임시 폴더는 지움)
+복원 시험 20261129T025855Z-2: 6/6개 복원·대조 — 통과 (<초>, 임시 폴더는 지움)
   지금 원본과 비교: 바뀜 0 · 새 파일 1 · 없어짐 0
 $ python safebackup.py restore-test <임시>/저장소   (메모.txt 보관본을 1바이트 바꾼 뒤)   (종료 코드 1)
   문제  메모.txt  손상(해시 다름) — 복원하지 않음
-복원 시험 20261129T015855Z-2: 5/6개 복원·대조 — 실패 (<초>, 임시 폴더는 지움)
+복원 시험 20261129T025855Z-2: 5/6개 복원·대조 — 실패 (<초>, 임시 폴더는 지움)
   - 기대: 복원 시험은 통과하고 지금 원본과의 차이(제외한 cache/run.tmp)를 알려 줌, 보관본이 망가지면 실패(1) -> OK
 
-## 7. 위험한 목록 - 복원 대상 밖을 가리키는 경로
-  경로 '../밖.txt' → 종료 코드 2 · 거절: 목록에 대상 폴더 밖을 가리키거나 쓸 수 없는 경로가 있어 복원하지 않음: ['../밖.txt']
-  경로 'C:/Windows/x.txt' → 종료 코드 2 · 거절: 목록에 대상 폴더 밖을 가리키거나 쓸 수 없는 경로가 있어 복원하지 않음: ['C:/Windows/x.txt']
-  경로 '설정/CON.txt' → 종료 코드 2 · 거절: 목록에 대상 폴더 밖을 가리키거나 쓸 수 없는 경로가 있어 복원하지 않음: ['설정/CON.txt']
-  경로 'a:b.txt' → 종료 코드 2 · 거절: 목록에 대상 폴더 밖을 가리키거나 쓸 수 없는 경로가 있어 복원하지 않음: ['a:b.txt']
-  - 기대: 목록에 대상 밖(..)·절대 경로·예약 이름·':'가 있으면 아무것도 쓰기 전에 거절 -> OK
+## 7. 위험한 목록 - 망가진 목록, 대상 밖을 가리키는 경로, 겹치는 경로
+  목록(JSON)의 경로 한 글자만 바꿈(확인 값은 그대로) → verify 종료 코드 2 · 거절: 스냅숏 20261129T025855Z-2을(를) 읽지 못함(ValueError: 목록의 확인 값이 다름 - 목록이 망가졌거나 바뀜)
+  경로 '../밖.txt'(확인 값까지 맞춘 목록) → 종료 코드 2 · 거절: 목록에 대상 폴더 밖을 가리키거나 쓸 수 없는 경로가 있어 복원하지 않음: ['../밖.txt']
+  경로 'C:/Windows/x.txt'(확인 값까지 맞춘 목록) → 종료 코드 2 · 거절: 목록에 대상 폴더 밖을 가리키거나 쓸 수 없는 경로가 있어 복원하지 않음: ['C:/Windows/x.txt']
+  경로 '설정/CON.txt'(확인 값까지 맞춘 목록) → 종료 코드 2 · 거절: 목록에 대상 폴더 밖을 가리키거나 쓸 수 없는 경로가 있어 복원하지 않음: ['설정/CON.txt']
+  경로 'a:b.txt'(확인 값까지 맞춘 목록) → 종료 코드 2 · 거절: 목록에 대상 폴더 밖을 가리키거나 쓸 수 없는 경로가 있어 복원하지 않음: ['a:b.txt']
+  '메모.txt'와 '메모.TXT'가 함께 든 목록 → 종료 코드 2 · 거절: 목록에 같은 경로나 대소문자만 다른 경로가 겹쳐 복원하지 않음: ['메모.TXT', '메모.txt']
+  - 기대: 망가진 목록은 확인 값으로 거절, 대상 밖(..)·절대 경로·예약 이름·':'·대소문자만 다른 겹침은 아무것도 쓰기 전에 거절 -> OK
 
 ## 8. 백업하는 동안 바뀐 파일, 잠긴 파일, 원본 안의 저장소
   읽는 동안 계속 바뀌는 파일 → 건너뜀: [{'path': '새 파일.txt', 'reason': '백업하는 동안 계속 바뀜'}] · 임시 파일 남김 0개
 $ python safebackup.py backup <임시>/원본 <임시>/저장소3   (사진/a.bin의 첫 바이트를 다른 핸들이 msvcrt.locking으로 잠근 동안)   (종료 코드 1)
-스냅숏 20261129T015858Z: 파일 5개 — 새로 저장 4 · 바뀌지 않아 재사용 0 · 같은 내용이 이미 있음 1 · 제외 1 · 건너뜀 1
+스냅숏 20261129T025858Z: 파일 5개 — 새로 저장 4 · 바뀌지 않아 재사용 0 · 같은 내용이 이미 있음 1 · 제외 1 · 건너뜀 1
   건너뜀  사진/a.bin  읽지 못함(PermissionError)
 $ python safebackup.py backup <임시>/원본 <임시>/원본/백업   (저장소가 원본 안)   (종료 코드 1)
-스냅숏 20261129T015858Z: 파일 6개 — 새로 저장 5 · 바뀌지 않아 재사용 0 · 같은 내용이 이미 있음 1 · 제외 1 · 건너뜀 1
+스냅숏 20261129T025858Z: 파일 6개 — 새로 저장 5 · 바뀌지 않아 재사용 0 · 같은 내용이 이미 있음 1 · 제외 1 · 건너뜀 1
   건너뜀  백업  저장소 자신(원본 안에 있음) — 건너뜀
-  - 기대: 계속 바뀌는 파일·잠긴 파일은 건너뛰고 종료 코드 1로 알림(조용히 빠뜨리지 않음), 원본 안의 저장소는 백업하지 않음 -> OK
+$ python safebackup.py backup <임시>/원본 <임시>/빠진 드라이브/저장소   (저장소 자리에 폴더를 만들 수 없음 - 빠진 외장 디스크 흉내)   (종료 코드 2)
+멈춤: 저장소·원본·대상에 닿지 못함(FileExistsError: <임시>\빠진 드라이브) - 드라이브가 연결돼 있는지, 경로가 맞는지 확인
+  - 기대: 계속 바뀌는 파일·잠긴 파일은 건너뛰고 종료 코드 1로 알림(조용히 빠뜨리지 않음), 원본 안의 저장소는 백업하지 않음, 저장소에 닿지 못하면 '백업 못 함'(2) -> OK
 
 ## 9. 중간에 죽은 백업 - 목록(스냅숏)은 맨 마지막에
   백업 도중 프로세스를 강제로 끝냄(os._exit) → 종료 코드 9 · 스냅숏 수 2 · lock 남음 True
 $ python safebackup.py backup … (바로 다시)   (종료 코드 2)
-거절: 다른 백업이 진행 중이거나, 지난 실행이 남긴 잠금 파일(lock)이 있음 — 진행 중인 백업이 없으면 lock을 지운 뒤 다시
+거절: 다른 백업·정리가 진행 중이거나, 지난 실행이 남긴 잠금 파일(lock)이 있음 — 진행 중인 것이 없으면 lock을 지운 뒤 다시
 $ python safebackup.py verify … (lock을 지운 뒤)   (종료 코드 0)
 검증: 스냅숏 2개 · 보관본 7개 확인 · 문제 0건 · 어디에도 쓰이지 않는 보관본 0개 · 쓰다 남은 임시 파일 1개
 $ python safebackup.py backup … (다시)   (종료 코드 0)
-스냅숏 20261129T015859Z: 파일 6개 — 새로 저장 2 · 바뀌지 않아 재사용 4 · 같은 내용이 이미 있음 0 · 제외 1 · 건너뜀 0
+스냅숏 20261129T025859Z: 파일 6개 — 새로 저장 2 · 바뀌지 않아 재사용 4 · 같은 내용이 이미 있음 0 · 제외 1 · 건너뜀 0
   - 기대: 죽은 백업은 스냅숏을 남기지 않고(목록 없음), 남은 lock이 다음 실행을 막아 알리며, 지운 뒤에는 정상 -> OK
 
 ## 10. 보관 정리 - 최근 2개 + 최근 7일(하루 하나) + 최근 4주(주 하나)
@@ -115,9 +121,19 @@ $ python safebackup.py verify <임시>/저장소4 --all   (종료 코드 0)
   남은 스냅숏 10개, 날짜: 11-01, 11-08, 11-14, 11-15, 11-16, 11-17, 11-18, 11-19, 11-20
   - 기대: --yes 없이는 지우지 않고, 지운 뒤에도 남은 스냅숏은 모두 검증 통과·쓰이지 않는 보관본 0개, 최근 7일 이상으로 되돌릴 수 있음 -> OK
 
+## 10-1. 백업이 도는 동안 정리(prune --yes)를 부르면
+$ python safebackup.py prune <임시>/저장소4 --keep-last 1 --yes   (다른 백업이 '설정/app.ini'를 막 저장한 순간)   (종료 코드 2)
+거절: 다른 백업·정리가 진행 중이거나, 지난 실행이 남긴 잠금 파일(lock)이 있음 — 진행 중인 것이 없으면 lock을 지운 뒤 다시
+$ python safebackup.py verify <임시>/저장소4   (같은 순간)   (종료 코드 0)
+검증: 스냅숏 1개 · 보관본 5개 확인 · 문제 0건 · 어디에도 쓰이지 않는 보관본 9개 · 쓰다 남은 임시 파일 1개
+  알림: lock이 있음 - 백업·정리가 진행 중이면 결과(쓰이지 않는 보관본·임시 파일 수 등)가 달라질 수 있음
+$ python safebackup.py verify <임시>/저장소4 --all   (백업이 끝난 뒤)   (종료 코드 0)
+검증: 스냅숏 11개 · 보관본 15개 확인 · 문제 0건 · 어디에도 쓰이지 않는 보관본 0개
+  - 기대: 정리는 백업과 같은 lock을 잡아, 백업이 도는 동안에는 거절 - 그 백업의 보관본이 모두 남음 -> OK
+
 ## 11. 거울 복사(원본에서 지운 파일을 사본에서도 지우는 동기화)와 비교
   원본에서 '보고서/2026-11 결산.txt'를 지우고 다시 동기화 → 거울 사본에 남음: False
-$ python safebackup.py restore <임시>/저장소5 20261129T015900Z <임시>/되살림 --only 보고서/2026-11 결산.txt   (종료 코드 0)
+$ python safebackup.py restore <임시>/저장소5 20261129T025901Z <임시>/되살림 --only 보고서/2026-11 결산.txt   (종료 코드 0)
 복원: 1개 / 대상 1개 · 문제 0건
   거울 사본의 사진/a.bin을 1바이트 바꿔도 비교할 기준(해시 목록)이 없어 알 수 없음 — 스냅숏 저장소는 verify가 잡음(4단계)
   - 기대: 거울 복사는 실수로 지운 파일을 사본에서도 지우지만, 스냅숏은 지난 상태에서 되살릴 수 있음 -> OK
@@ -127,7 +143,7 @@ $ python -m unittest Backup.test_incremental_and_old_snapshot_kept   (결함 사
   - 기대: 결함 사본(증분 판단에서 크기·수정 시각을 보지 않음)에서 시험이 실패한다 -> OK
 $ python -m unittest Backup.test_changed_during_backup   (결함 사본: 읽는 동안 바뀐 파일을 확인하지 않음, 종료 코드 1) -> AssertionError: '6b6b6ba8b48792866b0a0d2f484e0735762a631ecfd06fa357ef399a40e74744' != '1b18a307859b679fd173b50c8c09db0ea …(생략) / FAILED (failures=1)
   - 기대: 결함 사본(읽는 동안 바뀐 파일을 확인하지 않음)에서 시험이 실패한다 -> OK
-$ python -m unittest Backup.test_locked_file_skipped_not_crash   (결함 사본: 잠긴 파일에서 멈춤(예외를 잡지 않음), 종료 코드 1) -> PermissionError: [Errno 13] Permission denied / FAILED (errors=1)
+$ python -m unittest Backup.test_locked_file_skipped_not_crash   (결함 사본: 잠긴 파일에서 멈춤(예외를 잡지 않음), 종료 코드 1) -> AssertionError: 2 != 1 / FAILED (failures=1)
   - 기대: 결함 사본(잠긴 파일에서 멈춤(예외를 잡지 않음))에서 시험이 실패한다 -> OK
 $ python -m unittest Backup.test_repo_inside_source_and_lock   (결함 사본: 원본 안의 저장소도 백업, 종료 코드 1) -> AssertionError: {'path': '백업', 'reason': '저장소 자신(원본 안에 있음) — 건너뜀'} not found in [] / FAILED (failures=1)
   - 기대: 결함 사본(원본 안의 저장소도 백업)에서 시험이 실패한다 -> OK
@@ -149,6 +165,14 @@ $ python -m unittest Prune.test_retention_and_garbage   (결함 사본: --keep-l
   - 기대: 결함 사본(--keep-last 0(모두 지우기)을 허용)에서 시험이 실패한다 -> OK
 $ python -m unittest Prune.test_retention_and_garbage   (결함 사본: 쓰이지 않게 된 보관본을 지우지 않음, 종료 코드 1) -> AssertionError: 12 != 0 / FAILED (failures=1)
   - 기대: 결함 사본(쓰이지 않게 된 보관본을 지우지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Prune.test_prune_refused_while_backup_runs   (결함 사본: 정리가 잠금을 잡지 않음, 종료 코드 1) -> AssertionError: '진행 중' not found in '지움' / FAILED (failures=1)
+  - 기대: 결함 사본(정리가 잠금을 잡지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest VerifyRestore.test_manifest_integrity_and_case_clash   (결함 사본: 목록 확인 값을 보지 않음, 종료 코드 1) -> AssertionError: Refused not raised / FAILED (failures=1)
+  - 기대: 결함 사본(목록 확인 값을 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest VerifyRestore.test_manifest_integrity_and_case_clash   (결함 사본: 대소문자만 다른 경로를 받음, 종료 코드 1) -> AssertionError: Refused not raised / FAILED (failures=1)
+  - 기대: 결함 사본(대소문자만 다른 경로를 받음)에서 시험이 실패한다 -> OK
+$ python -m unittest Cli.test_exit_codes_and_dry_run   (결함 사본: 저장소에 닿지 못하면 추적으로 끝남, 종료 코드 1) -> FAILED (errors=1)
+  - 기대: 결함 사본(저장소에 닿지 못하면 추적으로 끝남)에서 시험이 실패한다 -> OK
 
 ## 13. 출력 캡처 상태(UTF-8 모드 없이)
 $ (UTF-8 모드 없이) python safebackup.py verify <임시>/저장소 --all   (종료 코드 0, cp949로 읽음)
