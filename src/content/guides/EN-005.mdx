@@ -1,0 +1,351 @@
+---
+id: EN-005
+slug: cad-file-metadata-check
+category: engineering
+level: intermediate
+project_title: 'CAD 파일 메타데이터 검사'
+summary: 'CAD 파일을 협력사·고객에게 보내기 전에 STEP(ISO 10303-21)과 ASCII DXF 파일 안의 메타데이터(작성자·조직·경로·만든 프로그램·날짜·길이 단위·판)를 읽어 확인하는 Python 도구를 표준 라이브러리만으로 만듭니다. STEP 문자열 규칙(\X2\ 등)을 풀어 작성자 이름을 읽고, 인치 환산 단위를 찾아 정책 단위(mm)와 비교하며, DXF의 $ACADVER·$INSUNITS·날짜 값을 문서의 표대로 읽습니다. 작성자 칸만 비운 사본을 만들어 나머지가 그대로인지 해시로 확인합니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: integration
+  codex: integration
+supported_os: ['windows']
+prerequisites: ['Python(함수·dict·예외)', 'CAD 프로그램에서 STEP이나 DXF로 내보내 본 경험(있으면 좋음)', 'STL 메시 유효성 검사(EN-007, 있으면 좋음)']
+duration_estimate: '약 60~90분 (작성자 추정, 실측 아님)'
+paid_requirements: false
+external_dependencies: ['Python 3.11 이상(표준 라이브러리만 — 실행기가 locale.getencoding을 씀, 이 가이드는 3.14.7로만 실행)']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7(실행 확인) · STEP: ISO 10303-21 제3판 작업 그룹 문서(N304, 2015-07-30, STEP Tools 사본)와 STEP Tools의 EXPRESS 문서(step_merged_ap_schema) · DXF: Autodesk AutoCAD 2024 DXF Reference · 모두 2026-11-29 확인(예시 파일은 손으로 만든 가짜 — 실제 CAD 프로그램으로 내보낸 파일로는 시험하지 않음, 두 CLI는 이 PC에 없음)'
+source_urls:
+  - 'https://www.steptools.com/stds/step/IS_final_p21e3.html'
+  - 'https://www.steptools.com/stds/stp_aim/html/t_si_unit.html'
+  - 'https://www.steptools.com/stds/stp_aim/html/t_si_prefix.html'
+  - 'https://www.steptools.com/stds/stp_aim/html/t_si_unit_name.html'
+  - 'https://www.steptools.com/stds/stp_aim/html/t_length_unit.html'
+  - 'https://www.steptools.com/stds/stp_aim/html/t_conversion_based_unit.html'
+  - 'https://help.autodesk.com/view/OARX/2024/ENU/?guid=GUID-D939EA11-0CEC-4636-91A8-756640A031D3'
+  - 'https://help.autodesk.com/view/OARX/2024/ENU/?guid=GUID-89CB823D-614D-4D1E-8204-568EC72DF869'
+  - 'https://help.autodesk.com/view/OARX/2024/ENU/?guid=GUID-A85E8E67-27CD-4C59-BE61-4DC9FADBE74A'
+  - 'https://help.autodesk.com/view/OARX/2024/ENU/?guid=GUID-6942BAF3-095F-4217-9F61-6931975D3A64'
+  - 'https://help.autodesk.com/view/OARX/2024/ENU/?guid=GUID-5D1DFE5C-94FC-43B7-B535-43001D1662C1'
+  - 'https://help.autodesk.com/view/OARX/2024/ENU/?guid=GUID-FC1C3C69-DBC2-49E4-893A-000D6538C0FE'
+  - 'https://code.claude.com/docs/en/permission-modes'
+  - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+  - 'https://learn.chatgpt.com/docs/pricing'
+source_checked_at: 2026-11-29
+content_updated_at: 2026-11-29
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-29 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Claude Code가 연 PowerShell 창에서 python docs/practice/EN-005/run_practice.py --save → 단위 테스트 10개 통과, 예시 폴더(STEP 2·DXF 1) 검사 종료 코드 1, 작성자 칸만 비운 사본(5번째 줄만 바뀜·DATA 구역 해시 같음·다시 쓰면 거부), 형식 오류 5종 종료 코드 2, cp949 DXF는 --encoding으로 읽음, JSON, 사내 공유(--internal), 문서의 날짜 예 재현, 결함 사본 22종 검출, 출력 캡처(cp949) 끝까지 · 기록: docs/practice/EN-005/evidence/run-2026-11-29.txt'
+  - '[실제 CAD 출력 not-run] 예시 파일은 문서의 규칙대로 손으로 만든 가짜 — 실제 CAD 프로그램이 내보낸 STEP·DXF로는 시험하지 않음'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음 — 요청문은 작성만 함'
+  - '[Codex 절차 blocked] Codex CLI 미설치'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-29
+    summary: '3라운드 첫 순환 초안 — ISO 10303-21 제3판 작업 문서(머리 구역·문자열·복합 인스턴스), STEP Tools EXPRESS 문서(SI 단위·환산 단위), Autodesk DXF Reference(구조·HEADER 변수·날짜 값·바이너리) 확인, STEP·DXF 메타데이터 검사기·작성자 칸 비우기·결함 사본 실행(passed). 쉬운 말 쓰기 규칙 적용'
+license_notes:
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/EN-005/): MIT (docs/practice/LICENSE). ISO 10303-21 작업 문서는 ISO 저작권 문서이고 Autodesk 문서는 CC BY-NC-SA 3.0(별도 표시가 없는 부분)이라, 이 글은 내용을 옮기지 않고 사실만 우리말로 요약·링크함'
+related_guides: ['EN-007', 'EN-009', 'IN-006']
+search_aliases: ['CAD', 'STEP', 'STP', 'ISO 10303-21', 'Part 21', 'DXF', 'AutoCAD', '메타데이터', 'metadata', '작성자', 'FILE_NAME', 'FILE_SCHEMA', '단위', 'INSUNITS', 'ACADVER', '인치', 'inch', '도면 공유', '개인정보']
+---
+
+## 30초 요약
+
+- **한 줄로:** 도면 파일을 밖으로 보내기 전에, 파일 안에 숨은 작성자 이름·주소·경로와 길이 단위(mm인지 인치인지)를 한 번에 확인하는 도구를 만듭니다.
+- **만드는 것:** `cadmeta.py`(Python 표준 라이브러리만 씀)입니다. 다음을 합니다.
+  1. **STEP 읽기:** STEP 파일(ISO 10303-21, 'Part 21'이라고도 부르는 CAD 교환 형식)의 머리 구역에서 작성자·조직·승인자·만든 프로그램·만든 때·스키마(파일이 따르는 데이터 정의의 이름)를 읽습니다. `\X2\…\X0\`처럼 적힌 한글도 풉니다.
+  2. **길이 단위 찾기:** STEP의 `LENGTH_UNIT`을 찾아 mm·m·INCH 같은 단위를 알아내고, 정책 단위와 다르면 경고합니다. 인치 환산의 기준으로만 쓰인 mm는 후보에서 뺍니다.
+  3. **DXF 읽기:** ASCII DXF 파일(AutoCAD가 쓰는 글자로 된 도면 교환 형식)의 HEADER 변수에서 판(`$ACADVER`)·단위(`$INSUNITS`)·날짜·경로를 문서의 표대로 읽습니다.
+  4. **작성자 칸 비우기:** STEP의 작성자·조직·승인자 칸만 비운 사본을 만들고, 나머지 내용이 그대로인지 해시(내용이 같은지 확인하는 짧은 값)로 확인합니다.
+- **핵심 교훈:**
+  - **파일 안에도 개인정보:** STEP의 작성자 칸은 문서상 '사람의 이름과 우편 주소'를 적는 곳입니다. 화면에 안 보여도 파일을 열면 보입니다.
+  - **단위는 숫자 옆에 없다:** 같은 100이라도 mm인지 인치인지는 파일의 다른 곳에 적혀 있습니다. 받는 쪽과 단위를 맞추지 않으면 25.4배 차이가 납니다.
+  - **원본은 건드리지 않기:** 고칠 때는 사본을 만들고, 바뀌면 안 되는 부분이 그대로인지 기계로 확인합니다.
+- **대상:** 도면·3D 모델을 협력사·고객에게 보내는 설계자, CAD 파일을 받아 처리하는 프로그램을 만드는 개발자(중급 단계).
+- **도구 지원:** Claude Code·Codex 모두 `integration`입니다. 두 도구에 CAD 기능이 내장된 것이 아니라, 두 도구가 Python 스크립트를 쓰고 실행하게 합니다. 이 PC에는 두 CLI(명령줄로 쓰는 프로그램)가 없어 그 절차는 실행하지 못했습니다(`not-run`·`blocked`).
+- **전제:** Python의 함수·dict·예외를 읽을 수 있으면 됩니다. CAD 프로그램에서 STEP이나 DXF로 내보내 본 적이 있으면 이해가 빠릅니다.
+- **비용(무료 범위):** 이 가이드의 실습은 무료입니다(Python 표준 라이브러리, 손으로 만든 예시 파일). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex는 요금 안내 맨 위 문장에 따르면 ChatGPT Free·Go·Plus·Pro·Business·Edu·Enterprise 플랜에 포함됩니다. 다만 플랜별 항목에서 **CLI**가 적힌 것은 Plus($20/월)부터이고, Free($0/월)·Go($8/월) 항목에는 데스크톱 앱만 적혀 있어 두 플랜에서 CLI를 쓸 수 있는지는 문서로 확인하지 못했습니다. API 키로 쓰면 API 요금이 따로 듭니다(2026-11-26 확인).
+
+## 완성 결과물
+
+이 PC에서 실제로 돌린 결과에서 줄 몇 개를 골라 옮겼습니다(전체는 증거 파일 2·3단계). 예시 파일 셋은 이 실습을 위해 손으로 만든 가짜이고, 이름·주소·회사도 가짜입니다.
+
+```text
+[STEP] samples/bracket_mm.step
+  길이 단위: mm (#10)
+  경고 author: 사람 이름과 우편 주소를 적는 칸(문서)에 값이 있음: 설계자A / Example-ro 1, Seoul
+  경고 organization: 작성자가 속한 조직을 적는 칸(문서)에 값이 있음: Example Co
+[DXF] samples/layout.dxf
+  $TDCREATE: 1999-12-31 21:58:35 (만든 때, 현지 시각)
+  경고 $ACADVER: AC1009(R11·R12)는 정책의 최소 판 AC1015(AutoCAD 2000)보다 오래됨
+  경고 $INSUNITS: 1 = Inches - 정책 단위 mm와 다름(문서: DesignCenter 블록의 기본 단위)
+  경고 $HYPERLINKBASE: 경로가 들어 있음: D:\share\drawings
+[STEP] samples/plate_inch.stp
+  길이 단위: INCH (#22)
+  환산 기준: mm (#20)
+  경고 길이 단위: INCH - 정책 단위 mm와 다름
+결과: 파일 3개 · 형식 오류 0 · 경고 있는 파일 3 · 종료 코드 1
+만듦: bracket_share.step - author·organization·authorization을 비움, DATA 구역 SHA-256 같음(cc7fb130fb09840d)
+```
+
+- **작성자 이름:** `bracket_mm.step`에는 작성자가 `\X2\C124ACC4C790\X0\A`로 적혀 있습니다. 도구가 이것을 '설계자A'로 풀어 보여 줍니다.
+- **인치 파일:** `plate_inch.stp`는 mm를 기준으로 정의한 INCH 단위를 씁니다. 도구는 INCH를 길이 단위로 보고, mm는 '환산 기준'으로 따로 적습니다.
+- **DXF 날짜:** `$TDCREATE`의 값 `2451544.91568287`을 문서의 예와 같은 1999-12-31 21:58:35로 바꿨습니다.
+- **사본:** 작성자 칸을 비운 사본은 5번째 줄(FILE_NAME)만 바뀌었고, 다시 검사하면 경고가 없습니다(3단계).
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** CAD 파일에는 화면에 보이지 않는 정보가 함께 들어갑니다.
+
+- **개인정보:** STEP 파일의 작성자·승인자 칸에는 사람 이름과 우편 주소, 조직 칸에는 회사 이름이 들어갈 수 있습니다.
+- **경로:** DXF의 `$HYPERLINKBASE`(문서: 상대 하이퍼링크의 기준 경로) 같은 값에 내 PC나 회사 서버의 폴더 이름이 남을 수 있습니다.
+- **단위 혼동:** 받는 쪽은 mm로 생각했는데 파일은 인치이면, 모델이 25.4배 크거나 작게 읽힙니다.
+- **판 호환성:** 받는 쪽 프로그램이 오래된 판이나 특정 스키마만 받을 수 있습니다.
+
+**성공 기준 (테스트·실행기로 확인):**
+
+1. **STEP 구조:**
+   - 첫 문장이 `ISO-10303-21;`이고 `END-ISO-10303-21;`이 있는지 본다.
+   - 머리 구역(HEADER)에 `FILE_DESCRIPTION`·`FILE_NAME`·`FILE_SCHEMA`가 이 순서로 있는지 본다.
+   - 어기면 형식 오류로 종료 코드 2.
+2. **STEP 문자열:** `''`(작은따옴표 하나), `\\`(역슬래시 하나), `\X2\…\X0\`(4자리 16진수마다 한 글자), `\X4\…\X0\`(8자리마다 한 글자), `\X\`(2자리), `\S\`(다음 글자에 128을 더함)를 문서대로 푼다. 제3판처럼 UTF-8로 바로 적은 한글도 읽는다.
+3. **주석과 문자열:** 문자열 밖의 `/* … */`만 주석으로 보고, 문자열 안의 `;`·`/*`는 글자로 둔다.
+4. **공유 전 확인:**
+   - `author`·`organization`·`authorization`에 값이 있으면 경고한다(`--internal`이면 참고로 낮춤).
+   - 만든 프로그램(`preprocessor_version`·`originating_system`)은 참고로 보여 준다.
+   - 파일 이름 칸에 경로가 들어 있으면 경고한다.
+   - `time_stamp`가 ISO 8601 확장 형식(날짜와 시각 사이에 T)이 아니면 경고한다.
+5. **STEP 길이 단위:** `LENGTH_UNIT`이 든 복합 인스턴스(여러 레코드를 괄호로 묶은 한 줄)에서 `SI_UNIT(.MILLI.,.METRE.)`는 mm, `CONVERSION_BASED_UNIT('INCH',…)`는 INCH로 읽는다. 환산 단위가 기준으로 가리키는 단위는 후보에서 빼고, 후보가 여럿이거나 없거나 정책과 다르면 경고한다.
+6. **DXF 구조:** 그룹 코드(값의 종류를 알리는 정수)와 값이 한 줄씩 짝을 이루는지, 구역이 `0 / SECTION`·`2 / 이름`으로 시작해 `0 / ENDSEC`로 끝나는지, 파일 끝에 `0 / EOF`가 있는지 본다. 바이너리 DXF는 읽지 않고 알려 준다.
+7. **DXF HEADER:** `$ACADVER`·`$INSUNITS`·`$MEASUREMENT`를 문서의 표로 풀고, 정책(최소 판·단위)과 다르면 경고한다. 날짜 값 넷(`$TDCREATE`·`$TDUCREATE`·`$TDUPDATE`·`$TDUUPDATE`)을 날짜·시각으로 바꾼다. 경로가 든 값은 경고한다.
+8. **작성자 칸 비우기(`redact`):** STEP의 작성자·조직·승인자 칸만 비운 새 파일을 만든다. 이미 있는 파일에는 쓰지 않고, DATA 구역의 해시가 같은지 확인한 뒤에만 쓴다.
+9. **종료 코드:** 0 경고 없음 · 1 경고 있음 · 2 입력·형식 오류.
+10. **결함 사본 22개가 시험에 잡힌다** (8단계). 결함 사본은 시험이 정말 잘못을 잡는지 보려고 코드 한 곳을 일부러 틀리게 바꾼 사본입니다.
+
+**하지 못하는 것:**
+
+- **실제 CAD 출력:** 예시 파일은 문서의 규칙대로 손으로 만들었습니다. 실제 CAD 프로그램이 내보낸 STEP·DXF로는 시험하지 않았습니다. 프로그램마다 다른 칸에 정보를 넣을 수 있으니, 처음 쓸 때는 자기 회사 파일로 결과를 직접 확인하세요.
+- **모델의 단위를 단정하지 않음:** STEP에서 어느 단위가 모델 전체에 쓰이는지는 단위를 묶어 주는 다른 인스턴스를 따라가야 압니다. 이 도구는 그 연결을 따라가지 않고, 후보가 여럿이면 경고만 합니다.
+- **스키마 이름과 AP 번호:** `CONFIG_CONTROL_DESIGN` 같은 스키마 이름이 어느 AP(응용 규약)에 해당하는지는 확인하지 않았습니다. 어떤 스키마를 받을지는 받는 쪽과 정해 정책 파일에 적습니다.
+- **DXF의 한계:**
+  - **단위:** `$INSUNITS`는 문서에 'DesignCenter 블록의 기본 단위'로 적혀 있어, 이 값만으로 도면의 실제 단위를 단정할 수 없습니다. 받는 쪽과 단위를 따로 확인하세요.
+  - **인코딩:** DXF 파일의 글자 인코딩 규칙은 문서에서 찾지 못했습니다. 이 도구는 UTF-8로 읽고, 실패하면 `$DWGCODEPAGE` 값을 보여 주며 `--encoding`을 쓰라고 알립니다.
+  - **표에 없는 값:** HEADER 변수 표에 없는 값과 DWG 파일, 바이너리 DXF는 다루지 않습니다.
+- **큰 파일:** 파일 전체를 메모리에 읽습니다. 수백 MB짜리 STEP 파일은 느리고 메모리를 많이 쓸 수 있습니다.
+
+## 작업 흐름과 원리
+
+```text
+check 파일들 --policy 정책.json
+  확장자 .stp .step .p21 → STEP          .dxf → DXF (바이너리 표지면 형식 오류)
+  STEP: 주석을 같은 길이의 공백으로 → ; 로 문장 나누기(문자열 안은 제외)
+        머리 구역 3개 순서 확인 → FILE_NAME 7칸 읽기(문자열 풀기) → 공유 전 확인
+        DATA 구역에서 LENGTH_UNIT 복합 인스턴스 → SI 접두어+metre 또는 환산 단위 이름
+  DXF : 두 줄씩 (그룹 코드, 값) → SECTION·ENDSEC·EOF 확인 → HEADER의 9 / $변수 → 표로 풀기
+  파일마다 경고·참고 → 종료 코드(0·1·2)
+redact 원본 사본 → FILE_NAME의 작성자·조직·승인자만 바꿈 → 다시 읽어 확인(DATA 해시 같음) → 새 파일로만 씀
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+**STEP 파일의 규칙(ISO 10303-21 제3판 작업 문서):** 이 가이드는 STEP Tools가 공개한 작업 그룹 문서(ISO TC 184/SC4/WG11 N304, 2015-07-30)로 확인했습니다. 발행된 ISO 표준 본문이 아니므로, 계약·납품 기준으로 쓸 때는 ISO에서 발행본을 확인하세요.
+
+- **시작과 끝:** 교환 구조는 `ISO-10303-21;`으로 열고 `END-ISO-10303-21;`로 닫는다고 적습니다(6.2).
+- **머리 구역:** `file_description`·`file_name`·`file_schema`를 하나씩, 이 순서로 둔다고 적습니다(8.1).
+- **file_name의 7칸(8.2.3):**
+  - 순서는 name, time_stamp, author, organization, preprocessor_version, originating_system, authorization입니다.
+  - author는 교환 파일을 만든 책임자의 이름과 우편 주소, organization은 작성자가 속한 조직, authorization은 보내기를 승인한 사람의 이름과 우편 주소라고 적습니다.
+  - time_stamp는 ISO 8601의 확장 형식 날짜와 시각이며, 사이에 T를 넣고 시간대는 생략할 수 있다고 적습니다.
+- **file_schema:** 스키마 이름(뒤에 객체 식별자를 붙일 수 있음)의 목록이고, 스키마 이름에는 대문자만 쓴다고 적습니다(8.2.4).
+- **문자열(6.4.3):**
+  - 문자열 안의 작은따옴표는 두 개로, 역슬래시는 두 개로 적습니다.
+  - `\X2\`는 4자리, `\X4\`는 8자리 16진수가 한 글자이고 `\X0\`로 끝냅니다. `\X\`는 2자리 16진수 한 글자입니다.
+  - `\S\` 다음 글자는 코드 값에 128을 더한 글자입니다.
+  - 제3판은 문자열에 UTF-8 글자를 바로 적을 수 있다고 적습니다(머리말).
+- **주석:** `/*`로 시작해 `*/`로 끝나고, 겹쳐 쓸 수 없다고 적습니다(5.6).
+- **복합 인스턴스:** `#3=(AA(…)BB(…));`처럼 레코드 여러 개를 괄호로 묶고, 레코드는 엔터티 이름의 오름차순으로 둔다고 적습니다(12.2.5.3).
+- **값:** 열거값은 `.MILLI.`처럼 마침표 사이에, 값이 없으면 `$`, 다른 값에서 끌어낼 수 있으면 `*`로 적는다고 적습니다(6.4.5·6.2).
+
+**STEP의 길이 단위(STEP Tools의 EXPRESS 문서, step_merged_ap_schema):**
+
+- **SI 단위:** `si_unit`은 `named_unit`의 하위 형식이고, 값은 접두어(`prefix`, 생략 가능)와 단위 이름(`name`)입니다. `dimensions`는 단위 이름에서 끌어내는 값이라 파일에는 `*`로 적힙니다.
+- **접두어와 이름:** 접두어 목록에 `milli`·`centi`·`kilo` 등이 있고, 단위 이름 목록은 `metre`로 시작합니다(영국식 철자).
+- **길이 단위:** `length_unit`도 `named_unit`의 하위 형식이고, 길이 차원만 1인지 확인하는 규칙이 있습니다.
+- **환산 단위:** `conversion_based_unit`의 값은 이름(`name`)과 환산 값(`conversion_factor`)입니다. 그래서 `INCH` 같은 이름은 파일을 만든 쪽이 붙인 글자이고, 환산 값이 다른 단위(mm 등)를 가리킵니다.
+
+**DXF 파일의 규칙(Autodesk AutoCAD 2024 DXF Reference):**
+
+- **구조:** DXF는 그룹 코드와 값의 짝으로 이루어지고, 코드와 값은 각각 한 줄씩 차지한다고 적습니다. 구역은 그룹 코드 0과 `SECTION`, 그룹 코드 2와 구역 이름으로 시작해 0과 `ENDSEC`로 끝납니다('General DXF File Structure').
+- **끝과 생략:** 파일 끝에는 EOF가 꼭 있어야 하고, HEADER 변수를 쓰지 않으면 HEADER 구역 전체를 생략할 수 있다고 적습니다('Writing a DXF File').
+- **HEADER 변수:** 그룹 코드 9 다음에 변수 이름이 오고, 그 뒤에 값을 주는 그룹들이 온다고 적습니다.
+- **변수 표('HEADER Section Group Codes'):**
+  - `$ACADVER`는 AC1009 = R11·R12, AC1015 = AutoCAD 2000, AC1032 = AutoCAD 2018 같은 판 번호입니다.
+  - `$INSUNITS`는 'DesignCenter 블록의 기본 그리기 단위'로 0 = Unitless, 1 = Inches, 4 = Millimeters 등입니다. `$MEASUREMENT`는 0 = English, 1 = Metric입니다.
+  - `$FINGERPRINTGUID`는 만들 때 정해져 도면을 구별하고, `$VERSIONGUID`는 고칠 때마다 바뀐다고 적습니다.
+- **날짜 값('Special Handling of Date/Time Variables'):**
+  - 줄리안 날짜(날짜를 하나의 일련번호로 세는 방식)와 하루의 비율을 실수 하나로 적습니다.
+  - 문서의 예는 2451544.91568287이 1999-12-31 21:58:35(GMT)입니다. 이 도구는 이 예에 맞춰 정수 부분을 날짜로, 소수 부분을 자정부터 지난 시간으로 바꾸고, 시험으로 고정했습니다.
+  - `$TDCREATE`는 현지 시각, `$TDUCREATE`는 세계 시각입니다.
+- **바이너리 DXF:** 22바이트 표지 `AutoCAD Binary DXF`로 시작한다고 적습니다('About Binary DXF Files'). 이 도구는 이 표지를 보면 읽지 않고 알려 줍니다.
+
+## Windows 환경 구성
+
+```powershell
+cd <이 저장소>\docs\practice\EN-005
+python -X utf8 -B cadmeta.py check samples --policy samples\policy.json
+python -X utf8 -B cadmeta.py redact samples\bracket_mm.step $env:TEMP\bracket_share.step
+python -X utf8 -B cadmeta.py check $env:TEMP\bracket_share.step --policy samples\policy.json
+```
+
+이 PC 결과: 첫 명령은 세 파일 모두 경고가 있어 종료 코드 1, 사본 검사는 종료 코드 0이었습니다(실행기는 임시 폴더에 사본을 만듦 — 증거 파일 3단계).
+
+- **정책 파일(`samples/policy.json`):** `length_unit`(정책 단위), `step_schemas`(받을 STEP 스키마 이름 목록, 비우면 보지 않음), `dxf_min_version`(최소 DXF 판)을 적습니다. 모르는 항목이 있으면 종료 코드 2로 멈춥니다.
+- **폴더 검사:** 폴더를 주면 그 안의 `.stp`·`.step`·`.p21`·`.dxf`를 모두 찾아 검사합니다.
+- **인코딩:** DXF가 UTF-8이 아니면 `--encoding cp949`처럼 지정합니다.
+
+## Claude Code 절차
+
+1. **계획부터:** `claude --permission-mode plan`으로 시작합니다. 권한 모드 문서에 따르면 plan은 바꾸지 않고 조사·제안만 합니다.
+2. **원본 폴더는 읽기만:** 에이전트(스스로 파일을 읽고 명령을 실행하는 AI 프로그램)에게 검사기를 고치게 할 때도, 실제 도면 폴더에는 `check`만 돌리게 하고 `redact`는 사본 폴더에만 쓰게 합니다.
+3. **실제 파일로 확인:** 회사 CAD 프로그램이 내보낸 파일로 결과를 보고, 놓친 칸이 있으면 시험부터 더하게 합니다.
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] docs/practice/EN-005/cadmeta.py 는 STEP·DXF 메타데이터 검사기이고, test_en005.py 에 시험 10개가 있다. 예시 파일은 samples/ 에 있다.
+[목표] STEP 머리 구역의 FILE_DESCRIPTION 설명 칸에 이메일 주소 꼴(@가 든 글자)이 있으면 경고하는 검사를 더한다. 먼저 시험(경고가 나는 파일, 나지 않는 파일, --internal이면 참고)을 쓰고, 지금 코드에서 실패하는 것을 보인 뒤 구현한다.
+[제약]
+- samples/ 밖의 파일은 읽거나 고치지 않는다. 실제 도면 파일을 만들거나 내려받지 않는다.
+- redact가 이미 있는 파일에 쓰지 않는 동작과 DATA 구역 해시 확인을 바꾸지 않는다.
+- 이미 있는 시험은 지우거나 약하게 고치지 않는다. 예시 파일의 이름·주소는 가짜로 둔다.
+[출력 형식] 1) 더한 시험과 처음 실패 결과 2) 바꾼 코드 요약 3) 마지막 시험 결과 전체
+[검증] 내가 python -X utf8 -B -m unittest -v test_en005 과 run_practice.py 를 돌려 모두 통과하는지 본다.
+```
+
+## Codex 절차
+
+1. **읽기 전용으로 검토:** `--sandbox read-only`로 시작해 검사 규칙과 예시 파일을 검토하게 합니다.
+
+```powershell
+codex --sandbox read-only --ask-for-approval on-request
+```
+
+2. **고칠 때:** 코드를 고치게 하려면 작업 폴더 안 쓰기가 되는 `workspace-write`가 필요합니다(Codex 보안 문서). 실습은 네트워크를 쓰지 않으므로 기본 설정(네트워크 꺼짐)에서 돌릴 수 있다고 보지만, Codex로 확인하지는 못했습니다.
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 씁니다. 첫 단계에서는 "지금은 read-only 샌드박스다. 더할 시험과 바꿀 곳만 적어라"를 첫 줄에 넣습니다.
+
+## 단계별 실습
+
+### 입문: 예시 파일 검사하기
+
+```powershell
+python -X utf8 -B cadmeta.py check samples --policy samples\policy.json
+python -X utf8 -B cadmeta.py check samples\bracket_mm.step --internal
+```
+
+- **읽는 법:** 파일마다 읽은 값이 먼저 나오고, 그 아래에 '경고'와 '참고'가 나옵니다. 경고가 하나라도 있으면 종료 코드(프로그램이 끝나며 남기는 숫자)가 1입니다.
+- **사내 공유:** `--internal`을 주면 작성자·경로는 참고로만 보여 줍니다. 회사 안에서 나눌 때는 작성자 정보가 필요할 수 있기 때문입니다.
+
+체크리스트:
+
+- [ ] STEP 파일을 메모장으로 열어 `FILE_NAME(` 줄을 직접 찾을 수 있는가?
+- [ ] 정책 단위를 `inch`로 바꾸면 어떤 경고가 사라지는지 설명할 수 있는가?
+
+### 중급: 작성자 칸을 비운 사본 만들기
+
+```powershell
+python -X utf8 -B cadmeta.py redact samples\bracket_mm.step $env:TEMP\bracket_share.step
+python -X utf8 -B cadmeta.py redact samples\bracket_mm.step $env:TEMP\bracket_share.step
+python -X utf8 -B cadmeta.py jdate 2451544.91568287
+```
+
+- **두 번째 명령:** 같은 파일에 다시 쓰려 하면 '이미 있는 파일에는 쓰지 않음'으로 종료 코드 2입니다. 원본과 사본을 실수로 덮어쓰지 않게 하려는 동작입니다.
+- **남는 정보:** 사본에도 만든 프로그램 이름(`preprocessor_version`·`originating_system`)은 남습니다. 이것까지 지울지는 받는 쪽과 정하세요(받는 쪽이 프로그램별 차이를 확인하는 데 쓸 수 있음).
+
+### 고급 확장: 회사 정책에 맞추기
+
+- **스키마 목록:** 받는 쪽이 정한 STEP 스키마 이름을 `step_schemas`에 넣습니다. 이름과 AP 번호의 대응은 받는 쪽 문서로 확인하세요.
+- **자동 점검:** `--json` 출력을 납품 전 점검 스크립트에서 읽어, 종료 코드 1이면 사람이 확인하게 할 수 있습니다.
+- **DXF 경로 값:** `$PROJECTNAME`·`$HYPERLINKBASE`·`$MENU` 외에 회사에서 쓰는 변수가 있으면 목록에 더하고 시험도 함께 더하세요.
+
+### 전문가 확장: 실제 출력으로 검증하기
+
+```powershell
+python -X utf8 -B run_practice.py --save
+```
+
+- **결함 사본:** 8단계는 22종을 만들고, 22종 모두 시험이 실패하는 것을 확인합니다. 예를 들어 '날짜 값을 정오부터 셈'으로 바꾸면 문서의 예보다 12시간 늦은 2000-01-01 09:58:35가 나와 시험이 잡습니다.
+- **실제 파일 모음:** 회사에서 쓰는 CAD 프로그램마다 작은 부품 하나를 STEP·DXF로 내보내, 이 도구의 결과와 CAD 프로그램의 파일 정보 화면을 비교하세요. 다른 점은 시험 자료로 남기되, 실제 이름·주소는 가짜로 바꿔 둡니다.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 단위 테스트 10개(문자열 풀기, 주석·문자열 안의 ;, STEP 구조 오류, 길이 단위, 공유 전 확인, DXF 구조, HEADER·날짜, 바이너리·인코딩, 사본, 종료 코드·JSON) | passed(건너뛴 것 없음) | `docs/practice/EN-005/evidence/run-2026-11-29.txt` 1단계 |
+| 예시 폴더 검사: 작성자 이름 풀기, INCH와 환산 기준, DXF 판·단위·날짜 | passed | 같은 파일 2단계 |
+| 작성자 칸만 비운 사본(5번째 줄만 바뀜, 다시 검사하면 경고 없음, 덮어쓰기 거부) | passed | 같은 파일 3단계 |
+| 형식 오류 5종 종료 코드 2, cp949 DXF는 --encoding으로 읽음, 없는 정책 파일 | passed | 같은 파일 4단계 |
+| JSON·사내 공유·문서의 날짜 예 | passed | 같은 파일 5~7단계 |
+| 결함 사본 22종에서 시험 실패 | passed(스물둘 다 검출) | 같은 파일 8단계 |
+| UTF-8 모드 없이 출력 캡처(cp949) | passed | 같은 파일 9단계 |
+| 실제 CAD 프로그램이 내보낸 파일 | not-run | 예시 파일은 손으로 만든 가짜 |
+| Claude Code로 검사 더하기 | not-run | 이 PC에 claude CLI 없음 |
+| Codex로 검사 더하기 | blocked | Codex CLI 미설치 |
+
+## 실무 변형과 최적화
+
+1. **보내기 직전 한 번 더:** 납품 폴더를 만든 뒤 마지막에 `check`를 돌리게 하면, 중간에 다른 파일이 섞여도 잡을 수 있습니다.
+2. **단위는 파일 이름에도:** `plate_inch.stp`처럼 파일 이름에 단위를 적고, 도구의 결과와 맞는지 같이 보면 실수가 줄어듭니다.
+3. **원본 보관:** `redact`로 만든 사본만 밖으로 보내고, 원본은 그대로 보관합니다. 사본과 원본의 DATA 구역 해시가 같은지도 함께 기록해 두면 나중에 확인하기 쉽습니다.
+4. **받은 파일 점검:** 밖에서 받은 파일도 같은 도구로 단위와 판을 먼저 확인하면, 가져온 뒤 크기가 이상한 문제를 미리 막을 수 있습니다.
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| 받는 쪽에서 모델이 25.4배 크거나 작음 | 인치와 mm 혼동 | 보내기 전에 길이 단위를 확인하고 받는 쪽과 맞춤 | 재현(2단계 INCH 경고), 결함 사본 검출 |
+| 보낸 파일에 내 이름·주소가 남음 | STEP의 author·authorization 칸 | 작성자 칸을 비운 사본을 보냄 | 재현(2·3단계), 결함 사본 검출 |
+| `utf-8로 읽지 못함` | DXF가 다른 인코딩으로 저장됨 | `$DWGCODEPAGE`를 보고 `--encoding`을 지정 | 재현(4단계) |
+| `END-ISO-10303-21; 이 없음`·`끝에 0 / EOF 가 없음` | 파일이 중간에 잘림(전송·저장 실패) | 다시 내보내거나 다시 받음 | 재현(4단계), 결함 사본 검출 |
+| 바이너리 DXF는 읽지 않음 | 바이너리 형식으로 저장됨 | CAD 프로그램에서 ASCII DXF로 저장 | 재현(4단계), 결함 사본 검출 |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 도구 지원 | `integration`(Python 실행) | `integration`(같음) |
+| 계획부터 받기 | `--permission-mode plan` | `--sandbox read-only` |
+| 실제 도면 폴더 보호 | 권한 규칙으로 쓰기 막기(AD-007) | 샌드박스로 작업 폴더 밖 쓰기 막기(AD-007) |
+| 실제 실행 | not-run(CLI 없음) | blocked(CLI 미설치) |
+
+## 안전·개인정보·라이선스
+
+- **실제 도면은 조심:** 실제 CAD 파일에는 회사 기밀과 개인정보가 함께 있을 수 있습니다. AI 도구에 실제 파일 내용을 붙여 넣지 말고, 가짜 예시로 시험을 만든 뒤 실제 파일에는 도구만 돌리세요.
+- **원본은 그대로:** `redact`는 새 파일만 만들고, 이미 있는 파일에는 쓰지 않습니다. 보내는 쪽 규정(보안 등급, 계약상 표기)이 있으면 그것을 먼저 따릅니다.
+- **실습 범위:** 증거 폴더에는 실행 기록만 저장합니다. 실습 폴더는 '환경 변수와 비밀정보 관리'(IN-006)의 `envguard.py scan`으로 검사해 0건입니다.
+- **인용한 문서:** ISO 10303-21 작업 문서는 ISO 저작권 문서이고, Autodesk 문서는 별도 표시가 없는 부분이 CC BY-NC-SA 3.0입니다. 이 글은 문서의 문장을 옮기지 않고, 확인한 사실을 우리말로 요약하고 링크만 겁니다.
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/EN-005/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`).
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-29에 직접 열어 해당 섹션을 확인했습니다(비용 줄의 Plus 가격은 2026-11-26 확인).
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| ISO 10303-21 제3판 작업 문서(WG11 N304, 2015-07-30, STEP Tools 사본) | 6.2 시작·끝 문장과 `$`·`*`, 8.1 머리 구역 순서, 8.2.2~8.2.4 file_description·file_name·file_schema, 6.4.3 문자열과 제어 지시, 5.6 주석, 6.4.5 열거값, 12.2.5.3 복합 인스턴스, 머리말의 UTF-8 |
+| STEP Tools EXPRESS 문서 — si_unit·si_prefix·si_unit_name·length_unit·conversion_based_unit | 값의 순서와 하위 형식, 접두어 목록, metre 철자, 길이 차원 규칙, 환산 단위의 이름·환산 값 |
+| Autodesk DXF Reference — General DXF File Structure / About Group Codes in DXF Files | 코드·값 짝과 줄, SECTION·ENDSEC, 그룹 코드 다음 줄이 값 |
+| Autodesk DXF Reference — HEADER Section Group Codes | `$ACADVER`·`$INSUNITS`·`$MEASUREMENT`·`$DWGCODEPAGE`·`$TDCREATE` 등·`$FINGERPRINTGUID`·`$VERSIONGUID`·`$HYPERLINKBASE`·`$PROJECTNAME` |
+| Autodesk DXF Reference — Special Handling of Date/Time Variables / Writing a DXF File / About Binary DXF Files | 줄리안 날짜와 예, EOF 필수·HEADER 생략 가능, 바이너리 표지 |
+| Claude Code Docs — Permission modes / ChatGPT Learn — Agent approvals & security | plan 모드 — 절차 1 / `read-only`·`workspace-write` — Codex 절차 |
+| ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | 맨 위 포함 플랜 문장, Plus·API Key 항목의 CLI 언급, Free $0·Go $8 — 30초 요약 '비용' 줄의 근거 |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/EN-005/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+변경 이력: 2026-11-29 3라운드 첫 순환 초안 작성(검토 대기, 관리자 승인 전).

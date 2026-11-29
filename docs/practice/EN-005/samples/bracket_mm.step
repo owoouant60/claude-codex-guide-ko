@@ -1,0 +1,13 @@
+ISO-10303-21;
+HEADER;
+/* fake sample for EN-005 practice (MIT) - not exported from a real CAD program */
+FILE_DESCRIPTION(('bracket for EN-005 practice'),'2;1');
+FILE_NAME('bracket_mm.step','2026-11-29T10:00:00+09:00',('\X2\C124ACC4C790\X0\A','Example-ro 1, Seoul'),('Example Co'),'ExampleCAD STEP writer 1.0','ExampleCAD 1.0','');
+FILE_SCHEMA(('CONFIG_CONTROL_DESIGN'));
+ENDSEC;
+DATA;
+#10=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));
+#11=(NAMED_UNIT(*)PLANE_ANGLE_UNIT()SI_UNIT($,.RADIAN.));
+#12=CARTESIAN_POINT('origin; /* not a comment */',(0.,0.,0.));
+ENDSEC;
+END-ISO-10303-21;
