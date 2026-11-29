@@ -948,6 +948,7 @@
 | 9 | SW-005 | 로그인·권한이 있는 CRUD 데모 (`login-permission-crud-demo`) | 중급 | in_review | passed | not-run | blocked | 14 | `docs/practice/SW-005/evidence/run-2026-11-29.txt` |
 | 10 | AU-010 | 이메일 초안 생성·승인 워크플로 (`email-draft-approval-workflow`) | 고급 | in_review | passed | not-run | blocked | 10 | `docs/practice/AU-010/evidence/run-2026-11-29.txt` |
 | 11 | DA-014 | SQLite 분석 프로젝트 (`sqlite-analysis-project`) | 전문가 | in_review | passed | not-run | blocked | 12 | `docs/practice/DA-014/evidence/run-2026-11-29.txt` |
+| 12 | AI-003 | 문서 검색형 Q&A 구현 (`document-search-qa`) | 입문 | in_review | passed | not-run | blocked | 7 | `docs/practice/AI-003/evidence/run-2026-11-29.txt` |
 
 ### 용어 사전 추가 후보 (새 글에 나왔지만 사전에 없는 말 — 나중에 묶어서 추가)
 
@@ -1028,6 +1029,13 @@
 | 창 함수 | window function, OVER, ROWS, RANGE | DA-014 | 앞뒤 줄을 보며 계산하는 함수(누적 합계 등) | 기본 틀 RANGE |
 | 실행 계획 | query plan, EXPLAIN QUERY PLAN, SCAN, SEARCH | DA-014 | 데이터베이스가 질문을 어떻게 풀지 적은 것 | 출력 꼴은 판마다 바뀔 수 있음 |
 | 기대값 파일 | snapshot, expected output | DA-014 | 바른 결과를 저장해 두고 새 결과와 비교하는 파일 | 처음부터 틀리면 틀린 것을 지킴 |
+| BM25 | Okapi BM25 | AI-003 | 흔한 낱말은 가볍게, 드문 낱말은 무겁게 세는 검색 점수 | Lucene 기본 k1 1.2·b 0.75 |
+| IDF | inverse document frequency | AI-003 | 드문 낱말일수록 큰 값 | BM25의 한 부분 |
+| 두 글자씩 나누기 | bigram, n-gram, CJK bigram | AI-003 | 한글을 붙은 두 글자씩 잘라 조사가 붙어도 겹치게 하는 방법 | 형태소 분석과 다름 |
+| RAG | retrieval-augmented generation, 문서 기반 답변 | AI-003 | 찾은 글을 AI에 함께 넘겨 답하게 하는 방식 | 이 글은 앞단 검색만 |
+| 환각 | hallucination | AI-003 | AI가 사실이 아니거나 주어진 글과 맞지 않는 내용을 지어내는 것 | Claude 문서 'Reduce hallucinations' |
+| 임베딩 | embedding | AI-003 | 글을 뜻이 비슷하면 가까운 숫자 묶음으로 바꾼 것 | AI-005에서 다룰 예정 |
+| MRR | mean reciprocal rank | AI-003 | 정답이 몇 위였는지의 역수를 평균한 값 | 평가 지표 |
 
 ### SW-003 기록 (3라운드 첫 순환 첫 글)
 
@@ -1332,3 +1340,17 @@
   - 작성 중 있었던 일: 실행기의 '--limit' 결함 사본 기준 문장이 바뀐 코드와 맞지 않아 실행기가 멈춤 → 고침. 여러 부분 메일의 경계 글자(boundary)가 실행마다 달라 증거에서 가림. 완성 결과물의 review 줄을 새 꼴로 바꿈.
 - **다음에 고칠 때 함께(총괄 전달, 지금은 손대지 않음):** AD-008 재확인 2의 '다음에 고칠 것' — `|` 블록의 첫 빈 줄, metadata 키 `on`, `yes`에 대한 안내 문구. AD-008은 승인 단계로 가므로 이번에는 기록만 함.
 - 다음: 3라운드 두 번째 순환 AI.
+
+### AI-003 기록 (3라운드 두 번째 순환 넷째 글)
+
+- 선정 이유: AI는 입문(AI-002)·중급(AI-006)·고급(AI-010·AI-012)·전문가(AI-014)가 있음. 두 번째 순환이 중급(SW-005)·고급(AU-010)·전문가(DA-014)로 와서 **입문** AI-003을 고름. AI 모델 없이 검색·출처·'모르면 모른다고'·평가까지 이 PC에서 끝까지 검증 가능(답을 만드는 모델 단계는 요청문 파일까지만).
+- 도구 지원: 두 도구 `integration`(검색 기능이 내장된 것이 아니라 Python 스크립트를 쓰고 돌림).
+- 출처(2026-11-29 직접 확인 7개, 내장 브라우저): Lucene 9.12.0 BM25Similarity API 문서(기본 k1 1.2·b 0.75, k1·b의 뜻, idf 식, 평균 길이, Okapi at TREC-3)·소스(tf = freq / (freq + k1 * (1 - b + b * dl / avgdl))), Elasticsearch CJK bigram 필터(한중일 두 글자씩, Lucene CJKBigramFilter, 옆 글자가 없으면 한 글자 — 주소가 elastic.co/docs/reference/…로 바뀌어 새 주소를 씀), Claude 문서 Reduce hallucinations(모른다고 해도 된다고·주어진 문서만·인용과 출처·없애지는 못함 — 주소가 platform.claude.com으로 넘어가 새 주소를 씀), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: 요청문을 실제 모델에 보냈을 때의 답, 큰 문서 묶음의 속도, 한국어 형태소 분석과의 비교.
+- 실습: 단위 테스트 8개(BM25 점수를 손계산과 소수 12자리까지 맞춤), 색인(파일 5·조각 24), 질문(찾음·찾지 못함·놓침), 평가 12문항과 네 방식 비교·점수 틈, 흔한 낱말 예, 오래된 색인, 입력 오류 3종, 결함 사본 12종 모두 검출, cp949 캡처 — passed. 본문의 PowerShell 명령도 Windows PowerShell 5.1에서 그대로 실행(index·ask 0, eval 1 — 기대한 결과).
+- 평가 결과를 그대로 밝힘: 두 글자씩 + BM25는 1위 8/10·3위 안 9/10, "환불은 언제까지 받을 수 있어?" 하나를 놓쳐 eval은 '기준 미달'(종료 코드 1). 이 작은 묶음에서는 '두 글자씩 + 맞은 수만'이 3위 안 10/10으로 BM25보다 하나 더 맞혔음(본문의 비교표에 그대로) — BM25의 이점(흔한 낱말을 IDF로 낮춤)은 따로 만든 예로 보임.
+- 이 도구가 정한 것(본문에 밝힘): '찾았다'의 1위 점수 기준 2.10(이 예시 문서·질문의 점수 틈 1.92~2.34에서 정함, 문서 묶음마다 다시), `##` 제목 단위 조각·600자, `.md`만.
+- 작성 중 발견: ① 처음에는 '질문 낱말 중 맞은 IDF 몫'으로 찾았는지 정했는데, 질문 끝말(…하나요·…해야)이 문서에 없어 답이 있는 질문까지 '찾지 못함'이 됨 → 1위 점수 기준으로 바꾸고 eval에 점수 틈을 보이게 함(답이 없는 질문이 평가셋에 없으면 틈을 정할 수 없다고 알림) ② 흔한 낱말 예를 처음 만들었을 때 IDF를 뺀 결함 사본이 살아남음 — 이긴 까닭이 길이 보정이었음 → IDF만으로 갈리는 예(세 글에 '회사', 한 글에 '주차', 질문 '회사 주차 위치')로 바꿈 ③ Bash heredoc이 파이썬 코드의 '\n'을 실제 줄바꿈으로 바꿔 넣음 → Edit로 바로잡음 ④ 도구 문구의 '이(가)'·'22~22줄'을 다듬음.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(색인·BM25·RAG·CLI·MRR·NFKC·Lucene·IDF·임베딩·형태소 분석·Elasticsearch·에이전트·결함 사본), 선행 지식은 용어 사전 표기(터미널·마크다운·CSV)와 가이드 제목(AI-002). 자동 설명 흉내에서 '토큰 필터'가 AI 토큰 설명으로 잡혀 'CJK bigram 필터'로 바꿈.
+- 검사: check:content 오류 0·경고 0 · check:render 44개 · astro check 0 errors · build·lint 통과 · envguard 0건(글·실습 폴더).
+- 다음: 두 번째 순환 EN.
