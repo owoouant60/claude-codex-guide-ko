@@ -86,7 +86,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "11", "단위 테스트 11개 통과")
+    expect(code == 0 and ran is not None and ran.group(1) == "14", "단위 테스트 14개 통과")
 
     with tempfile.TemporaryDirectory(prefix="da005-", ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
@@ -188,6 +188,35 @@ def main() -> int:
                "숫자가 아닌 칸은 건너뛰고 알림, 기준 구간이 20개 미만이거나 묶음 크기가 다르면 거절(2)")
 
         log("")
+        log("## 9-1. 퍼짐만 커진 공정, 변동이 0인 기준 구간, X-bar 관리도의 규격")
+        imr = base / "spread.csv"
+        xs = [500 + (0.375 if k % 2 else -0.375) for k in range(30)] + [500 + (1.5 if k % 2 else -1.5) for k in range(10)]
+        imr.write_text("v\n" + "\n".join(str(v) for v in xs) + "\n", encoding="utf-8")
+        c4, t4 = tool("imr", imr, "--column", "v", "--baseline", 30, "--rules", "basic")
+        l4 = t4.splitlines()
+        log(f"$ python spc.py imr spread.csv --column v --baseline 30 --rules basic   (평균은 그대로 500, 31번째부터 퍼짐만 4배, 종료 코드 {c4})\n"
+            + "\n".join(l4[:3] + [f"  … (변동 {sum(1 for ln in l4 if ln.startswith('  변동'))}점)"] + l4[-2:]))
+        grp = base / "spread-groups.csv"
+        rows = [f"{g},{v}" for g in range(1, 31) for v in (25.0, 25.0625, 25.0, 24.9375, 25.0)]
+        rows += [f"{g},{v}" for g in range(31, 41) for v in (24.75, 25.25, 25.0, 25.0, 25.0)]
+        grp.write_text("시간,지름\n" + "\n".join(rows) + "\n", encoding="utf-8")
+        c5, t5 = tool("xbar", grp, "--column", "지름", "--subgroup", "시간", "--baseline-groups", 30, "--rules", "basic")
+        log(f"$ python spc.py xbar spread-groups.csv … --baseline-groups 30 --rules basic   (묶음 평균은 모두 25.0, 31번째부터 범위만 4배, 종료 코드 {c5})\n"
+            + "\n".join(t5.splitlines()[-1:]))
+        same = base / "same.csv"
+        same.write_text("v\n" + "\n".join(["500.0"] * 30 + ["510.0"] * 5) + "\n", encoding="utf-8")
+        c6, t6 = tool("imr", same, "--column", "v", "--baseline", 30)
+        log(f"$ python spc.py imr same.csv --column v --baseline 30   (기준 30점이 모두 500.0, 그 뒤 510.0, 종료 코드 {c6})\n{t6}")
+        wide = base / "spec-groups.csv"
+        wide.write_text("시간,지름\n" + "\n".join(f"{g},{v}" for g in range(1, 26) for v in (24, 26, 25, 25, 25)) + "\n", encoding="utf-8")
+        c7, t7 = tool("xbar", wide, "--column", "지름", "--subgroup", "시간", "--spec", "24.5,25.5")
+        log(f"$ python spc.py xbar spec-groups.csv … --spec 24.5,25.5   (묶음마다 24·26·25·25·25, 종료 코드 {c7})\n"
+            + "\n".join(ln for ln in t7.splitlines() if ln.startswith("규격")))
+        expect(c4 == 1 and "MR 9개" in t4 and c5 == 1 and "R 10개" in t5 and c6 == 2 and "변동이 0" in t6
+               and "벗어난 측정값 50개 / 125개" in t7,
+               "퍼짐만 커져도 MR·R 신호로 종료 코드 1, 기준 구간 변동 0은 거절(2), X-bar의 규격은 측정값 하나하나로")
+
+        log("")
         log("## 10. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가")
         mutants = [
             ("d2(1.128)로 나누지 않음", "    return Limits(statistics.fmean(xs), mr_bar / D2_N2), mr_bar",
@@ -211,6 +240,11 @@ def main() -> int:
              "                    v = 0.0", "test_da005.Io.test_csv_problems_and_exit_codes"),
             ("SVG 글자를 이스케이프하지 않음", '             f"<title>{escape(title)}</title>",', '             f"<title>{title}</title>",',
              "test_da005.Io.test_svg"),
+            ("MR·R 신호를 종료 코드에서 뺌", '    return bool(ch.signals or ch.extra["var_signals"])', "    return bool(ch.signals)",
+             "test_da005.Io.test_variation_only_signals"),
+            ("기준 구간 변동 0을 받음", "    if not lim.sigma > 0:", "    if False:", "test_da005.Io.test_zero_spread_refused"),
+            ("X-bar 규격을 묶음 평균으로 셈", '            ind = e["individuals"]', "            ind = ch.values",
+             "test_da005.Io.test_spec_uses_individual_values_in_xbar"),
         ]
         src = (HERE / "spc.py").read_text(encoding="utf-8")
         m_dir = base / "결함사본"
@@ -233,7 +267,8 @@ def main() -> int:
         code, text = run([str(HERE / "spc.py"), "imr", str(fill), "--column", "무게", "--baseline", "30"], captured=True)
         log(f"$ (UTF-8 모드 없이) python spc.py imr fill.csv --column 무게 --baseline 30   (종료 코드 {code}, {locale.getencoding()}로 읽은 첫 줄·끝 줄)\n"
             f"{text.splitlines()[0]}\n{text.splitlines()[-1]}")
-        expect(code == 1 and "신호" in text.splitlines()[-1] and "�" not in text, "콘솔 인코딩으로 캡처해도 중단·깨짐 없이 끝까지 출력")
+        expect(code == 1 and "신호" in text.splitlines()[-1] and "�" not in text and "?" not in text,
+               "콘솔 인코딩으로 캡처해도 중단·깨짐 없이 끝까지 출력(cp949에 없는 글자가 ?로 바뀌지 않음)")
         saved_svg = svg_path.read_text(encoding="utf-8")
 
     log("")

@@ -9,8 +9,12 @@
 - 규칙: basic = 1번만, weco = 1~4번, all = 1~6번.
   1 한 점이 ±3σ 밖 · 2 최근 3점 중 2점이 같은 쪽 2σ 밖 · 3 최근 5점 중 4점이 같은 쪽 1σ 밖 · 4 8점 연속 중심선 한쪽
   5 6점 연속 오르거나 내림 · 6 14점 연속 오르내림을 번갈아
+- 변동 관리도(MR·R)가 한계를 벗어난 것도 신호로 센다. I·X-bar 관리도의 한계는 MR-bar·R-bar로 만들므로, 변동이 커지면 그 한계도 믿기 어렵다.
 - 규격 한계(--spec)는 제품이 쓸 만한지를 보는 것이고, 관리 한계와 다르다 - 둘을 따로 보고한다.
-종료 코드: 0 신호 없음 · 1 신호 있음 · 2 입력이 틀림(열 없음, 숫자 아님만 남음, 기준 구간 부족, 묶음 크기 다름 등).
+  X-bar 관리도에서도 규격은 묶음 평균이 아니라 측정값 하나하나와 견준다(평균은 개별값보다 덜 퍼지므로).
+- 기준 구간의 변동이 0(sigma 추정 0)이면 한계가 한 점으로 줄어 신호를 낼 수 없으므로 입력 오류로 멈춘다.
+종료 코드: 0 신호 없음 · 1 신호 있음(I·X-bar 규칙 또는 MR·R 한계 밖) · 2 입력이 틀림(열 없음, 숫자 아님만 남음,
+기준 구간 부족·변동 0, 묶음 크기 다름 등). 콘솔에는 cp949에 없는 윗줄 기호 대신 MR-bar·R-bar·X-bar로 쓴다.
 """
 from __future__ import annotations
 
@@ -31,6 +35,12 @@ RULE_TEXT = {1: "±3σ 밖", 2: "3점 중 2점이 같은 쪽 2σ 밖", 3: "5점 
              5: "6점 연속 오르거나 내림", 6: "14점 연속 번갈아 오르내림"}
 MIN_BASELINE = 20     # 이보다 적으면 거절
 ADVISED_BASELINE = 25  # 이보다 적으면 경고(Shewhart: 크기 4인 표본 25개 이상)
+CONSOLE_KIND = {"I": "I", "X̄": "X-bar"}  # 콘솔(cp949)에 없는 결합 윗줄 대신
+
+
+def require_spread(lim: "Limits", what: str) -> None:
+    if not lim.sigma > 0:
+        raise InputError(f"{what}의 변동이 0(sigma 추정 0) - 한계가 한 점으로 줄어 신호를 낼 수 없음. 측정 분해능·자료를 확인")
 
 
 class InputError(Exception):
@@ -159,11 +169,13 @@ def imr_chart(values: list[float], baseline: int, rules=RULE_SETS["weco"], label
     if baseline < MIN_BASELINE or baseline > len(values):
         raise InputError(f"기준 구간은 {MIN_BASELINE}개 이상이고 자료 수({len(values)}개) 이하여야 함")
     lim, mr_bar = imr_limits(values[:baseline])
+    require_spread(lim, "기준 구간")
     ch = Chart("I", values, labels or [str(i + 1) for i in range(len(values))], lim, baseline)
     ch.signals = check_rules(values, lim, rules)
     mrs = moving_ranges(values)
-    ch.extra = {"MR_bar": mr_bar, "MR_ucl": CONSTANTS[2][2] * mr_bar,
+    ch.extra = {"MR_bar": mr_bar, "MR_ucl": CONSTANTS[2][2] * mr_bar, "MR_values": mrs,
                 "MR_signals": [i + 1 for i, m in enumerate(mrs) if m > CONSTANTS[2][2] * mr_bar]}
+    ch.extra["var_signals"] = ch.extra["MR_signals"]  # 점 번호(0부터): 그 점과 앞 점의 이동 범위가 상한 밖
     if baseline < ADVISED_BASELINE:
         ch.warnings.append(f"기준 구간이 {ADVISED_BASELINE}개보다 적음 - 한계가 불안정할 수 있음")
     return ch
@@ -179,11 +191,15 @@ def xbar_chart(groups: list[list[float]], names: list[str], baseline: int, rules
     if baseline < MIN_BASELINE or baseline > len(groups):
         raise InputError(f"기준 묶음은 {MIN_BASELINE}개 이상이고 묶음 수({len(groups)}개) 이하여야 함")
     lim, info = xbar_limits(groups[:baseline])
+    require_spread(lim, "기준 묶음")
     xbars = [statistics.fmean(g) for g in groups]
     ch = Chart("X̄", xbars, names, lim, baseline, extra=info)
     ch.signals = check_rules(xbars, lim, rules)
     ranges = [max(g) - min(g) for g in groups]
+    ch.extra["R_values"] = ranges
     ch.extra["R_signals"] = [i + 1 for i, r in enumerate(ranges) if r > info["R_ucl"] or r < info["R_lcl"]]
+    ch.extra["var_signals"] = [i - 1 for i in ch.extra["R_signals"]]  # 묶음 번호(0부터)
+    ch.extra["individuals"] = [v for g in groups for v in g]  # 규격은 측정값 하나하나와 견줌
     if baseline < ADVISED_BASELINE:
         ch.warnings.append(f"기준 묶음이 {ADVISED_BASELINE}개보다 적음 - 한계가 불안정할 수 있음")
     return ch
@@ -238,25 +254,46 @@ def svg(ch: Chart, title: str, spec: tuple[float, float] | None = None, width: i
 
 
 def report(ch: Chart, spec: tuple[float, float] | None, problems: list[str]) -> str:
-    lim = ch.limits
-    lines = [f"{ch.kind} 관리도: 점 {len(ch.values)}개(기준 구간 {ch.baseline}개) · 중심선 {lim.center:.3f} · "
+    lim, e = ch.limits, ch.extra
+    kind = CONSOLE_KIND[ch.kind]
+    var_name = "MR" if ch.kind == "I" else "R"
+    lines = [f"{kind} 관리도: 점 {len(ch.values)}개(기준 구간 {ch.baseline}개) · 중심선 {lim.center:.3f} · "
              f"관리 한계 {lim.lcl:.3f} ~ {lim.ucl:.3f} (σ 추정 {lim.sigma:.4f})"]
     if ch.kind == "I":
-        lines.append(f"MR 관리도: MR̄ {ch.extra['MR_bar']:.4f} · 상한 {ch.extra['MR_ucl']:.4f} · 상한을 넘은 이동 범위 {len(ch.extra['MR_signals'])}개")
+        lines.append(f"MR 관리도: MR-bar {e['MR_bar']:.4f} · 상한 {e['MR_ucl']:.4f} · 상한을 넘은 이동 범위 {len(e['MR_signals'])}개")
     else:
-        e = ch.extra
-        lines.append(f"R 관리도(n={e['n']}): R̄ {e['R_bar']:.4f} · 한계 {e['R_lcl']:.4f} ~ {e['R_ucl']:.4f} · 벗어난 묶음 {len(e['R_signals'])}개")
+        lines.append(f"R 관리도(n={e['n']}): R-bar {e['R_bar']:.4f} · 한계 {e['R_lcl']:.4f} ~ {e['R_ucl']:.4f} · 벗어난 묶음 {len(e['R_signals'])}개")
     for w in ch.warnings + problems:
         lines.append(f"  주의  {w}")
     for i in sorted(ch.signals):
         phase = "기준" if i < ch.baseline else "감시"
         lines.append(f"  신호  {ch.labels[i]}({phase})  값 {ch.values[i]:.3f}  규칙 "
                      + ", ".join(f"{r}({RULE_TEXT[r]})" for r in ch.signals[i]))
+    for i in e["var_signals"]:
+        phase = "기준" if i < ch.baseline else "감시"
+        if ch.kind == "I":
+            lines.append(f"  변동  {ch.labels[i]}({phase})  앞 점과의 이동 범위 {e['MR_values'][i - 1]:.3f} > 상한 {e['MR_ucl']:.3f}")
+        else:
+            lines.append(f"  변동  {ch.labels[i]}({phase})  범위 R {e['R_values'][i]:.4f} - 한계 {e['R_lcl']:.4f} ~ {e['R_ucl']:.4f} 밖")
+    if e["var_signals"]:
+        lines.append(f"  주의  {var_name} 관리도가 벗어남 - {kind} 관리도의 한계는 {var_name}-bar로 만들므로 함께 믿기 어려움(변동부터 볼 것)")
     if spec:
-        out_spec = [i for i, v in enumerate(ch.values) if not spec[0] <= v <= spec[1]]
-        lines.append(f"규격 한계 {spec[0]} ~ {spec[1]}: 벗어난 점 {len(out_spec)}개 (관리 한계 신호 {len(ch.signals)}점과 따로 봄)")
-    lines.append(f"결과: 신호 {len(ch.signals)}점" + (" - 원인을 조사할 것(관리 상태가 아닐 수 있음)" if ch.signals else " - 관리 상태로 보임"))
+        if ch.kind == "I":
+            out_spec = [v for v in ch.values if not spec[0] <= v <= spec[1]]
+            lines.append(f"규격 한계 {spec[0]} ~ {spec[1]}: 벗어난 점 {len(out_spec)}개 (관리 한계 신호 {len(ch.signals)}점과 따로 봄)")
+        else:
+            ind = e["individuals"]
+            out_spec = [v for v in ind if not spec[0] <= v <= spec[1]]
+            lines.append(f"규격 한계 {spec[0]} ~ {spec[1]}: 벗어난 측정값 {len(out_spec)}개 / {len(ind)}개 "
+                         f"(묶음 평균이 아니라 측정값 하나하나로 셈, 관리 한계 신호와 따로 봄)")
+    total = len(ch.signals) + len(e["var_signals"])
+    lines.append(f"결과: 신호 {kind} {len(ch.signals)}점 · {var_name} {len(e['var_signals'])}개"
+                 + (" - 원인을 조사할 것(관리 상태가 아닐 수 있음)" if total else " - 관리 상태로 보임"))
     return "\n".join(lines)
+
+
+def has_signal(ch: Chart) -> bool:
+    return bool(ch.signals or ch.extra["var_signals"])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -305,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.svg:
         Path(a.svg).write_text(svg(ch, f"{ch.kind} 관리도 - {Path(a.csv).name} · {a.column}", spec), encoding="utf-8", newline="\n")
         print(f"그림: {a.svg}")
-    return 1 if ch.signals else 0
+    return 1 if has_signal(ch) else 0
 
 
 if __name__ == "__main__":

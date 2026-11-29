@@ -138,6 +138,39 @@ class Io(unittest.TestCase):
                        encoding="utf-8")
         self.assertIn("2~5만", self.cli("xbar", six, "--column", "지름", "--subgroup", "시간")[1])
 
+    def test_variation_only_signals(self):
+        # 평균은 그대로, 퍼짐만 커짐(2진수로 정확한 값만 써서 평균이 정확히 500·25)
+        imr = self.base / "imr.csv"
+        xs = [500 + (0.375 if k % 2 else -0.375) for k in range(30)] + [500 + (1.5 if k % 2 else -1.5) for k in range(10)]
+        imr.write_text("v\n" + "\n".join(str(v) for v in xs) + "\n", encoding="utf-8")
+        code, text = self.cli("imr", imr, "--column", "v", "--baseline", 30, "--rules", "basic")
+        self.assertEqual(code, 1)  # I 관리도 신호는 0이지만 MR이 벗어남
+        self.assertIn("결과: 신호 I 0점 · MR 9개 - 원인을 조사할 것", text)  # 기준 끝(500.375) -> 498.5는 1.875로 상한 안
+        self.assertIn("  변동  32번째 점(33행)(감시)", text)
+        grp = self.base / "grp.csv"
+        rows = [f"{g},{v}" for g in range(1, 31) for v in (25.0, 25.0625, 25.0, 24.9375, 25.0)]
+        rows += [f"{g},{v}" for g in range(31, 41) for v in (24.75, 25.25, 25.0, 25.0, 25.0)]
+        grp.write_text("시간,지름\n" + "\n".join(rows) + "\n", encoding="utf-8")
+        code, text = self.cli("xbar", grp, "--column", "지름", "--subgroup", "시간", "--baseline-groups", 30, "--rules", "basic")
+        self.assertEqual(code, 1)
+        self.assertIn("결과: 신호 X-bar 0점 · R 10개 - 원인을 조사할 것", text)
+        self.assertIn("R 관리도가 벗어남", text)
+
+    def test_zero_spread_refused(self):
+        flat = self.base / "same.csv"
+        flat.write_text("v\n" + "\n".join(["500.0"] * 30 + ["510.0"] * 5) + "\n", encoding="utf-8")
+        code, text = self.cli("imr", flat, "--column", "v", "--baseline", 30)
+        self.assertEqual(code, 2)  # 한계가 한 점으로 줄어 신호를 낼 수 없음 -> 입력 오류
+        self.assertIn("변동이 0", text)
+        with self.assertRaises(spc.InputError):
+            spc.xbar_chart([[25.0] * 5] * 25, [str(g) for g in range(25)], 25)
+
+    def test_spec_uses_individual_values_in_xbar(self):
+        grp = self.base / "spec.csv"
+        grp.write_text("시간,지름\n" + "\n".join(f"{g},{v}" for g in range(1, 26) for v in (24, 26, 25, 25, 25)) + "\n", encoding="utf-8")
+        code, text = self.cli("xbar", grp, "--column", "지름", "--subgroup", "시간", "--spec", "24.5,25.5")
+        self.assertIn("벗어난 측정값 50개 / 125개", text)  # 묶음 평균(모두 25.0)으로 세면 0개
+
     def test_svg(self):
         xs = scenario.fill_weights()
         ch = spc.imr_chart(xs, 30)
