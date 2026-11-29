@@ -1,0 +1,314 @@
+---
+id: SW-003
+slug: todo-app-with-tests
+category: software
+level: beginner
+project_title: '테스트를 포함한 할 일 관리 앱'
+summary: '명령줄에서 할 일을 더하고, 끝내고, 지우는 작은 앱을 Python 표준 라이브러리로 만들고, 기능마다 시험(테스트)을 함께 씁니다. 마감이 이른 순 정렬, 지운 번호를 다시 쓰지 않기, 잘못된 날짜·빈 제목 막기, 깨진 파일을 덮어쓰지 않기, 저장하다 멈춰도 원래 파일 지키기를 시험으로 확인합니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: official
+  codex: official
+supported_os: ['windows']
+prerequisites: ['터미널(창을 열어 명령 입력)', 'Python(변수·함수·if 정도)', 'JSON(본 적 있음)']
+duration_estimate: '약 40~60분 (작성자 추정, 실측 아님)'
+paid_requirements: false
+external_dependencies: ['Python 3.11 이상(표준 라이브러리만 — date.fromisoformat이 3.11부터 여러 ISO 8601 꼴을 받음, 실행기가 locale.getencoding을 씀, 이 가이드는 3.14.7로만 실행)']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7(실행 확인) · Python 문서 unittest·json·os.replace·tempfile·datetime·argparse·sys.exit 2026-11-29 확인(두 CLI는 이 PC에 없어 도구 절차는 실행하지 못함)'
+source_urls:
+  - 'https://docs.python.org/3/library/unittest.html'
+  - 'https://docs.python.org/3/library/json.html'
+  - 'https://docs.python.org/3/library/os.html'
+  - 'https://docs.python.org/3/library/tempfile.html'
+  - 'https://docs.python.org/3/library/datetime.html'
+  - 'https://docs.python.org/3/library/argparse.html'
+  - 'https://docs.python.org/3/library/sys.html'
+  - 'https://code.claude.com/docs/en/permission-modes'
+  - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+  - 'https://learn.chatgpt.com/docs/pricing'
+source_checked_at: 2026-11-29
+content_updated_at: 2026-11-29
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-29 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Claude Code가 연 PowerShell 창에서 python docs/practice/SW-003/run_practice.py --save → 단위 테스트 8개 통과, 따라 하기(더하기·목록·끝냄·되돌림·지움, 저장 파일 확인), 잘못된 입력 4종(종료 코드 2·1·2·2)과 깨진 JSON(종료 코드 2, 파일 SHA-256 그대로), 결함 사본 16종 검출, 출력 캡처(cp949) 끝까지 · 기록: docs/practice/SW-003/evidence/run-2026-11-29.txt'
+  - '[작성 중 발견] 지운 번호를 다시 쓰는 잘못은 맨 마지막 번호를 지울 때만 드러나 → 시험이 마지막 번호를 지우게 바꿈'
+  - '[작성 중 발견] 손으로 고친 파일에 잘못된 날짜가 있으면 목록을 보다가 멈춤 → 파일을 읽을 때 날짜도 확인'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음 — 요청문은 작성만 함'
+  - '[Codex 절차 blocked] Codex CLI 미설치'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-29
+    summary: '3라운드 첫 순환 초안 — Python unittest·json·os.replace·tempfile·datetime·argparse·sys 문서 확인, 할 일 앱·시험·따라 하기·잘못된 입력·결함 사본 실행(passed). 쉬운 말 쓰기 규칙 적용'
+license_notes:
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/SW-003/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
+related_guides: ['SW-015', 'SW-006', 'IN-001']
+search_aliases: ['할 일', 'todo', 'to-do', '투두', '할 일 앱', '단위 테스트', 'unittest', '테스트 작성', 'TDD', 'JSON 저장', 'os.replace', '임시 파일', 'argparse', '명령줄 앱', 'CLI 앱']
+---
+
+## 30초 요약
+
+- **한 줄로:** 할 일을 적고 지우는 작은 프로그램을 만들면서, '이 기능이 제대로 되는지'를 사람 대신 확인해 주는 시험 코드도 함께 씁니다.
+- **만드는 것:** `todo.py`(명령줄 — 글자로 명령을 입력해 쓰는 방식 — 할 일 앱, Python 표준 라이브러리만 씀)와 `test_sw003.py`(시험 8개)입니다.
+  1. **명령:** `add`(더하기), `list`(목록), `done`(끝냄), `undo`(되돌림), `remove`(지움).
+  2. **저장:** 할 일은 JSON(이름과 값을 괄호로 묶어 적는 글자 형식) 파일 하나에 한글 그대로 저장합니다.
+  3. **지키는 규칙:**
+     - 마감이 이른 일이 먼저 나오고, 마감 없는 일은 뒤에 나옵니다.
+     - 지운 번호는 다시 쓰지 않습니다.
+     - 잘못된 날짜와 빈 제목은 받지 않습니다.
+     - 깨진 파일은 덮어쓰지 않고, 저장하다 멈춰도 원래 파일은 그대로 둡니다.
+- **핵심 교훈:**
+  - **시험이 먼저 알려 줌:** 규칙마다 시험을 두면, 나중에 코드를 고쳐도 무엇이 깨졌는지 바로 압니다. 일부러 틀리게 고친 사본 16개를 시험이 모두 잡았습니다(4단계).
+  - **저장은 두 단계로:** 임시 파일에 다 쓴 뒤 바꿔 넣으면, 쓰다가 멈춰도 원래 파일이 남습니다.
+  - **잘못된 입력은 일찍 멈춤:** 날짜·제목·파일이 이상하면 저장하기 전에 알려 주고 멈춥니다.
+- **대상:** 프로그램을 처음 만들어 보는 사람, AI가 만든 코드를 '정말 되는지' 확인하는 법을 배우고 싶은 사람(입문 단계).
+- **도구 지원:** 두 도구 모두 `official`입니다. 코드 작성과 시험 실행은 두 도구의 기본 기능입니다. 이 PC에는 두 CLI(명령줄로 쓰는 프로그램)가 없어 그 절차는 실행하지 못했습니다(`not-run`·`blocked`).
+- **전제:** 터미널을 열어 명령을 입력할 줄 알고, Python의 변수·함수·if 정도를 알면 됩니다. JSON은 본 적이 있으면 됩니다.
+- **비용(무료 범위):** 이 가이드의 실습은 무료입니다(Python 표준 라이브러리, 이 PC의 임시 폴더에서만 실행). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex는 요금 안내 맨 위 문장에 따르면 ChatGPT Free·Go·Plus·Pro·Business·Edu·Enterprise 플랜에 포함됩니다. 다만 플랜별 항목에서 **CLI**가 적힌 것은 Plus($20/월)부터이고, Free($0/월)·Go($8/월) 항목에는 데스크톱 앱만 적혀 있어 두 플랜에서 CLI를 쓸 수 있는지는 문서로 확인하지 못했습니다. API 키로 쓰면 API 요금이 따로 듭니다(2026-11-26 확인).
+
+## 완성 결과물
+
+이 PC에서 실제로 돌린 결과입니다(전체는 증거 파일 2·3단계). 오늘 날짜는 시험을 위해 2026-11-29로 정해 두었습니다.
+
+```text
+$ python todo.py list   (종료 코드 0)
+[ ]   2  보고서 쓰기 (마감 2026-11-28, 지남)
+[ ]   1  우유 사기 (마감 2026-12-01)
+[ ]   3  책 반납
+$ python todo.py list --all   (종료 코드 0)
+[ ]   1  우유 사기 (마감 2026-12-01)
+[ ]   3  책 반납
+[x]   2  보고서 쓰기 (마감 2026-11-28)
+$ python todo.py add "  전화   하기 "   (종료 코드 0)
+더함: 4번 전화 하기
+$ python todo.py done 9   (종료 코드 1)
+없음: 9번 할 일이 없음
+깨진 파일의 SHA-256 앞 12자리: 실행 전 5be35967a9c1 · 실행 뒤 5be35967a9c1
+```
+
+- **목록:** 마감이 지난 '보고서 쓰기'가 맨 위에 '지남' 표시와 함께 나오고, 마감 없는 '책 반납'은 맨 뒤에 나왔습니다.
+- **끝낸 일:** `done 2`로 끝낸 일은 `list`에서 숨고, `list --all`에서 맨 뒤에 `[x]`로 나왔습니다.
+- **번호:** 3번을 지운 뒤 더한 일은 4번이었습니다(지운 번호를 다시 쓰지 않음). 제목의 빈칸은 정리됐습니다.
+- **잘못된 입력:** 없는 번호는 종료 코드 1, 잘못된 날짜·빈 제목은 2였습니다. 깨진 저장 파일은 실행 전과 뒤의 SHA-256(파일 내용으로 만든 지문)이 같아, 덮어쓰지 않았음을 확인했습니다.
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** 작은 프로그램도 고치다 보면 예전에 되던 기능이 모르는 사이에 망가집니다. 손으로 매번 다 확인하기는 어렵습니다.
+
+- **정렬이 틀어짐:** 마감 순서가 바뀌어 급한 일을 놓칩니다.
+- **번호가 겹침:** 지운 번호를 다시 쓰면, 예전 메모의 '3번'이 다른 일을 가리킵니다.
+- **이상한 값이 들어감:** '2026-13-01' 같은 날짜나 빈 제목이 저장됩니다.
+- **파일이 날아감:** 저장 도중 멈추거나 파일이 깨졌을 때, 프로그램이 빈 목록으로 덮어써 기록이 사라집니다.
+
+**성공 기준 (테스트·실행기로 확인):**
+
+1. **정렬:** 끝내지 않은 일 먼저, 그 안에서 마감이 이른 순, 마감 없는 일은 뒤, 같으면 번호 순이다. `--all`이면 끝낸 일이 맨 뒤에 나온다.
+2. **번호:** 번호는 1부터 늘고, 맨 마지막 번호를 지워도 다시 쓰지 않는다.
+3. **명령:** `done`·`undo`·`remove`는 그 번호의 할 일에만 적용된다. 없는 번호면 종료 코드(프로그램이 끝나며 남기는 숫자) 1과 함께 알린다.
+4. **입력 확인:**
+   - 제목은 앞뒤 빈칸을 지우고 안의 여러 빈칸을 하나로 줄인다. 비었거나 200자를 넘으면 종료 코드 2다.
+   - 마감은 `date.fromisoformat`으로 읽고 `2026-12-01` 꼴로 저장한다(`20261201`도 같은 꼴로). '2026-13-01'·'내일'·'2026/12/01'은 종료 코드 2다.
+5. **지남 표시:** 마감이 오늘보다 이전이면 '지남'을 붙인다. 오늘이 마감인 일은 아직 지나지 않았다.
+6. **저장 파일:**
+   - 한글을 `\uXXXX`로 바꾸지 않고 그대로 저장한다.
+   - 파일이 없으면 빈 목록으로 시작한다.
+   - JSON이 깨졌거나 형식 번호(`version`)가 다르거나 날짜가 잘못됐으면 종료 코드 2로 멈추고, 파일은 그대로 둔다.
+7. **두 단계 저장:** 같은 폴더의 임시 파일에 다 쓴 뒤 `os.replace`로 바꿔 넣는다. 쓰는 도중 실패하면(시험에서는 실패를 흉내 냄) 원래 파일이 그대로이고 임시 파일도 남지 않는다.
+8. **결함 사본 16개가 시험에 잡힌다** (4단계). 결함 사본은 시험이 정말 잘못을 잡는지 보려고 코드 한 곳을 일부러 틀리게 바꾼 사본입니다.
+   - 정렬·번호: 마감을 안 봄, 마감 없는 일을 앞에, 지운 번호를 다시 씀, `--all`을 무시.
+   - 명령: 없는 번호도 성공, 되돌리기가 안 됨.
+   - 입력: 빈칸을 정리하지 않음, 빈 제목을 받음, 날짜를 확인하지 않음, 오늘 마감도 지났다고 봄.
+   - 파일: 한글을 바꿔 저장, 깨진 JSON을 덮어씀, 형식 번호를 안 봄, 파일의 날짜를 확인하지 않음, 원래 파일에 바로 씀, 실패해도 임시 파일을 남김.
+
+**하지 못하는 것:**
+
+- **동시에 두 번:** 두 창에서 동시에 할 일을 더하면 한쪽의 변경이 사라질 수 있습니다. 파일 잠금은 하지 않습니다.
+- **Windows의 원자성:** Python 문서는 `os.replace`가 성공하면 원자적(중간 상태 없이 한 번에 바뀌는) 동작이라고 적지만, 이것을 'POSIX 요구 사항'으로만 밝히고 Windows에 대해서는 따로 적지 않습니다. 이 가이드는 '쓰다가 실패하면 원래 파일이 남는다'는 것만 시험으로 확인했습니다.
+- **시간대:** '오늘'은 이 PC의 날짜입니다. 마감 시각과 시간대는 다루지 않습니다.
+- **기능:** 제목 고치기·검색·반복 일정·화면(GUI)은 없습니다(단계별 실습에서 시험부터 쓰는 연습으로 더해 봅니다).
+
+## 작업 흐름과 원리
+
+```text
+python todo.py <명령>
+  인자 읽기(argparse - 잘못되면 사용법을 보이고 종료 코드 2)
+  → 저장 파일 읽기(없으면 빈 목록, 깨졌으면 멈춤 - 파일은 그대로)
+  → 명령 실행(add·done·undo·remove: 제목·날짜·번호 확인 / list: 정렬과 지남 표시)
+  → 바꾼 명령이면 저장: 같은 폴더의 임시 파일에 다 쓰기 → os.replace로 바꿔 넣기(실패하면 임시 파일 지움)
+  → 결과 출력, 종료 코드 0·1·2
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+**시험의 기본 말(Python unittest 문서):**
+
+- **테스트 케이스(test case):** 시험의 한 단위로, 정해진 입력에 정해진 결과가 나오는지 봅니다.
+- **테스트 픽스처(test fixture):** 시험을 하려고 준비하는 것과 끝난 뒤 정리하는 일입니다. 이 가이드는 `setUp`에서 시험마다 새 임시 폴더를 만들고, `addCleanup`으로 끝나면 지웁니다(문서: `setUp`은 시험 메서드(클래스 안에 든 함수) 바로 전에, `addCleanup`은 `tearDown` 뒤에 불림).
+- **테스트 스위트·러너:** 여러 시험을 묶은 것과, 시험을 돌려 결과를 알려 주는 부분입니다.
+- **이름 규칙:** 시험 메서드 이름은 `test`로 시작합니다. `python -m unittest`만 쳐도 `python -m unittest discover`와 같고, 기본으로 `test*.py` 파일을 찾습니다.
+- **오류를 기대하는 시험:** `with self.assertRaises(오류):` 안에서 코드를 부르면, 그 오류가 나야 시험이 통과합니다.
+
+**저장(Python json·tempfile·os 문서):**
+
+- **한글 그대로:** `json.dump`의 `ensure_ascii`가 참(기본값)이면 ASCII가 아닌 글자를 모두 `\uXXXX`로 바꿔 적습니다. 그래서 `ensure_ascii=False`로 저장합니다.
+- **깨진 위치:** JSON을 읽다 실패하면 `JSONDecodeError`가 나고, 몇 번째 줄(`lineno`)·글자(`colno`)인지 알려 줍니다.
+- **임시 파일:** `tempfile.mkstemp`는 열린 파일 핸들(프로그램이 연 파일을 가리키는 번호)과 절대 경로를 돌려주며, 닫고 지우는 일은 부른 쪽 몫이라고 적습니다.
+- **바꿔 넣기:** `os.replace`는 대상 파일이 있으면 (권한이 있을 때) 조용히 바꾸고, 성공하면 원자적 동작이라고 적습니다(POSIX — 유닉스 계열 운영 체제의 표준 — 의 요구 사항이라고 밝힘). 서로 다른 파일 시스템 사이에서는 실패할 수 있어, 임시 파일을 같은 폴더에 만듭니다.
+
+**날짜·인자·종료 코드(Python datetime·argparse·sys 문서):**
+
+- **날짜:** `date.fromisoformat`은 ISO 8601(국제 표준 날짜 표기) 꼴의 날짜를 읽습니다. 3.11부터 `YYYY-MM-DD` 밖의 꼴(`20191204` 등)도 받습니다. 잘못된 날짜에서 이 PC의 Python은 `ValueError`를 냈습니다(문서에는 그 문장이 없어 시험으로 확인).
+- **인자:** argparse(명령 뒤에 붙인 값 — 인자 — 를 읽는 표준 모듈)는 잘못된 인자를 받으면 사용법과 함께 오류를 보이고 종료 코드 2로 끝난다고 적습니다(숫자가 아닌 번호 `done 하나`가 그 예).
+- **종료 코드:** `sys.exit`의 0은 '성공한 끝', 0이 아닌 값은 '비정상 끝'으로 셸 등이 본다고 적습니다.
+
+## Windows 환경 구성
+
+```powershell
+cd <이 저장소>\docs\practice\SW-003
+python -X utf8 -B todo.py add "우유 사기" --due 2026-12-01
+python -X utf8 -B todo.py list
+python -X utf8 -B -m unittest -v test_sw003
+```
+
+이 PC 결과: 시험 8개가 모두 `ok`였습니다(증거 파일 1단계).
+
+- **저장 위치:** 기본으로 지금 폴더의 `todo.json`에 저장합니다. 다른 곳에 두려면 `--file D:\메모\todo.json`처럼 줍니다.
+- **한글 출력:** 출력을 파일로 넘기거나 다른 프로그램이 받을 때는 `python -X utf8`로 실행하세요. 이 PC의 콘솔(cp949)에서도 한글이 깨지지 않는 것을 확인했습니다(5단계).
+
+## Claude Code 절차
+
+1. **계획부터:** `claude --permission-mode plan`으로 시작해 `todo.py`와 시험을 읽게 합니다. 권한 모드 문서에 따르면 plan은 바꾸지 않고 조사·제안만 합니다.
+2. **시험부터 쓰게:** 새 기능(예: 제목 고치기 `edit`)을 맡길 때, 먼저 그 기능의 시험을 쓰고 '시험이 실패하는 것'을 보인 뒤에 코드를 쓰게 합니다.
+3. **확인:** 에이전트(스스로 파일을 읽고 명령을 실행하는 AI 프로그램)가 '다 됐다'고 하면, 사람이 `python -m unittest -v test_sw003`을 직접 돌려 봅니다.
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] docs/practice/SW-003/todo.py 는 명령줄 할 일 앱이고, test_sw003.py 에 시험 8개가 있다.
+[목표] 제목을 고치는 edit 명령(python todo.py edit 번호 "새 제목")을 더한다. 먼저 test_sw003.py 에 edit 시험을 쓰고, 지금 코드에서 그 시험이 실패하는 것을 보인 뒤, todo.py 를 고쳐 모든 시험을 통과시킨다.
+[제약]
+- 이미 있는 시험은 지우거나 약하게 고치지 않는다.
+- 저장은 지금처럼 임시 파일에 쓴 뒤 os.replace로 바꿔 넣는다. 빈 제목·200자 초과는 종료 코드 2.
+- 내 실제 todo.json 은 건드리지 않는다. 시험은 임시 폴더에서만 돌린다.
+[출력 형식] 1) 더한 시험과 처음 실패한 결과 2) 바꾼 코드 요약 3) 마지막 시험 결과 전체
+[검증] 내가 python -X utf8 -B -m unittest -v test_sw003 를 직접 돌려 모두 ok인지 본다.
+```
+
+## Codex 절차
+
+1. **읽고 제안만:** 계획 단계는 `--sandbox read-only`로 시작합니다.
+
+```powershell
+codex --sandbox read-only --ask-for-approval on-request
+```
+
+2. **고치게 할 때:** 코드를 고치게 하려면 작업 폴더 안 쓰기가 되는 `workspace-write`가 필요합니다(Codex 보안 문서). 시험은 작업 폴더 안의 임시 폴더에서 돌아가므로 그 안에서 실행할 수 있다고 보지만, Codex로 확인하지는 못했습니다.
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 씁니다. 첫 단계에서는 "지금은 read-only 샌드박스다. 더할 시험과 바꿀 곳만 적어라"를 첫 줄에 넣습니다.
+
+## 단계별 실습
+
+### 입문: 써 보고 시험 돌리기
+
+```powershell
+python -X utf8 -B todo.py add "보고서 쓰기" --due 2026-11-28
+python -X utf8 -B todo.py list
+python -X utf8 -B -m unittest -v test_sw003
+```
+
+- **읽는 법:** `[ ]`는 아직 할 일, `[x]`는 끝낸 일입니다. 번호 옆의 '지남'은 마감이 오늘보다 이전이라는 뜻입니다.
+- **시험 읽는 법:** 시험마다 `... ok`가 나오면 통과입니다. 하나라도 `FAIL`이 나오면 무엇을 기대했고 무엇이 나왔는지가 함께 나옵니다.
+
+체크리스트:
+
+- [ ] 시험 8개가 모두 `ok`인가?
+- [ ] `todo.json`을 열어 한글 제목이 그대로 보이는가?
+
+### 중급: 시험을 먼저 쓰고 기능 더하기
+
+- **순서:** `test_sw003.py`에 `edit` 시험을 먼저 쓰고 돌려 실패를 확인합니다. 그다음 `todo.py`를 고쳐 통과시킵니다.
+- **잘못된 경우도 시험:** 없는 번호(종료 코드 1), 빈 새 제목(종료 코드 2)도 시험으로 적습니다.
+
+### 고급 확장: 저장을 더 튼튼하게
+
+- **동시에 두 번:** 두 창에서 동시에 더할 때 변경이 사라지지 않게 하려면 잠금 파일이나 데이터베이스(SQLite)가 필요합니다. 먼저 '두 프로세스가 동시에 더하는' 시험을 써 보세요.
+- **형식 바꾸기:** 저장 형식을 바꿀 때는 `version`을 올리고, 옛 형식을 새 형식으로 옮기는 코드를 시험과 함께 둡니다.
+
+### 전문가 확장: 시험이 정말 잡는지 확인
+
+```powershell
+python -X utf8 -B run_practice.py --save
+```
+
+- **결함 사본:** 4단계는 16종을 만들고, 16종 모두 시험이 실패하는 것을 확인합니다. 시험이 하나도 실패하지 않는 결함 사본이 있다면, 그 규칙은 시험이 지키지 못하고 있다는 뜻입니다.
+- **작성 중 발견:** '지운 번호를 다시 씀' 결함은 맨 마지막 번호를 지울 때만 드러나, 처음 쓴 시험으로는 잡지 못했습니다. 시험을 고쳐 잡게 했습니다.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 단위 테스트 8개(정렬·번호, 끝냄·되돌림·지움, 입력 확인, 지남 표시, 저장·읽기, 깨진 파일, 저장 실패, 명령과 종료 코드) | passed(건너뛴 것 없음) | `docs/practice/SW-003/evidence/run-2026-11-29.txt` 1단계 |
+| 따라 하기(더하기·목록·끝냄·지움·번호·저장 파일) | passed | 같은 파일 2단계 |
+| 잘못된 날짜·빈 제목(2), 없는 번호(1), 숫자가 아닌 번호(2) | passed | 같은 파일 3단계 |
+| 깨진 JSON: 종료 코드 2, 파일 SHA-256 그대로 | passed | 같은 파일 3단계 |
+| 결함 사본 16종에서 시험 실패 | passed(열여섯 다 검출) | 같은 파일 4단계 |
+| UTF-8 모드 없이 출력 캡처(cp949) | passed | 같은 파일 5단계 |
+| Claude Code로 기능 더하기 | not-run | 이 PC에 claude CLI 없음 |
+| Codex로 기능 더하기 | blocked | Codex CLI 미설치 |
+
+## 실무 변형과 최적화
+
+1. **시험은 작게, 많이:** 한 시험이 한 규칙만 보게 하면, 실패했을 때 무엇이 깨졌는지 바로 압니다.
+2. **실제 파일은 건드리지 않기:** 시험은 임시 폴더에서만 돌립니다. 내 할 일 파일로 시험하면 시험이 기록을 지울 수 있습니다.
+3. **오늘 날짜를 정해 두기:** '지남'처럼 날짜에 따라 달라지는 기능은 `--today`처럼 날짜를 정해 시험해야, 내일 돌려도 같은 결과가 나옵니다.
+4. **AI에게 맡길 때:** "시험을 먼저 쓰고 실패를 보여 달라"고 하면, AI가 시험을 코드에 맞춰 약하게 고치는 일을 알아채기 쉽습니다.
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| '입력 오류: JSON이 깨짐'으로 멈춤 | 저장 파일을 손으로 고치다 쉼표·괄호가 빠짐 | 알려 준 줄·글자를 고치거나 파일을 다른 이름으로 옮김 | 재현(3단계), 결함 사본 검출 |
+| '날짜를 알아보지 못함' | `2026/12/01`·'내일'처럼 적음 | `2026-12-01` 꼴로 | 재현(3단계), 결함 사본 검출 |
+| `done 하나`에서 usage가 나옴 | 번호 자리에 숫자가 아님(argparse) | 번호를 숫자로 | 재현(3단계) |
+| 저장 파일의 한글이 `\uC6B0`처럼 보임 | `ensure_ascii`가 기본값(참) | `ensure_ascii=False` | 결함 사본 검출 |
+| 시험이 내 할 일을 지움 | 시험이 실제 파일을 씀 | 시험마다 임시 폴더 | 이 가이드의 시험 구조(1단계) |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 도구 지원 | `official`(코드 작성·시험 실행) | `official`(같음) |
+| 계획부터 받기 | `--permission-mode plan` | `--sandbox read-only` |
+| 고치게 할 때 | 권한 모드에 따라(plan은 고치지 않음) | `workspace-write` |
+| 실제 실행 | not-run(CLI 없음) | blocked(CLI 미설치) |
+
+## 안전·개인정보·라이선스
+
+- **실습 범위:** 실행기는 이 PC의 임시 폴더에만 할 일 파일을 만들고 끝나면 지웁니다. 내 실제 할 일 파일은 건드리지 않습니다.
+- **할 일 파일의 내용:** 할 일 제목에는 개인 일정이 들어 있을 수 있습니다. 저장소에 올리거나 AI에게 보여 주기 전에 확인하세요.
+- **증거:** 증거 폴더에는 실행 기록만 저장합니다. 실습 폴더는 IN-006의 `envguard.py scan`으로 검사해 0건입니다.
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/SW-003/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-29에 직접 열어 해당 섹션을 확인했습니다(비용 줄의 Plus 가격은 2026-11-26 확인).
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| Python 문서 — unittest | 테스트 픽스처·케이스·스위트·러너의 뜻, 시험 메서드 이름은 test로 시작, `python -m unittest`와 discover(`test*.py`), setUp·tearDown·addCleanup, assertRaises를 with로 |
+| Python 문서 — json | `ensure_ascii`(참이면 ASCII 밖 글자를 이스케이프), `JSONDecodeError`의 `lineno`·`colno` |
+| Python 문서 — os(`os.replace`) | 대상 파일이 있으면 조용히 바꿈, 다른 파일 시스템 사이에서는 실패할 수 있음, 성공하면 원자적(POSIX 요구 사항) |
+| Python 문서 — tempfile | `mkstemp`는 열린 핸들과 절대 경로, 닫고 지우는 일은 부른 쪽, `TemporaryDirectory`는 끝나면 안의 것까지 지움 |
+| Python 문서 — datetime | `date.fromisoformat`(ISO 8601, 3.11부터 YYYY-MM-DD 밖의 꼴도) |
+| Python 문서 — argparse / sys | 잘못된 인자면 오류와 사용법을 보이고 종료 코드 2 / `sys.exit`의 0은 성공, 0이 아니면 비정상 |
+| Claude Code Docs — Permission modes / ChatGPT Learn — Agent approvals & security | plan 모드 — 절차 1 / `read-only`·`workspace-write` — Codex 절차 |
+| ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | 맨 위 포함 플랜 문장, Plus·API Key 항목의 CLI 언급, Free $0·Go $8 — 30초 요약 '비용' 줄의 근거 |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/SW-003/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+변경 이력: 2026-11-29 3라운드 첫 순환 초안 작성(검토 대기, 관리자 승인 전).

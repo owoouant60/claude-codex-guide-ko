@@ -276,12 +276,14 @@
 | 14 | IN-006 | 환경 변수와 비밀정보 관리 (`env-vars-secrets-management`) | 중급 | **published**(통합 `12822e7`) | passed | not-run | blocked | 15 | `docs/practice/IN-006/evidence/run-2026-11-26.txt` |
 | 15 | AD-009 | Claude Code Hooks 활용 (`claude-code-hooks-guard-audit`) | 고급 | **published**(통합 `12822e7`) | passed | not-run | blocked | 7 | `docs/practice/AD-009/evidence/run-2026-11-26.txt` |
 | 16 | CR-016 | 문서 링크·일관성 자동 감사 (`docs-link-consistency-audit`) | 전문가 | **published**(통합 `12822e7`) | passed | not-run | blocked | 17 | `docs/practice/CR-016/evidence/run-2026-11-26.txt` |
-| 17 | SW-010 | 전자상거래 데모(결제 모의) (`ecommerce-mock-payment-idempotency`) | 고급 | in_review | passed | not-run | blocked | 12 | `docs/practice/SW-010/evidence/run-2026-11-26.txt` |
-| 18 | AU-016 | 안전한 자동 백업·복원 검사 (`safe-backup-restore-verification`) | 전문가 | in_review | passed | not-run | blocked | 13 | `docs/practice/AU-016/evidence/run-2026-11-29.txt` |
-| 19 | DA-005 | 공정 품질 관리도 분석 (`control-chart-spc-weco`) | 중급 | in_review | passed | not-run | blocked | 9 | `docs/practice/DA-005/evidence/run-2026-11-29.txt` |
-| 20 | AI-014 | LLM API 예산·요청 제한 (`llm-api-budget-rate-limit`) | 전문가 | in_review | passed | not-run | blocked | 8 | `docs/practice/AI-014/evidence/run-2026-11-29.txt` |
-| 21 | EN-009 | FEA 해석 결과 후처리 (`fea-results-postprocessing-gci`) | 고급 | in_review | passed | not-run | blocked | 7 | `docs/practice/EN-009/evidence/run-2026-11-29.txt` |
-| 22 | IN-001 | Windows 개발 환경 초기 구성 (`windows-dev-environment-check`) | 입문 | in_review | passed | not-run | blocked | 18 | `docs/practice/IN-001/evidence/run-2026-11-29.txt` |
+| 17 | SW-010 | 전자상거래 데모(결제 모의) (`ecommerce-mock-payment-idempotency`) | 고급 | **published**(통합 `fa215ed`까지 받아 옴) | passed | not-run | blocked | 12 | `docs/practice/SW-010/evidence/run-2026-11-26.txt` |
+| 18 | AU-016 | 안전한 자동 백업·복원 검사 (`safe-backup-restore-verification`) | 전문가 | **published**(통합 `fa215ed`까지 받아 옴) | passed | not-run | blocked | 13 | `docs/practice/AU-016/evidence/run-2026-11-29.txt` |
+| 19 | DA-005 | 공정 품질 관리도 분석 (`control-chart-spc-weco`) | 중급 | **published**(통합 `fa215ed`까지 받아 옴) | passed | not-run | blocked | 9 | `docs/practice/DA-005/evidence/run-2026-11-29.txt` |
+| 20 | AI-014 | LLM API 예산·요청 제한 (`llm-api-budget-rate-limit`) | 전문가 | **published**(통합 `fa215ed`까지 받아 옴) | passed | not-run | blocked | 8 | `docs/practice/AI-014/evidence/run-2026-11-29.txt` |
+| 21 | EN-009 | FEA 해석 결과 후처리 (`fea-results-postprocessing-gci`) | 고급 | **published**(통합 `fa215ed`까지 받아 옴) | passed | not-run | blocked | 7 | `docs/practice/EN-009/evidence/run-2026-11-29.txt` |
+| 22 | IN-001 | Windows 개발 환경 초기 구성 (`windows-dev-environment-check`) | 입문 | in_review | passed | not-run | blocked | 12 | `docs/practice/IN-001/evidence/run-2026-11-29.txt` |
+| 23 | AD-007 | 권한·샌드박스·승인 정책 (`permission-sandbox-approval-check`) | 중급 | in_review | passed | not-run | blocked | 5 | `docs/practice/AD-007/evidence/run-2026-11-29.txt` |
+| 24 | CR-011 | 한국어·영어 기술 문서 현지화 (`ko-en-doc-localization-check`) | 고급 | in_review | passed | not-run | blocked | 12 | `docs/practice/CR-011/evidence/run-2026-11-29.txt` |
 
 ### SW-006 기록
 
@@ -850,3 +852,115 @@
 - 참고 반영: git-scm 원문 "The `Git.Git` package in winget is not maintained by the Git for Windows project…"를 확인하고 설치 안내에 한 줄을 더함. 'Python 문서의 권장 방법'은 '안내'로 고침(문서에 '권장'이라는 낱말이 없음).
 - 실습: 단위 테스트 11개, 결함 사본 18종 모두 검출, cp949 캡처 — passed.
 - 검사: check:content 오류 0·경고 0, check:render 30개, astro check 0 errors, lint, envguard 0건. 상태 in_review.
+
+### 통합 받아 오기와 용어 사전 exclude (총괄 전달 2026-11-29)
+
+- 통합 `fa215ed`(AI-014·EN-009 published, 용어 사전 화면·자동 설명)를 이 브랜치로 받아 옴(병합 커밋 `8f224fe` — 이 브랜치에 IN-001 수정이 먼저 있어 빨리 감기가 안 됨). 겹친 파일 없음.
+- §14 표: SW-010·AU-016·DA-005·AI-014·EN-009 상태를 실제 MDX(published)와 맞춤. IN-001 행의 출처 URL 수를 12로 되돌림(`cbee899`에서 결함 사본 수 18로 잘못 적음).
+- 용어 사전 `b5fcfea`(용어 파일만): 통합된 `exclude` 필드로, 빌드 결과에서 첫 등장이 다른 뜻에 붙던 곳 13개 표기를 뺌.
+  - exception: CR-005 '큰 글자 예외', AD-013 '예외는 `refs/bisect`'·표의 '예외 refs'.
+  - log: AI-006 '로그 할인'·'log(1 + …)'.
+  - path: EN-001의 계산하는 길 4곳.
+  - header: SW-001 웹 페이지 머리글 2곳.
+  - token: AU-007 robots.txt의 제품 토큰 2곳.
+  - 가이드 MDX는 바꾸지 않음(승인 판 그대로). 다시 빌드해 여섯 글의 첫 등장이 맞는 뜻이거나 없음을 확인.
+  - 자동 설명은 글자 조각(코드 앞뒤로 나뉨) 하나 안에서만 맞음. 그래서 AD-013은 '공유됩니다. 예외는'처럼 앞말을 붙여 적음.
+  - §6 개발 요청 9의 '예외 일상어'·'로그 할인'·'SI 경로'는 이것으로 해결. '센서 로그'(EN-001·EN-004·EN-009)는 기록이라는 뜻이 맞아 그대로 둠.
+
+### AD-007 기록 (2라운드 세 번째 순환 일곱째 글, 쉬운 말 쓰기 규칙 적용)
+
+- 선정 이유: AD-003(입문)·AD-009(고급)·AD-013(전문가)에 없는 **중급**. 권한·샌드박스·승인 정책은 두 도구에 내장된 기능이라 `official`. 설정 파일을 읽기만 해서 이 PC에서 끝까지 검증 가능.
+- 출처(2026-11-29 직접 확인 5개): Claude Code permissions·settings·permission-modes, Codex Agent approvals & security, 요금(비용 문장).
+  - permissions 원문: 순서(deny → ask → allow), 별표·빈칸·`:*`·가운데 별표 경고, 복합 명령 구분자와 하위 셸, 깨지기 쉬운 인자 규칙, 보안 경계가 아님, 읽기 전용 명령 목록(바꿀 수 없음), 경로 꼴(`//`·`~/`·`/`·상대, `*`·`**`, Windows `/c/…`), 파일 명령·리디렉션 deny와 한계, WebFetch 도메인, 승인 표, 권한 모드 표.
+  - settings 원문: 파일 세 가지, 우선순위, 목록은 합침, 신뢰 전 allow.
+  - Codex 원문: 샌드박스 세 가지, `on-request`·`never`, 은퇴한 `untrusted`, 네트워크 기본 꺼짐과 `network_access`, 작업 공간과 `.git`·`.agents`·`.codex`·`.aws` 보호, `--yolo`.
+  - 확인하지 못한 것(본문에 밝힘):
+    - Claude Code: 규칙이 하나도 맞지 않을 때의 문장(승인 표로 대신함), `./.env`가 아래 폴더까지 닿는지, 경로의 대소문자.
+    - settings-reference: 키 설명은 요약으로만 봄(인용하지 않음).
+    - Codex: 설정 참조의 `writable_roots`·프로필·`on-failure`(요약만 봄 — 다루지 않거나 '확인한 값이 아님'으로 알림), `never`에서 샌드박스 밖 동작이 막힌다는 문장(이 가이드의 해석으로 밝힘).
+- 실습:
+  - 단위 테스트 11개.
+  - 처음 설정 위험 1·주의 5·참고 2(종료 코드 1)와 도구 호출 15개 판정, 고친 설정 위험·주의 0(종료 코드 0)과 판정이 바뀐 호출 5개.
+  - JSON, Codex 설정 5개, 입력 오류 4종, 결함 사본 28종 모두 검출, cp949 캡처 — passed.
+  - 예시 설정은 가상 경로(`C:\work\app`, `C:\Users\demo`)만 쓰고, 이 PC의 Claude Code·Codex 설정은 읽지 않음.
+- 작성 중 발견: ① 큰따옴표 안의 `$(…)`도 실행되므로 조각으로 꺼냄 ② `Bash(curl https://api.example.com/*)`의 별표가 빈칸을 넘어, 다른 주소와 `-d @.env`를 붙인 명령까지 허용됨(문서의 '깨지기 쉬움'을 재현, 이 도구의 판정) ③ 셸 heredoc의 역슬래시 문제로 예시 파일은 편집 도구로 만든 스크립트로 씀.
+- 쉬운 말 쓰기:
+  - 30초 요약 '한 줄로'.
+  - 처음 나오는 용어 풀이: 권한 규칙·도구 호출·샌드박스·승인 정책·CLI·에이전트·명령 치환·리디렉션·도메인·TOML·하위 명령·프로토콜·gitignore·종료 코드.
+  - 선행 지식은 용어 사전 표기(권한 모드·JSON·경로·샌드박스)와 가이드 제목(AD-003).
+  - 자동 설명 흉내로 첫 등장 24곳이 맞는 뜻인지 확인.
+- 도구 지원: 두 도구 `official`. Claude Code 판정 비교 not-run(CLI 없음), Codex blocked(미설치).
+- 검사: check:content 오류 0·경고 0 · check:render 31개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: CR 세 번째 글(CR-005 중급·CR-016 전문가와 다른 입문이나 고급).
+
+### AD-007 검토 반영 (review/step02 `abadcff` '승인 가능', 낮음 3건 — 총괄 전달 2026-11-29)
+
+- 커밋 `cd2d80f`(AD-007 파일만). 용어 exclude 재확인(`9a9af89`)은 '반영 가능'(총괄 전달)이라 고칠 것 없음.
+- L-1 권한 모드 `auto`:
+  - 본문의 권한 모드 문단과 '하지 못하는 것'에 `auto`(평소에는 묻지 않고, 셸 명령·네트워크 요청 전에 백그라운드 분류기가 확인)와 `permissions.disableAutoMode`를 넣음.
+  - `permcheck.py`가 기본 모드 `auto`는 주의, `acceptEdits`·`dontAsk`는 참고, `disableAutoMode` 없음은 참고로 알림.
+  - 시험에 모드 4가지와 disable 두 가지를 더하고, 결함 사본 1종을 더함(29종). 고친 예시 설정에 `disableAutoMode: disable`.
+  - 처음 설정 결과가 참고 2 → 3으로 바뀜(본문·증거 맞춤).
+- L-2: Codex의 'Auto'를 샌드박스 이름처럼 적은 것을 '`workspace-write` + `on-request` 묶음(preset)'으로 바로잡고, `never`와 섞으면 같지 않다고 적음.
+- L-3: 30초 요약의 보안 경계(피해 갈 수 없게 막는 벽)·Bash(Claude Code가 명령을 실행하는 셸)·`.git`(Git이 기록을 넣어 두는 숨은 폴더)·curl(웹 주소로 자료를 주고받는 명령)에 풀이.
+- 실습 재실행 passed(결함 사본 29종 검출), check:content 오류 0·경고 0, check:render 31개, astro check 0 errors, lint, envguard 0건. 상태 in_review.
+
+### CR-011 기록 (2라운드 세 번째 순환 여덟째·마지막 글, 쉬운 말 쓰기 규칙 적용)
+
+- 선정 이유: CR-003(입문)·CR-005(중급)·CR-016(전문가)에 없는 **고급**. 이 사이트의 '한국어 및 원문 기술 용어 병기' 원칙과 이어지고, 이 PC에서 끝까지 검증 가능. 도구 지원은 CR-005와 같이 `integration`(번역은 도구, 점검은 Python 스크립트).
+- 출처(2026-11-29 직접 확인 12개):
+  - CommonMark 0.31.2: 4.5 펜스(백틱 펜스의 정보 문자열에 백틱 불가 포함), 4.2 ATX 제목, 6.1 인라인 코드, 6.3 링크.
+  - GFM 4.10 표(칸 수가 다르면 표가 아님), Unicode 16.0 3.12.2(TIndex), 우리말샘 조사 7개(을·를·은·는·가·으로·로).
+  - Google 개발자 문서 번역 안내, Python Format String Syntax·printf 형식(str 절), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: 우리말샘의 이·과·와 풀이(첫 쪽에서 찾지 못함 - 조사 점검에서 뺌), 표준국어대사전 항목 본문(목록만 열림 - 우리말샘으로 대신함).
+- 실습:
+  - 단위 테스트 9개.
+  - 한→영 초안 오류 10·주의 5·참고 3(종료 코드 1), 고친 번역 오류·주의 0.
+  - 영→한 초안 오류 1·주의 6(조사 2·병기 2·이름·번역 안 됨), 고친 번역 알릴 것 없음.
+  - JSON, 입력 오류 5종, 결함 사본 25종 모두 검출, cp949 캡처 — passed.
+- 작성 중 발견: ① 조사를 아무 낱말 뒤에서나 보면 '경로'·'평가'를 잘못 잡음 → 용어집의 한국어 용어 뒤에서만 ② 주석 번역과 코드 변경이 섞이면 처음 다른 줄이 주석 → 주석 줄을 빼고 보임 ③ `100% done`·`10,000줄`·끝까지 안 닫힌 펜스를 시험으로 확인하며 정규식·시험 기대값을 바로잡음.
+- 쉬운 말 쓰기:
+  - 30초 요약 '한 줄로'.
+  - 처음 나오는 용어 풀이: 제목 구조·인라인 코드·자리표시자·병기·받침·CLI·에이전트·체언·종료 코드·결함 사본·정보 문자열.
+  - 선행 지식은 용어 사전 표기(마크다운·CSV·인코딩)와 가이드 제목(CR-016).
+  - 자동 설명 흉내로 첫 등장 22곳이 맞는 뜻인지 확인.
+- 검사: check:content 오류 0·경고 0 · check:render 32개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 2라운드 세 번째 순환(분야별 세 번째 글 8개: SW-010·AU-016·DA-005·AI-014·EN-009·IN-001·AD-007·CR-011)을 모두 in_review 이상으로 올림.
+
+## 15. 3라운드 진행 (브랜치 `content/round-02` 그대로, 2026-11-29 시작)
+
+- 배정: 총괄(2026-11-29) — PLAN_STEP01 §6에 따라 분야별 3개씩 3번 순환, 순서 SW → AU → DA → AI → EN → IN → AD → CR.
+  - 각 분야의 남은 주제 중 이 PC의 무료 환경에서 실습 검증이 가능한 것, 난이도 섞기, 쉬운 말 쓰기 규칙 적용.
+  - 새 글의 전문 용어가 용어 사전에 없으면 아래 '용어 사전 추가 후보'에 적어 두고, 나중에 묶어서 추가.
+- 1건씩 in_review로 올려 보고. 검토 수정 요청이 오면 먼저 처리.
+
+| 순번 | ID | 제목 | 난이도 | 상태 | 공통 실습 | Claude Code | Codex | 출처 URL | 증거 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | SW-003 | 테스트를 포함한 할 일 관리 앱 (`todo-app-with-tests`) | 입문 | in_review | passed | not-run | blocked | 10 | `docs/practice/SW-003/evidence/run-2026-11-29.txt` |
+
+### 용어 사전 추가 후보 (새 글에 나왔지만 사전에 없는 말 — 나중에 묶어서 추가)
+
+| 표기(후보) | 별칭 후보 | 처음 쓴 글 | 본문의 풀이 | 메모 |
+|---|---|---|---|---|
+| 테스트 픽스처 | test fixture, 픽스처 | SW-003 | 시험을 하려고 준비하는 것과 끝난 뒤 정리하는 일 | Python unittest 문서의 정의 |
+| 원자적 교체 | atomic replace, 원자적 | SW-003 | 중간 상태 없이 한 번에 바뀌는 | os.replace(POSIX 요구 사항이라고만 밝힘 — Windows는 문서에 없음) |
+| 임시 파일 | temporary file, tempfile | SW-003 | (풀이 없이 씀) | tempfile.mkstemp·TemporaryDirectory |
+| 인자 | argument, 명령줄 인자 | SW-003 | 명령 뒤에 붙인 값 | argparse |
+| 메서드 | method | SW-003 | 클래스 안에 든 함수 | 다른 가이드에도 많이 나옴 |
+| ISO 8601 | 국제 표준 날짜 표기 | SW-003 | 국제 표준 날짜 표기 | date.fromisoformat |
+| POSIX | 포직스 | SW-003 | 유닉스 계열 운영 체제의 표준 | |
+
+### SW-003 기록 (3라운드 첫 순환 첫 글)
+
+- 선정 이유: SW는 입문(SW-001)·중급(SW-006)·고급(SW-010)·전문가(SW-015)가 하나씩 있음. 비전공자 지원 결정에 맞춰 **입문** SW-003을 먼저 고름(다음 순환은 SW-005 중급·SW-014 전문가 예정). Python 표준 라이브러리만으로 이 PC에서 끝까지 검증 가능.
+- 도구 지원: SW-001과 같이 두 도구 `official`(코드 작성·시험 실행은 두 도구의 기본 기능).
+- 출처(2026-11-29 직접 확인 10개):
+  - Python unittest(픽스처·케이스·스위트·러너, test로 시작, discover와 test*.py, setUp·tearDown·addCleanup, assertRaises), json(ensure_ascii, JSONDecodeError의 lineno·colno).
+  - os.replace(조용히 바꿈, 다른 파일 시스템 실패, 원자적은 POSIX 요구 사항 — 브라우저로 원문 확인), tempfile(mkstemp·TemporaryDirectory), datetime(fromisoformat, 3.11 변경).
+  - argparse(잘못된 인자 → 종료 코드 2), sys.exit(0 성공·0 아님 비정상), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: date.fromisoformat이 잘못된 값에 ValueError를 낸다는 문장(문서에 없음 — 시험으로 확인했다고 본문에 밝힘), os.replace의 Windows 동작.
+- 실습: 단위 테스트 8개, 따라 하기, 잘못된 입력 4종(종료 코드 2·2·1·2), 깨진 JSON(종료 코드 2, SHA-256 그대로), 결함 사본 16종 모두 검출, cp949 캡처 — passed.
+- 작성 중 발견: ① '지운 번호를 다시 씀' 결함은 마지막 번호를 지울 때만 드러나 시험을 고침 ② 손으로 고친 파일의 잘못된 날짜가 목록에서 멈추게 해 읽을 때 확인 ③ 셸 heredoc의 역슬래시 문제를 피해 편집 도구로 씀.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(명령줄·JSON·SHA-256·종료 코드·원자적·테스트 픽스처·메서드·핸들·POSIX·ISO 8601·인자·에이전트·CLI), 선행 지식은 용어 사전 표기(터미널·Python·JSON). 자동 설명 흉내로 첫 등장 22곳이 맞는 뜻인지 확인.
+- 검사: check:content 오류 0·경고 0 · check:render 33개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 3라운드 첫 순환 AU.
