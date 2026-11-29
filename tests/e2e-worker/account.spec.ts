@@ -114,9 +114,11 @@ test('가입·합치기·두 기기 동기화·로그아웃·재로그인·내�
   )[0];
   expect(left).toEqual({ t0: 0, t1: 0, t2: 0, t3: 0, t4: 0, t5: 0 });
   await expect(b.page.getByTestId('fav-list')).toContainText('AU-001');
-  // 같은 패스키는 더 이상 이 사이트 계정이 아님
+  // 같은 패스키는 더 이상 이 사이트 계정이 아님. Signal API를 지원하는 브라우저(이 Chromium 포함)는 삭제 직후 정리 신호로
+  // 이 기기의 그 계정 패스키를 내놓지 않는다(패스키 선택 없음 → 취소). 지원하지 않으면 서버가 '등록되지 않은 패스키'로 거절(2026-11-29)
+  const signals = await b.page.evaluate(() => typeof (PublicKeyCredential as unknown as { signalAllAcceptedCredentials?: unknown }).signalAllAcceptedCredentials === 'function');
   await b.page.getByRole('button', { name: '패스키로 로그인' }).click();
-  await expect(b.page.getByTestId('account-error')).toContainText('등록된 패스키가 아닙니다');
+  await expect(b.page.getByTestId('account-error')).toContainText(signals ? '패스키 요청이 취소되었거나 시간이 지났습니다' : '등록된 패스키가 아닙니다');
   await a.ctx.close();
   await b.ctx.close();
 });

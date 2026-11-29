@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { announce } from '@/lib/announce';
 import { ACCOUNT_EVENT, accountSnapshot, syncNow, type AccountDetail } from '@/lib/account';
+import { passkeyName } from '@/lib/passkeyName';
 import { LIMITS } from '@/lib/syncData';
 
 const auth = () => import('@/lib/accountAuth');
@@ -188,7 +189,18 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
           >
             <label className="text-sm">
               <span className="block">처음이면: 표시 이름(다른 사람에게 보이지 않음, 40자까지)</span>
-              <input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="nickname" required />
+              <input
+                className="field mt-1"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={40}
+                autoComplete="nickname"
+                required
+                aria-describedby="passkey-name-help"
+              />
+              <span id="passkey-name-help" className="block text-xs text-muted mt-1" data-testid="passkey-name-help">
+                패스키 목록(기기의 &lsquo;암호 키 선택&rsquo; 창)에 이 이름이 &lsquo;이름 (#계정 표시)&rsquo;로 보입니다. 기기나 용도를 넣어 구별하세요(예: 관리자-노트북).
+              </span>
             </label>
             {siteKey && <div ref={botBox} data-testid="turnstile-box" />}
             <button type="submit" className="btn" disabled={busy || !name.trim() || (!!siteKey && !botToken)}>
@@ -204,6 +216,9 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
         <div className="mt-3 space-y-3">
           <p className="text-sm" data-testid="account-user">
             <strong>{user.displayName}</strong>(으)로 로그인했습니다{user.role === 'admin' ? ' (관리자)' : ''}. 즐겨찾기·학습 기록·내 프롬프트가 계정과 동기화됩니다.
+          </p>
+          <p className="text-xs text-muted" data-testid="account-passkey-name">
+            이 계정의 패스키는 기기의 패스키 목록에 <strong className="text-fg">{passkeyName(user.displayName, user.id)}</strong>(으)로 보입니다. 이 형식 전에 만든 패스키는 지원하는 브라우저·패스키 저장소에서 로그인할 때 이름이 맞춰질 수 있습니다(Google 비밀번호 관리자·Windows Hello 등은 반영하지 않을 수 있음 — 그때는 기기의 패스키 설정에서 직접 지우세요). 같은 이름인데 계정 표시(#…)가 다른 패스키는 지운 계정이나 가입 도중 남은 것입니다.
           </p>
           <p className="text-xs text-muted">
             계정 저장 한도: 즐겨찾기 {LIMITS.favorites}개 · 학습 기록 {LIMITS.progress}단계 · 내 프롬프트 {LIMITS.prompts}개(하나 {LIMITS.promptText.toLocaleString('ko-KR')}자, 합계{' '}
