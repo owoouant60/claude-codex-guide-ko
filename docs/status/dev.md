@@ -3,6 +3,14 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-29 (21) — 비전공자 지원 ①: 용어 사전 항목 형식 확정(먼저 커밋 — 콘텐츠 담당 전달용)
+
+배정: 총괄(사용자 결정 2026-11-29 '그렇게 진행'). 이번 커밋은 형식만(화면·자동 설명·선행 지식 연결·검사는 다음 커밋). 배포·푸시 없음.
+- 컬렉션 `glossary`(`src/content.config.ts`, 스키마는 추가만): `src/content/glossary/<id>.md`. 폴더는 `GLOSSARY_DIR`, 없으면 가이드 폴더 옆 `glossary`(시험 픽스처 `tests/fixtures/guides` → `tests/fixtures/glossary`), 기본 `src/content/glossary`(빈 폴더 `.gitkeep`).
+- 스키마 `src/lib/glossary.ts`: `id`(영문 소문자·하이픈 = 앵커), `term`(40자), `aliases`(10개·각 60자, 한 항목 안 중복 금지 — 대소문자·공백 무시), `plain`(필수 10~250자, 1~3문장), `example`(선택 150자), `category`(선택, `common` 또는 8개 분야 — 화면의 분야 정렬용으로 더함), `related_guides`(가이드 ID 형식), `sources`(https), `updated_at`(필수). 본문 선택.
+- 문서: `docs/CONTENT_STANDARD.md` 부록 A(필드 표·예·자동 설명 규칙).
+- 시험: `tests/unit/glossary.test.ts` 4/4(기본값, plain 필수·길이, id·관련 가이드·https 형식, 표기 중복·별칭 개수). `npx astro check` 0 errors, `npm run build` 통과(빈 용어 사전).
+
 ## 2026-11-29 (20) — 패스키 이름 검토(`docs/reviews/2026-11-29-passkey-naming.md`, review/step02 `cb95dea`) L-1 문구 정정
 
 권고 '배포 가능', 낮음 1건. **L-1 고침**: 내 공간의 "이 형식 전에 만든 패스키는 지원하는 브라우저에서 로그인할 때 이름이 맞춰집니다"가 보장보다 강했다(Chrome 문서: Google 비밀번호 관리자는 이름 변경을 반영하지 않음, Windows Hello는 문서에 없음) → "지원하는 브라우저·패스키 저장소에서 … 이름이 맞춰질 수 있습니다(Google 비밀번호 관리자·Windows Hello 등은 반영하지 않을 수 있음 — 그때는 기기의 패스키 설정에서 직접 지우세요)". `SECURITY_DATA_MODEL` §2 같은 문장도 정정. 동작·시험 변화 없음(문구가 시험에 고정돼 있지 않음 — `account-passkey-name`은 이름 부분만 확인). 확인: `npx astro check` 0 errors, `npx eslint` 0, `npx playwright test -c playwright.worker.config.ts tests/e2e-worker/passkey-signals.spec.ts` **3/3**.

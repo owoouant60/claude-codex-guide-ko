@@ -96,3 +96,39 @@ related_guides: []
 - 이후 분야별 2개씩 작성하는 반복 라운드를 사용하되 각 문서의 검증 상태를 독립 관리.
 - 대량 생성은 가능하지만 전수 승인/출처 검증을 자동으로 가정하지 않는다.
 - 작성 자동화가 출처를 확인할 수 없다면 **보류**로 처리하고 조작된 인용을 만들지 않는다.
+
+## 부록 A. 용어 사전 항목 형식 (비전공자 지원, 2026-11-29 사용자 결정 '그렇게 진행')
+용어 사전은 가이드와 따로 쓰는 짧은 항목이다. 화면 `/glossary/`에 가나다·분야별로 모이고, **가이드 본문에서 그 용어가 처음 나오는 곳 한 번**에 점선 밑줄과 쉬운 설명(팝오버)으로 자동으로 붙는다(빌드 때 처리 — 가이드 원문은 바뀌지 않으므로 승인된 내용 판도 그대로). 가이드 '선행 지식'도 이 사전과 자동으로 연결된다.
+
+- 위치: `src/content/glossary/<id>.md` — 파일 하나에 용어 하나, 파일 이름 = `id`.
+- 스키마(빌드가 강제): `src/lib/glossary.ts`. 항목 사이 규칙(표기 중복, 관련 가이드 실재)은 `npm run check:content`가 검사한다.
+
+| 필드 | 필수 | 형식·규칙 |
+|---|---|---|
+| `id` | 예 | 영문 소문자·숫자·하이픈(예: `environment-variable`). 화면의 고정 앵커 `/glossary/#id` — 한번 정하면 바꾸지 않는다 |
+| `term` | 예 | 대표 표기, 40자까지(예: `'환경 변수'`). 가나다 정렬 기준 |
+| `aliases` | 아니오 | 본문에서 같은 뜻으로 잡을 다른 표기, 10개·각 60자까지(원어·약어 — 예: `['environment variable', 'env']`). 한 항목 안에서도, 다른 항목과도 겹치면 안 된다(대소문자·공백 무시) |
+| `plain` | 예 | **비전공자용 쉬운 설명 1~3문장, 10~250자.** 전문 용어를 다른 전문 용어로 풀지 않는다. 팝오버에 그대로 보인다 |
+| `example` | 아니오 | 한 줄 예, 150자까지 |
+| `category` | 아니오 | 분야 묶음: `common`(공통, 기본) 또는 가이드 분야 키(`software`·`automation`·`data`·`ai`·`engineering`·`infra`·`advanced`·`creative`) |
+| `related_guides` | 아니오 | 함께 읽을 가이드 ID(예: `['IN-002']`) — 실제 있는 ID여야 한다 |
+| `sources` | 아니오 | 정확한 정의가 필요한 기술 용어만, `https` 주소. 일상어 풀이에는 두지 않는다 |
+| `updated_at` | 예 | 마지막으로 고친 날(YYYY-MM-DD) |
+| 본문 | 아니오 | 더 읽을 설명(마크다운). 용어 사전 화면에서만 보인다 |
+
+예(`src/content/glossary/environment-variable.md`):
+```md
+---
+id: environment-variable
+term: '환경 변수'
+aliases: ['environment variable', 'env']
+plain: '프로그램이 실행될 때 바깥에서 건네받는 설정값입니다. 비밀번호 같은 값을 코드에 적지 않고 따로 둘 때 씁니다.'
+example: 'API 키를 환경 변수 OPENAI_API_KEY에 넣어 둔다.'
+category: 'common'
+related_guides: ['IN-002']
+sources: ['https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_environment_variables']
+updated_at: 2026-11-29
+---
+```
+- 자동 설명이 붙는 곳: 가이드 본문의 일반 문장(제목·코드·링크·표 머리 안은 건너뜀). 짧은 별칭(예: `env`)은 다른 낱말 속에 묻힌 경우 잡지 않는다(영문은 낱말 경계 기준).
+- 용어 사전 항목은 가이드 승인과 따로 관리한다(가이드 내용 판에 들지 않음). 다만 팝오버에 보이는 설명이므로 사실 확인과 검토는 가이드와 같은 기준으로 한다.
