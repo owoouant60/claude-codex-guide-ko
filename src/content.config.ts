@@ -1,6 +1,6 @@
 // 가이드 콘텐츠 스키마. 필드 정의의 기준은 docs/CONTENT_STANDARD.md 이다.
 // 상태별 필수 조건을 여기서 강제해, 조건을 어긴 문서는 빌드 자체가 실패하게 한다.
-import { dirname, isAbsolute, join, sep } from 'node:path';
+import { isAbsolute, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
@@ -15,17 +15,18 @@ import {
   TEST_STATUS_KEYS,
   TOOL_KEYS,
 } from './lib/taxonomy';
+import { glossaryDirOf, guidesDirOf } from './lib/contentDirs';
 import { glossarySchema } from './lib/glossary';
 import { IMAGE_KIND_KEYS } from './lib/pipeline/imageKind';
 
 // POC·테스트용 픽스처를 별도 폴더에서 읽을 수 있게 한다(실제 콘텐츠와 섞지 않음).
 // Windows 절대 경로(C:\…)를 그대로 넘기면 glob 로더가 URL로 해석하다 실패하므로('The URL must be of scheme file',
 // 콘텐츠 담당 요청 §6-3) 절대 경로는 file:// URL로 바꿔 넘긴다.
-const GUIDES_DIR_RAW = process.env.GUIDES_DIR || './src/content/guides';
+const GUIDES_DIR_RAW = guidesDirOf();
 const asLoaderBase = (raw: string) => (isAbsolute(raw) ? pathToFileURL(raw.endsWith(sep) ? raw : raw + sep).href : raw);
 const GUIDES_DIR = asLoaderBase(GUIDES_DIR_RAW);
-// 용어 사전(2026-11-29): GLOSSARY_DIR, 없으면 가이드 폴더 옆의 glossary(시험 픽스처 tests/fixtures/guides → tests/fixtures/glossary)
-const GLOSSARY_DIR = asLoaderBase(process.env.GLOSSARY_DIR || (process.env.GUIDES_DIR ? join(dirname(GUIDES_DIR_RAW), 'glossary') : './src/content/glossary'));
+// 용어 사전(2026-11-29): GLOSSARY_DIR, 없으면 가이드 폴더 옆의 glossary(시험 픽스처 tests/fixtures/guides → tests/fixtures/glossary) — src/lib/contentDirs.ts
+const GLOSSARY_DIR = asLoaderBase(glossaryDirOf());
 
 const nullableDate = z.preprocess(
   (v) => (v === null || v === undefined || v === '' ? null : v instanceof Date ? v : new Date(String(v))),

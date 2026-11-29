@@ -5,8 +5,12 @@ import { defineConfig } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
 import mdx from '@astrojs/mdx';
 import react from '@astrojs/react';
+import { satteri } from '@astrojs/markdown-satteri';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
+import { glossaryDirOf, guidesDirOf } from './src/lib/contentDirs.ts';
+import { glossaryTerms, loadGlossaryFiles } from './src/lib/pipeline/glossaryLoad.ts';
+import { glossaryPlugin } from './src/lib/glossaryPlugin.ts';
 
 // 빌드 대상(ADR-003 §8 단계 1)
 // - static(기본): 지금과 같은 정적 사이트. npm run build / build:deploy → dist (대시보드에 올리는 산출물, 서버 기능 없음)
@@ -79,6 +83,11 @@ export default defineConfig({
     define: { 'import.meta.env.HAS_SERVER': JSON.stringify(TARGET === 'worker') },
   },
   markdown: {
+    // 가이드 본문의 용어 첫 등장 자동 설명(비전공자 지원 ③): 빌드 때 HTML에만 붙인다 — 가이드 원문·승인 내용 판은 그대로.
+    // Astro 7 기본 처리기(Sätteri)에 hast 플러그인으로 더한다(.mdx도 이 처리기를 물려받음). 새 패키지 없음.
+    processor: satteri({
+      hastPlugins: [glossaryPlugin({ terms: glossaryTerms(loadGlossaryFiles('.', glossaryDirOf())), guidesDir: resolve(guidesDirOf()) })],
+    }),
     shikiConfig: {
       themes: { light: 'github-light', dark: 'github-dark' },
     },

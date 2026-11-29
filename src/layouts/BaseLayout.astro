@@ -1,4 +1,5 @@
 ---
+import { getCollection } from 'astro:content';
 import '@/styles/global.css';
 import SearchDialog from '@/components/SearchDialog';
 
@@ -21,6 +22,8 @@ const nav = [
   { href: '/ask/', label: '질문' },
   { href: '/updates/', label: '업데이트' },
 ];
+// 바닥글의 용어 사전 링크는 항목이 있을 때만(빈 화면으로 보내지 않음) — 빌드 때 정해짐(모든 페이지가 사전 렌더)
+const hasGlossary = (await getCollection('glossary')).length > 0;
 const path = Astro.url.pathname;
 const isCurrent = (href: string) => path === href || path.startsWith(href);
 // canonical·og:url은 실제 배포 주소(SITE_URL, npm run build:deploy)가 있을 때만 넣는다 — localhost 주소를 박지 않는다(검토 L-4)
@@ -142,6 +145,7 @@ const canonical = deploySite && deploySite.protocol === 'https:' ? new URL(path,
         <ul class="flex flex-wrap gap-x-4 gap-y-1">
           <li><a href="/about/labels/">라벨 설명</a></li>
           <li><a href="/updates/">업데이트</a></li>
+          {hasGlossary && <li><a href="/glossary/">용어 사전</a></li>}
           <li><a href="/privacy/">개인정보 안내</a></li>
           <li><a href="/admin/">관리자</a></li>
         </ul>

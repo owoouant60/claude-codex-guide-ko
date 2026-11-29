@@ -10,7 +10,7 @@ tool_support:
   claude-code: integration
   codex: experimental
 supported_os: ['windows', 'linux']
-prerequisites: []
+prerequisites: ['CSV 파일 열기', '터미널 기본', 'Git 기본과 충돌 해결', '아무 데도 없는 선행 지식']
 duration_estimate: null
 paid_requirements: false
 external_dependencies: []
@@ -35,7 +35,7 @@ search_aliases: ['결측치', 'CSV']
 CSV 데이터 품질 점검 흐름을 테스트하기 위한 본문입니다. 결측과 중복을 찾아 보고서로 만듭니다.
 
 ## 구현 단계
-작업을 작은 단계로 나누어 진행합니다.
+작업을 작은 단계로 나누어 진행합니다. `PowerShell` 창에서 아래 명령을 실행하고, 다시 CSV 파일을 엽니다.
 
 ```powershell
 Get-ChildItem -Path . -File | Select-Object -First 5
