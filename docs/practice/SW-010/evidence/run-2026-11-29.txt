@@ -1,0 +1,137 @@
+# SW-010 실습 실행 기록 - 2026-11-29T10:42:22+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · SQLite 3.50.4
+
+## 1. 단위 테스트
+test_no_oversell (test_sw010.Concurrency.test_no_oversell) ... ok
+test_same_key_at_once_makes_one_order (test_sw010.Concurrency.test_same_key_at_once_makes_one_order) ... ok
+test_end_to_end (test_sw010.Http.test_end_to_end) ... ok
+test_input_bounds (test_sw010.Http.test_input_bounds) ... ok
+test_key_rules_400_422_409 (test_sw010.Idempotency.test_key_rules_400_422_409) ... ok
+test_provider_failure_saved (test_sw010.Idempotency.test_provider_failure_saved) ... ok
+test_retry_returns_saved_response (test_sw010.Idempotency.test_retry_returns_saved_response) ... ok
+test_add_product_rejects_non_integer (test_sw010.Money.test_add_product_rejects_non_integer) ... ok
+test_body_rules (test_sw010.Money.test_body_rules) ... ok
+test_integer_won_and_half_up (test_sw010.Money.test_integer_won_and_half_up) ... ok
+test_duplicate_and_out_of_order (test_sw010.Webhook.test_duplicate_and_out_of_order) ... ok
+test_expiry_releases_stock_and_late_success (test_sw010.Webhook.test_expiry_releases_stock_and_late_success) ... ok
+test_failed_then_retry_and_amount_mismatch (test_sw010.Webhook.test_failed_then_retry_and_amount_mismatch) ... ok
+test_signature_and_time (test_sw010.Webhook.test_signature_and_time) ... ok
+Ran 14 tests in <시간>s
+OK
+  - 기대: 단위 테스트 14개 통과 -> OK
+
+## 2. 돈 계산 - 원 단위 정수, 반올림은 정해서
+  0.1 + 0.2 == 0.3 → False (float은 0.30000000000000004) — 그래서 금액에 float을 쓰지 않음
+  12,345원의 10% = 1234.5원 → Decimal 기본(ROUND_HALF_EVEN) 1234원 · 이 상점(ROUND_HALF_UP) 1235원
+  {"items": [{"product_id": "mug", "qty": 1}], "coupon": "TEN"} → 소계 12,345 · 할인 1,235 · 합계 11,110
+  {"items": [{"product_id": "mug", "qty": 2}, {"product_id": "tee", "qty": 1}], "coupon": "TEN"} → 소계 44,590 · 할인 4,459 · 합계 40,131
+  {"items": [{"product_id": "pen", "qty": 1}], "coupon": "W3000"} → 소계 1,500 · 할인 1,500 · 합계 0
+  본문에 total을 넣으면 → 400 알 수 없는 필드: total — 가격·합계는 서버가 정함
+  상품을 1000.5원으로 등록 → ValueError: 가격·재고는 0 이상의 정수(원 단위)여야 함
+  - 기대: 반올림 규칙에 따라 1원이 달라짐(이 상점은 0.5원 올림), 정액 할인은 합계를 넘지 않음, 가격·합계는 본문에서 받지 않음, 실수 가격은 등록 거절 -> OK
+
+## 3. 멱등 키(Idempotency-Key)
+  처음 요청(키 A) → 201 주문 ord_0001 · 결제 pay_0001
+  같은 키·같은 본문으로 재시도 → 201 주문 ord_0001 · 결제 pay_0001
+  같은 키·다른 본문(수량 2) → 422 같은 Idempotency-Key를 다른 본문에 다시 씀
+  키 없음 → 400 Idempotency-Key 머리글이 필요함
+  256자 키 → 400 Idempotency-Key는 255자 이하
+  없는 상품(키 B) → 400 없는 상품: nope
+  본문을 고쳐 같은 키 B로 → 201 주문 ord_0002 · 결제 pay_0002
+  (처리하다 멈춘 키 C를 흉내) 같은 키 C로 → 409 같은 Idempotency-Key의 요청을 아직 처리하는 중
+  주문 수 2 · 결제 수 2 · 머그잔 재고 3
+  - 기대: 재시도는 저장한 응답(주문 1개), 다른 본문 422, 키 없음·너무 긴 키 400, 처리 중 409, 검증 실패는 저장하지 않아 같은 키로 다시 가능 -> OK
+
+## 4. 재고 동시성 - 재고 5개에 20명이 동시에 1개씩
+  순진한 방식(읽고 → 계산 → 덮어쓰기): 판매 20건, 남은 재고 4 → 실제로는 15개를 더 팖
+  이 상점(BEGIN IMMEDIATE + 'stock >= 수량'일 때만 줄임): {201: 5, 409: 15}, 남은 재고 0, 주문 5개
+  같은 키로 10번 동시에: {201: 10} → 티셔츠 주문 1개, 티셔츠 재고 9
+  - 기대: 순진한 방식은 재고보다 많이 팔지만, 거래 안의 조건부 차감은 정확히 5개만 팔고 같은 키 동시 요청은 주문 1개 -> OK
+
+## 5. 웹훅 서명(HMAC-SHA256, '시각.본문 원문')과 시각 허용 범위(±300초)
+  다른 비밀로 서명 → 400 서명이 맞지 않음
+  본문의 금액을 바꿈 → 400 서명이 맞지 않음
+  301초 전 시각 → 400 서명 시각이 허용 범위(±300초) 밖 — 다시 보낸(replay) 요청일 수 있음
+  301초 뒤 시각 → 400 서명 시각이 허용 범위(±300초) 밖 — 다시 보낸(replay) 요청일 수 있음
+  서명 머리글 없음 → 400 서명 머리글 형식이 틀림(t=시각,v1=서명 필요)
+  본문을 다시 직렬화(공백이 바뀜) → 400 서명이 맞지 않음
+  맞는 서명(v1 두 개 중 하나가 맞음) → 200 paid
+  - 기대: 비밀·본문·시각이 하나라도 다르면 400, 맞는 서명만 결제 완료(paid) -> OK
+
+## 6. 같은 이벤트 두 번, 순서가 바뀐 이벤트, 금액이 다른 이벤트
+  ord_0001 성공 [evt_0002] → 200 paid
+  ord_0001 성공(같은 이벤트를 또 보냄) [evt_0002] → 200 duplicate
+  ord_0001 실패(먼저 만들어졌지만 늦게 도착) [evt_0001] → 200 ignored:paid
+  ord_0002 실패 [evt_0003] → 200 payment_failed
+  ord_0002 다시 결제해 성공 [evt_0004] → 200 paid
+  ord_0003 성공인데 금액 1원 [evt_0005] → 200 needs_review:amount-mismatch
+  ord_0001 이미 paid인데 금액 1원 성공(새 이벤트) [evt_0006] → 200 ignored:amount-mismatch:paid
+  주문 상태: ['paid', 'paid', 'needs_review'] · 받은 이벤트 6개
+  - 기대: 중복은 한 번만 처리, paid 뒤 늦은 실패는 무시, 실패 뒤 재결제 성공은 paid, 금액이 다르면 결제 완료로 보지 않음, 이미 paid인 주문은 금액 다른 성공으로도 바뀌지 않음 -> OK
+
+## 7. 결제를 기다리는 주문의 만료와 늦게 온 성공
+  주문 직후 머그잔 재고 3
+  899초 뒤 만료 처리 → [] · 901초 뒤 → ['ord_0001'], 머그잔 재고 5
+  만료 뒤 결제 성공 웹훅 → 200 needs_refund (주문 상태 needs_refund)
+  - 기대: 15분(900초)이 지나면 재고를 돌려주고, 그 뒤의 성공은 '환불 필요'로 둠 -> OK
+
+## 8. HTTP 끝에서 끝까지(127.0.0.1의 wsgiref 서버)
+$ POST http://127.0.0.1:<포트>/orders (Idempotency-Key: web-1) → 201 주문 ord_0001 합계 12,345원
+$ 같은 요청을 다시 → 201 Idempotent-Replayed: true 주문 ord_0001
+$ 키 없이 → 400 Idempotency-Key 머리글이 필요함
+$ 모의 결제 회사가 웹훅 전달(첫 시도 503 → 다시) → [503, 200] · 같은 이벤트를 또 → [200]
+$ GET http://127.0.0.1:<포트>/orders/ord_0001 → 200 상태 paid · 결제 pay_0001
+$ 서명이 틀린 웹훅(시각은 지금) → 400 서명이 맞지 않음
+$ (WSGI app을 직접 불러) POST /orders Content-Length: -1 → 400 Bad Request Content-Length가 0 이상의 정수가 아님
+$ (WSGI app을 직접 불러) POST /orders Content-Length: abc → 400 Bad Request Content-Length가 0 이상의 정수가 아님
+$ (WSGI app을 직접 불러) POST /orders 본문 70,000바이트 → 413 Content Too Large 본문이 너무 큼
+$ (WSGI app을 직접 불러) 서명 값이 ASCII가 아닌 웹훅 → 400 Bad Request 서명 머리글 형식이 틀림(t=시각,v1=서명 필요) · X-Content-Type-Options: nosniff
+  - 기대: HTTP에서도 재시도는 같은 주문, 키 없음 400, 웹훅은 다시 보내도 한 번만 처리, 서명이 틀리면 400, 음수·숫자 아닌 Content-Length 400·64 KB 초과 413·ASCII 아닌 서명 400(500 아님) -> OK
+
+## 9. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest Money.test_integer_won_and_half_up   (결함 사본: 반올림을 기본(ROUND_HALF_EVEN)으로, 종료 코드 1) -> AssertionError: 1234 != 1235 / FAILED (failures=1)
+  - 기대: 결함 사본(반올림을 기본(ROUND_HALF_EVEN)으로)에서 시험이 실패한다 -> OK
+$ python -m unittest Money.test_body_rules   (결함 사본: 본문의 모르는 필드(가격·합계)를 받아들임, 종료 코드 1) -> TypeError: 'NoneType' object is not subscriptable / FAILED (errors=2)
+  - 기대: 결함 사본(본문의 모르는 필드(가격·합계)를 받아들임)에서 시험이 실패한다 -> OK
+$ python -m unittest Idempotency.test_key_rules_400_422_409   (결함 사본: 멱등 키 없이도 주문을 받음, 종료 코드 1) -> TypeError: object of type 'NoneType' has no len() / FAILED (errors=1)
+  - 기대: 결함 사본(멱등 키 없이도 주문을 받음)에서 시험이 실패한다 -> OK
+$ python -m unittest Idempotency.test_key_rules_400_422_409   (결함 사본: 같은 키·다른 본문을 확인하지 않음(옛 응답을 줌), 종료 코드 1) -> TypeError: 'NoneType' object is not subscriptable / FAILED (errors=1)
+  - 기대: 결함 사본(같은 키·다른 본문을 확인하지 않음(옛 응답을 줌))에서 시험이 실패한다 -> OK
+$ python -m unittest Idempotency.test_retry_returns_saved_response   (결함 사본: 저장한 응답 대신 새로 처리, 종료 코드 1) -> sqlite3.IntegrityError: UNIQUE constraint failed: idempotency.key / FAILED (errors=1)
+  - 기대: 결함 사본(저장한 응답 대신 새로 처리)에서 시험이 실패한다 -> OK
+$ python -m unittest Concurrency.test_no_oversell   (결함 사본: 재고 조건(stock >= 수량) 없이 줄임, 종료 코드 1) -> AssertionError: Counter({None: 15, 201: 5}) != Counter({409: 15, 201: 5}) / FAILED (failures=1)
+  - 기대: 결함 사본(재고 조건(stock >= 수량) 없이 줄임)에서 시험이 실패한다 -> OK
+$ python -m unittest Webhook.test_signature_and_time   (결함 사본: 서명 확인 끔, 종료 코드 1) -> AssertionError: 1 != 0 / FAILED (failures=1, errors=3)
+  - 기대: 결함 사본(서명 확인 끔)에서 시험이 실패한다 -> OK
+$ python -m unittest Webhook.test_signature_and_time   (결함 사본: 시각 허용 범위 확인 끔, 종료 코드 1) -> AssertionError: 1 != 0 / FAILED (failures=1, errors=2)
+  - 기대: 결함 사본(시각 허용 범위 확인 끔)에서 시험이 실패한다 -> OK
+$ python -m unittest Webhook.test_duplicate_and_out_of_order   (결함 사본: 같은 이벤트를 다시 처리, 종료 코드 1) -> AssertionError: Tuples differ: (200, {'received': True, 'result': 'ignored:paid'}) != (200, {'received': True, 'duplicat …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(같은 이벤트를 다시 처리)에서 시험이 실패한다 -> OK
+$ python -m unittest Webhook.test_failed_then_retry_and_amount_mismatch   (결함 사본: 금액·통화 확인 끔, 종료 코드 1) -> AssertionError: 'paid' != 'needs_review:amount-mismatch' / FAILED (failures=1)
+  - 기대: 결함 사본(금액·통화 확인 끔)에서 시험이 실패한다 -> OK
+$ python -m unittest Webhook.test_failed_then_retry_and_amount_mismatch   (결함 사본: 결제된 주문도 금액 다른 성공으로 needs_review(예전 방식), 종료 코드 1) -> AssertionError: Tuples differ: ('needs_review:amount-mismatch', 'needs_review') != ('ignored:amount-mismatch:paid', 'pai …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(결제된 주문도 금액 다른 성공으로 needs_review(예전 방식))에서 시험이 실패한다 -> OK
+$ python -m unittest Money.test_add_product_rejects_non_integer   (결함 사본: 상품 등록의 형 검사 끔, 종료 코드 1) -> AssertionError: ValueError not raised by add_product / FAILED (failures=1, errors=4)
+  - 기대: 결함 사본(상품 등록의 형 검사 끔)에서 시험이 실패한다 -> OK
+$ python -m unittest Money.test_add_product_rejects_non_integer   (결함 사본: 표의 typeof 제약 뺌, 종료 코드 1) -> AssertionError: IntegrityError not raised by execute / FAILED (failures=1)
+  - 기대: 결함 사본(표의 typeof 제약 뺌)에서 시험이 실패한다 -> OK
+$ python -m unittest Http.test_input_bounds   (결함 사본: Content-Length를 int()로만 읽음(예전 방식), 종료 코드 1) -> AssertionError: False is not true : ('1.5', '500 Internal Server Error') / FAILED (failures=3)
+  - 기대: 결함 사본(Content-Length를 int()로만 읽음(예전 방식))에서 시험이 실패한다 -> OK
+$ python -m unittest Http.test_input_bounds   (결함 사본: 서명 v1 형식 검사 끔, 종료 코드 1) -> AssertionError: False is not true : ('t=1800000000,v1=é', '500 Internal Server Error', {'error': '서버 오류', 'kind': 'TypeE …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(서명 v1 형식 검사 끔)에서 시험이 실패한다 -> OK
+$ python -m unittest Webhook.test_duplicate_and_out_of_order   (결함 사본: paid 뒤에 늦게 온 실패도 반영, 종료 코드 1) -> AssertionError: 'payment_failed' != 'ignored:paid' / FAILED (failures=1)
+  - 기대: 결함 사본(paid 뒤에 늦게 온 실패도 반영)에서 시험이 실패한다 -> OK
+$ python -m unittest Webhook.test_expiry_releases_stock_and_late_success   (결함 사본: 만료 때 재고를 돌려주지 않음, 종료 코드 1) -> AssertionError: Tuples differ: (4, 'expired') != (5, 'expired') / FAILED (failures=1)
+  - 기대: 결함 사본(만료 때 재고를 돌려주지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Http.test_end_to_end   (결함 사본: 웹훅 본문을 다시 직렬화해 서명 확인, 종료 코드 1) -> AssertionError: Lists differ: [503, 400, 400] != [503, 200] / FAILED (failures=1)
+  - 기대: 결함 사본(웹훅 본문을 다시 직렬화해 서명 확인)에서 시험이 실패한다 -> OK
+
+## 10. 출력 캡처 상태(UTF-8 모드 없이)
+$ (UTF-8 모드 없이) python shop.py   (종료 코드 0, cp949로 읽음)
+주문 ord_0001: 201 · 소계 24,690원 - 할인 2,469원 = 합계 22,221원 · 결제 pay_0001
+같은 Idempotency-Key로 다시: 201(저장한 응답=True) · 주문 수 1
+웹훅 payment.succeeded: 200 paid → 주문 상태 paid
+같은 웹훅 한 번 더: 200 중복=True
+  - 기대: 콘솔 인코딩으로 캡처해도 중단·깨짐 없이 끝까지 출력 -> OK
+
+결과: 모든 기대값 일치 (passed)
