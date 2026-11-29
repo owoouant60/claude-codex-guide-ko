@@ -276,6 +276,23 @@ class Parser:
         return (name, self.params()[0])
 
 
+STEP_STRING = re.compile(r"'(?:[^']|'')*'")
+
+
+def record_names(body: str) -> set[str]:
+    """'#id=' 뒤 내용에서 레코드 이름만(대문자): '=' 바로 뒤의 이름, 복합 인스턴스 (A()B()) 안의 이름. 글자 값 안의 말은 빼고 본다."""
+    bare = STEP_STRING.sub("''", body).strip()
+    want, depth, names = (1 if bare.startswith("(") else 0), 0, set()
+    for tok in re.findall(r"[A-Za-z_][A-Za-z0-9_]*|[()]", bare):
+        if tok == "(":
+            depth += 1
+        elif tok == ")":
+            depth -= 1
+        elif depth == want:
+            names.add(tok.upper())
+    return names
+
+
 def parse_body(body: str) -> list[tuple[str, list]]:
     """'#id=' 뒤의 내용 → [(이름, 값들)]. 복합 인스턴스 (A()B()…)는 여러 개."""
     p = Parser(body)
@@ -356,11 +373,11 @@ def parse_step(text: str) -> dict:
     units, conv_bases, people, end_idx = {}, set(), [], words.index("END-ISO-10303-21")
     data_from = h_end + 1
     for s, _, _ in stm[data_from:end_idx]:
-        up = s.upper()
-        if "LENGTH_UNIT" not in up and not any(k in up for k in ("PERSON", "ORGANIZATION", "ADDRESS")):
-            continue
         m = re.match(r"#(\d+)\s*=\s*(.*)\Z", s, re.S)
         if not m:
+            continue
+        names = record_names(m.group(2))  # 글자 값에 'ADDRESS' 같은 말이 있어도 그 레코드는 읽지 않음(검토 참고)
+        if "LENGTH_UNIT" not in names and not names & PEOPLE.keys():
             continue
         recs = dict(parse_body(m.group(2)))
         iid = int(m.group(1))
