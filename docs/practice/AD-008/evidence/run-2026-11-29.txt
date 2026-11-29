@@ -1,0 +1,146 @@
+# AD-008 실습 실행 기록 - 2026-11-29T17:36:17+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · Claude Code·Codex는 부르지 않음(규칙만 확인)
+
+## 1. 단위 테스트
+test_new_and_exit_codes (test_ad008.Cli.test_new_and_exit_codes) ... ok
+test_where_each_tool_looks (test_ad008.Discover.test_where_each_tool_looks) ... ok
+test_parse_subset (test_ad008.Frontmatter.test_parse_subset) ... ok
+test_body_references_and_safety (test_ad008.Lint.test_body_references_and_safety) ... ok
+test_description_and_fields (test_ad008.Lint.test_description_and_fields) ... ok
+test_name_rules (test_ad008.Lint.test_name_rules) ... ok
+test_samples (test_ad008.Lint.test_samples) ... ok
+test_two_copies (test_ad008.Sync.test_two_copies) ... ok
+Ran 8 tests in <시간>s
+OK
+  - 기대: 단위 테스트 8개 통과(건너뛴 것 없음) -> OK
+
+## 2. 예시 스킬 세 개 점검
+$ python skillcheck.py lint samples/good/release-notes samples/bad/release_notes samples/claude-only/deploy-check   (종료 코드 1)
+[release-notes]
+  판정: 경고 없음
+[release_notes]
+  경고 name-chars: name 'Release_Notes' - 소문자·숫자·하이픈만 쓰고, 하이픈으로 시작·끝나거나 두 번 이어지면 안 됨(사양)
+  경고 name-dir: name 'Release_Notes' ≠ 폴더 이름 'release_notes' - 사양은 같아야 한다고 적음
+  경고 description-missing: description이 없음 - 사양·Codex는 필요, 두 도구 모두 이것으로 쓸 때를 고름
+  경고 unknown-field: 'disable-model-invokation' - 사양·Claude Code 문서에 없는 필드. Claude Code는 모르는 필드를 오류 없이 무시(문서), 오타인지 확인
+  경고 metadata-type: metadata는 문자열 → 문자열 map(사양)
+  경고 allowed-tools-broad: allowed-tools 'Bash' - 스킬을 부른 턴 동안 모든 셸 명령을 묻지 않고 실행(문서: 허락이지 제한이 아님)
+  경고 ref-absolute: 절대 경로 참조 'C:/work/notes/rules.md' - 다른 PC·도구에서 깨짐(사양: 스킬 폴더 기준 상대 경로)
+  경고 ref-outside: 스킬 폴더 밖 참조 '../shared/style.md' - 스킬을 복사하면 깨짐
+  경고 ref-missing: 참조한 파일이 없음: references/example.md
+  판정: 경고 9건
+[deploy-check]
+  참고 claude-only: 'disable-model-invocation' - Claude Code 전용 필드. Claude Code 밖에서는 사양의 필드만 쓸 수 있음(문서)
+  참고 claude-only: 'context' - Claude Code 전용 필드. Claude Code 밖에서는 사양의 필드만 쓸 수 있음(문서)
+  참고 inject: Claude Code가 스킬을 부를 때 먼저 실행하는 명령 2개: git branch --show-current, git status --short
+  참고 argument-hint: $ARGUMENTS를 쓰는데 argument-hint가 없음 - 자동 완성에서 무엇을 넣을지 보이지 않음
+  판정: 경고 없음
+결과: 스킬 3개 · 경고 있는 스킬 1 · 종료 코드 1
+  - 기대: 좋은 예는 경고 0, 나쁜 예는 경고 9, Claude Code 전용 예는 참고만 -> OK
+
+## 3. 새 스킬 뼈대(사양 필드만)
+$ python skillcheck.py new weekly-report <임시>   (종료 코드 0)
+만듦: weekly-report/SKILL.md, references/guide.md, scripts/ - description을 고쳐 적을 것
+$ python skillcheck.py lint <임시>/weekly-report   (종료 코드 0)
+[weekly-report]
+  판정: 경고 없음
+결과: 스킬 1개 · 경고 있는 스킬 0 · 종료 코드 0
+$ (같은 이름으로 다시)   (종료 코드 2) -> 입력 오류: 이미 있음: weekly-report - 덮어쓰지 않음
+  - 기대: 새 뼈대는 경고 없이 통과, 같은 이름은 덮어쓰지 않음 -> OK
+
+## 4. 두 도구가 스킬을 읽는 곳(가짜 저장소·홈 폴더)
+$ python skillcheck.py discover --cwd <임시>/repo --repo-root <임시>/repo --home <임시>/home   (종료 코드 0)
+## Claude Code
+  deploy-check     개인     (홈)/.claude/skills/deploy-check (시작할 때)
+  deploy-check     프로젝트   .claude/skills/deploy-check (시작할 때)
+  release-notes    프로젝트   .claude/skills/release-notes (시작할 때)
+  deploy-check     중첩     apps/web/.claude/skills/deploy-check (그 폴더의 파일을 처음 읽거나 고칠 때)
+## Codex
+  release-notes    REPO   .agents/skills/release-notes (시작할 때)
+참고: Claude Code: 'deploy-check' - 개인·프로젝트에 모두 있음, 개인 쪽이 쓰임(문서: 개인이 프로젝트보다 앞섬)
+결과: Claude Code 4개 · Codex 1개 · 참고 1건
+$ python skillcheck.py discover --cwd <임시>/repo/apps/web --repo-root <임시>/repo --home <임시>/home   (종료 코드 0)
+## Claude Code
+  deploy-check     개인     (홈)/.claude/skills/deploy-check (시작할 때)
+  deploy-check     프로젝트   apps/web/.claude/skills/deploy-check (시작할 때)
+  deploy-check     프로젝트   .claude/skills/deploy-check (시작할 때)
+  release-notes    프로젝트   .claude/skills/release-notes (시작할 때)
+## Codex
+  release-notes    REPO   .agents/skills/release-notes (시작할 때)
+참고: Claude Code: 'deploy-check' - 개인·프로젝트에 모두 있음, 개인 쪽이 쓰임(문서: 개인이 프로젝트보다 앞섬)
+결과: Claude Code 4개 · Codex 1개 · 참고 1건
+  - 기대: apps/web에서 시작하면 그 폴더의 스킬도 시작할 때 읽고, 같은 이름은 개인 쪽 -> OK
+
+## 5. 두 도구용 사본 비교(.claude/skills 와 .agents/skills)
+$ python skillcheck.py sync-check <임시>/repo   (종료 코드 1)
+경고 deploy-check: .claude/skills 에만 있음 - Codex는 이 스킬을 보지 못함
+결과: 맞지 않는 스킬 1개 · 종료 코드 1
+$ (.agents 쪽 references/style.md만 고친 뒤 다시)   (종료 코드 1)
+경고 deploy-check: .claude/skills 에만 있음 - Codex는 이 스킬을 보지 못함
+경고 release-notes: 두 사본이 다름(references/style.md)
+결과: 맞지 않는 스킬 2개 · 종료 코드 1
+  - 기대: 한쪽에만 있는 스킬과 한쪽만 고친 파일을 찾음 -> OK
+
+## 6. JSON(자동 점검용)
+$ python skillcheck.py lint samples/bad/release_notes --json   (종료 코드 1) -> name-chars, name-dir, description-missing, unknown-field, metadata-type, allowed-tools-broad, ref-absolute, ref-outside, ref-missing
+  - 기대: JSON에 점검 코드 9개 -> OK
+
+## 7. 입력 오류(종료 코드 2)
+$ python skillcheck.py lint <임시>\없음   (종료 코드 2) -> 입력 오류: 폴더가 없음: <임시>\없음
+$ python skillcheck.py lint <임시>\nofront   (종료 코드 2) -> 입력 오류: 첫 줄이 --- 가 아님(frontmatter 없음)
+$ python skillcheck.py lint <임시>\open   (종료 코드 2) -> 입력 오류: frontmatter가 --- 로 닫히지 않음
+$ python skillcheck.py discover --cwd <임시> --repo-root <임시>\repo   (종료 코드 2) -> 입력 오류: --cwd가 --repo-root 안에 있지 않음
+$ python skillcheck.py new Weekly_Report <임시>   (종료 코드 2) -> 입력 오류: 이름 'Weekly_Report' - 소문자·숫자·하이픈 1~64자여야 함(사양)
+  - 기대: 다섯 가지 모두 종료 코드 2 -> OK
+
+## 8. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest Lint.test_name_rules   (결함 사본: name에 대문자·밑줄을 받음, 종료 코드 1) -> AssertionError: 'name-chars' not found in {} : Good-Name / FAILED (failures=1)
+  - 기대: 결함 사본(name에 대문자·밑줄을 받음)에서 시험이 실패한다 -> OK
+$ python -m unittest Lint.test_name_rules   (결함 사본: name 길이를 128자까지, 종료 코드 1) -> AssertionError: 'name-length' not found in {} : aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa / FAILED (failures=1)
+  - 기대: 결함 사본(name 길이를 128자까지)에서 시험이 실패한다 -> OK
+$ python -m unittest Lint.test_name_rules   (결함 사본: name과 폴더 이름을 비교하지 않음, 종료 코드 1) -> AssertionError: 'name-dir' not found in {} / FAILED (failures=1)
+  - 기대: 결함 사본(name과 폴더 이름을 비교하지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Lint.test_description_and_fields   (결함 사본: description이 없어도 참고로만, 종료 코드 1) -> AssertionError: '참고' != '경고' / FAILED (failures=1)
+  - 기대: 결함 사본(description이 없어도 참고로만)에서 시험이 실패한다 -> OK
+$ python -m unittest Lint.test_description_and_fields   (결함 사본: description 한도를 2048자로, 종료 코드 1) -> AssertionError: 'description-length' not found in {'description-when': '참고'} / FAILED (failures=1)
+  - 기대: 결함 사본(description 한도를 2048자로)에서 시험이 실패한다 -> OK
+$ python -m unittest Lint.test_description_and_fields   (결함 사본: 목록 길이에 when_to_use를 빼먹음, 종료 코드 1) -> AssertionError: 'listing-cap' not found in {'description-when': '참고', 'claude-only': '참고'} / FAILED (failures=1)
+  - 기대: 결함 사본(목록 길이에 when_to_use를 빼먹음)에서 시험이 실패한다 -> OK
+$ python -m unittest Lint.test_description_and_fields   (결함 사본: 모르는 필드(오타)를 놓침, 종료 코드 1) -> KeyError(unknown-field 없음) / FAILED (errors=1)
+  - 기대: 결함 사본(모르는 필드(오타)를 놓침)에서 시험이 실패한다 -> OK
+$ python -m unittest Lint.test_description_and_fields   (결함 사본: Claude Code 전용 필드를 사양 필드로 봄, 종료 코드 1) -> KeyError(claude-only 없음) / FAILED (errors=1)
+  - 기대: 결함 사본(Claude Code 전용 필드를 사양 필드로 봄)에서 시험이 실패한다 -> OK
+$ python -m unittest Lint.test_description_and_fields   (결함 사본: metadata 형식을 보지 않음, 종료 코드 1) -> KeyError(metadata-type 없음) / FAILED (errors=1)
+  - 기대: 결함 사본(metadata 형식을 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Lint.test_body_references_and_safety   (결함 사본: allowed-tools: Bash 를 놓침, 종료 코드 1) -> AssertionError: 'allowed-tools-broad' not found in {} / FAILED (failures=1)
+  - 기대: 결함 사본(allowed-tools: Bash 를 놓침)에서 시험이 실패한다 -> OK
+$ python -m unittest Lint.test_body_references_and_safety   (결함 사본: 본문 500줄 기준을 5000줄로, 종료 코드 1) -> AssertionError: 'body-long' not found in {} / FAILED (failures=1)
+  - 기대: 결함 사본(본문 500줄 기준을 5000줄로)에서 시험이 실패한다 -> OK
+$ python -m unittest Lint.test_body_references_and_safety   (결함 사본: 드라이브·홈 경로를 절대 경로로 보지 않음, 종료 코드 1) -> AssertionError: {'ref-missing': '경고', 'ref-outside': '경고', 'ref[47 chars]'참고'} != {'ref-absolute': '경고', 'ref-outside':  …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(드라이브·홈 경로를 절대 경로로 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Lint.test_body_references_and_safety   (결함 사본: ../ 참조를 놓침, 종료 코드 1) -> AssertionError: {'ref[18 chars]'ref-missing': '경고', 'ref-deep': '참고', 'inject[26 chars]'참고'} != {'ref[18 chars]'ref-outs …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(../ 참조를 놓침)에서 시험이 실패한다 -> OK
+$ python -m unittest Lint.test_body_references_and_safety   (결함 사본: 없는 참조 파일을 놓침, 종료 코드 1) -> AssertionError: {'ref[39 chars]'ref-deep': '참고', 'inject': '참고', 'argument-hint': '참고'} != {'ref[39 chars]'ref-missing': …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(없는 참조 파일을 놓침)에서 시험이 실패한다 -> OK
+$ python -m unittest Lint.test_body_references_and_safety   (결함 사본: !`명령` 을 알리지 않음, 종료 코드 1) -> AssertionError: {'ref[53 chars] '경고', 'ref-deep': '참고', 'argument-hint': '참고'} != {'ref[53 chars] '경고', 'ref-deep': '참고' …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(!`명령` 을 알리지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Discover.test_where_each_tool_looks   (결함 사본: 부모 폴더의 .claude/skills 를 읽지 않음, 종료 코드 1) -> AssertionError: Items in the second set but not the first: / FAILED (failures=1)
+  - 기대: 결함 사본(부모 폴더의 .claude/skills 를 읽지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Discover.test_where_each_tool_looks   (결함 사본: 시작 폴더 자신의 스킬을 중첩으로 봄, 종료 코드 1) -> AssertionError: Items in the first set but not the second: / FAILED (failures=1)
+  - 기대: 결함 사본(시작 폴더 자신의 스킬을 중첩으로 봄)에서 시험이 실패한다 -> OK
+$ python -m unittest Discover.test_where_each_tool_looks   (결함 사본: Codex 개인 스킬 폴더를 잘못 앎, 종료 코드 1) -> AssertionError: Lists differ: [('deploy', 'REPO'), ('deploy', 'REPO')] != [('deploy', 'REPO'), ('deploy', 'REPO'), ('min …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(Codex 개인 스킬 폴더를 잘못 앎)에서 시험이 실패한다 -> OK
+$ python -m unittest Discover.test_where_each_tool_looks   (결함 사본: Codex 첫 목록 한도를 보지 않음, 종료 코드 1) -> AssertionError: False is not true / FAILED (failures=1)
+  - 기대: 결함 사본(Codex 첫 목록 한도를 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Sync.test_two_copies   (결함 사본: 두 사본의 차이를 놓침, 종료 코드 1) -> AssertionError: Lists differ: ['dep[39 chars]는 이 스킬을 보지 못함'] != ['dep[39 chars]는 이 스킬을 보지 못함', 'release-notes: 두 사본이 다름( …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(두 사본의 차이를 놓침)에서 시험이 실패한다 -> OK
+$ python -m unittest Cli.test_new_and_exit_codes   (결함 사본: new가 이미 있는 스킬을 덮어씀, 종료 코드 1) -> AssertionError: 0 != 2 / FAILED (failures=1)
+  - 기대: 결함 사본(new가 이미 있는 스킬을 덮어씀)에서 시험이 실패한다 -> OK
+  결함 사본 21개 중 21개를 시험이 잡음
+
+## 9. 출력 캡처 상태(UTF-8 모드 없이)
+$ (UTF-8 모드 없이) python skillcheck.py lint samples/bad/release_notes   (종료 코드 1, cp949로 읽은 끝 줄)
+결과: 스킬 1개 · 경고 있는 스킬 1 · 종료 코드 1
+  - 기대: 콘솔 인코딩으로 캡처해도 한글이 깨지지 않음 -> OK
+
+결과: 모든 기대값 일치 (passed)

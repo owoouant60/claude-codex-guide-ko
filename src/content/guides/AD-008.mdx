@@ -1,0 +1,337 @@
+---
+id: AD-008
+slug: reusable-skills-design-check
+category: advanced
+level: intermediate
+project_title: '반복 워크플로 Skills 설계'
+summary: '자주 반복하는 작업 절차를 Claude Code와 Codex가 함께 쓸 수 있는 Skill(SKILL.md)로 만들고, Python 표준 라이브러리로 만든 점검 도구로 확인합니다. Agent Skills 공개 사양의 이름·설명 규칙, Claude Code 전용 필드와 모르는 필드(오타), 참조 파일, 넓은 allowed-tools, 스킬을 부를 때 먼저 실행되는 명령을 찾고, 두 도구가 어느 폴더에서 스킬을 읽는지와 두 도구용 사본이 같은지 가짜 저장소로 흉내 냅니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: official
+  codex: official
+supported_os: ['windows']
+prerequisites: ['마크다운', 'CLAUDE.md 프로젝트 지침 설계(AD-003, 있으면 좋음)', '권한·샌드박스·승인 정책(AD-007, 있으면 좋음)', 'Python(함수·dict·예외)']
+duration_estimate: '약 60~90분 (작성자 추정, 실측 아님)'
+paid_requirements: false
+external_dependencies: ['Python 3.11 이상(표준 라이브러리만 — 실행기가 locale.getencoding을 씀, 이 가이드는 3.14.7로만 실행)']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7(실행 확인) · Claude Code Skills 문서·Codex Build skills 문서(영어 원문)·Agent Skills 사양 2026-11-29 확인(두 CLI는 이 PC에 없어 실제 스킬 실행은 하지 않음 — 점검 도구는 문서의 규칙을 흉내 냄)'
+source_urls:
+  - 'https://code.claude.com/docs/en/skills'
+  - 'https://learn.chatgpt.com/docs/build-skills'
+  - 'https://agentskills.io/specification'
+  - 'https://code.claude.com/docs/en/permission-modes'
+  - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+  - 'https://learn.chatgpt.com/docs/pricing'
+source_checked_at: 2026-11-29
+content_updated_at: 2026-11-29
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-29 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Claude Code가 연 PowerShell 창에서 python docs/practice/AD-008/run_practice.py --save → 단위 테스트 8개 통과, 예시 스킬 3개 점검(좋은 예 경고 0·나쁜 예 경고 9·Claude Code 전용 예 참고만), 새 뼈대 경고 0·덮어쓰기 거부, 가짜 저장소에서 두 도구가 읽는 곳, 두 사본 비교, JSON, 입력 오류 5종 종료 코드 2, 결함 사본 21종 검출, 출력 캡처(cp949) 끝까지 · 기록: docs/practice/AD-008/evidence/run-2026-11-29.txt'
+  - '[작성 중 발견] 시작 폴더 자신의 .claude/skills를 중첩 폴더로 잘못 분류함(손으로 돌려 보다 발견) → 고치고 시험·결함 사본으로 고정'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음 — 스킬을 실제로 불러 보지 않음, 요청문은 작성만 함'
+  - '[Codex 절차 blocked] Codex CLI 미설치 — $ 언급·/skills·config.toml로 끄기는 문서로만 확인'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-29
+    summary: '3라운드 첫 순환 초안 — Claude Code Skills 문서(위치·우선순위·중첩·frontmatter·allowed-tools·!명령·500줄), Codex Build skills 문서(읽는 곳·같은 이름·$ 언급·첫 목록 한도·끄기), Agent Skills 사양(이름·설명·선택 필드·폴더·참조 깊이) 확인, SKILL.md 점검·읽는 곳 흉내·사본 비교·결함 사본 실행(passed). 쉬운 말 쓰기 규칙 적용'
+license_notes:
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/AD-008/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
+related_guides: ['AD-003', 'AD-007', 'AD-009']
+search_aliases: ['Skills', '스킬', 'SKILL.md', 'Agent Skills', 'agentskills', '슬래시 명령', 'slash command', '.claude/skills', '.agents/skills', 'allowed-tools', 'disable-model-invocation', 'frontmatter', '워크플로', '반복 작업', 'progressive disclosure']
+---
+
+## 30초 요약
+
+- **한 줄로:** 매번 같은 설명을 되풀이하는 작업 절차를 '스킬'이라는 파일로 한 번 적어 두고, 그 파일이 두 도구에서 제대로 읽히는지 미리 점검합니다.
+- **만드는 것:** `skillcheck.py`(Python 표준 라이브러리만 씀)입니다. 다음을 합니다.
+  1. **점검(`lint`):** SKILL.md의 frontmatter(파일 맨 위 `---` 사이에 적는 설정)를 읽어, Agent Skills 공개 사양(여러 AI 도구가 함께 쓰는 스킬 형식)의 이름·설명 규칙과 참조 파일, 위험한 설정을 봅니다.
+  2. **읽는 곳 흉내(`discover`):** Claude Code와 Codex가 어느 폴더의 스킬을 읽는지, 같은 이름이 있으면 어떻게 되는지 가짜 저장소로 보여 줍니다.
+  3. **사본 비교(`sync-check`):** 두 도구가 읽는 폴더가 달라(`.claude/skills`와 `.agents/skills`) 사본을 둘 때, 두 사본이 같은지 확인합니다.
+  4. **뼈대(`new`):** 사양의 필드만 쓴 새 스킬 폴더를 만듭니다.
+- **핵심 교훈:**
+  - **설명이 곧 방아쇠:** 두 도구 모두 처음에는 스킬의 이름과 설명만 읽고, 일이 설명과 맞을 때 본문을 읽습니다. 그래서 설명에 '무엇을'과 '언제'를 함께 적어야 합니다.
+  - **오타는 조용히 무시된다:** Claude Code는 모르는 필드를 오류 없이 무시합니다. `disable-model-invokation`처럼 한 글자 틀리면 의도한 설정이 꺼진 채로 동작합니다.
+  - **allowed-tools는 허락이다:** 제한이 아니라 '묻지 않고 실행해도 됨'입니다. `Bash` 하나만 적으면 그 턴 동안 모든 셸 명령을 묻지 않습니다.
+- **대상:** 같은 요청(릴리스 노트, 배포 전 점검, 보고서 양식)을 자주 반복하는 사람, 팀이 함께 쓸 스킬을 저장소에 넣으려는 사람(중급 단계).
+- **도구 지원:** Claude Code·Codex 모두 `official`입니다(두 도구 모두 공식 문서에서 스킬을 지원). 다만 이 PC에는 두 CLI(명령줄로 쓰는 프로그램)가 없어 스킬을 실제로 불러 보지는 못했습니다(`not-run`·`blocked`). 점검 도구는 문서의 규칙을 흉내 낸 것입니다.
+- **전제:** 마크다운을 읽고 쓸 수 있으면 됩니다. CLAUDE.md 프로젝트 지침 설계(AD-003)와 권한·샌드박스·승인 정책(AD-007)을 읽었으면 더 좋습니다.
+- **비용(무료 범위):** 이 가이드의 실습은 무료입니다(Python 표준 라이브러리, 임시 폴더의 가짜 저장소). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex는 요금 안내 맨 위 문장에 따르면 ChatGPT Free·Go·Plus·Pro·Business·Edu·Enterprise 플랜에 포함됩니다. 다만 플랜별 항목에서 **CLI**가 적힌 것은 Plus($20/월)부터이고, Free($0/월)·Go($8/월) 항목에는 데스크톱 앱만 적혀 있어 두 플랜에서 CLI를 쓸 수 있는지는 문서로 확인하지 못했습니다. API 키로 쓰면 API 요금이 따로 듭니다(2026-11-26 확인).
+
+## 완성 결과물
+
+이 PC에서 실제로 돌린 결과에서 줄 몇 개를 골라 옮겼습니다(전체는 증거 파일 2·4·5단계). 저장소와 홈 폴더는 임시 폴더에 만든 가짜이고, 내 PC의 실제 스킬 폴더는 읽지 않았습니다.
+
+```text
+[release_notes]
+  경고 name-chars: name 'Release_Notes' - 소문자·숫자·하이픈만 쓰고, 하이픈으로 시작·끝나거나 두 번 이어지면 안 됨(사양)
+  경고 description-missing: description이 없음 - 사양·Codex는 필요, 두 도구 모두 이것으로 쓸 때를 고름
+  경고 unknown-field: 'disable-model-invokation' - 사양·Claude Code 문서에 없는 필드. Claude Code는 모르는 필드를 오류 없이 무시(문서), 오타인지 확인
+  경고 allowed-tools-broad: allowed-tools 'Bash' - 스킬을 부른 턴 동안 모든 셸 명령을 묻지 않고 실행(문서: 허락이지 제한이 아님)
+  판정: 경고 9건
+[deploy-check]
+  참고 inject: Claude Code가 스킬을 부를 때 먼저 실행하는 명령 2개: git branch --show-current, git status --short
+결과: 스킬 3개 · 경고 있는 스킬 1 · 종료 코드 1
+## Claude Code
+  deploy-check     개인     (홈)/.claude/skills/deploy-check (시작할 때)
+  deploy-check     중첩     apps/web/.claude/skills/deploy-check (그 폴더의 파일을 처음 읽거나 고칠 때)
+## Codex
+  release-notes    REPO   .agents/skills/release-notes (시작할 때)
+참고: Claude Code: 'deploy-check' - 개인·프로젝트에 모두 있음, 개인 쪽이 쓰임(문서: 개인이 프로젝트보다 앞섬)
+경고 deploy-check: .claude/skills 에만 있음 - Codex는 이 스킬을 보지 못함
+경고 release-notes: 두 사본이 다름(references/style.md)
+```
+
+- **나쁜 예:** 이름 규칙 위반, 설명 없음, 필드 이름 오타, `allowed-tools: Bash`, 절대 경로·폴더 밖·없는 파일 참조까지 9건을 찾았습니다.
+- **Claude Code 전용 예:** `deploy-check`는 `disable-model-invocation`·`context` 같은 Claude Code 전용 필드를 써서 '참고'로 알려 줍니다. 경고는 아닙니다.
+- **읽는 곳:** 같은 이름의 `deploy-check`가 개인·프로젝트에 모두 있으면 개인 쪽이 쓰입니다. `apps/web` 아래의 스킬은 그 폴더의 파일을 처음 다룰 때 읽힙니다.
+- **사본:** `deploy-check`는 `.claude/skills`에만 있어 Codex가 보지 못합니다. `release-notes`는 한쪽 사본만 고쳐 두 사본이 달라졌습니다.
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:**
+
+- **같은 설명 되풀이:** "릴리스 노트는 이 순서로, 이 분류로…"를 대화마다 다시 적습니다.
+- **조용히 틀린 설정:** 필드 이름 오타나 잘못된 이름은 오류 없이 무시되거나, 도구에 따라 스킬이 안 보일 수 있습니다.
+- **너무 넓은 허락:** `allowed-tools`를 넓게 적으면 스킬을 부를 때마다 위험한 명령도 묻지 않고 실행됩니다.
+- **두 도구의 폴더 차이:** Claude Code는 `.claude/skills`, Codex는 `.agents/skills`를 읽어, 한쪽만 고치면 두 도구가 다르게 동작합니다.
+
+**성공 기준 (테스트·실행기로 확인):**
+
+1. **frontmatter 읽기:** `key: 값`, 따옴표, 여러 줄 값(`|`·`>`), `- 목록`, `[목록]`, 한 단계 map을 읽는다. 닫히지 않은 `---`, 탭 들여쓰기, 같은 키 두 번은 형식 오류(종료 코드 2).
+2. **이름(사양):** 1~64자, 소문자·숫자·하이픈만, 하이픈으로 시작·끝나거나 두 번 이어지면 안 되고, 폴더 이름과 같아야 한다. 이름이 없으면 경고한다(Claude Code는 폴더 이름을 쓰지만 Codex는 필요).
+3. **설명:**
+   - 없으면 경고, 1024자를 넘으면 경고한다(사양).
+   - 'description + when_to_use'가 1,536자를 넘으면 경고한다(Claude Code 목록에서 잘림).
+   - '언제'를 뜻하는 말이 안 보이면 참고로 알린다.
+4. **필드:**
+   - 사양과 Claude Code 문서 어디에도 없는 필드는 경고한다(오타 의심).
+   - Claude Code 전용 필드는 참고로 알린다.
+   - `compatibility`는 500자 이하, `metadata`는 문자열 값만 받는다.
+5. **본문과 참조:**
+   - 본문이 500줄을 넘으면 경고한다.
+   - 링크한 파일이 절대 경로이거나, 스킬 폴더 밖(`../`)이거나, 없으면 경고한다. 두 단계 이상 깊으면 참고로 알린다.
+6. **안전:** `allowed-tools`에 `Bash`·`PowerShell`을 범위 없이 적으면 경고한다. 스킬을 부를 때 먼저 실행되는 명령(`!` 다음 백틱)은 목록으로 알린다.
+7. **읽는 곳 흉내(문서 규칙):**
+   - **Claude Code:** 개인 폴더, 시작 폴더부터 저장소 루트까지의 `.claude/skills`, 시작 폴더 아래의 중첩 폴더를 읽는다.
+   - **Codex:** 시작 폴더부터 저장소 루트까지의 `.agents/skills`, 홈의 `.agents/skills`를 읽는다.
+   - **같은 이름·한도:** 같은 이름과 Codex 첫 목록의 기본 한도(8,000자)를 알린다.
+8. **사본 비교:** 한쪽에만 있는 스킬과 내용이 다른 파일을 찾는다.
+9. **뼈대:** 새 뼈대는 점검에서 경고가 없고, 이미 있는 이름은 덮어쓰지 않는다.
+10. **결함 사본 21개가 시험에 잡힌다** (8단계). 결함 사본은 시험이 정말 잘못을 잡는지 보려고 코드 한 곳을 일부러 틀리게 바꾼 사본입니다.
+
+**하지 못하는 것:**
+
+- **실제 실행:** 두 CLI가 없어, 스킬이 정말 불리는지·설명으로 골라지는지·`!` 명령이 실행되는지는 확인하지 못했습니다. 이 도구는 문서의 규칙을 흉내 냅니다.
+- **YAML의 일부만:** frontmatter는 위의 꼴만 읽습니다. 앵커·여러 단계 map 같은 복잡한 YAML은 형식 오류로 멈추거나 다르게 읽을 수 있습니다.
+- **관리자·플러그인 폴더:** Claude Code의 엔터프라이즈·플러그인·`--add-dir` 폴더, Codex의 관리자(`/etc/codex/skills`)·시스템 스킬은 흉내 내지 않습니다.
+- **같은 이름의 모든 경우:** 시작 폴더와 부모 폴더에 같은 이름이 있을 때 Claude Code가 어느 쪽을 쓰는지는 문서에서 찾지 못해, 도구는 '하나로 정리할 것'이라고만 알립니다.
+- **Codex의 이름 규칙:** Codex 문서는 `name`과 `description`이 필요하다고만 적어, 이름 문자 규칙은 사양을 따랐습니다. Claude Code 문서에서도 이름의 글자 수·문자 규칙은 찾지 못했습니다.
+- **공식 검사기:** 사양 문서는 `skills-ref validate`라는 검사 도구를 소개합니다. 이 가이드는 그 도구를 설치·실행하지 않았습니다.
+
+## 작업 흐름과 원리
+
+```text
+release-notes/                 ← 폴더 이름 = name
+  SKILL.md                     ← --- frontmatter(name, description, …) --- + 본문(절차)
+  references/style.md          ← 본문에서 필요할 때 읽는 자료(한 단계 깊이)
+  scripts/collect_commits.py   ← 실행할 스크립트
+시작할 때: 두 도구가 스킬마다 이름·설명(Codex는 경로도)만 읽음
+일이 설명과 맞거나 사용자가 부르면: SKILL.md 본문 전체를 읽음 → 필요하면 references·scripts
+Claude Code: .claude/skills (개인 ~/.claude/skills, 시작 폴더~저장소 루트, 중첩은 나중에)
+Codex      : .agents/skills (시작 폴더~저장소 루트, 홈 ~/.agents/skills, 관리자·시스템)
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+**Agent Skills 사양(agentskills.io/specification):**
+
+- **name:** 1~64자, 유니코드 소문자·숫자(a-z, 0-9)와 하이픈만, 하이픈으로 시작·끝나지 않고 하이픈을 두 번 이어 쓰지 않으며, 부모 폴더 이름과 같아야 한다고 적습니다.
+- **description:** 필수이고 1~1024자이며, 스킬이 무엇을 하는지와 언제 쓰는지를 둘 다 적으라고 권합니다.
+- **선택 필드:** `license`, `compatibility`(적으면 1~500자), `metadata`(문자열 키 → 문자열 값), `allowed-tools`(미리 허락할 도구를 띄어쓰기로 나열, 실험 기능이라 도구마다 지원이 다를 수 있음)가 있습니다.
+- **점진적 공개(progressive disclosure):** 시작할 때는 모든 스킬의 name·description(약 100토큰)만 읽고, 스킬을 쓸 때 본문 전체(5000토큰 미만 권장)를 읽는다고 적습니다. 주 SKILL.md는 500줄 아래로 두고, 자세한 자료는 다른 파일로 옮기라고 권합니다.
+- **폴더와 참조:** `scripts/`(실행할 코드), `references/`(필요할 때 읽는 문서), `assets/`(정적 자료)를 둘 수 있습니다. 파일은 스킬 폴더 기준 상대 경로로 참조하고, SKILL.md에서 한 단계 깊이까지만 참조하라고 권합니다.
+
+**Claude Code(Skills 문서):**
+
+- **위치:** 개인은 `~/.claude/skills/<이름>/SKILL.md`, 프로젝트는 `.claude/skills/<이름>/SKILL.md`이고, 엔터프라이즈·플러그인·`--add-dir` 폴더도 있습니다.
+- **같은 이름:** 엔터프라이즈가 개인보다, 개인이 프로젝트보다 앞섭니다. 같은 이름의 `.claude/commands/` 파일보다 스킬이 앞섭니다.
+- **중첩 폴더:** 시작한 폴더와 그 부모 폴더들(저장소 루트까지)의 `.claude/skills`를 읽습니다. 시작 폴더 아래의 `.claude/skills`는 시작할 때 읽지 않고, 그 폴더의 파일을 처음 읽거나 고칠 때 읽는다고 적습니다.
+- **frontmatter:** 모든 필드가 선택이고 description만 권장입니다. name을 비우면 폴더 이름을 쓰고, 모르는 필드는 오류 없이 무시합니다. 'description과 when_to_use를 합친 글'은 목록에서 1,536자로 잘립니다.
+- **부르는 방식:**
+  - `disable-model-invocation: true`면 Claude가 스스로 부르지 못하고 설명도 문맥(context)에 넣지 않습니다.
+  - `user-invocable: false`면 `/` 메뉴에서 숨깁니다.
+- **allowed-tools:** 스킬을 부른 턴 동안 적은 도구를 묻지 않고 쓰게 허락하며, 쓸 수 있는 도구를 제한하지는 않는다고 적습니다. 빼려면 `disallowed-tools`를 씁니다.
+- **명령 끼워 넣기:** 줄 첫머리나 빈칸 뒤의 `` !`명령` ``은 Claude가 스킬 내용을 보기 전에 실행되고, 그 출력으로 바뀝니다.
+- **크기와 사양:** SKILL.md는 500줄 아래로 두라고 권합니다. Claude Code 스킬은 Agent Skills 공개 표준을 따르고, Claude Code 밖에서는 사양의 필드만 쓸 수 있다고 적습니다.
+
+**Codex(Build skills 문서, 영어 원문):**
+
+- **위치:** 시작 폴더(`$CWD/.agents/skills`)와 그 위 폴더들, 저장소 루트(`$REPO_ROOT/.agents/skills`), 사용자(`$HOME/.agents/skills`), 관리자(`/etc/codex/skills`), Codex에 들어 있는 시스템 스킬을 읽습니다.
+- **같은 이름:** 같은 name의 스킬 둘을 합치지 않고, 둘 다 선택 목록에 나올 수 있다고 적습니다.
+- **필수와 부르기:** SKILL.md에는 name과 description이 꼭 있어야 합니다. Codex CLI에서는 `/skills`를 실행하거나 `$`로 스킬을 언급해 직접 부르고, 일이 description과 맞으면 Codex가 스스로 고르기도 합니다.
+- **첫 목록의 한도:**
+  - 첫 목록에는 이름·설명·파일 경로가 들어갑니다. 기본으로 문맥 창의 2%, 창 크기를 모르면 8,000자까지 씁니다.
+  - 스킬이 많으면 설명부터 줄이고, 일부를 목록에서 빼며 경고할 수 있습니다.
+  - `skills.max_context_tokens`로 10,000토큰까지 바꿀 수 있습니다.
+- **끄기:** `~/.codex/config.toml`의 `[[skills.config]]`에 `path`나 `name`과 `enabled = false`를 적어 지우지 않고 끕니다. 프로젝트의 시스템 스킬은 신뢰한 `.codex/config.toml`의 `[skills.bundled]`로 끕니다.
+
+## Windows 환경 구성
+
+```powershell
+cd <이 저장소>\docs\practice\AD-008
+python -X utf8 -B skillcheck.py lint samples\good\release-notes samples\bad\release_notes samples\claude-only\deploy-check
+python -X utf8 -B skillcheck.py new weekly-report $env:TEMP\ad008
+python -X utf8 -B skillcheck.py lint $env:TEMP\ad008\weekly-report
+```
+
+이 PC 결과: 첫 명령은 종료 코드 1(나쁜 예의 경고 9건), 새 뼈대 점검은 종료 코드 0이었습니다(실행기는 임시 폴더에 만듦 — 증거 파일 2·3단계).
+
+- **내 저장소 점검:** `python -X utf8 -B skillcheck.py discover --cwd . --repo-root .`처럼 실제 저장소에서도 돌릴 수 있습니다(읽기만 함). `--home`을 주면 그 폴더의 `.claude/skills`·`.agents/skills`도 봅니다.
+- **두 도구에 같은 스킬:** 이 가이드는 사본 두 벌을 두고 `sync-check`로 맞추는 방법을 씁니다. Windows에서 심볼릭 링크로 한 벌만 두는 방법은 권한 설정이 필요할 수 있어 시험하지 않았습니다.
+
+## Claude Code 절차
+
+1. **계획부터:** `claude --permission-mode plan`으로 시작합니다. 권한 모드 문서에 따르면 plan은 바꾸지 않고 조사·제안만 합니다.
+2. **스킬 초안 받기:** 에이전트(스스로 파일을 읽고 명령을 실행하는 AI 프로그램)에게 '지난 세 번의 릴리스 노트 대화'를 보여 주고, 반복된 절차만 뽑아 SKILL.md 초안을 쓰게 합니다.
+3. **점검과 시험:** 초안은 `skillcheck.py lint`로 점검한 뒤, 실제로 `/스킬이름`으로 불러 결과를 봅니다. 설명만으로 골라지는지도 확인합니다(이 가이드는 실행하지 않음).
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] docs/practice/AD-008/skillcheck.py 는 SKILL.md 점검 도구이고, test_ad008.py 에 시험 8개가 있다. 예시 스킬은 samples/ 에 있다.
+[목표] 본문에 ${CLAUDE_SKILL_DIR} 없이 scripts/ 아래 파일을 상대 경로로 실행하라고 적은 줄이 있으면 '참고'로 알리는 점검을 더한다(작업 폴더가 스킬 폴더가 아닐 수 있음). 먼저 시험(알리는 경우, 알리지 않는 경우)을 쓰고, 지금 코드에서 실패하는 것을 보인 뒤 구현한다.
+[제약]
+- 내 ~/.claude, ~/.agents 폴더는 읽거나 고치지 않는다. 시험은 임시 폴더만 쓴다.
+- 이미 있는 점검 코드의 이름과 경고·참고 수준을 바꾸지 않는다.
+- 이미 있는 시험은 지우거나 약하게 고치지 않는다.
+[출력 형식] 1) 더한 시험과 처음 실패 결과 2) 바꾼 코드 요약 3) 마지막 시험 결과 전체
+[검증] 내가 python -X utf8 -B -m unittest -v test_ad008 과 run_practice.py 를 돌려 모두 통과하는지 본다.
+```
+
+## Codex 절차
+
+1. **읽기 전용으로 검토:** `--sandbox read-only`로 시작해 `.agents/skills` 아래 스킬과 점검 결과를 검토하게 합니다.
+
+```powershell
+codex --sandbox read-only --ask-for-approval on-request
+```
+
+2. **스킬 부르기:** Codex CLI에서 `/skills`로 목록을 보거나 `$release-notes`처럼 언급해 부릅니다(문서). 이 PC에서는 실행하지 못했습니다.
+3. **고칠 때:** 코드를 고치게 하려면 작업 폴더 안 쓰기가 되는 `workspace-write`가 필요합니다(Codex 보안 문서).
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 씁니다. 첫 단계에서는 "지금은 read-only 샌드박스다. 더할 시험과 바꿀 곳만 적어라"를 첫 줄에 넣습니다.
+
+## 단계별 실습
+
+### 입문: 좋은 예와 나쁜 예 비교
+
+```powershell
+python -X utf8 -B skillcheck.py lint samples\good\release-notes samples\bad\release_notes
+```
+
+- **읽는 법:** 경고는 고쳐야 할 것, 참고는 알아 두면 좋은 것입니다. 경고가 하나라도 있으면 종료 코드(프로그램이 끝나며 남기는 숫자)가 1입니다.
+- **좋은 설명:** 좋은 예의 설명은 '무엇을'(릴리스 노트 초안), '언제'("릴리스 노트"를 요청할 때), '언제 쓰지 않는지'(태그·배포)를 함께 적습니다.
+
+체크리스트:
+
+- [ ] 나쁜 예의 경고 9건을 하나씩 고쳐 경고 0으로 만들 수 있는가?
+- [ ] `allowed-tools`가 허락이지 제한이 아니라는 뜻을 설명할 수 있는가?
+
+### 중급: 새 스킬 만들고 두 도구에 두기
+
+```powershell
+python -X utf8 -B skillcheck.py new weekly-report .claude\skills
+Copy-Item -Recurse .claude\skills\weekly-report .agents\skills\weekly-report
+python -X utf8 -B skillcheck.py sync-check .
+```
+
+- **두 벌 맞추기:** 한쪽을 고치면 다른 쪽도 고쳐야 합니다. 커밋 전에 `sync-check`를 돌리면 한쪽만 고친 것을 잡을 수 있습니다.
+- **Claude Code 전용 필드:** `disable-model-invocation`처럼 Claude Code에서만 뜻이 있는 필드는 Codex 사본에서 어떻게 다뤄지는지 문서로 확인하지 못했습니다. 두 도구에서 같게 동작해야 하면 사양의 필드만 쓰세요.
+
+### 고급 확장: 위험한 스킬 다루기
+
+- **좁게 허락:** `allowed-tools: Bash` 대신 `Bash(git status *)`처럼 명령을 좁혀 적습니다. 배포·삭제처럼 되돌리기 어려운 일은 허락 목록에 넣지 않고, 매번 묻게 둡니다.
+- **스스로 부르지 않게:** 배포처럼 사람이 정할 일은 `disable-model-invocation: true`로 Claude가 스스로 부르지 못하게 하고, 사람이 `/이름`으로만 부릅니다(Claude Code).
+- **먼저 실행되는 명령:** `` !`명령` ``은 Claude가 보기 전에 실행됩니다. 읽기만 하는 명령(`git status`)으로 두고, 바꾸는 명령은 넣지 마세요.
+
+### 전문가 확장: 점검을 시험으로 고정
+
+```powershell
+python -X utf8 -B run_practice.py --save
+```
+
+- **결함 사본:** 8단계는 21종을 만들고, 21종 모두 시험이 실패하는 것을 확인합니다. 예를 들어 '모르는 필드(오타)를 놓침'으로 바꾸면 `disable-model-invokation`이 참고로만 나와 시험이 잡습니다.
+- **작성 중 발견:** 처음 만든 `discover`는 시작 폴더 자신의 `.claude/skills`를 '중첩'으로 잘못 분류했습니다. 손으로 돌려 보다 발견해 고치고, 시험과 결함 사본으로 다시 생기지 않게 했습니다.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 단위 테스트 8개(frontmatter, 이름 규칙, 설명·필드, 본문·참조·안전, 예시 셋, 읽는 곳, 사본 비교, 뼈대·종료 코드) | passed(건너뛴 것 없음) | `docs/practice/AD-008/evidence/run-2026-11-29.txt` 1단계 |
+| 예시 스킬 3개 점검(경고 0·9·0) | passed | 같은 파일 2단계 |
+| 새 뼈대 경고 0, 같은 이름 덮어쓰기 거부 | passed | 같은 파일 3단계 |
+| 가짜 저장소에서 두 도구가 읽는 곳(시작 폴더 둘) | passed | 같은 파일 4단계 |
+| 두 사본 비교(한쪽에만 있음, 한쪽만 고침) | passed | 같은 파일 5단계 |
+| JSON·입력 오류 5종 종료 코드 2 | passed | 같은 파일 6·7단계 |
+| 결함 사본 21종에서 시험 실패 | passed(스물하나 다 검출) | 같은 파일 8단계 |
+| UTF-8 모드 없이 출력 캡처(cp949) | passed | 같은 파일 9단계 |
+| Claude Code로 스킬 부르기 | not-run | 이 PC에 claude CLI 없음 |
+| Codex로 스킬 부르기 | blocked | Codex CLI 미설치 |
+
+## 실무 변형과 최적화
+
+1. **세 번 반복되면 스킬로:** 같은 설명을 세 번째로 적을 때가 스킬로 옮길 때입니다. 처음에는 짧게 쓰고, 쓰면서 빠진 단계를 더합니다.
+2. **본문은 짧게, 자료는 references로:** 본문에는 순서와 판단 기준만 두고, 긴 양식·예시는 `references/`로 옮깁니다. 두 도구 모두 필요할 때만 읽으니 문맥을 아낍니다.
+3. **설명에 '쓰지 않을 때'도:** 비슷한 스킬이 여러 개면 서로 엉뚱하게 골라질 수 있습니다. 설명에 쓰지 않을 때를 적어 경계를 분명히 합니다.
+4. **커밋 전 점검:** `lint`와 `sync-check`를 커밋 전에 돌리면(예: Git 훅이나 CI) 오타·한쪽만 고친 사본이 저장소에 들어가지 않습니다.
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| 설정한 옵션이 듣지 않음 | 필드 이름 오타(조용히 무시) | `lint`의 unknown-field 확인 | 재현(2단계), 결함 사본 검출 |
+| Codex에서 스킬이 안 보임 | `.claude/skills`에만 있음, name·description 없음 | `.agents/skills`에도 두고 두 필드를 적음 | 재현(2·5단계), 결함 사본 검출 |
+| 스킬이 엉뚱할 때 불림 | 설명에 '언제'와 경계가 없음 | 쓸 때·쓰지 않을 때를 적음 | 참고로 알림(2단계) |
+| 스킬을 부르자 명령이 묻지 않고 실행됨 | `allowed-tools: Bash` | 명령을 좁혀 적음 | 재현(2단계), 결함 사본 검출 |
+| 다른 PC에서 참조 파일을 못 찾음 | 절대 경로·폴더 밖 참조 | 스킬 폴더 기준 상대 경로 | 재현(2단계), 결함 사본 검출 |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 스킬 폴더 | `.claude/skills`(개인 `~/.claude/skills`) | `.agents/skills`(사용자 `$HOME/.agents/skills`, 관리자 `/etc/codex/skills`) |
+| 부모 폴더 | 시작 폴더부터 저장소 루트까지, 아래 중첩은 나중에 | 시작 폴더부터 저장소 루트까지 |
+| 같은 이름 | 엔터프라이즈 › 개인 › 프로젝트 | 합치지 않고 둘 다 목록에 |
+| 직접 부르기 | `/이름` | `/skills` 또는 `$이름` |
+| 필수 필드 | 없음(description 권장) | name·description |
+| 끄기 | `disable-model-invocation`·`user-invocable` | `config.toml`의 `[[skills.config]]` `enabled = false` |
+| 실제 실행 | not-run(CLI 없음) | blocked(CLI 미설치) |
+
+## 안전·개인정보·라이선스
+
+- **스킬도 코드처럼 검토:** 스킬에는 실행할 스크립트와 먼저 실행되는 명령, 허락할 도구가 들어갑니다. 남이 만든 스킬은 설치하기 전에 `scripts/`와 `allowed-tools`를 읽어 보세요.
+- **비밀은 넣지 않기:** SKILL.md와 references에 API 키·비밀번호를 적지 마세요. 필요하면 환경 변수로 두고, 스킬에는 변수 이름만 적습니다('환경 변수와 비밀정보 관리', IN-006).
+- **실습 범위:** 실습은 임시 폴더의 가짜 저장소만 쓰고, 내 `~/.claude`·`~/.agents` 폴더는 읽지 않았습니다. 증거 폴더에는 실행 기록만 저장했고, 실습 폴더는 IN-006의 `envguard.py scan`으로 검사해 0건입니다.
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AD-008/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-29에 직접 열어 해당 섹션을 확인했습니다(비용 줄의 Plus 가격은 2026-11-26 확인).
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| Claude Code Docs — Skills | 스킬이 읽히는 곳(표), 같은 이름의 우선순위, 모노레포·중첩 폴더, frontmatter 표(모르는 필드 무시, 1,536자), 문자열 치환, 명령 끼워 넣기, 부르는 방식 표, allowed-tools·disallowed-tools, 500줄 권고, Agent Skills 표준 |
+| ChatGPT Learn — Build skills (`learn.chatgpt.com/docs/build-skills`, 영어 원문) | 스킬 폴더 구조와 필수 name·description, 읽는 곳 표(REPO·USER·ADMIN·SYSTEM), 같은 이름, 직접·암묵 호출, 첫 목록 2%·8,000자·max_context_tokens, `[[skills.config]]`·`[skills.bundled]` |
+| Agent Skills — Specification (`agentskills.io/specification`) | name·description 규칙, license·compatibility·metadata·allowed-tools, 점진적 공개와 500줄, scripts·references·assets, 상대 경로와 한 단계 깊이, skills-ref validate |
+| Claude Code Docs — Permission modes / ChatGPT Learn — Agent approvals & security | plan 모드 — 절차 1 / `read-only`·`workspace-write` — Codex 절차 |
+| ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | 맨 위 포함 플랜 문장, Plus·API Key 항목의 CLI 언급, Free $0·Go $8 — 30초 요약 '비용' 줄의 근거 |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AD-008/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+변경 이력: 2026-11-29 3라운드 첫 순환 초안 작성(검토 대기, 관리자 승인 전).
