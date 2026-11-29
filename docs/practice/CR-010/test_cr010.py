@@ -74,6 +74,12 @@ class SM2(unittest.TestCase):
         self.assertEqual(qk.schedule({}, 2, D)["ef"], 2.5)
         with self.assertRaises(qk.InputError):
             qk.schedule({}, 6, D)
+        card, day, seen = {}, D, []
+        for g in (3, 3, 3, 3, 4, 5, 5, 5):  # 225 × 2.24 = 504는 정수 - 올리지 않음(부동소수 오차로 505가 되면 안 됨, 검토 L-1)
+            card = qk.schedule(card, g, day)
+            seen.append(card["interval"])
+            day = date.fromisoformat(card["due"])
+        self.assertEqual((seen, card["ef"]), ([1, 6, 13, 26, 51, 105, 225, 504], 2.24))
 
 
 class Review(unittest.TestCase):
@@ -86,6 +92,8 @@ class Review(unittest.TestCase):
         self.assertEqual(qk.review(qs, state, D, {"q-304": ["304"]}), ["q-304: 오늘 이미 복습함 - 일정은 그대로"])
         with self.assertRaises(qk.InputError):
             qk.review(qs, state, D, {"q-none": ["1"]})
+        with self.assertRaises(qk.InputError):  # 마지막 복습보다 이른 날짜는 받지 않음
+            qk.review(qs, state, date(2026, 11, 28), {"q-304": ["304"]})
         nxt = date(2026, 11, 30)
         qk.review(qs, state, nxt, {"q-304": ["304"]})
         self.assertEqual(state["cards"]["q-304"]["n"], 2)
@@ -155,6 +163,8 @@ class Cli(unittest.TestCase):
             self.assertEqual(self.run_main("due", deckp, "--state", st, "--today", "2026-11-30")[1].split(" · ")[0],
                              "2026-11-30: 복습할 문제 1개(q-304)")
             self.assertEqual(self.run_main("due", deckp, "--state", st, "--today", "11/30")[0], 2)
+            self.assertEqual(self.run_main("due", deckp, "--state", st, "--today", "2026-11-30", "--new", "-1")[0], 2)
+            self.assertEqual(self.run_main("sm2", "5,x")[0], 2)
             self.assertEqual(self.run_main("review", deckp, "--state", st, "--today", "2026-11-30", "--answers", "q-304")[0], 2)
             (t / "s.json").write_text("{깨짐", encoding="utf-8")
             self.assertEqual(self.run_main("review", deckp, "--state", st, "--today", "2026-11-30", "--answers", "q-304=304")[0], 2)

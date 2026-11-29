@@ -23,6 +23,7 @@ import tempfile
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from fractions import Fraction
 from pathlib import Path
 
 ID = r"[a-z0-9]+(?:-[a-z0-9]+)*"
@@ -178,7 +179,7 @@ def schedule(card: dict, q: int, today: date) -> dict:
         elif n == 2:
             interval = 6
         else:
-            interval = math.ceil(interval * ef)  # 3단계: 분수면 올림(이 도구는 바뀐 EF로 계산)
+            interval = math.ceil(Fraction(interval) * Fraction(str(ef)))  # 3단계: 분수면 올림(바뀐 EF로, 정확한 분수로 곱함)
     return {**card, "ef": ef, "n": n, "interval": interval, "due": (today + timedelta(days=interval)).isoformat(),
             "last": today.isoformat(), "history": card.get("history", []) + [[today.isoformat(), q]]}
 
@@ -231,6 +232,8 @@ def review(qs: list[Question], state: dict, today: date, answers: dict[str, list
         if card.get("digest") and card["digest"] != q.digest():
             card["n"], card["interval"] = 0, 0  # 문제가 바뀌면 처음부터(EF는 남김) — 이 도구의 선택
             note = " · 문제가 바뀌어 처음부터"
+        if card.get("last") and today.isoformat() < card["last"]:
+            raise InputError(f"--today({today})가 {qid}의 마지막 복습({card['last']})보다 이름 - 날짜를 확인")
         if card.get("last") == today.isoformat():
             lines.append(f"{qid}: 오늘 이미 복습함 - 일정은 그대로")
             continue
@@ -322,7 +325,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "sm2":  # 점수 열(하루씩이 아니라 '복습할 때마다')로 일정이 어떻게 바뀌는지
             card, day = {}, date(2026, 1, 1)
             for raw in args.grades.split(","):
-                card = schedule(card, int(raw), day)
+                try:
+                    grade_ = int(raw)
+                except ValueError:
+                    raise InputError(f"점수는 0~5의 정수: {raw!r}") from None
+                card = schedule(card, grade_, day)
                 print(f"점수 {raw}: EF {card['ef']} · n {card['n']} · 간격 {card['interval']}일")
                 day = date.fromisoformat(card["due"])
             return 0
@@ -352,6 +359,8 @@ def main(argv: list[str] | None = None) -> int:
             state_path = Path(args.state)
             state = load_state(state_path)
             if args.cmd == "due":
+                if args.new < 0:
+                    raise InputError("--new는 0 이상")
                 overdue, new = due_list(qs, state, today, args.new)
                 print(f"{today}: 복습할 문제 {len(overdue)}개({', '.join(overdue) or '-'}) · 새 문제 {len(new)}개({', '.join(new) or '-'})")
                 gone = sorted(set(state["cards"]) - {q.id for q in qs})
