@@ -1,18 +1,21 @@
-# SW-003 실습 실행 기록 - 2026-11-29T15:50:27+09:00
+# SW-003 실습 실행 기록 - 2026-11-29T16:09:21+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · 할 일 파일은 임시 폴더에만 만듦, 날짜는 2026-11-29로 고정
 
 ## 1. 단위 테스트
 test_commands_and_exit_codes (test_sw003.Cli.test_commands_and_exit_codes) ... ok
+test_read_and_save_errors (test_sw003.Cli.test_read_and_save_errors) ... ok
+test_bom_control_chars_and_fsync (test_sw003.Files.test_bom_control_chars_and_fsync) ... ok
 test_broken_file_is_kept (test_sw003.Files.test_broken_file_is_kept) ... ok
 test_failed_save_keeps_old_file (test_sw003.Files.test_failed_save_keeps_old_file) ... ok
+test_hand_edited_fields (test_sw003.Files.test_hand_edited_fields) ... ok
 test_save_and_load (test_sw003.Files.test_save_and_load) ... ok
 test_done_undo_remove_and_not_found (test_sw003.Rules.test_done_undo_remove_and_not_found) ... ok
 test_order_and_ids (test_sw003.Rules.test_order_and_ids) ... ok
 test_overdue_mark (test_sw003.Rules.test_overdue_mark) ... ok
 test_validation (test_sw003.Rules.test_validation) ... ok
-Ran 8 tests in <시간>s
+Ran 11 tests in <시간>s
 OK
-  - 기대: 단위 테스트 8개 통과(건너뛴 것 없음) -> OK
+  - 기대: 단위 테스트 11개 통과(건너뛴 것 없음) -> OK
 
 ## 2. 따라 하기 - 더하기·목록·끝냄·지움
 $ python todo.py add "우유 사기" --due 2026-12-01   (종료 코드 0)
@@ -83,6 +86,14 @@ $ python todo.py add "새 일"   (종료 코드 2)
 입력 오류: <임시>\todo.json: JSON이 깨짐(1번째 줄 40번째 글자) - 파일을 고치거나 다른 이름으로 옮긴 뒤 다시 실행
 깨진 파일의 SHA-256 앞 12자리: 실행 전 5be35967a9c1 · 실행 뒤 5be35967a9c1
   - 기대: 깨진 JSON이면 줄·글자 위치를 알리고 종료 코드 2, 파일은 그대로 -> OK
+(손으로 고친 파일: next_id가 1인데 1번이 이미 있음)
+$ python todo.py add b   (종료 코드 2)
+입력 오류: <임시>\todo.json: next_id(1)가 가장 큰 번호(1)보다 커야 함 - 새 할 일이 같은 번호를 받게 됨
+  - 기대: 손으로 고친 파일의 next_id가 번호와 겹치면 종료 코드 2(같은 번호를 주지 않음) -> OK
+(저장 파일을 읽기 전용으로 바꿈 - Windows의 읽기 전용 속성)
+$ python todo.py add c   (종료 코드 2)
+저장하지 못함: <임시>\todo.json - 액세스가 거부되었습니다. 파일이 읽기 전용이거나 다른 프로그램이 쓰는 중일 수 있음(원래 파일은 그대로)
+  - 기대: 읽기 전용 파일이면 추적 없이 '저장하지 못함'과 종료 코드 2, 임시 파일도 남지 않음 -> OK
 
 ## 4. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
 $ python -m unittest Rules.test_order_and_ids   (결함 사본: 마감을 보지 않고 번호 순으로만 정렬, 종료 코드 1) -> AssertionError: Lists differ: [1, 2, 3] != [3, 2, 1] / FAILED (failures=1)
@@ -113,11 +124,29 @@ $ python -m unittest Files.test_broken_file_is_kept   (결함 사본: 형식 번
   - 기대: 결함 사본(형식 번호(version)를 보지 않음)에서 시험이 실패한다 -> OK
 $ python -m unittest Files.test_broken_file_is_kept   (결함 사본: 파일에서 읽은 날짜를 확인하지 않음, 종료 코드 1) -> ValueError: Invalid isoformat string: '12월' / FAILED (errors=1)
   - 기대: 결함 사본(파일에서 읽은 날짜를 확인하지 않음)에서 시험이 실패한다 -> OK
-$ python -m unittest Files.test_failed_save_keeps_old_file   (결함 사본: 임시 파일 없이 원래 파일에 바로 씀, 종료 코드 1) -> FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\<사용자>\\AppData\\Local\\Temp\\tmpxr34jgt7\\todo.json' / FAILED (errors=1)
+$ python -m unittest Files.test_hand_edited_fields   (결함 사본: 파일의 done 글자('false')를 받음, 종료 코드 1) -> AssertionError: 0 != 2 : done은 / FAILED (failures=1)
+  - 기대: 결함 사본(파일의 done 글자('false')를 받음)에서 시험이 실패한다 -> OK
+$ python -m unittest Files.test_hand_edited_fields   (결함 사본: 파일의 번호 겹침을 받음, 종료 코드 1) -> AssertionError: 0 != 2 : 같은 번호 / FAILED (failures=1)
+  - 기대: 결함 사본(파일의 번호 겹침을 받음)에서 시험이 실패한다 -> OK
+$ python -m unittest Files.test_hand_edited_fields   (결함 사본: 파일의 next_id가 작아도 받음, 종료 코드 1) -> AssertionError: 0 != 2 : next_id(1) / FAILED (failures=1)
+  - 기대: 결함 사본(파일의 next_id가 작아도 받음)에서 시험이 실패한다 -> OK
+$ python -m unittest Files.test_hand_edited_fields   (결함 사본: 파일의 빈 제목을 받음, 종료 코드 1) -> AssertionError: 0 != 2 : 제목이 비어 있음 / FAILED (failures=1)
+  - 기대: 결함 사본(파일의 빈 제목을 받음)에서 시험이 실패한다 -> OK
+$ python -m unittest Files.test_bom_control_chars_and_fsync   (결함 사본: BOM이 있으면 깨졌다고 봄, 종료 코드 1) -> AssertionError: 2 != 0 / FAILED (failures=1)
+  - 기대: 결함 사본(BOM이 있으면 깨졌다고 봄)에서 시험이 실패한다 -> OK
+$ python -m unittest Files.test_bom_control_chars_and_fsync   (결함 사본: 제목의 제어 글자를 지우지 않음, 종료 코드 1) -> AssertionError: '빨간\x1b[31m 글자\x07' != '빨간[31m 글자' / FAILED (failures=1)
+  - 기대: 결함 사본(제목의 제어 글자를 지우지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Files.test_bom_control_chars_and_fsync   (결함 사본: 디스크까지 내려쓰지 않고 바꿔 넣음, 종료 코드 1) -> AssertionError: 0 != 1 / FAILED (failures=1)
+  - 기대: 결함 사본(디스크까지 내려쓰지 않고 바꿔 넣음)에서 시험이 실패한다 -> OK
+$ python -m unittest Cli.test_read_and_save_errors   (결함 사본: 저장 실패를 추적으로 끝냄, 종료 코드 1) -> FAILED (errors=1)
+  - 기대: 결함 사본(저장 실패를 추적으로 끝냄)에서 시험이 실패한다 -> OK
+$ python -m unittest Cli.test_read_and_save_errors   (결함 사본: 읽기 실패(권한)를 저장 실패로 알림, 종료 코드 1) -> AssertionError: '읽지 못함' not found in '저장하지 못함: ~\\AppData\\Local\\Temp\\tmpi_tbggvh\\todo.json - Permissi …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(읽기 실패(권한)를 저장 실패로 알림)에서 시험이 실패한다 -> OK
+$ python -m unittest Files.test_failed_save_keeps_old_file   (결함 사본: 임시 파일 없이 원래 파일에 바로 씀, 종료 코드 1) -> FileNotFoundError: [Errno 2] No such file or directory: '~\\AppData\\Local\\Temp\\tmp6uv9h6x3\\todo.json' / FAILED (errors=1)
   - 기대: 결함 사본(임시 파일 없이 원래 파일에 바로 씀)에서 시험이 실패한다 -> OK
-$ python -m unittest Files.test_failed_save_keeps_old_file   (결함 사본: 실패해도 임시 파일을 남김, 종료 코드 1) -> AssertionError: Lists differ: ['.todo-jja_p6us.tmp', 'todo.json'] != ['todo.json'] / FAILED (failures=1)
+$ python -m unittest Files.test_failed_save_keeps_old_file   (결함 사본: 실패해도 임시 파일을 남김, 종료 코드 1) -> AssertionError: Lists differ: ['.todo-2pgcp9y0.tmp', 'todo.json'] != ['todo.json'] / FAILED (failures=1)
   - 기대: 결함 사본(실패해도 임시 파일을 남김)에서 시험이 실패한다 -> OK
-  결함 사본 16개 중 16개를 시험이 잡음
+  결함 사본 25개 중 25개를 시험이 잡음
 
 ## 5. 출력 캡처 상태(UTF-8 모드 없이)
 $ (UTF-8 모드 없이) python todo.py list   (종료 코드 0, cp949로 읽음)

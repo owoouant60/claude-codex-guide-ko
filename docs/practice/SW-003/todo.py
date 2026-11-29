@@ -7,7 +7,8 @@
     python todo.py list            # 끝내지 않은 일만(마감이 이른 순, 마감 없는 일은 뒤)
     python todo.py list --all      # 끝낸 일까지
     python todo.py done 1 / undo 1 / remove 1
-종료 코드: 0 성공 · 1 그런 번호가 없음 · 2 입력·파일 오류(잘못된 날짜, 빈 제목, 깨진 JSON 등)
+종료 코드: 0 성공 · 1 그런 번호가 없음 · 2 입력·파일 오류(잘못된 날짜, 빈 제목, 깨진 JSON, 형식이 어긋난 항목,
+  읽기·저장 실패 - 읽기 전용 파일이나 다른 프로그램이 잡고 있는 파일 등)
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ import json
 import os
 import sys
 import tempfile
+import unicodedata
 from dataclasses import asdict, dataclass
 
 VERSION = 1
@@ -49,6 +51,7 @@ class Store:
 # ---------- 규칙(파일과 상관없는 부분) ----------
 
 def clean_title(title: str) -> str:
+    title = "".join(ch for ch in title if unicodedata.category(ch) != "Cc" or ch in "\t\n\r")  # 제어 글자(ESC 등)는 뺌
     t = " ".join(title.split())  # 앞뒤 빈칸을 지우고, 안의 여러 빈칸은 하나로
     if not t:
         raise TodoError("제목이 비어 있음")
@@ -115,10 +118,36 @@ def render(rows: list[Item], today: dt.date) -> str:
 
 # ---------- 파일 ----------
 
-def load(path: str) -> Store:
-    """파일이 없으면 빈 목록. 깨졌으면 TodoError(그리고 파일은 건드리지 않는다)."""
+def is_int(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)  # JSON의 true·false는 Python에서 bool(정수의 한 종류)
+
+
+def read_item(d, path: str, k: int) -> Item:
+    """손으로 고친 파일도 믿지 않고 칸마다 확인한다. 어긋나면 TodoError."""
+    where = f"{path}: {k}번째 항목"
+    if not isinstance(d, dict):
+        raise TodoError(f"{where}이 객체가 아님")
+    iid, title, due, done, created = d.get("id"), d.get("title"), d.get("due"), d.get("done"), d.get("created")
+    if not is_int(iid) or iid < 1:
+        raise TodoError(f"{where}의 id가 1 이상의 정수가 아님")
+    if not isinstance(title, str) or not isinstance(created, str):
+        raise TodoError(f"{where}의 title·created가 글자가 아님")
+    if due is not None and not isinstance(due, str):
+        raise TodoError(f'{where}의 due는 "2026-12-01" 꼴의 글자나 null이어야 함')
+    if not isinstance(done, bool):
+        raise TodoError(f"{where}의 done은 따옴표 없는 true나 false여야 함")
     try:
-        with open(path, encoding="utf-8") as f:
+        title = clean_title(title)
+        due = parse_due(due)  # 손으로 고친 파일의 날짜도 확인
+    except TodoError as e:
+        raise TodoError(f"{where}: {e}") from None
+    return Item(iid, title, due, done, created)
+
+
+def load(path: str) -> Store:
+    """파일이 없으면 빈 목록. 깨졌거나 형식이 어긋나면 TodoError(그리고 파일은 건드리지 않는다)."""
+    try:
+        with open(path, encoding="utf-8-sig") as f:  # 맨 앞의 BOM(옛 메모장)은 건너뜀
             data = json.load(f)
     except FileNotFoundError:
         return Store(1, [])
@@ -126,16 +155,20 @@ def load(path: str) -> Store:
         raise TodoError(f"{path}: JSON이 깨짐({e.lineno}번째 줄 {e.colno}번째 글자) - 파일을 고치거나 다른 이름으로 옮긴 뒤 다시 실행") from None
     except UnicodeDecodeError:
         raise TodoError(f"{path}: UTF-8로 읽지 못함") from None
+    except OSError as e:
+        raise TodoError(f"{path}: 읽지 못함({e.strerror or e}) - 권한이나 다른 프로그램이 잡고 있는지 확인") from None
     if not isinstance(data, dict) or data.get("version") != VERSION:
         raise TodoError(f"{path}: 이 프로그램이 아는 형식(version {VERSION})이 아님")
-    try:
-        items = [Item(int(d["id"]), str(d["title"]), d.get("due"), bool(d["done"]), str(d["created"])) for d in data["items"]]
-        store = Store(int(data["next_id"]), items)
-    except (KeyError, TypeError, ValueError):
-        raise TodoError(f"{path}: 항목의 형식이 맞지 않음") from None
-    for it in store.items:
-        it.due = parse_due(it.due)  # 손으로 고친 파일의 날짜도 확인
-    return store
+    raw_items, next_id = data.get("items"), data.get("next_id")
+    if not isinstance(raw_items, list) or not is_int(next_id):
+        raise TodoError(f"{path}: items가 목록이 아니거나 next_id가 정수가 아님")
+    items = [read_item(d, path, k) for k, d in enumerate(raw_items, 1)]
+    ids = [it.id for it in items]
+    if len(set(ids)) != len(ids):
+        raise TodoError(f"{path}: 같은 번호가 두 번 이상 있음({sorted({i for i in ids if ids.count(i) > 1})})")
+    if ids and next_id <= max(ids):
+        raise TodoError(f"{path}: next_id({next_id})가 가장 큰 번호({max(ids)})보다 커야 함 - 새 할 일이 같은 번호를 받게 됨")
+    return Store(next_id, items)
 
 
 def save(store: Store, path: str) -> None:
@@ -147,6 +180,8 @@ def save(store: Store, path: str) -> None:
             json.dump({"version": VERSION, "next_id": store.next_id, "items": [asdict(it) for it in store.items]},
                       f, ensure_ascii=False, indent=2)
             f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())  # 바꿔 넣기 전에 디스크까지 내려씀(갑자기 전원이 꺼질 때 대비)
         os.replace(tmp, path)
     except BaseException:
         try:
@@ -199,6 +234,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     except TodoError as e:
         print(f"입력 오류: {e}", file=sys.stderr)
+        return 2
+    except OSError as e:  # 저장 실패(읽기 전용 파일, 쓰기를 막은 폴더, 다른 프로그램이 잡고 있는 파일)
+        print(f"저장하지 못함: {args.file} - {e.strerror or e}. 파일이 읽기 전용이거나 다른 프로그램이 쓰는 중일 수 있음"
+              "(원래 파일은 그대로)", file=sys.stderr)
         return 2
 
 
