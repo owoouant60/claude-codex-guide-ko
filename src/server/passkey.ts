@@ -3,6 +3,7 @@
 // 예산은 조건부 원자 예약(재확인 R-1·R-3), IP(해시)별 하루 가입 상한·선택 Turnstile(R-2), 서명 키는 Secret 우선(R-4).
 // 순서 원칙: 값싼 검사(서명 쿠키) → 암호 확인(CPU만) → 상한 예약(원자적) → 한 번의 묶음 쓰기. 확인에 실패한 요청은 한 행도 쓰지 않는다.
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
+import { passkeyName } from '../lib/passkeyName';
 import { cleanDisplayName } from '../lib/syncData';
 import type { Ctx } from './config';
 import { b64url, BODY_LIMIT, fromB64url, HttpError, json, randomId, readJson } from './http';
@@ -28,10 +29,14 @@ export async function registerOptions(ctx: Ctx): Promise<Response> {
   if (cfg.turnstile)
     await verifyTurnstile({ secret: cfg.turnstile.secret, token: body.turnstileToken, ip: request.headers.get('cf-connecting-ip'), expectedHost: cfg.rpID });
   const userId = randomId();
+  // 기기의 패스키 목록에 보이는 이름: 표시 이름 + 계정 ID 앞 4자(같은 이름의 지운 계정·남은 패스키와 구별, src/lib/passkeyName.ts).
+  // 사이트 안에서 쓰는 표시 이름(users.display_name)은 그대로다
+  const label = passkeyName(displayName, userId);
   const options = await generateRegistrationOptions({
     rpName: RP_NAME,
     rpID: cfg.rpID,
-    userName: displayName,
+    userName: label,
+    userDisplayName: label,
     userID: new TextEncoder().encode(userId),
     attestationType: 'none',
     authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
@@ -130,7 +135,14 @@ export async function loginVerify({ db, request, cfg }: Ctx): Promise<Response> 
       auditStmt(db, cred.user_id, 'login'),
     ]);
   });
-  return json({ ok: true }, 200, [
+  // 브라우저가 Signal API로 기기의 패스키 목록을 이 계정의 실제 패스키에 맞추도록, 로그인한 본인에게만 자기 계정의 패스키 ID와 이름을 준다
+  // (로그인 성공 뒤라 다른 계정에 대해서는 아무것도 알려 주지 않는다)
+  const [mine, me] = await db.batch([
+    db.prepare('SELECT id FROM credentials WHERE user_id = ? ORDER BY created_at').bind(cred.user_id),
+    db.prepare('SELECT display_name FROM users WHERE id = ?').bind(cred.user_id),
+  ]);
+  const displayName = (me.results[0] as { display_name?: string } | undefined)?.display_name ?? '';
+  return json({ ok: true, passkeys: { userId: cred.user_id, name: passkeyName(displayName, cred.user_id), ids: (mine.results as { id: string }[]).map((r) => r.id) } }, 200, [
     ['set-cookie', session.setCookie],
     ['set-cookie', CLEAR_CHALLENGE],
   ]);
