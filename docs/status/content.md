@@ -942,6 +942,7 @@
 | 4 | AI-010 | 도구 호출과 승인 단계 (`tool-calls-with-approval`) | 고급 | in_review | passed | not-run | blocked | 8 | `docs/practice/AI-010/evidence/run-2026-11-29.txt` |
 | 5 | EN-005 | CAD 파일 메타데이터 검사 (`cad-file-metadata-check`) | 중급 | in_review | passed | not-run | blocked | 15 | `docs/practice/EN-005/evidence/run-2026-11-29.txt` |
 | 6 | IN-015 | 성능·캐시 최적화 (`http-cache-performance`) | 전문가 | in_review | passed | not-run | blocked | 9 | `docs/practice/IN-015/evidence/run-2026-11-29.txt` |
+| 7 | AD-008 | 반복 워크플로 Skills 설계 (`reusable-skills-design-check`) | 중급 | in_review | passed | not-run | blocked | 6 | `docs/practice/AD-008/evidence/run-2026-11-29.txt` |
 
 ### 용어 사전 추가 후보 (새 글에 나왔지만 사전에 없는 말 — 나중에 묶어서 추가)
 
@@ -988,6 +989,10 @@
 | ETag | entity tag, 검사값 | IN-015 | 응답 내용의 이름표(바뀌면 달라짐) | 강한·약한 비교 |
 | 신선도 | freshness, max-age | IN-015 | 캐시한 응답을 묻지 않고 써도 되는 기간 | RFC 9111 4.2 |
 | 압축 | gzip, Content-Encoding | IN-015 | 보내기 전에 줄여서 바이트를 아끼는 것 | Vary: Accept-Encoding과 함께 |
+| 스킬 | Skill, SKILL.md, Agent Skills | AD-008 | 반복하는 작업 절차를 적어 두고 AI 도구가 필요할 때 읽게 하는 폴더 | Claude Code·Codex 공통 |
+| frontmatter | 머리 설정, YAML frontmatter | AD-008 | 파일 맨 위 --- 사이에 적는 설정 | 본문에서 직접 풀이함 |
+| 점진적 공개 | progressive disclosure | AD-008 | 처음에는 이름·설명만 읽고, 쓸 때 본문을 읽는 방식 | Agent Skills 사양 |
+| 문맥 | context, 문맥 창 | AD-008 | AI 모델이 한 번에 보고 있는 글의 양 | 기존 context-window 항목과 관계 정리 |
 
 ### SW-003 기록 (3라운드 첫 순환 첫 글)
 
@@ -1107,3 +1112,15 @@
 - 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(원 서버·개인 캐시·immutable·휴리스틱·결함 사본·에이전트 등), 선행 지식은 용어 사전 표기(HTTP·HTTP 상태 코드·헤더·Python·해시). 자동 설명 흉내로 첫 등장 28곳 확인('예외'가 '제외'의 뜻으로 잡혀 문장을 바꿈).
 - 검사: check:content 오류 0·경고 0 · check:render 38개 · astro check 0 errors · build·lint 통과 · envguard 0건.
 - 다음: 3라운드 첫 순환 AD.
+
+### AD-008 기록 (3라운드 첫 순환 일곱째 글)
+
+- 선정 이유: AD는 입문(AD-003)·중급(AD-007)·고급(AD-009)·전문가(AD-013)가 하나씩 있음. 이번 순환에 입문이 많아 **중급** AD-008을 고름. 두 CLI 없이도 문서의 규칙(이름·설명·필드·읽는 곳)을 점검 도구로 흉내 내어 이 PC에서 끝까지 검증 가능. 다음 순환은 AD-004 입문·AD-014 전문가 예정.
+- 도구 지원: 두 도구 `official`(두 공식 문서가 스킬을 지원) — 다만 실제 스킬 실행은 not-run·blocked이고, 공통 실습은 점검 도구.
+- 출처(2026-11-29 직접 확인 6개): Claude Code Skills 문서(위치 표·같은 이름·중첩·frontmatter 표·문자열 치환·!명령·부르는 방식 표·allowed-tools·500줄·Agent Skills 표준), ChatGPT Learn Build skills(영어 원문 ?site_locale=en을 브라우저로 직접 확인 — 기본 주소는 AI 번역 한국어 쪽으로 넘어감, web-fetch는 일부만 요약으로 받아 다시 확인함), Agent Skills 사양(이름·설명·선택 필드·점진적 공개·폴더·참조 깊이·skills-ref validate), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: Claude Code의 이름 글자 규칙과 길이(읽은 범위에 없음 — 사양을 따름), 시작 폴더와 부모 폴더에 같은 이름이 있을 때 Claude Code의 선택, Codex가 Claude Code 전용 필드를 어떻게 다루는지, 사양 문서의 라이선스(표시 없음), skills-ref validate 실행(설치하지 않음), Windows 심볼릭 링크로 한 벌만 두는 방법.
+- 실습: 단위 테스트 8개, 예시 스킬 3개(경고 0·9·0), 새 뼈대 경고 0·덮어쓰기 거부, 가짜 저장소의 읽는 곳(시작 폴더 둘), 두 사본 비교, JSON, 입력 오류 5종, 결함 사본 21종 모두 검출, cp949 캡처 — passed.
+- 작성 중 발견: ① discover가 시작 폴더 자신의 .claude/skills를 중첩으로 분류(부모 폴더 비교를 한 단계 잘못함 — 손으로 돌려 보다 발견) → 고치고 시험·결함 사본 ② 보고 문장에서 따옴표 친 이름 뒤 조사가 틀림('Release_Notes'은) → 조사가 필요 없는 꼴로 ③ 결함 사본 출력의 KeyError: '…' 줄을 envguard가 비밀 대입으로 봄 → 실행기가 KeyError(… 없음) 꼴로 적게 함 ④ heredoc 안의 \n이 실제 줄바꿈으로 바뀌어 시험 수정이 실패 → Edit 도구로 고침.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(frontmatter·Agent Skills 사양·CLI·에이전트·문맥·점진적 공개·종료 코드·결함 사본), 선행 지식은 용어 사전 표기(마크다운·Python)와 가이드 제목(AD-003·AD-007). 자동 설명 흉내로 첫 등장 25곳 확인.
+- 검사: check:content 오류 0·경고 0 · check:render 39개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 3라운드 첫 순환 CR(이 순환의 마지막).
