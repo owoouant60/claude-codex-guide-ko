@@ -2,8 +2,10 @@
 
 무엇을 보나(번역의 '뜻'은 보지 않고, 번역하면서 깨지기 쉬운 것만 본다):
 - 구조: ATX 제목(1~6개 #, 수준까지)·펜스 코드 블록·GFM 표(행×열)는 같아야 함(오류), 목록 항목 수(주의), 문단 수(참고).
-- 코드: 코드 블록 내용과 인라인 코드(`…`)는 그대로여야 함(오류). 코드 블록에서 주석 줄만 다르면 참고.
-- 링크·그림 주소(문서 안 #앵커는 빼고)와 자리표시자({name}·{0}·%s·%(name)s)는 같아야 함(오류).
+- 코드: 코드 블록 내용과 인라인 코드(`…`)는 그대로여야 함(오류). 코드 블록에서 주석 줄만 다르면 참고 -
+  주석 기호는 정보 문자열(언어 이름)로 정하고(# 또는 //), 언어를 모르거나 #!·#include·#[ 같은 줄이면 코드로 본다.
+- 링크·그림 주소(인라인·자동 링크·맨 주소, 문서 안 #앵커는 빼고)와 자리표시자({name}·{0}·%s·%(name)s)는 같아야 함(오류).
+- 읽을 때 조합형(NFD) 한글을 완성형(NFC)으로 맞춘다. 목록 안에서 더 들여쓴 펜스도 코드 블록으로 본다.
 - 숫자: 본문 숫자가 같아야 함(주의 - 10,000 ↔ 1만처럼 표기만 다를 수 있음).
 - 용어집(CSV): term(번역어), dnt(번역하지 않는 이름), pair(한국어 번역에서 처음 나올 때 '한국어(English)' 병기),
   avoid(쓰지 말 말 - 있으면 오류). 영어 용어는 대소문자를 무시해 찾되 용어집과 다르면 참고.
@@ -21,6 +23,7 @@ import csv
 import json
 import re
 import sys
+import unicodedata
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 
@@ -76,9 +79,10 @@ def read_text(path: str) -> str:
     except OSError as e:
         raise InputError(f"{path}: 읽지 못함({e.strerror or e})") from None
     try:
-        return raw.decode("utf-8-sig").replace("\r\n", "\n")
+        text = raw.decode("utf-8-sig").replace("\r\n", "\n")
     except UnicodeDecodeError as e:
         raise InputError(f"{path}: UTF-8로 읽지 못함({e.start}번째 바이트) - 편집기에서 'UTF-8'로 다시 저장") from None
+    return unicodedata.normalize("NFC", text)  # 조합형(NFD) 한글도 완성형으로 맞춤(정규 동등)
 
 
 def load_terms(path: str | None) -> list[Term]:
@@ -98,7 +102,8 @@ def load_terms(path: str | None) -> list[Term]:
     return terms
 
 
-FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+FENCE = re.compile(r"^( *)(`{3,}|~{3,})(.*)$")  # 들여쓰기는 parse에서 따짐(보통 0~3칸, 목록 안이면 그만큼 더)
+ITEM_LEAD = re.compile(r"^(\s*(?:[-*+]|\d{1,9}[.)])[ \t]+)")
 ATX = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*#*[ \t]*$")
 ITEM = re.compile(r"^\s*(?:[-*+]|\d{1,9}[.)])[ \t]+\S")
 DELIM_CELL = re.compile(r"^\s*:?-+:?\s*$")
@@ -123,26 +128,32 @@ def parse(text: str) -> Doc:
         if end is not None:
             i = end + 1
     para_open = False
+    list_indent: int | None = None  # 목록 항목의 글이 시작하는 칸 - 목록 안의 펜스는 이만큼 더 들여쓸 수 있음
     while i < len(lines):
         ln = lines[i]
         m = FENCE.match(ln)
-        if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
-            ch, n = m.group(1)[0], len(m.group(1))
+        indent = len(ln) - len(ln.lstrip(" "))
+        limit = 3 + (list_indent or 0)
+        if m and indent <= limit and not (m.group(2)[0] == "`" and "`" in m.group(3)):
+            ch, n = m.group(2)[0], len(m.group(2))
+            close = re.compile(r"^ {0," + str(max(3, indent + 3)) + r"}(" + re.escape(ch) + r"{" + str(n) + r",})[ \t]*$")
             body, j = [], i + 1
             while j < len(lines):
-                c = re.match(r"^ {0,3}(" + re.escape(ch) + r"{" + str(n) + r",})[ \t]*$", lines[j])
-                if c:
+                if close.match(lines[j]):
                     break
-                body.append(lines[j])
+                body.append(re.sub(r"^ {0," + str(indent) + "}", "", lines[j]))  # 여는 펜스만큼 들여쓰기를 뺌(CommonMark)
                 j += 1
-            doc.blocks.append(Block("code", i + 1, "\n".join(body), info=m.group(2).strip()))
+            doc.blocks.append(Block("code", i + 1, "\n".join(body), info=m.group(3).strip()))
             i, para_open = j + 1, False
             continue
         if not ln.strip():
             i, para_open = i + 1, False
             continue
+        if list_indent is not None and not ITEM.match(ln) and indent < list_indent:
+            list_indent = None  # 목록 밖으로 나옴
         h = ATX.match(ln)
         if h:
+            list_indent = None
             doc.blocks.append(Block("heading", i + 1, (h.group(2) or "").strip(), level=len(h.group(1))))
             doc.prose.append((i + 1, h.group(2) or ""))
             doc.heading_lines.add(i + 1)
@@ -163,6 +174,7 @@ def parse(text: str) -> Doc:
                 continue
         if ITEM.match(ln):
             doc.blocks.append(Block("item", i + 1, ln.strip()))
+            list_indent = len(ITEM_LEAD.match(ln).group(1))
             para_open = True  # 항목 다음 줄(이어지는 글)은 같은 항목
         elif not para_open:
             doc.blocks.append(Block("para", i + 1, ln.strip()))
@@ -175,7 +187,27 @@ def parse(text: str) -> Doc:
 # ---------- 줄 안의 것 ----------
 
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.S)
-LINK = re.compile(r"!?\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
+# 인라인 링크·그림(CommonMark 6.3): 주소는 <…>(빈칸 가능) 또는 짝 맞는 괄호까지 든 꼴, 제목은 "…"·'…'·(…)
+LINK = re.compile(r"!?\[([^\]]*)\]\(\s*(?:<([^<>\n]*)>|((?:[^\s()<]|\((?:[^\s()]|\([^\s()]*\))*\))+))?"
+                  r"(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^()]*\)))?\s*\)")
+# 자동 링크(CommonMark 6.5): <스킴:…>. 확장 자동 링크(GFM): 줄 처음·빈칸·*_~( 뒤의 http(s):// 또는 www.
+AUTOLINK = re.compile(r"<([A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*)>")
+BARE_URL = re.compile(r"(?:^|(?<=[\s*_~(]))(?:https?://|www\.)[^\s<]+")
+
+
+def link_dest(m: re.Match) -> str:
+    return m.group(2) if m.group(2) is not None else (m.group(3) or "")
+
+
+def bare_urls(s: str) -> list[str]:
+    """맨 URL. 끝의 ? ! . , : * _ ~ 는 주소가 아님(GFM), 짝 없는 닫는 괄호도 뺌(이 도구의 단순화)."""
+    out = []
+    for m in BARE_URL.finditer(s):
+        u = m.group(0).rstrip("?!.,:*_~")
+        while u.endswith(")") and u.count(")") > u.count("("):
+            u = u[:-1].rstrip("?!.,:*_~")
+        out.append(u)
+    return out
 # 자리표시자: str.format의 {이름}·{0}(이중 {{ }}는 글자 그대로), printf 꼴의 %(이름)s·%s·%d(뒤에 영문이 붙으면 낱말로 봄 - 100% done)
 PLACEHOLDER = re.compile(r"(?<!\{)\{(?:[A-Za-z_]\w*|\d+)?(?:![rsa])?(?::[^{}]*)?\}(?!\})"
                          r"|%\([A-Za-z_]\w*\)[-#0 +]*\d*(?:\.\d+)?[sdifr]|%[-#0+]?\d*(?:\.\d+)?[sdif](?![A-Za-z])")
@@ -192,8 +224,9 @@ def strip_code(s: str) -> str:
 
 
 def plain(s: str) -> str:
-    """인라인 코드와 링크 주소를 뺀 글(링크 글자는 남김)."""
-    return LINK.sub(lambda m: " " + m.group(1) + " ", strip_code(s))
+    """인라인 코드와 링크 주소(인라인·자동·맨 URL)를 뺀 글(링크 글자는 남김)."""
+    t = LINK.sub(lambda m: " " + m.group(1) + " ", strip_code(s))
+    return BARE_URL.sub(" ", AUTOLINK.sub(" ", t))
 
 
 def collect(doc: Doc) -> dict[str, Counter]:
@@ -202,7 +235,14 @@ def collect(doc: Doc) -> dict[str, Counter]:
         out["code"].update(code_spans(s))
         nocode = strip_code(s)
         for m in LINK.finditer(nocode):
-            out["anchor" if m.group(2).startswith("#") else "link"][m.group(2)] += 1
+            dest = link_dest(m)
+            out["anchor" if dest.startswith("#") else "link"][dest] += 1
+        rest = LINK.sub(" ", nocode)
+        for m in AUTOLINK.finditer(rest):
+            out["link"][m.group(1)] += 1
+        rest = AUTOLINK.sub(" ", rest)
+        for u in bare_urls(rest):
+            out["link"][u] += 1
         text = plain(s)
         out["ph"].update(PLACEHOLDER.findall(text))
         out["num"].update(n.replace(",", "") for n in NUMBER.findall(PLACEHOLDER.sub(" ", text)))
@@ -281,11 +321,12 @@ def compare(src: Doc, tgt: Doc, src_lang: str, tgt_lang: str, terms: list[Term])
     for k, (a, b) in enumerate(zip(sc, tc), 1):
         if a.text == b.text and a.info == b.info:
             continue
-        if strip_comments(a.text) == strip_comments(b.text) and a.info == b.info:
+        if strip_comments(a.text, a.info) == strip_comments(b.text, b.info) and a.info == b.info:
             out.append(Finding(NOTE, "코드", f"{k}번째 코드 블록은 주석 줄만 다름(주석 번역은 팀 규칙에 따름)", b.line))
             continue
         # 주석 줄을 뺀 뒤 처음 다른 줄을 보인다(주석 번역과 코드 변경이 섞여도 바뀐 코드를 가리킴)
-        first = next(((x, y) for x, y in zip(strip_comments(a.text).split("\n"), strip_comments(b.text).split("\n")) if x != y), None)
+        first = next(((x, y) for x, y in zip(strip_comments(a.text, a.info).split("\n"), strip_comments(b.text, b.info).split("\n"))
+                      if x != y), None)
         where = f"(주석 줄 빼고): 원문 '{first[0].strip()}' → 번역 '{first[1].strip()}'" if first else " (줄 수가 다름)"
         out.append(Finding(ERROR, "코드", f"{k}번째 코드 블록의 내용이 바뀜{where}", b.line))
     st = [b for b in src.blocks if b.kind == "table"]
@@ -351,8 +392,28 @@ def compare(src: Doc, tgt: Doc, src_lang: str, tgt_lang: str, terms: list[Term])
     return sorted(out, key=lambda f: (LEVELS.index(f.level), f.line))
 
 
-def strip_comments(code: str) -> str:
-    return "\n".join(ln for ln in code.split("\n") if not re.match(r"^\s*(#|//)", ln) or re.match(r"^\s*#!", ln))
+# 주석 줄 기호는 코드 블록의 정보 문자열(언어 이름)로 정한다. 모르는 언어·언어 없음이면 주석으로 낮추지 않는다.
+HASH_LANGS = {"python", "py", "bash", "sh", "shell", "zsh", "powershell", "ps1", "pwsh", "yaml", "yml", "toml", "ruby", "rb", "r"}
+SLASH_LANGS = {"js", "javascript", "jsx", "ts", "typescript", "tsx", "java", "c", "cpp", "c++", "cs", "csharp", "go", "rust", "rs",
+               "swift", "kotlin", "kt"}
+# #로 시작해도 코드인 줄(전처리 지시문·Rust 속성·셔뱅) - 언어와 상관없이 코드로 본다
+CODE_LIKE = re.compile(r"^\s*#(?:!|\[|(?:include|define|undef|pragma|if|ifdef|ifndef|elif|else|endif|region|endregion)\b)")
+
+
+def comment_prefix(info: str) -> str | None:
+    lang = info.split()[0].lower() if info.split() else ""
+    if lang in HASH_LANGS:
+        return "#"
+    if lang in SLASH_LANGS:
+        return "//"
+    return None  # 모르는 언어·언어 없음: 주석으로 낮추지 않음
+
+
+def strip_comments(code: str, info: str) -> str:
+    prefix = comment_prefix(info)
+    if prefix is None:
+        return code
+    return "\n".join(ln for ln in code.split("\n") if not ln.lstrip().startswith(prefix) or CODE_LIKE.match(ln))
 
 
 def line_of(doc: Doc, needle: str, body: bool = False) -> int:

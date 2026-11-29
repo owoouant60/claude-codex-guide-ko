@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import json
 import locale
 import os
+import stat
 import platform
 import re
 import shutil
@@ -28,6 +30,7 @@ def mask(s: str) -> str:
     for m in TMP_MARK:
         s = s.replace(m, "<임시>").replace(m.replace("\\", "/"), "<임시>")
     home = str(Path.home())
+    s = re.sub(re.escape(home.replace("\\", "\\\\")), "~", s, flags=re.IGNORECASE)  # 시험 메시지 속 이스케이프된 경로(C:\\Users\\…)
     s = re.sub(re.escape(home), "~", s, flags=re.IGNORECASE)
     name = Path(home).name
     return re.sub(re.escape(name), "<사용자>", s, flags=re.IGNORECASE) if len(name) >= 3 else s
@@ -83,8 +86,23 @@ MUTANTS = [
      "    except json.JSONDecodeError as e:\n        return Store(1, [])\n        raise TodoError(", "test_sw003.Files.test_broken_file_is_kept"),
     ("형식 번호(version)를 보지 않음", '    if not isinstance(data, dict) or data.get("version") != VERSION:', "    if not isinstance(data, dict):",
      "test_sw003.Files.test_broken_file_is_kept"),
-    ("파일에서 읽은 날짜를 확인하지 않음", "        it.due = parse_due(it.due)  # 손으로 고친 파일의 날짜도 확인", "        pass",
+    ("파일에서 읽은 날짜를 확인하지 않음", "        due = parse_due(due)  # 손으로 고친 파일의 날짜도 확인", "        pass",
      "test_sw003.Files.test_broken_file_is_kept"),
+    ("파일의 done 글자('false')를 받음", "    if not isinstance(done, bool):", "    if done is None:", "test_sw003.Files.test_hand_edited_fields"),
+    ("파일의 번호 겹침을 받음", "    if len(set(ids)) != len(ids):", "    if False:", "test_sw003.Files.test_hand_edited_fields"),
+    ("파일의 next_id가 작아도 받음", "    if ids and next_id <= max(ids):", "    if False:", "test_sw003.Files.test_hand_edited_fields"),
+    ("파일의 빈 제목을 받음", "        title = clean_title(title)", "        title = title", "test_sw003.Files.test_hand_edited_fields"),
+    ("BOM이 있으면 깨졌다고 봄", '        with open(path, encoding="utf-8-sig") as f:  # 맨 앞의 BOM(옛 메모장)은 건너뜀',
+     '        with open(path, encoding="utf-8") as f:', "test_sw003.Files.test_bom_control_chars_and_fsync"),
+    ("제목의 제어 글자를 지우지 않음",
+     r'''    title = "".join(ch for ch in title if unicodedata.category(ch) != "Cc" or ch in "\t\n\r")  # 제어 글자(ESC 등)는 뺌''',
+     "    title = title", "test_sw003.Files.test_bom_control_chars_and_fsync"),
+    ("디스크까지 내려쓰지 않고 바꿔 넣음", "            os.fsync(f.fileno())  # 바꿔 넣기 전에 디스크까지 내려씀(갑자기 전원이 꺼질 때 대비)",
+     "            pass", "test_sw003.Files.test_bom_control_chars_and_fsync"),
+    ("저장 실패를 추적으로 끝냄", "    except OSError as e:  # 저장 실패(읽기 전용 파일, 쓰기를 막은 폴더, 다른 프로그램이 잡고 있는 파일)",
+     "    except ZeroDivisionError as e:", "test_sw003.Cli.test_read_and_save_errors"),
+    ("읽기 실패(권한)를 저장 실패로 알림", '    except OSError as e:\n        raise TodoError(f"{path}: 읽지 못함',
+     '    except ZeroDivisionError as e:\n        raise TodoError(f"{path}: 읽지 못함', "test_sw003.Cli.test_read_and_save_errors"),
     ("임시 파일 없이 원래 파일에 바로 씀", '    fd, tmp = tempfile.mkstemp(prefix=".todo-", suffix=".tmp", dir=folder)',
      "    fd, tmp = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC), path", "test_sw003.Files.test_failed_save_keeps_old_file"),
     ("실패해도 임시 파일을 남김", "        try:\n            os.remove(tmp)\n        except OSError:\n            pass", "        pass",
@@ -108,7 +126,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "8" and " ... skipped" not in text, "단위 테스트 8개 통과(건너뛴 것 없음)")
+    expect(code == 0 and ran is not None and ran.group(1) == "11" and " ... skipped" not in text, "단위 테스트 11개 통과(건너뛴 것 없음)")
 
     with tempfile.TemporaryDirectory(prefix="sw003-", ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
@@ -152,6 +170,21 @@ def main() -> int:
         after = hashlib.sha256(Path(file).read_bytes()).hexdigest()
         log(f"깨진 파일의 SHA-256 앞 12자리: 실행 전 {before[:12]} · 실행 뒤 {after[:12]}")
         expect(c5 == 2 and "JSON이 깨짐(1번째 줄" in text and before == after, "깨진 JSON이면 줄·글자 위치를 알리고 종료 코드 2, 파일은 그대로")
+        one = {"id": 1, "title": "a", "due": None, "done": False, "created": "2026-11-29"}
+        Path(file).write_text(json.dumps({"version": 1, "next_id": 1, "items": [one]}), encoding="utf-8")
+        log("(손으로 고친 파일: next_id가 1인데 1번이 이미 있음)")
+        c6, text = todo("add", "b")
+        expect(c6 == 2 and "next_id(1)" in text, "손으로 고친 파일의 next_id가 번호와 겹치면 종료 코드 2(같은 번호를 주지 않음)")
+        Path(file).write_text(json.dumps({"version": 1, "next_id": 2, "items": [one]}), encoding="utf-8")
+        os.chmod(file, stat.S_IREAD)
+        log("(저장 파일을 읽기 전용으로 바꿈 - Windows의 읽기 전용 속성)")
+        try:
+            c7, text = todo("add", "c")
+        finally:
+            os.chmod(file, stat.S_IREAD | stat.S_IWRITE)
+        left = [n for n in os.listdir(base) if n.startswith(".todo-")]
+        expect(c7 == 2 and "저장하지 못함" in text and "Traceback" not in text and not left,
+               "읽기 전용 파일이면 추적 없이 '저장하지 못함'과 종료 코드 2, 임시 파일도 남지 않음")
 
         log("")
         log("## 4. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가")

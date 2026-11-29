@@ -105,6 +105,34 @@ class Files(Base):
                                    encoding="utf-8")
         self.assertEqual(self.cli("list")[0], 2)  # 손으로 고친 날짜도 확인
 
+    def test_hand_edited_fields(self):
+        good = {"id": 1, "title": "a", "due": None, "done": False, "created": "2026-11-29"}
+
+        def write(items, next_id=9):
+            Path(self.file).write_text(json.dumps({"version": 1, "next_id": next_id, "items": items}, ensure_ascii=False),
+                                       encoding="utf-8")
+
+        cases = [([dict(good, due=20261201)], 9, "due는"), ([dict(good, done="false")], 9, "done은"),
+                 ([dict(good, title="   ")], 9, "제목이 비어 있음"), ([dict(good, id=True)], 9, "id가"),
+                 ([good, dict(good, title="b")], 9, "같은 번호"), ([good], 1, "next_id(1)")]
+        for items, next_id, needle in cases:
+            write(items, next_id)
+            before = Path(self.file).read_bytes()
+            code, _, err = self.cli("list")
+            self.assertEqual(code, 2, needle)  # 손으로 고친 파일의 칸마다 확인하고 멈춤
+            self.assertIn(needle, err)
+            self.assertEqual(Path(self.file).read_bytes(), before)
+        write([good])
+        self.assertEqual(self.cli("list")[0], 0)
+
+    def test_bom_control_chars_and_fsync(self):
+        Path(self.file).write_bytes(b"\xef\xbb\xbf" + json.dumps({"version": 1, "next_id": 1, "items": []}).encode())
+        self.assertEqual(self.cli("list")[0], 0)  # 옛 메모장의 BOM은 건너뜀
+        self.assertEqual(todo.clean_title("빨간\x1b[31m 글자\x07"), "빨간[31m 글자")  # ESC·BEL 같은 제어 글자는 뺌
+        with mock.patch("os.fsync", wraps=os.fsync) as fs:
+            self.assertEqual(self.cli("add", "디스크까지")[0], 0)
+        self.assertEqual(fs.call_count, 1)  # 바꿔 넣기 전에 디스크까지 내려씀
+
     def test_failed_save_keeps_old_file(self):
         self.assertEqual(self.cli("add", "처음 일")[0], 0)
         before = Path(self.file).read_bytes()
@@ -135,6 +163,21 @@ class Cli(Base):
         self.assertEqual(self.cli("remove", "1")[0], 0)
         data = json.loads(Path(self.file).read_text(encoding="utf-8"))
         self.assertEqual((data["items"], data["next_id"]), ([], 2))
+
+    def test_read_and_save_errors(self):
+        self.assertEqual(self.cli("add", "처음 일")[0], 0)
+        before = Path(self.file).read_bytes()
+        with mock.patch("os.replace", side_effect=PermissionError(13, "Permission denied")):
+            code, out, err = self.cli("add", "두 번째 일")
+        self.assertEqual((code, out), (2, ""))  # '없는 번호'(1)와 다른 2, 추적 없이 알림
+        self.assertIn("저장하지 못함", err)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(Path(self.file).read_bytes(), before)
+        self.assertEqual(sorted(os.listdir(self.dir)), ["todo.json"])
+        with mock.patch("builtins.open", side_effect=PermissionError(13, "Permission denied")):
+            code, _, err = self.cli("list")
+        self.assertEqual(code, 2)
+        self.assertIn("읽지 못함", err)
 
 
 if __name__ == "__main__":

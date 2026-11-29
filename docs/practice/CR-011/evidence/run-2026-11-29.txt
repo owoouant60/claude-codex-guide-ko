@@ -1,19 +1,23 @@
-# CR-011 실습 실행 기록 - 2026-11-29T15:39:15+09:00
+# CR-011 실습 실행 기록 - 2026-11-29T16:01:30+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · 예시 문서는 samples/의 만든 글만 읽음
 
 ## 1. 단위 테스트
+test_nfd_text (test_cr011.Cli.test_nfd_text) ... ok
 test_samples_exit_codes_and_input_errors (test_cr011.Cli.test_samples_exit_codes_and_input_errors) ... ok
+test_link_forms (test_cr011.Inline.test_link_forms) ... ok
 test_spans_links_placeholders_numbers (test_cr011.Inline.test_spans_links_placeholders_numbers) ... ok
 test_final_index (test_cr011.Korean.test_final_index) ... ok
 test_josa (test_cr011.Korean.test_josa) ... ok
 test_pair_and_untranslated (test_cr011.Korean.test_pair_and_untranslated) ... ok
 test_blocks (test_cr011.Parse.test_blocks) ... ok
+test_list_fence (test_cr011.Parse.test_list_fence) ... ok
+test_comment_languages (test_cr011.Structure.test_comment_languages) ... ok
 test_headings_tables_code (test_cr011.Structure.test_headings_tables_code) ... ok
 test_inline_compare (test_cr011.Structure.test_inline_compare) ... ok
 test_term_dnt_avoid_case (test_cr011.Terms.test_term_dnt_avoid_case) ... ok
-Ran 9 tests in <시간>s
+Ran 13 tests in <시간>s
 OK
-  - 기대: 단위 테스트 9개 통과(건너뛴 것 없음) -> OK
+  - 기대: 단위 테스트 13개 통과(건너뛴 것 없음) -> OK
 
 ## 2. 한→영 번역 초안 점검(결함을 일부러 넣은 초안)
 $ python l10ncheck.py samples/guide.ko.md samples/guide.en.draft.md --from ko --to en --terms samples/terms.csv   (종료 코드 1)
@@ -100,6 +104,14 @@ $ python -m unittest Inline.test_spans_links_placeholders_numbers   (결함 사�
   - 기대: 결함 사본(인라인 코드의 같은 길이 백틱 규칙을 모름)에서 시험이 실패한다 -> OK
 $ python -m unittest Inline.test_spans_links_placeholders_numbers   (결함 사본: 문서 안 #앵커를 링크 주소로 비교함, 종료 코드 1) -> AssertionError: Items in the first set but not the second: / FAILED (failures=1)
   - 기대: 결함 사본(문서 안 #앵커를 링크 주소로 비교함)에서 시험이 실패한다 -> OK
+$ python -m unittest Inline.test_link_forms   (결함 사본: 작은따옴표·괄호 제목의 링크를 모름, 종료 코드 1) -> AssertionError: Lists differ: ['https://a.example/x', 'https://b.example/[143 chars]e/z'] != ['docs/guide.md', 'https:// …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(작은따옴표·괄호 제목의 링크를 모름)에서 시험이 실패한다 -> OK
+$ python -m unittest Inline.test_link_forms   (결함 사본: 자동 링크 <…>를 보지 않음, 종료 코드 1) -> AssertionError: Lists differ: ['doc[120 chars]ps://f.example/y', 'https://h.example/p', 'img[22 chars]e/z'] != ['doc[120 …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(자동 링크 <…>를 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Inline.test_link_forms   (결함 사본: 본문의 맨 URL을 보지 않음, 종료 코드 1) -> AssertionError: Lists differ: ['doc[135 chars]x', 'img/a.png'] != ['doc[135 chars]x', 'https://f.example/y', 'https://h. …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(본문의 맨 URL을 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Parse.test_list_fence   (결함 사본: 목록 안 들여쓴 펜스를 모름, 종료 코드 1) -> AssertionError: Lists differ: [] != [('run --fast', 'bash')] / FAILED (failures=1)
+  - 기대: 결함 사본(목록 안 들여쓴 펜스를 모름)에서 시험이 실패한다 -> OK
 $ python -m unittest Inline.test_spans_links_placeholders_numbers   (결함 사본: {{ }}도 자리표시자로 봄, 종료 코드 1) -> AssertionError: Items in the first set but not the second: / FAILED (failures=1)
   - 기대: 결함 사본({{ }}도 자리표시자로 봄)에서 시험이 실패한다 -> OK
 $ python -m unittest Inline.test_spans_links_placeholders_numbers   (결함 사본: '100% done'의 '% d'를 자리표시자로 봄, 종료 코드 1) -> AssertionError: Items in the first set but not the second: / FAILED (failures=1)
@@ -112,6 +124,12 @@ $ python -m unittest Structure.test_headings_tables_code   (결함 사본: 코�
   - 기대: 결함 사본(코드 블록 내용을 비교하지 않음)에서 시험이 실패한다 -> OK
 $ python -m unittest Structure.test_headings_tables_code   (결함 사본: 주석 줄만 다른 코드도 오류로 봄, 종료 코드 1) -> AssertionError: Lists differ: [('오류', '코드')] != [('참고', '코드')] / FAILED (failures=1)
   - 기대: 결함 사본(주석 줄만 다른 코드도 오류로 봄)에서 시험이 실패한다 -> OK
+$ python -m unittest Structure.test_comment_languages   (결함 사본: 모르는 언어도 #를 주석으로 봄, 종료 코드 1) -> AssertionError: Lists differ: [('참고', '코드')] != [('오류', '코드')] / FAILED (failures=1)
+  - 기대: 결함 사본(모르는 언어도 #를 주석으로 봄)에서 시험이 실패한다 -> OK
+$ python -m unittest Structure.test_comment_languages   (결함 사본: 셔뱅·#include 같은 코드 줄도 주석으로 봄, 종료 코드 1) -> AssertionError: Lists differ: [('참고', '코드')] != [('오류', '코드')] / FAILED (failures=1)
+  - 기대: 결함 사본(셔뱅·#include 같은 코드 줄도 주석으로 봄)에서 시험이 실패한다 -> OK
+$ python -m unittest Structure.test_comment_languages   (결함 사본: //를 쓰는 언어도 #로 봄, 종료 코드 1) -> AssertionError: Lists differ: [('오류', '코드')] != [('참고', '코드')] / FAILED (failures=1)
+  - 기대: 결함 사본(//를 쓰는 언어도 #로 봄)에서 시험이 실패한다 -> OK
 $ python -m unittest Structure.test_headings_tables_code   (결함 사본: 표 모양을 비교하지 않음, 종료 코드 1) -> AssertionError: False is not true / FAILED (failures=1)
   - 기대: 결함 사본(표 모양을 비교하지 않음)에서 시험이 실패한다 -> OK
 $ python -m unittest Structure.test_inline_compare   (결함 사본: 자리표시자가 바뀌어도 주의로만 봄, 종료 코드 1) -> AssertionError: False is not true / FAILED (failures=1)
@@ -138,7 +156,9 @@ $ python -m unittest Korean.test_pair_and_untranslated   (결함 사본: 병기�
   - 기대: 결함 사본(병기를 보지 않음)에서 시험이 실패한다 -> OK
 $ python -m unittest Cli.test_samples_exit_codes_and_input_errors   (결함 사본: UTF-8이 아닌 파일을 깨진 채 읽음, 종료 코드 1) -> AssertionError: 1 != 2 / FAILED (failures=1)
   - 기대: 결함 사본(UTF-8이 아닌 파일을 깨진 채 읽음)에서 시험이 실패한다 -> OK
-  결함 사본 25개 중 25개를 시험이 잡음
+$ python -m unittest Cli.test_nfd_text   (결함 사본: 조합형(NFD) 한글을 완성형으로 맞추지 않음, 종료 코드 1) -> AssertionError: 0 != 1 / FAILED (failures=1)
+  - 기대: 결함 사본(조합형(NFD) 한글을 완성형으로 맞추지 않음)에서 시험이 실패한다 -> OK
+  결함 사본 33개 중 33개를 시험이 잡음
 
 ## 8. 출력 캡처 상태(UTF-8 모드 없이)
 $ (UTF-8 모드 없이) 2단계 명령   (종료 코드 1, cp949로 읽은 첫 줄·끝 줄)
