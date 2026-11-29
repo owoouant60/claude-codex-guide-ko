@@ -947,6 +947,8 @@
 | 8 | CR-010 | 퀴즈와 학습 체크리스트 (`quiz-spaced-repetition-checklist`) | 고급 | in_review | passed | not-run | blocked | 4 | `docs/practice/CR-010/evidence/run-2026-11-29.txt` |
 | 9 | SW-005 | 로그인·권한이 있는 CRUD 데모 (`login-permission-crud-demo`) | 중급 | in_review | passed | not-run | blocked | 14 | `docs/practice/SW-005/evidence/run-2026-11-29.txt` |
 | 10 | AU-010 | 이메일 초안 생성·승인 워크플로 (`email-draft-approval-workflow`) | 고급 | in_review | passed | not-run | blocked | 10 | `docs/practice/AU-010/evidence/run-2026-11-29.txt` |
+| 11 | DA-014 | SQLite 분석 프로젝트 (`sqlite-analysis-project`) | 전문가 | in_review | passed | not-run | blocked | 12 | `docs/practice/DA-014/evidence/run-2026-11-29.txt` |
+| 12 | AI-003 | 문서 검색형 Q&A 구현 (`document-search-qa`) | 입문 | in_review | passed | not-run | blocked | 7 | `docs/practice/AI-003/evidence/run-2026-11-29.txt` |
 
 ### 용어 사전 추가 후보 (새 글에 나왔지만 사전에 없는 말 — 나중에 묶어서 추가)
 
@@ -1018,6 +1020,22 @@
 | base64 | Base64 | AU-010 | 글자를 영문·숫자로 바꿔 적는 방식 | 메일 본문·첨부에 씀 |
 | 승인 | approval, 사람 승인, human in the loop | AU-010 | 사람이 내용을 보고 '보내도 됨'을 기록하는 단계 | AI-010 후보 '승인 단계'와 합칠지 검토 |
 | 중복 실행 방지 | idempotency, 한 번만 | AU-010 | 같은 일을 다시 돌려도 결과가 한 번만 일어나게 하는 것 | SW-010(결제 모의)과 함께 정리 |
+| STRICT 표 | STRICT table | DA-014 | 열의 형을 엄격히 지키는 SQLite 표 | SQLite 3.37.0부터 |
+| 제약 | constraint, CHECK, NOT NULL, UNIQUE | DA-014 | 표에 들어갈 값의 규칙 | 이름 붙인 CHECK가 오류 문구에 나옴 |
+| 외래 키 | foreign key, REFERENCES | DA-014 | 다른 표에 있는 값만 가리키게 하는 제약 | SQLite는 기본으로 꺼짐 |
+| 형 맞춤 | type affinity | DA-014 | 열의 형이 '이 형으로 바꿔 보라'는 바람일 뿐인 SQLite의 규칙 | 본문에서 직접 풀이함 |
+| NULL | 널, 빈 값 | DA-014 | 값이 없음을 뜻하는 표시 | 집계·비교에서 따로 다뤄짐 |
+| 쿼리 | query, SELECT 문 | DA-014 | 데이터베이스에 묻는 SQL 문장 | 기존 'SQL' 항목의 별칭으로 둘지 검토 |
+| 창 함수 | window function, OVER, ROWS, RANGE | DA-014 | 앞뒤 줄을 보며 계산하는 함수(누적 합계 등) | 기본 틀 RANGE |
+| 실행 계획 | query plan, EXPLAIN QUERY PLAN, SCAN, SEARCH | DA-014 | 데이터베이스가 질문을 어떻게 풀지 적은 것 | 출력 꼴은 판마다 바뀔 수 있음 |
+| 기대값 파일 | snapshot, expected output | DA-014 | 바른 결과를 저장해 두고 새 결과와 비교하는 파일 | 처음부터 틀리면 틀린 것을 지킴 |
+| BM25 | Okapi BM25 | AI-003 | 흔한 낱말은 가볍게, 드문 낱말은 무겁게 세는 검색 점수 | Lucene 기본 k1 1.2·b 0.75 |
+| IDF | inverse document frequency | AI-003 | 드문 낱말일수록 큰 값 | BM25의 한 부분 |
+| 두 글자씩 나누기 | bigram, n-gram, CJK bigram | AI-003 | 한글을 붙은 두 글자씩 잘라 조사가 붙어도 겹치게 하는 방법 | 형태소 분석과 다름 |
+| RAG | retrieval-augmented generation, 문서 기반 답변 | AI-003 | 찾은 글을 AI에 함께 넘겨 답하게 하는 방식 | 이 글은 앞단 검색만 |
+| 환각 | hallucination | AI-003 | AI가 사실이 아니거나 주어진 글과 맞지 않는 내용을 지어내는 것 | Claude 문서 'Reduce hallucinations' |
+| 임베딩 | embedding | AI-003 | 글을 뜻이 비슷하면 가까운 숫자 묶음으로 바꾼 것 | AI-005에서 다룰 예정 |
+| MRR | mean reciprocal rank | AI-003 | 정답이 몇 위였는지의 역수를 평균한 값 | 평가 지표 |
 
 ### SW-003 기록 (3라운드 첫 순환 첫 글)
 
@@ -1275,3 +1293,64 @@
 - 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(.eml·해시·CLI·머리글·Message-ID·Cc·Bcc·SMTP·base64·RFC·encoded word·사전(dict)·8bit·에이전트·결함 사본), 선행 지식은 용어 사전 표기(CSV·JSON·해시·Python)와 가이드 제목(AD-007). 자동 설명 흉내로 첫 등장 확인.
 - 검사: check:content 오류 0·경고 0 · check:render 42개 · astro check 0 errors · build·lint 통과 · envguard 0건(글·실습 폴더).
 - 다음: 두 번째 순환 DA.
+
+### SW-005 검토 반영 (review/step02 `414bb27` '수정 후 승인', 중간 1·낮음 3·참고 — 총괄 전달 2026-11-29)
+
+- **SW-005 `38dffe3`** (in_review 유지)
+  - M-1 잠금의 경쟁 조건: 실패 셈을 읽고 → 비밀번호 확인 → '읽은 값+1'을 써서, 동시 요청이 잠금 검사를 한꺼번에 지나가고 셈이 사라짐(검토자: 틀린 40개 동시 → 40개 모두 확인·셈 4, 30개 묶음의 마지막 맞는 비밀번호 → 로그인).
+    - 고침: 비밀번호 확인 **전에** 한 쓰기 트랜잭션(`BEGIN IMMEDIATE`) 안에서 잠금을 보고 이번 시도를 셈에 먼저 더함(`count_attempt`). 잠겨 있으면 확인하지 않음. 성공하면 셈을 지움. 동시에 도는 비밀번호 확인은 2개까지(`threading.BoundedSemaphore`, 10초 넘게 자리를 못 얻으면 503) — 동시 로그인마다 128 MiB를 쓰던 메모리 문제도 함께.
+    - 시험: 틀린 29개의 확인을 붙잡아 둔 채 같은 묶음의 맞는 비밀번호를 보냄 → 401, 확인까지 간 요청 4개, 셈 4, 동시 확인 최대 2(세 번 되풀이해 모두 통과). 결함 사본 '셈을 확인 뒤에 더함'·'동시 확인 수를 제한하지 않음'.
+  - L-1: 비밀번호 15~128자(OWASP Authentication — MFA가 없으면 15자 미만은 약함, 최대 길이는 64자 이상 허용, NIST SP800-63B를 근거로 듦). 요청문도 15~128자로.
+  - L-2: 메모 번호 경로를 `\d{1,18}`로(더 길면 없는 경로 404), 숫자가 아닌 `Content-Length`는 400과 연결 닫기, `handle`이 `sqlite3.OperationalError`는 503, 그 밖의 예외는 500(내용은 서버 쪽 출력에 예외 이름만). 시험 1개(실제 서버에 `abc`·`-1`)·조건 2개·결함 사본 3종.
+  - L-3: MiB·KiB·scrypt의 N·r·p(OWASP 원문의 'CPU/memory cost·block size·parallelization')·PBKDF2·OpenSSL·`nosniff` 첫 등장에 풀이.
+  - 참고 반영: 가짜 해시를 서버를 열 때 미리 만듦(첫 '없는 아이디'만 느리던 것), `http://localhost:포트` 출처도 받음(시험·결함 사본), '하지 못하는 것'에 잠금으로 남을 막을 수 있음(OWASP: 잠금이 서비스 거부에 쓰이지 않게)·없는 아이디의 셈 줄이 쌓임·많은 요청(OWASP: 해시 비용이 크면 CPU를 바닥내는 서비스 거부)·여러 서버면 공유 저장소에서 셈, 고급 확장에 `secure_cookie`는 코드에서 `App(…, secure_cookie=True, origin=…)`로(serve 옵션은 넣지 않음 — HTTPS로 확인하지 못해서), 로그인 화면을 붙이면 로그인 전 세션의 토큰(OWASP CSRF 'Login CSRF').
+  - 출처 다시 확인(2026-11-29, 내장 브라우저): OWASP Authentication(15자·64자·잠금의 서비스 거부), Password Storage(해시 비용과 서비스 거부, 1초 기준, scrypt 매개변수의 뜻), CSRF Prevention(로그인 전 세션 pre-session).
+  - 재실행 passed: 시험 10개(8 → 10), 28장면, 결함 사본 28종(21 → 28). 검사: check:content 오류 0·경고 0 · check:render 42개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+  - 작성 중 있었던 일: 새 시험이 처음에는 동시 확인 수를 `ca.MAX_HASHING`과 비교해, 그 값을 바꾼 결함 사본이 살아남음 → 시험에 기대값 2를 직접 적음.
+- **다음에 고칠 때 함께(총괄 전달, 지금은 손대지 않음):** AU-002 재확인 2의 낮음(review/step02 `04eb031`) — `undo`가 원래 자리 경로에 나중에 생긴 정션을 보지 않음. AU-002는 승인 단계로 가므로 이번에는 기록만 함.
+- 다음: 3라운드 두 번째 순환 DA.
+
+### DA-014 기록 (3라운드 두 번째 순환 셋째 글)
+
+- 선정 이유: DA는 입문(DA-001·DA-002)·중급(DA-005)·고급(DA-010)·전문가(DA-015)가 있음. 두 번째 순환이 중급(SW-005)·고급(AU-010)으로 와서 **전문가** DA-014를 고름(첫 순환 기록의 예정 중 하나, DA-007 중급은 세 번째 순환). Python에 든 SQLite(이 PC 3.50.4)만으로 이 PC에서 끝까지 검증 가능.
+- 도구 지원: 두 도구 `integration`(데이터베이스가 내장된 것이 아니라 SQL·Python을 쓰고 시험을 돌림).
+- 출처(2026-11-29 직접 확인 12개, 내장 브라우저): SQLite 문서 여덟 — Datatypes(NUMERIC 형 맞춤·비교·날짜 전용 형 없음), STRICT Tables(3.37.0, 형 여섯, SQLITE_CONSTRAINT_DATATYPE, '123'·'xyz' 예), Aggregate Functions(avg는 글자를 0으로·결과는 실수, count(X)·count(*), sum NULL·total 0.0), Window Functions(기본 틀 RANGE·peer, 3.25.0), Foreign Keys(기본 꺼짐·연결마다·기본값을 짐작하지 말 것), EXPLAIN QUERY PLAN(SCAN·SEARCH, 출력 꼴은 바뀔 수 있음), Query Optimizer Overview(인덱스를 쓰는 WHERE 꼴), Date And Time Functions(date()는 YYYY-MM-DD) · Python sqlite3(isolation_level·autocommit, with는 커밋·되돌림만 하고 닫지 않음, sqlite_version) · 권한 모드·Codex 보안·요금.
+  - 이 PC에서 따로 확인: date('2026-02-30')은 '2026-03-02', date('2026-3-5')는 NULL(둘 다 날짜 검사에 걸림), 보통 표의 INTEGER 열에 'n/a'는 글자로 들어감.
+  - 확인하지 못한 것: 큰 자료에서의 속도, 다른 SQLite 판의 실행 계획 꼴, 다른 데이터베이스.
+- 실습: 단위 테스트 9개(분석 결과 5개를 SQL과 따로 Python으로 다시 계산해 맞춤), 정상 넣기·틀린 줄 7개 되돌림(DB 파일 없음)·거절 파일, 보고서 5개가 기대값과 같음, 실행 계획(범위 SEARCH·함수를 씌우면 SCAN 위반), 함정 8가지, 읽기 전용(DELETE 거절)·입력 오류 3종, 결함 사본 17종(코드 11·SQL 6) 모두 검출, cp949 캡처 — passed. 본문의 PowerShell 명령도 Windows PowerShell 5.1에서 그대로 실행(모두 종료 코드 0).
+- 이 도구가 정한 것(본문에 밝힘): 지역 여섯 곳, 금액은 원 단위 정수, 상태 셋, 날짜는 'YYYY-MM-DD'만, 이미 있는 DB에는 넣지 않음, 쿼리 파일 하나에 문장 하나.
+- 작성 중 발견: ① 없는 날짜(2026-02-30)도 date()가 다른 날로 바꿔 돌려줘 같은 CHECK가 잡음(본문에 밝힘) ② 결과 표의 한글 칸이 두 칸 너비라 줄이 어긋나 east_asian_width로 맞춤 ③ 실행기 5단계의 계획 발췌가 다른 쿼리의 SCAN 줄까지 섞어 04 블록만 잘라 보이게 고침 ④ 자동 설명 흉내에서 DB의 '커밋'이 Git '커밋'으로 잡혀 COMMIT·확정으로 바꿈.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(STRICT 표·CHECK·외래 키·실행 계획·쿼리·CLI·NULL·형 맞춤·BLOB·ISO 8601·창 함수·자리표시자·에이전트·결함 사본), 선행 지식은 용어 사전 표기(SQL·데이터베이스·CSV·트랜잭션·인덱스·Python)와 가이드 제목(DA-001). 자동 설명 흉내로 첫 등장 확인.
+- 검사: check:content 오류 0·경고 0 · check:render 43개 · astro check 0 errors · build·lint 통과 · envguard 0건(글·실습 폴더).
+- 다음: 두 번째 순환 AI.
+
+### AU-010 검토 반영 (review/step02 `3df172a` '수정 후 승인', 중간 2·낮음 1·참고 — 총괄 전달 2026-11-29)
+
+- **AU-010 `d425302`** (in_review 유지)
+  - M-1 사람이 보지 못한 머리글·첨부가 승인되어 나감: 승인은 파일 전체 해시에 묶이는데 `review`는 받는 사람·제목·본문만 보여 줌. 초안을 고칠 수 있는 쪽(이 절차에서는 AI)이 From·Reply-To·다른 머리글·첨부를 넣으면 보이지 않은 채 승인·발송(첨부면 `review`가 `KeyError`로 멈춤).
+    - 고침: 초안은 이 도구가 만드는 꼴만 받음(허용 목록) — 머리글 From·To·Subject·Message-ID·MIME-Version·Content-Type·Content-Transfer-Encoding만 각 한 번, From은 `policy.json`과 같게(이름·주소), 본문은 text/plain 한 부분, Message-ID는 만들 때와 같게. 아니면 승인·보내기를 막음(보내기 직전에도 다시 봄).
+    - `review`는 모든 머리글과 여러 부분이면 부분마다 종류·파일 이름·크기·해시를 보여 주고 멈추지 않음. 만든 뒤 바뀐 초안은 `--changed-ok`로만 승인.
+    - 시험 1개(검토자 T1·T1b 재현 + 승인 뒤 Reply-To를 더한 초안은 보내지 않음)·결함 사본 5종(허용 목록·From 비교·여러 부분·첨부 목록 보이기·--changed-ok), 실행기 8단계.
+  - M-2 send를 동시에 두 번 돌리면 모두 두 번 나감(검토자: 4명에게 8통), `--outbox`는 임시 상태 파일 이름이 겹쳐 PermissionError.
+    - 고침: draft·approve·send·resolve는 작업 폴더의 잠금 파일 `.maildraft.lock`을 `os.open(O_CREAT|O_EXCL)`로 잡고, 이미 있으면 종료 코드 2("다른 실행이 … 쓰는 중", 남은 잠금은 사람이 확인하고 지우라고 안내), 끝나면 지움. 상태는 잠금 안에서 읽음. `save_state`는 `tempfile.mkstemp`로 실행마다 다른 임시 이름. 보내기는 해시를 확인한 바로 그 바이트로 만든 메시지를 보냄(참고의 '보내기 직전 다시 읽기' 틈도 없앰).
+    - 시험 2개(시험 서버를 한 통에 0.4초로 늦추고 첫 실행이 잠금을 쥔 동안 둘째 실행 → 둘째는 종료 코드 2, 받은 메일 4통, 잠금·임시 파일이 남지 않음 — 네 번 되풀이해 모두 통과 / 남은 잠금이면 approve 거부, review는 됨)·결함 사본 2종, 실행기 9단계. `smtpsink`에 delay(시험용) 추가.
+  - L-1: 만든 사람 이름을 NFKC·casefold·빈칸과 구분 글자(유니코드 Pd·Pc·Po) 지우기로 맞춰 비교 — `claude-code␣`·`Claude-Code`·`claude‐code`(U+2010)·`claude_code`·`CLAUDE CODE`·전각 글자 모두 거부, 시험·결함 사본 1종. 본문에 '실수를 막을 뿐 일부러 다른 이름은 막지 못함'.
+  - 참고 반영: '하지 못하는 것'에 127.0.0.1에서 받아 바깥으로 전달하는 메일 프로그램이 있으면 실제로 나갈 수 있음(시험 서버 포트만 쓸 것)·여러 PC가 공유 폴더를 함께 쓰는 경우의 잠금은 확인 안 함, '메일의 일부만' 줄을 '다루지 않으며 있으면 막음'으로, 실무 변형에 '정책 파일도 검토 대상으로'.
+  - 재실행 passed: 시험 14개(10 → 14), 결함 사본 29종(22 → 29), 실행기 13단계. 검사: check:content 오류 0·경고 0 · check:render 43개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+  - 작성 중 있었던 일: 실행기의 '--limit' 결함 사본 기준 문장이 바뀐 코드와 맞지 않아 실행기가 멈춤 → 고침. 여러 부분 메일의 경계 글자(boundary)가 실행마다 달라 증거에서 가림. 완성 결과물의 review 줄을 새 꼴로 바꿈.
+- **다음에 고칠 때 함께(총괄 전달, 지금은 손대지 않음):** AD-008 재확인 2의 '다음에 고칠 것' — `|` 블록의 첫 빈 줄, metadata 키 `on`, `yes`에 대한 안내 문구. AD-008은 승인 단계로 가므로 이번에는 기록만 함.
+- 다음: 3라운드 두 번째 순환 AI.
+
+### AI-003 기록 (3라운드 두 번째 순환 넷째 글)
+
+- 선정 이유: AI는 입문(AI-002)·중급(AI-006)·고급(AI-010·AI-012)·전문가(AI-014)가 있음. 두 번째 순환이 중급(SW-005)·고급(AU-010)·전문가(DA-014)로 와서 **입문** AI-003을 고름. AI 모델 없이 검색·출처·'모르면 모른다고'·평가까지 이 PC에서 끝까지 검증 가능(답을 만드는 모델 단계는 요청문 파일까지만).
+- 도구 지원: 두 도구 `integration`(검색 기능이 내장된 것이 아니라 Python 스크립트를 쓰고 돌림).
+- 출처(2026-11-29 직접 확인 7개, 내장 브라우저): Lucene 9.12.0 BM25Similarity API 문서(기본 k1 1.2·b 0.75, k1·b의 뜻, idf 식, 평균 길이, Okapi at TREC-3)·소스(tf = freq / (freq + k1 * (1 - b + b * dl / avgdl))), Elasticsearch CJK bigram 필터(한중일 두 글자씩, Lucene CJKBigramFilter, 옆 글자가 없으면 한 글자 — 주소가 elastic.co/docs/reference/…로 바뀌어 새 주소를 씀), Claude 문서 Reduce hallucinations(모른다고 해도 된다고·주어진 문서만·인용과 출처·없애지는 못함 — 주소가 platform.claude.com으로 넘어가 새 주소를 씀), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: 요청문을 실제 모델에 보냈을 때의 답, 큰 문서 묶음의 속도, 한국어 형태소 분석과의 비교.
+- 실습: 단위 테스트 8개(BM25 점수를 손계산과 소수 12자리까지 맞춤), 색인(파일 5·조각 24), 질문(찾음·찾지 못함·놓침), 평가 12문항과 네 방식 비교·점수 틈, 흔한 낱말 예, 오래된 색인, 입력 오류 3종, 결함 사본 12종 모두 검출, cp949 캡처 — passed. 본문의 PowerShell 명령도 Windows PowerShell 5.1에서 그대로 실행(index·ask 0, eval 1 — 기대한 결과).
+- 평가 결과를 그대로 밝힘: 두 글자씩 + BM25는 1위 8/10·3위 안 9/10, "환불은 언제까지 받을 수 있어?" 하나를 놓쳐 eval은 '기준 미달'(종료 코드 1). 이 작은 묶음에서는 '두 글자씩 + 맞은 수만'이 3위 안 10/10으로 BM25보다 하나 더 맞혔음(본문의 비교표에 그대로) — BM25의 이점(흔한 낱말을 IDF로 낮춤)은 따로 만든 예로 보임.
+- 이 도구가 정한 것(본문에 밝힘): '찾았다'의 1위 점수 기준 2.10(이 예시 문서·질문의 점수 틈 1.92~2.34에서 정함, 문서 묶음마다 다시), `##` 제목 단위 조각·600자, `.md`만.
+- 작성 중 발견: ① 처음에는 '질문 낱말 중 맞은 IDF 몫'으로 찾았는지 정했는데, 질문 끝말(…하나요·…해야)이 문서에 없어 답이 있는 질문까지 '찾지 못함'이 됨 → 1위 점수 기준으로 바꾸고 eval에 점수 틈을 보이게 함(답이 없는 질문이 평가셋에 없으면 틈을 정할 수 없다고 알림) ② 흔한 낱말 예를 처음 만들었을 때 IDF를 뺀 결함 사본이 살아남음 — 이긴 까닭이 길이 보정이었음 → IDF만으로 갈리는 예(세 글에 '회사', 한 글에 '주차', 질문 '회사 주차 위치')로 바꿈 ③ Bash heredoc이 파이썬 코드의 '\n'을 실제 줄바꿈으로 바꿔 넣음 → Edit로 바로잡음 ④ 도구 문구의 '이(가)'·'22~22줄'을 다듬음.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(색인·BM25·RAG·CLI·MRR·NFKC·Lucene·IDF·임베딩·형태소 분석·Elasticsearch·에이전트·결함 사본), 선행 지식은 용어 사전 표기(터미널·마크다운·CSV)와 가이드 제목(AI-002). 자동 설명 흉내에서 '토큰 필터'가 AI 토큰 설명으로 잡혀 'CJK bigram 필터'로 바꿈.
+- 검사: check:content 오류 0·경고 0 · check:render 44개 · astro check 0 errors · build·lint 통과 · envguard 0건(글·실습 폴더).
+- 다음: 두 번째 순환 EN.

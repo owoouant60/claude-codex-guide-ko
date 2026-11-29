@@ -1,0 +1,345 @@
+---
+id: DA-014
+slug: sqlite-analysis-project
+category: data
+level: expert
+project_title: 'SQLite 분석 프로젝트'
+summary: '고객·주문 CSV를 형이 엄격한 STRICT 표와 제약(CHECK·외래 키)으로 한 트랜잭션에 넣고, 분석 SQL 파일을 읽기 전용으로 돌려 결과를 기대값 파일과 비교하며, 실행 계획으로 인덱스를 쓰는지 확인하는 작은 분석 프로젝트를 Python 표준 라이브러리(sqlite3)로 만듭니다. SQLite 문서가 적은 함정 8가지(형 맞춤, avg가 글자를 0으로 셈, 정수 나눗셈, NULL과 집계, 창 함수의 기본 틀, 꺼진 외래 키, 글자 숫자의 정렬, 함수를 씌운 열)를 메모리 DB로 직접 보여 주고, 분석 결과는 SQL과 따로 Python으로 다시 계산해 맞춰 봅니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: integration
+  codex: integration
+supported_os: ['windows']
+prerequisites: ['SQL', '데이터베이스', 'CSV', '트랜잭션', '인덱스', 'Python(함수·dict·예외)', 'CSV 데이터 품질 점검(DA-001, 있으면 좋음)']
+duration_estimate: '약 120~180분 (작성자 추정, 실측 아님)'
+paid_requirements: false
+external_dependencies: ['Python 3.11 이상(표준 라이브러리만 — 실행기가 locale.getencoding을 씀, 이 가이드는 3.14.7로만 실행) · Python에 든 SQLite 3.37.0 이상(STRICT 표, 이 PC는 3.50.4)']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7(실행 확인, 문서는 3.14.10 판) · SQLite 3.50.4(Python에 든 것) · SQLite 문서 2026-11-29 확인 · DB는 임시 폴더, 네트워크 없음(두 CLI는 이 PC에 없음)'
+source_urls:
+  - 'https://www.sqlite.org/datatype3.html'
+  - 'https://www.sqlite.org/stricttables.html'
+  - 'https://www.sqlite.org/lang_aggfunc.html'
+  - 'https://www.sqlite.org/windowfunctions.html'
+  - 'https://www.sqlite.org/foreignkeys.html'
+  - 'https://www.sqlite.org/eqp.html'
+  - 'https://www.sqlite.org/optoverview.html'
+  - 'https://www.sqlite.org/lang_datefunc.html'
+  - 'https://docs.python.org/3.14/library/sqlite3.html'
+  - 'https://code.claude.com/docs/en/permission-modes'
+  - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+  - 'https://learn.chatgpt.com/docs/pricing'
+source_checked_at: 2026-11-29
+content_updated_at: 2026-11-29
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-29 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · SQLite 3.50.4 · Claude Code가 연 PowerShell 창에서 python -X utf8 -B docs/practice/DA-014/run_practice.py --save → 단위 테스트 9개 통과(분석 결과 5개를 SQL과 따로 Python으로 다시 계산해 맞춤), 정상 자료 넣기(고객 6·주문 24), 문제 있는 줄 7개가 섞인 자료는 모두 되돌리고 DB 파일도 만들지 않음·거절 파일로 빼고 넣기, 분석 보고서 5개가 저장소의 기대값과 같음, 실행 계획(범위 조건은 SEARCH, 함수를 씌우면 SCAN이라 위반), 함정 8가지 모두 보임, 읽기 전용(DELETE 거절), 입력 오류 3종 종료 코드 2, 결함 사본 17종 검출, 출력 캡처(cp949) 끝까지 · 기록: docs/practice/DA-014/evidence/run-2026-11-29.txt'
+  - '[Windows 환경 구성 passed] 같은 날 Windows PowerShell 5.1에서 본문의 명령(load → report → plan → demo)을 그대로 실행 — 모두 종료 코드 0'
+  - '[작성 중 발견] 2026-02-30처럼 없는 날짜는 SQLite의 date()가 2026-03-02로 바꿔 돌려주므로(2026-3-5는 NULL), 날짜 검사 CHECK (order_date IS date(order_date))가 둘 다 거절함(이 PC에서 확인)'
+  - '[작성 중 발견] 한글 칸이 두 칸 너비라 결과 표가 어긋나 east_asian_width로 맞춤'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음 — 요청문은 작성만 함'
+  - '[Codex 절차 blocked] Codex CLI 미설치'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-29
+    summary: '3라운드 두 번째 순환 초안 — SQLite 문서(형과 형 맞춤·STRICT 표·집계 함수·창 함수·외래 키·EXPLAIN QUERY PLAN·최적화 개요·날짜 함수)와 Python sqlite3 문서 확인, 넣기·분석 보고서·실행 계획·함정 시연·결함 사본 실행(passed). 쉬운 말 쓰기 규칙 적용'
+license_notes:
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/DA-014/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
+related_guides: ['DA-001', 'DA-015', 'SW-005']
+search_aliases: ['SQLite', 'sqlite3', 'SQL 분석', 'STRICT', '형 맞춤', 'type affinity', 'CHECK', '외래 키', 'foreign key', '창 함수', 'window function', 'ROWS', 'RANGE', 'EXPLAIN QUERY PLAN', '실행 계획', 'NULL', 'avg', 'total', '정수 나눗셈', '기대값 파일', 'snapshot']
+---
+
+## 30초 요약
+
+- **한 줄로:** 쇼핑몰 주문 자료를 작은 데이터베이스 파일에 깐깐하게 넣고, 분석 결과가 정말 맞는지 다른 방법으로 다시 계산해 확인하는 연습입니다.
+- **만드는 것:** `sqlitelab.py`(Python 표준 라이브러리의 sqlite3만 씀)입니다.
+  1. **넣기:** 고객·주문 CSV를 STRICT 표(열의 형을 엄격히 지키는 표)와 제약(CHECK — 값의 규칙, 외래 키 — 다른 표에 있는 값만 가리키게)으로 한 트랜잭션에 넣습니다. 한 줄이라도 틀리면 모두 되돌리고, 원하면 틀린 줄만 거절 파일로 뺍니다.
+  2. **분석 보고서:** `queries` 폴더의 SQL 파일을 읽기 전용으로 돌려 결과를 저장소의 기대값 파일(`expected`)과 비교합니다.
+  3. **실행 계획:** 데이터베이스가 질문을 어떻게 풀지(실행 계획)를 보고, 인덱스를 써야 할 쿼리(데이터베이스에 묻는 SQL 문장)가 표 전체를 읽으면(SCAN) 실패로 알립니다.
+  4. **함정 8가지:** 메모리 데이터베이스로 SQLite 분석의 흔한 함정을 '잘못·바름' 짝으로 보여 줍니다.
+- **핵심 교훈:**
+  - **조용히 틀린 값이 가장 위험:** SQLite는 STRICT가 아닌 표의 숫자 열에 'n/a' 같은 글자를 그대로 넣고, `avg`는 숫자로 보이지 않는 글자를 0으로 셉니다. 시연에서 10000·20000·'n/a'의 평균은 15000이 아니라 10000이었습니다.
+  - **결과는 다른 길로 맞춰 본다:** SQL의 답을 같은 SQL로 확인하면 같은 실수를 되풀이합니다. 이 실습의 시험은 같은 답을 CSV에서 Python으로 다시 계산해 맞춥니다.
+  - **인덱스는 확인해야 쓰인다:** 날짜 열에 `substr`을 씌우면 인덱스가 있어도 표 전체를 읽습니다. 실행 계획으로 확인합니다.
+- **대상:** SQL은 써 봤지만 분석 결과를 믿고 보고하기 전에 무엇을 확인해야 할지 정하고 싶은 사람, AI가 쓴 분석 SQL을 검토하는 사람(전문가 단계).
+- **도구 지원:** Claude Code·Codex 모두 `integration`입니다. 두 도구에 데이터베이스가 내장된 것이 아니라, 두 도구가 SQL·Python을 쓰고 시험을 돌리게 합니다. 이 PC에는 두 CLI(명령줄로 쓰는 프로그램)가 없어 그 절차는 실행하지 못했습니다(`not-run`·`blocked`).
+- **전제:** SQL(SELECT·GROUP BY·JOIN을 읽을 정도), 데이터베이스·CSV·트랜잭션·인덱스라는 말을 알고, Python의 함수·dict·예외를 읽을 수 있으면 됩니다. CSV 데이터 품질 점검(DA-001)을 읽었으면 더 좋습니다.
+- **비용(무료 범위):** 이 가이드의 실습은 무료입니다(Python 표준 라이브러리, 내 PC 안의 임시 폴더). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex는 요금 안내 맨 위 문장에 따르면 ChatGPT Free·Go·Plus·Pro·Business·Edu·Enterprise 플랜에 포함됩니다. 다만 플랜별 항목에서 **CLI**가 적힌 것은 Plus($20/월)부터이고, Free($0/월)·Go($8/월) 항목에는 데스크톱 앱만 적혀 있어 두 플랜에서 CLI를 쓸 수 있는지는 문서로 확인하지 못했습니다. API 키로 쓰면 API 요금이 따로 듭니다(2026-11-26 확인).
+
+## 완성 결과물
+
+이 PC에서 실제로 돌린 결과에서 줄 몇 개를 골라 옮겼습니다(전체는 증거 파일 3~6·8단계). 고객·주문은 모두 가짜입니다.
+
+```text
+  orders.csv 28번째 줄: cannot store TEXT value in INTEGER column orders.amount  (27, 2, 2026-03-10, n/a, 1, paid)
+  orders.csv 32번째 줄: CHECK constraint failed: order_date_iso  (30, 5, 2026-02-30, 8000, 1, paid)
+넣지 않음: 문제 있는 줄 7개 - 모두 되돌림(DB 파일도 만들지 않음). 빼고 넣으려면 --rejects 파일
+  2026-02  6       128000   21333.3
+  수도권  143000   40.4
+  (없음)  28000    7.9
+  SEARCH orders USING INDEX idx_orders_date (order_date>? AND order_date<?)
+== 04_march_orders · 위반: orders 표를 처음부터 끝까지 읽음(SCAN)
+  잘못: 10000·20000·'n/a'의 avg = 10000.0
+  잘못: ORDER BY d만: 누적 [30000, 30000, 35000]
+  바름: ORDER BY d, id ROWS: 누적 [10000, 30000, 35000]
+결과: 함정 8개 중 8개를 이 PC의 SQLite 3.50.4에서 보임
+  결함 사본 17개 중 17개를 시험이 잡음
+```
+
+- **틀린 줄 7개:** 없는 고객, 꼴이 틀린 날짜(`2026-3-5`), 없는 날짜(`2026-02-30`), 금액 칸의 'n/a', 수량 0, 모르는 상태(`shipped`), 겹친 주문 번호가 모두 잡혔습니다. 기본은 하나라도 있으면 아무것도 넣지 않습니다.
+- **분석 결과:** 2월 결제 6건·128,000원·주문당 평균 21,333.3원, 지역별 비율(수도권 40.4%, 지역이 빈 고객 7.9%) 등 다섯 쿼리의 답이 저장소의 기대값과 같고, 시험이 Python으로 다시 계산한 값과도 같았습니다.
+- **실행 계획:** 3월 주문을 범위 조건으로 세면 인덱스로 일부만 읽지만(SEARCH), 같은 조건을 `substr(order_date, 1, 7) = '2026-03'`으로 쓰면 표 전체를 읽어(SCAN) 위반으로 알립니다.
+- **함정:** 같은 날 주문 둘이 있으면, 창 함수의 기본 틀로는 두 줄의 누적 합계가 같게 나옵니다(30000, 30000).
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** SQL 분석은 오류 없이 돌아가도 답이 틀릴 수 있습니다.
+
+- **넣을 때 조용히 바뀜:** 금액 칸의 'n/a'·'12,000', 꼴이 다른 날짜가 오류 없이 들어가고, 나중 계산이 그 값을 0이나 글자로 다룹니다.
+- **없는 것을 가리킴:** 지운 고객의 주문이 남아 지역별 합계에서 빠집니다. SQLite는 외래 키 검사가 기본으로 꺼져 있습니다(문서).
+- **계산 규칙의 함정:** 정수 나눗셈, NULL(값이 없음을 뜻하는 표시)을 빼고 세는 집계, 같은 값을 한 덩어리로 보는 창 함수의 기본 틀이 결과를 바꿉니다.
+- **결과를 확인하지 않음:** 쿼리를 고친 뒤 이전 결과와 비교하지 않으면 바뀐 것을 모릅니다. 같은 SQL로 확인하면 같은 실수를 되풀이합니다.
+- **느린 쿼리:** 인덱스를 만들어도 조건을 쓰는 꼴에 따라 쓰이지 않습니다.
+
+**성공 기준 (테스트·실행기로 확인):**
+
+1. **표와 제약:**
+   - 두 표는 STRICT이고, 열마다 `INTEGER`·`TEXT` 형을 둔다. 고객 이름 1~50자, 지역은 정한 여섯 곳이나 빈 값(NULL), 날짜는 `날짜 IS date(날짜)` — SQLite의 date()가 같은 글자를 돌려주는 'YYYY-MM-DD'만 받는다.
+   - 주문은 금액 0 이상, 수량 1 이상, 상태는 paid·refunded·cancelled 셋, 고객 번호는 고객 표에 있어야 한다(외래 키, 연결마다 `PRAGMA foreign_keys = ON`).
+   - 주문 날짜와 고객 번호에 인덱스를 둔다.
+2. **넣기(한 트랜잭션):**
+   - 표 만들기와 모든 줄 넣기를 `BEGIN`~`COMMIT` 한 묶음으로 한다. 빈 칸은 NULL로 넣고, 값의 형 검사는 STRICT 표에 맡긴다(글자 '12000'은 정수 12000으로, 'n/a'는 거절).
+   - 틀린 줄이 있으면 파일·줄 번호·이유를 알리고, 기본은 모두 되돌리며 빈 DB 파일도 지운다(종료 코드 2).
+   - `--rejects 파일`이면 틀린 줄만 그 파일로 빼고 나머지를 넣는다(종료 코드 1). 이미 있는 DB 파일에는 넣지 않는다.
+3. **분석 보고서:**
+   - DB를 읽기 전용(`mode=ro`)으로 열어 SQL 파일을 하나씩 돌린다. 파일 하나에 문장 하나이고, 쓰는 문장은 거절된다(종료 코드 2).
+   - `--expected 폴더`면 결과를 CSV 기대값과 한 줄씩 비교해, 다르면 처음 다른 줄을 보여 주고 종료 코드 1. 기대값은 `--update`를 줄 때만 새로 쓴다.
+4. **결과를 다른 길로 확인:** 시험은 다섯 쿼리(월별 매출·누적 합계·지역별 비율·3월 상태별 수·지역별 환불률)의 답을 SQL 없이 CSV에서 Python으로 다시 계산해, 한 칸도 다르지 않은지 본다.
+5. **실행 계획:** SQL 파일에 `-- expect-search: orders`라고 적은 쿼리는 실행 계획에서 그 표를 `SCAN`하면 위반이다(종료 코드 1).
+6. **함정 시연:** `demo`는 메모리 데이터베이스로 함정 8가지의 '잘못·바름'을 보여 주고, 여덟 가지가 이 PC의 SQLite에서 문서대로 보이면 종료 코드 0.
+7. **결함 사본 17개가 시험에 잡힌다** (8단계). 결함 사본은 시험이 정말 잘못을 잡는지 보려고 코드나 SQL 한 곳을 일부러 틀리게 바꾼 사본입니다.
+   - 넣기: STRICT 없이, 외래 키를 켜지 않음, 날짜 꼴을 보지 않음, 빈 칸을 빈 글자로, 문제가 있어도 COMMIT, 빈 DB 파일을 남김, 이미 있는 DB에 넣음.
+   - 보고서·계획: 읽기 전용이 아님, 기대값과 비교하지 않음, `--update` 없이 덮어씀, SCAN을 위반으로 보지 않음.
+   - 분석 SQL: 월 평균을 정수 나눗셈으로, 취소·환불도 매출에, 누적 합계를 기본 틀로, 비율을 정수 나눗셈으로, 3월 조건에 함수를 씌움, 환불률의 분모를 `count(c.region)`으로.
+
+**하지 못하는 것:**
+
+- **큰 자료와 속도:** 주문 24줄짜리 예시만 썼습니다. 큰 자료에서 걸리는 시간, 인덱스가 실제로 빨라지는 정도는 재지 않았습니다. 실행 계획은 '어떻게 읽을지'만 보여 줍니다.
+- **실행 계획의 꼴:** SQLite 문서는 EXPLAIN QUERY PLAN의 출력이 대화형 디버깅용이고 판마다 꼴이 바뀔 수 있으니 프로그램이 그 꼴에 기대지 말라고 적습니다. 이 도구는 줄 첫머리의 SCAN·SEARCH만 보고, SQLite 3.50.4에서만 확인했습니다.
+- **SQLite만:** 다른 데이터베이스(PostgreSQL 등)는 형 규칙·정수 나눗셈·외래 키 기본값이 다를 수 있습니다. 이 가이드는 SQLite 문서와 이 PC의 SQLite로만 확인했습니다.
+- **여러 사람이 동시에:** 분석은 한 사람이 읽기 전용으로 돌린다고 보았습니다. 동시에 쓰는 일과 잠금은 다루지 않습니다('로그인·권한이 있는 CRUD 데모', SW-005 참고).
+- **기대값 파일의 한계:** 기대값은 처음 결과를 저장한 것이라 처음부터 틀렸다면 틀린 것을 지킵니다. 그래서 다섯 쿼리는 Python으로 따로 계산해 맞췄습니다. 새 쿼리를 더할 때도 같은 확인이 필요합니다.
+
+## 작업 흐름과 원리
+
+```text
+samples/shop/customers.csv · orders.csv
+  → load: BEGIN → STRICT 표·CHECK·외래 키·인덱스 만들기 → 줄마다 INSERT(틀린 줄은 그 문장만 되돌려짐)
+          → 틀린 줄 있음: ROLLBACK·DB 파일 지움(또는 --rejects로 빼고 COMMIT) / 없음: COMMIT
+  → report: DB를 읽기 전용으로 → queries/*.sql 하나씩 → expected/*.csv와 줄마다 비교
+  → plan: EXPLAIN QUERY PLAN → '-- expect-search: 표'인데 SCAN이면 위반
+시험: 같은 다섯 답을 CSV에서 Python으로 다시 계산 → SQL 결과와 한 칸씩 비교
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+**형과 형 맞춤(SQLite Datatypes·STRICT Tables):**
+
+- **보통 표:** 열의 형은 '이 형으로 바꿔 보라'는 바람(형 맞춤, type affinity)일 뿐입니다. STRICT 문서는 INTEGER 열에 '123'을 넣으면 정수 123이 되지만, 'xyz'처럼 손실 없이 바꿀 수 없으면 글자 그대로 들어간다고 적습니다.
+- **STRICT 표:** 3.37.0부터 표마다 켤 수 있고, 열마다 INT·INTEGER·REAL·TEXT·BLOB·ANY 중 하나를 적어야 하며, 손실 없이 바꿀 수 없는 값은 `SQLITE_CONSTRAINT_DATATYPE` 오류라고 적습니다. 실습의 'n/a' 줄이 이 오류(cannot store TEXT value in INTEGER column)로 거절됐습니다.
+- **날짜:** SQLite에는 날짜 전용 저장 형이 없고, 날짜 함수가 ISO 8601(국제 표준 날짜 표기) 글자('YYYY-MM-DD HH:MM:SS.SSS') 등을 다룬다고 적습니다. `date()`는 'YYYY-MM-DD' 꼴로 돌려준다고 적습니다. 이 도구는 `날짜 IS date(날짜)`로 그 꼴과 같은 글자만 받습니다. 이 PC에서 `date('2026-02-30')`은 `2026-03-02`를, `date('2026-3-5')`는 NULL을 돌려줘 둘 다 이 검사에 걸렸습니다.
+
+**집계와 나눗셈(SQLite Built-in Aggregate Functions):**
+
+- **avg:** NULL이 아닌 값의 평균이고, 숫자로 보이지 않는 글자와 BLOB(이진 자료)은 0으로 본다고 적습니다(함정 2). 결과는 입력이 모두 정수여도 실수입니다.
+- **count:** `count(X)`는 X가 NULL이 아닌 횟수, `count(*)`는 묶음의 모든 줄 수라고 적습니다. 환불률의 분모를 `count(c.region)`으로 쓰면 지역이 빈 고객 묶음은 0이 되어 결과가 NULL로 바뀝니다(결함 사본).
+- **sum과 total:** NULL이 아닌 값이 하나도 없으면 sum은 NULL, total은 0.0이라고 적습니다(함정 4).
+- **정수 나눗셈:** 이 PC에서 `1/3`은 0, `100*1/3`은 33이었습니다. 비율은 `100.0 * 분자 / 분모`처럼 실수를 섞어 계산합니다(함정 3).
+
+**창 함수(SQLite Window Functions):**
+
+- 창 함수(앞뒤 줄을 보며 계산하는 함수 — 누적 합계 등)의 기본 틀은 `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`이고, RANGE 틀에서는 ORDER BY 값이 같은 줄을 '동료(peer)'로 묶어 같은 값을 갖는다고 적습니다. 같은 날 주문이 한 줄씩 누적되게 하려면 `ORDER BY order_date, id ROWS BETWEEN …`처럼 줄 단위 틀과 겹치지 않는 정렬을 씁니다(함정 5).
+- 창 함수는 3.25.0부터 들어갔다고 적습니다.
+
+**외래 키(SQLite Foreign Key Support):** 외래 키 검사는 예전 판과 맞추려고 기본으로 꺼져 있어, 데이터베이스 연결마다 `PRAGMA foreign_keys = ON`으로 켜야 한다고 적습니다. 앞으로 기본값이 바뀔 수 있으니 기본값을 짐작하지 말라고도 적습니다(함정 6).
+
+**실행 계획과 인덱스(EXPLAIN QUERY PLAN·Query Optimizer Overview):**
+
+- **SCAN과 SEARCH:** 표를 처음부터 끝까지 읽으면 SCAN, 줄의 일부만 찾아 읽으면 SEARCH라고 적습니다.
+- **인덱스를 쓰는 꼴:** WHERE 조건이 인덱스를 쓰려면 대개 '열 = 식', '열 > 식', '열 IN (…)' 같은 꼴이어야 한다고 적습니다. `substr(order_date, 1, 7)`처럼 열에 함수를 씌우면 그 꼴이 아니라, 이 PC에서도 SCAN이었습니다(함정 8).
+
+**Python sqlite3:**
+
+- 연결을 `with`로 쓰면 끝날 때 트랜잭션을 확정(COMMIT)하거나 되돌리지만, 새 트랜잭션을 열거나 연결을 닫지는 않는다고 적습니다. 이 도구는 `isolation_level=None`으로 열어 `BEGIN`·`COMMIT`·`ROLLBACK`을 직접 쓰고, 연결은 `close()`로 닫습니다.
+- 값은 늘 자리표시자(값이 들어갈 자리만 표시하는 `?`)로 넘깁니다(문서의 권고, '로그인·권한이 있는 CRUD 데모' SW-005와 같음).
+
+## Windows 환경 구성
+
+```powershell
+cd <이 저장소>\docs\practice\DA-014
+python -X utf8 -B sqlitelab.py load $env:TEMP\da014-shop.db --data samples\shop
+python -X utf8 -B sqlitelab.py report $env:TEMP\da014-shop.db --queries queries --expected expected
+python -X utf8 -B sqlitelab.py plan $env:TEMP\da014-shop.db --queries queries
+python -X utf8 -B sqlitelab.py demo
+```
+
+이 PC 결과: Windows PowerShell 5.1에서 위 네 명령을 그대로 돌려 모두 종료 코드 0이었습니다("넣음: customers 6줄 · orders 24줄", "기대값과 다름 0개", "계획 위반 0개", "함정 8개 중 8개").
+
+- **SQLite 판:** `python -c "import sqlite3; print(sqlite3.sqlite_version)"`으로 Python에 든 SQLite 판을 봅니다. STRICT 표는 3.37.0부터입니다.
+- **다시 넣을 때:** 같은 DB 파일에는 다시 넣지 않으므로, 지우고 다시 하거나 새 이름을 씁니다.
+
+## Claude Code 절차
+
+1. **계획부터:** `claude --permission-mode plan`으로 시작합니다. 권한 모드 문서에 따르면 plan은 바꾸지 않고 조사·제안만 합니다.
+2. **새 분석 쿼리를 맡길 때:** 에이전트(스스로 파일을 읽고 명령을 실행하는 AI 프로그램)에게 SQL만 쓰게 하지 말고, 같은 답을 Python으로 따로 계산하는 시험도 함께 쓰게 합니다. 기대값 파일(`--update`)은 사람이 결과를 확인한 뒤 씁니다.
+3. **함정 목록으로 검토:** AI가 쓴 SQL을 이 가이드의 함정 8가지로 읽습니다(정수 나눗셈, NULL과 count, 창 함수의 틀, 열에 씌운 함수).
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] docs/practice/DA-014 는 고객·주문 자료를 SQLite에 넣고 queries/*.sql 을 돌리는 분석 실습이다. 시험 test_da014.py 의 python_answers()가 같은 답을 Python으로 다시 계산한다.
+[목표] '고객별 첫 주문 뒤 30일 안에 다시 주문한 고객의 비율(%)'을 구하는 queries/06_repeat_rate.sql 을 더한다. 결제(paid)만 센다.
+먼저 python_answers()에 같은 답을 SQL 없이 계산하는 부분을 더하고, 그다음 SQL을 쓴다.
+[제약]
+- 비율은 100.0 * 분자 / 분모로(정수 나눗셈 금지). 날짜 비교는 'YYYY-MM-DD' 글자 그대로 또는 date()·julianday()로만.
+- 창 함수를 쓰면 틀(ROWS 또는 RANGE)을 직접 적고, 같은 날 주문을 어떻게 다룰지 주석으로 밝힌다.
+- 기존 쿼리·시험·기대값 파일은 고치지 않는다. --update 는 실행하지 않는다.
+[출력 형식] 1) 06_repeat_rate.sql 전체 2) 더한 Python 계산 3) report 와 시험 결과 전체
+[검증] 내가 python -X utf8 -B -m unittest -v test_da014 와 run_practice.py 를 돌리고, 결과를 확인한 뒤 기대값을 직접 만든다.
+```
+
+## Codex 절차
+
+1. **읽기 전용으로 검토:** `--sandbox read-only`로 시작해 `queries` 폴더의 SQL을 함정 8가지로 검토하게 합니다.
+
+```powershell
+codex --sandbox read-only --ask-for-approval on-request
+```
+
+2. **고칠 때:** 쿼리와 시험을 고치게 하려면 작업 폴더 안 쓰기가 되는 `workspace-write`가 필요합니다(Codex 보안 문서). 실습은 네트워크를 쓰지 않으므로 기본 설정(네트워크 꺼짐)에서 돌릴 수 있다고 보지만, Codex로 확인하지는 못했습니다.
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 씁니다. 첫 단계에서는 "지금은 read-only 샌드박스다. 쓸 SQL과 Python 계산의 계획만 적어라"를 첫 줄에 넣습니다.
+
+## 단계별 실습
+
+### 입문: 넣기와 틀린 줄
+
+```powershell
+python -X utf8 -B sqlitelab.py load $env:TEMP\da014-bad.db --data samples\bad
+python -X utf8 -B sqlitelab.py load $env:TEMP\da014-bad.db --data samples\bad --rejects $env:TEMP\da014-rejects.csv
+```
+
+- **읽는 법:** 첫 명령은 틀린 줄 7개를 알리고 아무것도 넣지 않습니다(DB 파일도 없음). 둘째 명령은 그 7줄을 거절 파일로 빼고 나머지 30줄을 넣습니다.
+- **이유 읽기:** `CHECK constraint failed: qty_positive`처럼 제약의 이름이 이유에 나옵니다. 이름은 `sqlitelab.py`의 SCHEMA에 있습니다.
+
+체크리스트:
+
+- [ ] 'n/a' 줄이 STRICT가 아닌 표에서는 어떻게 들어가는지 설명할 수 있는가?
+- [ ] `2026-02-30`이 날짜 검사에 걸리는 까닭을 설명할 수 있는가?
+
+### 중급: 보고서와 기대값
+
+```powershell
+python -X utf8 -B sqlitelab.py report $env:TEMP\da014-shop.db --queries queries --expected expected
+```
+
+- **기대값 바꿔 보기:** `expected` 폴더를 임시 폴더로 복사해 숫자 하나를 바꾸고 다시 돌리면, 처음 다른 줄을 보여 주고 종료 코드 1입니다.
+- **쿼리 바꿔 보기:** `02_running_total.sql`의 `ROWS BETWEEN …`을 지우면 같은 날 주문의 누적이 같아져 기대값과 달라집니다.
+
+### 고급 확장: 실행 계획
+
+```powershell
+python -X utf8 -B sqlitelab.py plan $env:TEMP\da014-shop.db --queries queries
+```
+
+- **SCAN과 SEARCH:** `04_march_orders`는 `-- expect-search: orders`가 있어 SEARCH여야 합니다. 조건을 `substr(order_date, 1, 7) = '2026-03'`으로 바꾸면 결과는 같아도 SCAN이라 위반입니다(실행기 5단계).
+- **월별 합계(01):** 모든 결제 줄을 읽어야 하므로 SCAN이 맞습니다. 그래서 이 쿼리에는 `expect-search`를 적지 않았습니다.
+
+### 전문가 확장: 결함 사본으로 확인
+
+```powershell
+python -X utf8 -B run_practice.py --save
+```
+
+- **결함 사본:** 8단계는 17종을 만들고, 17종 모두 시험이 실패하는 것을 확인합니다. 코드뿐 아니라 분석 SQL도 바꿉니다. 예를 들어 '환불률의 분모를 count(c.region)으로' 바꾸면 지역이 빈 고객 묶음이 0으로 나뉘어 NULL이 되고, Python 계산과 달라 시험이 잡습니다.
+- **작성 중 발견:** 결과 표의 한글 칸이 두 칸 너비라 줄이 어긋나, 글자 너비를 세어 맞췄습니다.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 단위 테스트 9개(정상 넣기, 틀린 줄 되돌림, 거절 파일, 입력 오류, Python과 결과 맞춤, 기대값·읽기 전용, 실행 계획, 함정, 종료 코드) | passed(건너뛴 것 없음) | `docs/practice/DA-014/evidence/run-2026-11-29.txt` 1단계 |
+| 정상 자료 넣기(고객 6·주문 24) | passed | 같은 파일 2단계 |
+| 틀린 줄 7개: 모두 되돌림·DB 파일 없음, 거절 파일로 빼고 넣기 | passed | 같은 파일 3단계 |
+| 분석 보고서 5개가 기대값과 같음 | passed | 같은 파일 4단계 |
+| 실행 계획(범위 조건 SEARCH, 함수를 씌우면 위반) | passed | 같은 파일 5단계 |
+| 함정 8가지 | passed(여덟 다 보임) | 같은 파일 6단계 |
+| 읽기 전용(DELETE 거절)·입력 오류 3종 종료 코드 2 | passed | 같은 파일 7단계 |
+| 결함 사본 17종에서 시험 실패 | passed(열일곱 다 검출) | 같은 파일 8단계 |
+| UTF-8 모드 없이 출력 캡처(cp949) | passed | 같은 파일 9단계 |
+| Windows PowerShell 5.1에서 본문의 명령 | passed | hands_on_test_evidence 둘째 줄 |
+| 큰 자료에서의 속도 | not-run | 예시 24줄만 씀 |
+| Claude Code로 새 쿼리 더하기 | not-run | 이 PC에 claude CLI 없음 |
+| Codex로 새 쿼리 더하기 | blocked | Codex CLI 미설치 |
+
+## 실무 변형과 최적화
+
+1. **넣기 전에 품질 점검:** CSV를 넣기 전에 'CSV 데이터 품질 점검'(DA-001)으로 빈 칸·꼴을 먼저 보면, 거절 이유를 미리 알 수 있습니다.
+2. **돈은 정수로:** 금액을 원 단위 정수로 둔 것처럼, 소수가 있는 돈은 가장 작은 단위(예: 센트)의 정수로 두면 실수 계산의 오차를 피합니다.
+3. **쿼리마다 '다른 길' 시험:** 중요한 숫자(매출·비율)는 SQL과 따로 계산하는 시험을 둡니다. 처음 기대값을 만들 때 특히 필요합니다.
+4. **기대값 파일을 저장소에:** 결과 CSV를 저장소에 두면 쿼리를 고친 뒤 무엇이 바뀌었는지 차이로 보입니다. 바뀐 것이 맞다면 확인한 뒤 `--update`로 새로 씁니다.
+5. **A/B 실험 자료에 쓸 때:** 비율·평균의 해석은 'A/B 실험 해석 기초'(DA-015)를 함께 봅니다.
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| 평균이 이상하게 낮음 | 숫자 열에 글자가 섞여 avg가 0으로 셈 | STRICT 표로 넣을 때 거절 | 재현(3·6단계), 결함 사본 검출 |
+| 비율이 0이나 정수로만 나옴 | 정수끼리 나눔 | `100.0 * 분자 / 분모` | 재현(6단계), 결함 사본 검출 |
+| 같은 날 주문의 누적 합계가 같음 | 창 함수의 기본 틀(RANGE) | `ROWS BETWEEN …`과 겹치지 않는 정렬 | 재현(6단계), 결함 사본 검출 |
+| 지운 고객의 주문이 남음 | 외래 키 검사가 꺼져 있음 | 연결마다 `PRAGMA foreign_keys = ON` | 재현(3·6단계), 결함 사본 검출 |
+| 인덱스가 있는데도 느림 | 열에 함수를 씌운 조건 | 범위 조건으로 다시 씀, 실행 계획 확인 | 재현(5·6단계), 결함 사본 검출 |
+| 일부만 들어간 DB가 남음 | 줄마다 COMMIT | 한 트랜잭션, 실패하면 ROLLBACK | 결함 사본 검출 |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 도구 지원 | `integration`(Python·SQL 실행) | `integration`(같음) |
+| 계획부터 받기 | `--permission-mode plan` | `--sandbox read-only` |
+| 네트워크 | 필요 없음 | 필요 없음(기본 꺼짐으로 될 것으로 보지만 확인 못 함) |
+| 실제 실행 | not-run(CLI 없음) | blocked(CLI 미설치) |
+
+## 안전·개인정보·라이선스
+
+- **가짜 자료:** 고객 이름·주문은 모두 가짜입니다. 실제 고객 자료로 연습한다면 이름·연락처 같은 칸은 빼거나 바꿔서 넣으세요.
+- **읽기 전용 분석:** 분석 쿼리는 읽기 전용 연결로 돌려, 잘못 쓴 DELETE·UPDATE가 자료를 바꾸지 못하게 했습니다(7단계).
+- **기록:** 실행기의 기록에서 임시 폴더·사용자 폴더 경로를 가렸고, 실습 폴더는 '환경 변수와 비밀정보 관리'(IN-006)의 `envguard.py scan`으로 검사해 0건입니다.
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/DA-014/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`).
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-29에 직접 열어 해당 섹션을 확인했습니다(비용 줄의 Plus 가격은 2026-11-26 확인).
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| SQLite — Datatypes In SQLite | NUMERIC 형 맞춤과 글자 바꾸기, 비교 규칙, 날짜 전용 저장 형이 없음(ISO 8601 글자 등) |
+| SQLite — STRICT Tables | 3.37.0부터, 허용하는 형 여섯, 손실 없이 바꿀 수 없으면 SQLITE_CONSTRAINT_DATATYPE, 보통 표의 '123'·'xyz' 예 |
+| SQLite — Built-in Aggregate Functions | avg(글자는 0, 결과는 실수), count(X)·count(*), sum과 total |
+| SQLite — Window Functions | 기본 틀 RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW, 동료(peer), 3.25.0부터 |
+| SQLite — Foreign Key Support | 기본으로 꺼짐, 연결마다 PRAGMA foreign_keys = ON, 기본값을 짐작하지 말 것 |
+| SQLite — EXPLAIN QUERY PLAN | SCAN·SEARCH의 뜻, USING INDEX 예, 출력 꼴은 바뀔 수 있음(대화형 디버깅용) |
+| SQLite — Query Optimizer Overview | 인덱스를 쓸 수 있는 WHERE 조건의 꼴 |
+| SQLite — Date And Time Functions | date()는 YYYY-MM-DD 꼴로 돌려줌 |
+| Python 3.14 문서 — sqlite3 | connect의 isolation_level·autocommit, 연결을 with로 쓸 때(COMMIT·되돌림만, 닫지 않음), sqlite_version |
+| Claude Code Docs — Permission modes / ChatGPT Learn — Agent approvals & security | plan 모드 — 절차 1 / `read-only`·`workspace-write` — Codex 절차 |
+| ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | 맨 위 포함 플랜 문장, Plus·API Key 항목의 CLI 언급, Free $0·Go $8 — 30초 요약 '비용' 줄의 근거 |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/DA-014/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+변경 이력: 2026-11-29 3라운드 두 번째 순환 초안 작성(검토 대기, 관리자 승인 전).

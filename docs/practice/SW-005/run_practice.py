@@ -68,7 +68,7 @@ T = "test_sw005."
 MUTANTS = [
     ("scrypt N을 2^10으로 낮춤", "SCRYPT_N, SCRYPT_R, SCRYPT_P = 2 ** 17, 8, 1", "SCRYPT_N, SCRYPT_R, SCRYPT_P = 2 ** 10, 8, 1", T + "Password.test_hash_and_verify"),
     ("솔트를 모두 같게", "    salt = os.urandom(16)", '    salt = b"0" * 16', T + "Password.test_hash_and_verify"),
-    ("없는 아이디에 다른 말", "            ok = False", '            raise HTTPError(401, "없는 아이디")', T + "Login.test_generic_failures_and_cookie"),
+    ("없는 아이디에 다른 말", "                return False, None", '                raise HTTPError(401, "없는 아이디")', T + "Login.test_generic_failures_and_cookie"),
     ("SQL을 글자 이어 붙이기로", '            row = c.execute("SELECT id, pw, role FROM users WHERE username = ?", (username,)).fetchone()',
      '            row = c.execute(f"SELECT id, pw, role FROM users WHERE username = \'{username}\'").fetchone()', T + "Login.test_generic_failures_and_cookie"),
     ("DB에 토큰을 그대로 저장", '    return hashlib.sha256(token.encode("ascii", "replace")).hexdigest()  # DB에는 토큰 자체를 두지 않음', "    return token",
@@ -79,7 +79,7 @@ MUTANTS = [
      T + "Login.test_generic_failures_and_cookie"),
     ("SameSite를 None으로", '        m["path"], m["httponly"], m["samesite"] = "/", True, "Strict"', '        m["path"], m["httponly"], m["samesite"] = "/", True, "None"',
      T + "Login.test_generic_failures_and_cookie"),
-    ("잠금을 보지 않음", "        if fail and now < fail[1]:", "        if False:", T + "Login.test_lockout"),
+    ("잠금을 보지 않음", "            if fail and now < fail[1]:", "            if False:", T + "Login.test_lockout"),
     ("잠금 시간을 늘리지 않음(늘 1초)", "            lock = min(MAX_LOCK, 2 ** (count - FREE_TRIES - 1)) if count > FREE_TRIES else 0  # 1·2·4…초",
      "            lock = 1 if count > FREE_TRIES else 0", T + "Login.test_lockout"),
     ("쉬는 시간 제한을 보지 않음", "            if now - row[3] > IDLE or now - row[2] > ABSOLUTE:  # 시간 제한은 서버 쪽에서",
@@ -90,7 +90,7 @@ MUTANTS = [
     ("로그아웃이 서버 세션을 지우지 않음", '            c.execute("DELETE FROM sessions WHERE token_hash = ?", (user["token_hash"],))  # 서버 쪽에서 세션을 없앰',
      "            pass", T + "Session.test_timeouts_logout_and_fixation"),
     ("CSRF 토큰을 보지 않음", '                if route[3] != "login":', "                if False:", T + "Csrf.test_token_origin_and_fetch_metadata"),
-    ("Origin을 보지 않음", "        if origin is not None and self.origin and origin != self.origin:", "        if False:",
+    ("Origin을 보지 않음", "        if origin is not None and allowed and origin not in allowed:", "        if False:",
      T + "Csrf.test_token_origin_and_fetch_metadata"),
     ("Sec-Fetch-Site를 보지 않음", '        if h.get("sec-fetch-site", "").lower() == "cross-site":', "        if False:",
      T + "Csrf.test_token_origin_and_fetch_metadata"),
@@ -101,6 +101,23 @@ MUTANTS = [
     ("관리자가 남의 메모를 고침", "        self.own_note(user, p[0], admin_ok=False)", "        self.own_note(user, p[0], admin_ok=True)",
      T + "Authorization.test_roles_and_owners"),
     ("본문 크기를 보지 않음", "        if len(body) > MAX_BODY:", "        if False:", T + "Input.test_body_and_fields"),
+    ("셈을 비밀번호 확인 뒤에 더함(검토 M-1)",
+     "        if not self.count_attempt(username, now):  # 비밀번호를 보기 전에 셈(동시 요청으로 잠금을 비켜 가지 못하게)\n"
+     "            raise HTTPError(401, GENERIC_FAIL)  # 잠겨 있어도 같은 말·같은 코드(계정이 있는지 드러내지 않음)\n"
+     "        ok, row = self.check_password(username, password)\n",
+     "        ok, row = self.check_password(username, password)\n"
+     "        if not self.count_attempt(username, now):\n"
+     "            raise HTTPError(401, GENERIC_FAIL)\n", T + "Login.test_concurrent_attempts_are_counted"),
+    ("동시 확인 수를 제한하지 않음(검토 참고)", "MAX_HASHING, HASH_WAIT = 2, 10", "MAX_HASHING, HASH_WAIT = 100, 10", T + "Login.test_concurrent_attempts_are_counted"),
+    ("비밀번호 최소 8자(검토 L-1)", "PASSWORD_MIN, PASSWORD_MAX = 15, 128", "PASSWORD_MIN, PASSWORD_MAX = 8, 128", T + "Input.test_body_and_fields"),
+    ("아주 큰 메모 번호를 그대로 받음(검토 L-2)", '        ("GET", r"/api/notes/(\\d{1,18})", "member", "get_note"),',
+     '        ("GET", r"/api/notes/(\\d+)", "member", "get_note"),', T + "Input.test_body_and_fields"),
+    ("처리 안 된 예외로 연결이 끊김(검토 L-2)", "        except Exception as e:  # 그 밖의 예외도", "        except ZeroDivisionError as e:  # 그 밖의 예외도",
+     T + "Input.test_body_and_fields"),
+    ("잘못된 Content-Length를 그대로 정수로(검토 L-2)", '            if not re.fullmatch(r"[0-9]{1,12}", length):', "            if False:",
+     T + "Input.test_bad_content_length_on_server"),
+    ("localhost 출처를 막음(검토 참고)", '        allowed = {self.origin, self.origin.replace("://127.0.0.1:", "://localhost:")} if self.origin else set()',
+     "        allowed = {self.origin} if self.origin else set()", T + "Csrf.test_token_origin_and_fetch_metadata"),
 ]
 
 
@@ -120,7 +137,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "8" and " ... skipped" not in text, "단위 테스트 8개 통과(건너뛴 것 없음)")
+    expect(code == 0 and ran is not None and ran.group(1) == "10" and " ... skipped" not in text, "단위 테스트 10개 통과(건너뛴 것 없음)")
 
     log("")
     log("## 2. 28장면 시연(회원 둘·관리자·익명, 127.0.0.1의 실제 서버, 가짜 시계)")

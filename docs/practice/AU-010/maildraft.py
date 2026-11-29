@@ -5,7 +5,7 @@
 
     python maildraft.py draft 작업폴더 --author 이름 [--redo]        # 초안 만들기(template.txt·recipients.csv·policy.json)
     python maildraft.py review 작업폴더                              # 초안 파일과 상태 보기(승인 뒤 바뀐 초안 표시)
-    python maildraft.py approve 작업폴더 --by 이름 (--all | 번호...)  # 지금 내용(해시)에 승인 기록
+    python maildraft.py approve 작업폴더 --by 이름 (--all | 번호...) [--changed-ok]  # 지금 내용(해시)에 승인 기록
     python maildraft.py send 작업폴더 (--outbox | --smtp 127.0.0.1:포트) [--limit N]   # 승인된 초안만, 한 번만
     python maildraft.py resolve 작업폴더 번호 --by 이름 (--sent | --not-sent)   # 보냈는지 모르는 초안을 확인한 뒤 정리
 
@@ -21,6 +21,9 @@ import os
 import re
 import smtplib
 import sys
+import tempfile
+import unicodedata
+from contextlib import contextmanager
 from datetime import datetime
 from email import policy as email_policy
 from email.headerregistry import Address
@@ -33,6 +36,9 @@ from string import Template
 ADDR_RE = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")  # 이 도구가 받는 주소 꼴(보수적으로 좁게)
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 STATE = "state.json"
+LOCK = ".maildraft.lock"  # 이 작업 폴더를 바꾸는 실행은 한 번에 하나(검토 M-2)
+# 이 도구가 만드는 초안의 머리글 - 이 밖의 머리글(Reply-To·Cc·Bcc 등)이 있으면 승인·보내기를 막음(검토 M-1)
+DRAFT_HEADERS = ("from", "to", "subject", "message-id", "mime-version", "content-type", "content-transfer-encoding")
 MAX_FIELD = 200
 STATUS_KO = {"draft": "승인 전", "approved": "승인됨", "sending": "보내는 중(모름)", "sent": "보냄", "refused": "거절됨"}
 
@@ -151,27 +157,98 @@ def load_state(work: Path) -> dict:
 
 
 def save_state(work: Path, state: dict) -> None:
-    tmp = work / (STATE + ".tmp")
-    tmp.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    fd, tmp = tempfile.mkstemp(dir=work, prefix="state.", suffix=".tmp")  # 실행마다 다른 임시 이름(검토 M-2)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(state, ensure_ascii=False, indent=1) + "\n")
     os.replace(tmp, work / STATE)  # 쓰다가 멈춰도 이전 상태 파일이 남게
 
 
-def read_draft(work: Path, d: dict, pol: dict) -> EmailMessage:
-    """초안 파일을 다시 읽어, 받는 사람이 만들 때와 같고 이 도구가 다루는 머리글만 있는지 본다."""
+@contextmanager
+def work_lock(work: Path):
+    """작업 폴더를 바꾸는 명령(draft·approve·send·resolve)은 한 번에 하나만. 잠금 파일을 '없을 때만 만들기'로 잡는다."""
+    lock = work / LOCK
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        raise InputError(f"다른 실행이 이 작업 폴더를 쓰는 중({LOCK}) - 끝난 뒤 다시 할 것. 다른 실행이 없는데 남아 있다면"
+                         " 비정상 종료로 남은 것이니 확인한 뒤 그 파일을 지울 것") from None
+    try:
+        os.write(fd, f"{os.getpid()} {now()}\n".encode("ascii", "replace"))
+        os.close(fd)
+        yield
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def name_key(name: str) -> str:
+    """사람 이름 비교용: NFKC·대소문자 없애기·빈칸과 구분 글자(하이픈·밑줄·점 등) 지우기(검토 L-1)."""
+    s = unicodedata.normalize("NFKC", name).casefold()
+    return "".join(ch for ch in s if not (ch.isspace() or unicodedata.category(ch) in ("Pd", "Pc", "Po")))
+
+
+def load_draft(work: Path, d: dict) -> tuple[bytes, EmailMessage]:
     p = work / d["file"]
     if not p.is_file():
         raise InputError(f"{d['n']:03d}: 초안 파일이 없음({d['file']})")
-    msg = BytesParser(policy=email_policy.SMTP).parsebytes(p.read_bytes())
-    for h in ("Cc", "Bcc", "Resent-To", "Resent-Cc", "Resent-Bcc"):
-        if msg.get(h) is not None:
-            raise InputError(f"{d['n']:03d}: {h} 머리글이 있음 - 이 도구는 받는 사람 한 명(To)만 다룸")
-    tos = msg.get_all("To") or []
-    addrs = [a for h in tos for a in h.addresses]
+    raw = p.read_bytes()
+    return raw, BytesParser(policy=email_policy.SMTP).parsebytes(raw)
+
+
+def draft_problems(msg: EmailMessage, d: dict, pol: dict) -> list[str]:
+    """이 도구가 만든 꼴(허용 목록)과 다른 점. 하나라도 있으면 승인·보내기를 하지 않는다(검토 M-1)."""
+    probs = []
+    names = [k.lower() for k in msg.keys()]
+    for k in sorted(set(names)):
+        if k not in DRAFT_HEADERS:
+            probs.append(f"허용하지 않은 머리글 {k}")
+        elif names.count(k) > 1:
+            probs.append(f"머리글 {k}가 {names.count(k)}번")
+    if msg.is_multipart() or msg.get_content_type() != "text/plain":
+        probs.append(f"본문이 text/plain 한 부분이 아님({msg.get_content_type()}) - 첨부·HTML은 다루지 않음")
+    frm = [a for h in (msg.get_all("From") or []) for a in h.addresses]
+    want = pol["from"]
+    if len(frm) != 1 or frm[0].addr_spec.lower() != want["address"].lower() or frm[0].display_name != want.get("name", ""):
+        probs.append(f"보내는 사람이 policy.json의 from과 다름({', '.join(str(a) for a in frm) or '없음'})")
+    addrs = [a for h in (msg.get_all("To") or []) for a in h.addresses]
     if len(addrs) != 1 or addrs[0].addr_spec.lower() != d["to"].lower():
-        got = ", ".join(a.addr_spec for a in addrs) or "없음"
-        raise InputError(f"{d['n']:03d}: 받는 사람이 초안을 만들 때({d['to']})와 다름({got}) - draft --redo로 다시 만들 것")
-    check_address(addrs[0].addr_spec, pol["allowed"], f"{d['n']:03d} To")
-    return msg
+        probs.append(f"받는 사람이 초안을 만들 때({d['to']})와 다름({', '.join(a.addr_spec for a in addrs) or '없음'})")
+    else:
+        try:
+            check_address(addrs[0].addr_spec, pol["allowed"], "To")
+        except InputError as e:
+            probs.append(str(e))
+    if str(msg.get("Message-ID", "")) != d["message_id"]:
+        probs.append("Message-ID가 만들 때와 다름")
+    return probs
+
+
+def read_draft(work: Path, d: dict, pol: dict) -> tuple[bytes, EmailMessage]:
+    raw, msg = load_draft(work, d)
+    probs = draft_problems(msg, d, pol)
+    if probs:
+        raise InputError(f"{d['n']:03d}: " + " · ".join(probs) + " - draft --redo로 다시 만들 것")
+    return raw, msg
+
+
+def shown(value: str) -> str:
+    return "".join(ch if ch.isprintable() else "?" for ch in str(value))
+
+
+def describe(msg: EmailMessage) -> list[str]:
+    """승인 해시에 들어가는 것을 빠짐없이: 모든 머리글, 부분마다 종류·파일 이름·크기·해시, text/plain 한 부분이면 본문 전체."""
+    lines = [f"      머리글 {k}: {shown(v)}" for k, v in msg.items()]
+    if msg.is_multipart():
+        for i, part in enumerate(msg.walk()):
+            if part.is_multipart():
+                continue
+            data = part.get_payload(decode=True) or b""
+            lines.append(f"      부분 {i}: {part.get_content_type()} · 파일 이름 {shown(part.get_filename() or '없음')}"
+                         f" · {len(data)}바이트 · 해시 {hashlib.sha256(data).hexdigest()[:12]}")
+    elif msg.get_content_maintype() == "text":
+        lines += [f"      | {shown(line)}" for line in msg.get_content().splitlines()]
+    else:
+        lines.append(f"      본문: {msg.get_content_type()} · {len(msg.get_payload(decode=True) or b'')}바이트")
+    return lines
 
 
 # ---------------------------------------------------------------- 명령
@@ -227,28 +304,28 @@ def cmd_review(work: Path) -> int:
     pol, state = load_policy(work), load_state(work)
     need = 0
     for d in state["drafts"]:
-        p = work / d["file"]
-        mark = []
         try:
-            msg = read_draft(work, d, pol)
+            raw, msg = load_draft(work, d)
         except InputError as e:
             print(f"{d['n']:03d} [{STATUS_KO[d['status']]}] 확인 필요: {e}")
             need += 1
             continue
-        cur = sha256_file(p)
+        cur = hashlib.sha256(raw).hexdigest()
+        mark = [f"확인 필요: {p}" for p in draft_problems(msg, d, pol)]
+        if mark:
+            need += 1
         if d["status"] == "approved" and cur != last_hash(d):
             mark.append("승인 뒤 바뀜 - 다시 승인 필요")
             need += 1
         elif d["status"] == "draft" and cur != d["sha256"]:
-            mark.append("만든 뒤 손으로 고침")
+            mark.append("만든 뒤 바뀜 - 바뀐 곳을 읽은 뒤 approve --changed-ok")
         if d["status"] == "sending":
             mark.append("보냈는지 모름 - 받는 쪽 기록을 확인한 뒤 resolve")
             need += 1
         who = ", ".join(a["by"] for a in d["approvals"])
-        print(f"{d['n']:03d} [{STATUS_KO[d['status']]}{' · 승인 ' + who if who else ''}] To: {msg['To']} · 제목: {msg['Subject']}"
-              f" · 해시 {cur[:12]}" + (f" · {' · '.join(mark)}" if mark else ""))
-        for line in msg.get_content().splitlines():  # 승인은 내용 전체(해시)에 묶이므로 본문을 모두 보여 줌
-            print(f"      | {line}")
+        print(f"{d['n']:03d} [{STATUS_KO[d['status']]}{' · 승인 ' + who if who else ''}] 해시 {cur[:12]}" + (f" · {' · '.join(mark)}" if mark else ""))
+        for line in describe(msg):  # 승인은 파일 전체(해시)에 묶이므로 머리글·부분·본문을 모두 보여 줌(검토 M-1)
+            print(line)
     print(f"결과: 초안 {len(state['drafts'])}개 · 확인 필요 {need}개")
     return 1 if need else 0
 
@@ -263,21 +340,23 @@ def pick(state: dict, nums: list[int], all_: bool) -> list[dict]:
     return list(by_n.values()) if all_ else [by_n[n] for n in nums]
 
 
-def cmd_approve(work: Path, by: str, nums: list[int], all_: bool) -> int:
+def cmd_approve(work: Path, by: str, nums: list[int], all_: bool, changed_ok: bool = False) -> int:
     check_text(by, "--by")
-    if not by.strip():
+    if not name_key(by):
         raise InputError("--by가 비어 있음")
     pol, state = load_policy(work), load_state(work)
-    if pol["second_approver"] and by == state["author"]:
-        raise InputError(f"초안을 만든 사람({by})은 승인할 수 없음 - 다른 사람이 볼 것(policy.json second_approver)")
+    if pol["second_approver"] and name_key(by) == name_key(state["author"]):  # 빈칸·대소문자·하이픈만 다른 이름도 같은 사람
+        raise InputError(f"초안을 만든 사람({state['author']})은 승인할 수 없음 - 다른 사람이 볼 것(policy.json second_approver)")
     skipped = 0
     for d in pick(state, nums, all_):
         if d["status"] in ("sending", "sent", "refused"):
             print(f"{d['n']:03d}: {STATUS_KO[d['status']]} - 승인하지 않음")
             skipped += 1
             continue
-        read_draft(work, d, pol)
-        cur = sha256_file(work / d["file"])
+        raw, _ = read_draft(work, d, pol)
+        cur = hashlib.sha256(raw).hexdigest()
+        if cur != d["sha256"] and not changed_ok:
+            raise InputError(f"{d['n']:03d}: 만든 뒤 바뀐 초안 - review로 바뀐 곳을 읽은 뒤 --changed-ok를 줄 것")
         d["approvals"].append({"by": by, "sha256": cur, "at": now()})
         d["status"] = "approved"
         print(f"승인: {d['n']:03d} (해시 {cur[:12]}) - {by}")
@@ -286,7 +365,7 @@ def cmd_approve(work: Path, by: str, nums: list[int], all_: bool) -> int:
 
 
 def cmd_send(work: Path, outbox: bool, smtp_addr: str | None, limit: int | None) -> int:
-    pol, state = load_policy(work), load_state(work)
+    pol, state = load_policy(work), load_state(work)  # 잠금 안에서 읽음 - 동시에 돌린 다른 send와 겹치지 않음
     if outbox == bool(smtp_addr):
         raise InputError("--outbox 나 --smtp 중 하나만 줄 것")
     if limit is not None and limit < 1:
@@ -312,20 +391,27 @@ def cmd_send(work: Path, outbox: bool, smtp_addr: str | None, limit: int | None)
         elif d["status"] == "draft":
             count["승인 안 됨"] += 1
             print(f"{d['n']:03d}: 승인 안 됨 - 건너뜀")
-        elif sha256_file(work / d["file"]) != last_hash(d):
-            d["status"] = "draft"
-            count["승인 뒤 바뀜"] += 1
-            print(f"{d['n']:03d}: 승인 뒤 내용이 바뀜 - 보내지 않고 '승인 전'으로 되돌림(review 후 다시 승인)")
-        elif limit is not None and len(todo) >= limit:
-            count["한도로 남김"] += 1
         else:
             try:
-                read_draft(work, d, pol)
+                raw, msg = load_draft(work, d)
             except InputError as e:
                 count["확인 필요"] = count.get("확인 필요", 0) + 1
                 print(f"확인 필요 - 보내지 않음: {e}")
                 continue
-            todo.append(d)
+            if hashlib.sha256(raw).hexdigest() != last_hash(d):  # 보낼 바이트 그대로를 승인 해시와 비교
+                d["status"] = "draft"
+                count["승인 뒤 바뀜"] += 1
+                print(f"{d['n']:03d}: 승인 뒤 내용이 바뀜 - 보내지 않고 '승인 전'으로 되돌림(review 후 다시 승인)")
+                continue
+            probs = draft_problems(msg, d, pol)
+            if probs:
+                count["확인 필요"] = count.get("확인 필요", 0) + 1
+                print(f"{d['n']:03d}: 확인 필요 - 보내지 않음: {' · '.join(probs)}")
+                continue
+            if limit is not None and len(todo) >= limit:
+                count["한도로 남김"] += 1
+                continue
+            todo.append((d, msg))
     save_state(work, state)
     conn = None
     if todo and smtp_addr:
@@ -336,8 +422,7 @@ def cmd_send(work: Path, outbox: bool, smtp_addr: str | None, limit: int | None)
             todo = []
             count["연결 못 함"] = 1
     try:
-        for d in todo:
-            msg = read_draft(work, d, pol)
+        for d, msg in todo:  # 확인한 그 바이트로 만든 메시지를 보냄(다시 읽지 않음)
             del msg["Date"]
             msg["Date"] = formatdate(localtime=True)  # RFC 5322: 보내려고 내놓은 때 - 초안이 아니라 보낼 때 붙임
             d["status"] = "sending"
@@ -415,6 +500,7 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("nums", nargs="*", type=int)
     a.add_argument("--by", required=True)
     a.add_argument("--all", action="store_true")
+    a.add_argument("--changed-ok", action="store_true")
     a = sub.add_parser("send")
     a.add_argument("work")
     a.add_argument("--outbox", action="store_true")
@@ -435,15 +521,16 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if not work.is_dir():
             raise InputError(f"작업 폴더가 없음: {work}")
-        if args.cmd == "draft":
-            return cmd_draft(work, args.author, args.redo)
         if args.cmd == "review":
-            return cmd_review(work)
-        if args.cmd == "approve":
-            return cmd_approve(work, args.by, args.nums, args.all)
-        if args.cmd == "send":
-            return cmd_send(work, args.outbox, args.smtp, args.limit)
-        return cmd_resolve(work, args.n, args.by, args.sent)
+            return cmd_review(work)  # 읽기만 해서 잠그지 않음
+        with work_lock(work):
+            if args.cmd == "draft":
+                return cmd_draft(work, args.author, args.redo)
+            if args.cmd == "approve":
+                return cmd_approve(work, args.by, args.nums, args.all, args.changed_ok)
+            if args.cmd == "send":
+                return cmd_send(work, args.outbox, args.smtp, args.limit)
+            return cmd_resolve(work, args.n, args.by, args.sent)
     except InputError as e:
         print(f"입력 오류: {e}", file=sys.stderr)
         return 2

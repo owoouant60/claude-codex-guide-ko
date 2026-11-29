@@ -33,6 +33,8 @@ SCRYPT_N, SCRYPT_R, SCRYPT_P = 2 ** 17, 8, 1  # OWASP Password Storage: scrypt N
 SCRYPT_MAXMEM = 2 ** 28  # 128 MiB를 넘게 써야 하므로 OpenSSL 기본 한도(32 MiB)보다 크게
 IDLE, ABSOLUTE = 15 * 60, 8 * 60 * 60  # OWASP Session Management: 쉬는 시간 15~30분(낮은 위험), 절대 4~8시간
 FREE_TRIES, MAX_LOCK = 3, 15 * 60  # 이 도구의 선택: 3번까지는 그냥, 그 뒤로 1·2·4…초 잠금(최대 15분)
+MAX_HASHING, HASH_WAIT = 2, 10  # 동시에 도는 비밀번호 확인은 2개까지(scrypt 하나에 128 MiB), 자리를 10초 넘게 못 얻으면 503
+PASSWORD_MIN, PASSWORD_MAX = 15, 128  # OWASP Authentication: MFA가 없으면 15자 미만은 약함, 최대 길이는 64자 이상 허용
 MAX_BODY = 64 * 1024
 GENERIC_FAIL = "로그인 실패: 아이디 또는 비밀번호가 맞지 않습니다"  # 없는 아이디·틀린 비밀번호·잠금 모두 같은 말
 NAME_RE = re.compile(r"[a-z0-9_]{3,32}")
@@ -84,7 +86,8 @@ def token_hash(token: str) -> str:
 class App:
     def __init__(self, db: str, clock=time.time, origin: str | None = None, secure_cookie: bool = False, scrypt_n: int = SCRYPT_N):
         self.db, self.clock, self.origin, self.secure_cookie, self.scrypt_n = db, clock, origin, secure_cookie, scrypt_n
-        self._dummy = None
+        self._dummy, self._dummy_lock = None, threading.Lock()
+        self._hashing = threading.BoundedSemaphore(MAX_HASHING)
         with self.conn() as c:
             c.executescript(SCHEMA)
 
@@ -106,8 +109,8 @@ class App:
     def add_user(self, username: str, password: str, role: str) -> int:
         if not NAME_RE.fullmatch(username):
             raise HTTPError(400, "아이디는 소문자·숫자·밑줄 3~32자")
-        if len(password) < 8:
-            raise HTTPError(400, "비밀번호는 8자 이상(이 도구의 최소 기준)")
+        if not PASSWORD_MIN <= len(password) <= PASSWORD_MAX:
+            raise HTTPError(400, f"비밀번호는 {PASSWORD_MIN}~{PASSWORD_MAX}자(OWASP: MFA가 없으면 15자 미만은 약함)")
         if role not in ("admin", "member"):
             raise HTTPError(400, "역할은 admin 또는 member")
         with self.conn() as c:
@@ -138,8 +141,18 @@ class App:
             status, payload = getattr(self, "do_" + route[3])(user, params, data, h, out_headers)
         except HTTPError as e:
             status, payload = e.status, {"error": e.message}
+        except sqlite3.OperationalError:  # 예: 동시 쓰기가 몰려 database is locked
+            status, payload = 503, {"error": "잠시 뒤 다시(데이터베이스가 바쁨)"}
+        except Exception as e:  # 그 밖의 예외도 연결을 끊지 않고 JSON 오류로 답함 - 자세한 내용은 서버 쪽 출력에만(검토 L-2)
+            print(f"서버 오류: {e.__class__.__name__}", file=sys.stderr)
+            status, payload = 500, {"error": "서버 오류"}
+        return self.respond(status, payload, out_headers)
+
+    @staticmethod
+    def respond(status: int, payload: dict, out_headers: dict | None = None) -> tuple[int, dict, bytes]:
+        out_headers = dict(out_headers or {})
         out_headers.update({"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
-                            "X-Content-Type-Options": "nosniff"})
+                            "X-Content-Type-Options": "nosniff"})  # nosniff: 브라우저가 내용 종류를 넘겨짚지 않게
         raw = b"" if status == 204 else json.dumps(payload, ensure_ascii=False).encode("utf-8")
         out_headers["Content-Length"] = str(len(raw))
         return status, out_headers, raw
@@ -150,9 +163,9 @@ class App:
         ("GET", r"/api/me", "member", "me"),
         ("GET", r"/api/notes", "member", "list_notes"),
         ("POST", r"/api/notes", "member", "create_note"),
-        ("GET", r"/api/notes/(\d+)", "member", "get_note"),
-        ("PUT", r"/api/notes/(\d+)", "member", "update_note"),
-        ("DELETE", r"/api/notes/(\d+)", "member", "delete_note"),
+        ("GET", r"/api/notes/(\d{1,18})", "member", "get_note"),
+        ("PUT", r"/api/notes/(\d{1,18})", "member", "update_note"),
+        ("DELETE", r"/api/notes/(\d{1,18})", "member", "delete_note"),
         ("GET", r"/api/users", "admin", "list_users"),
         ("POST", r"/api/users", "admin", "create_user"),
     ]
@@ -188,7 +201,8 @@ class App:
         if h.get("sec-fetch-site", "").lower() == "cross-site":
             raise HTTPError(403, "다른 사이트에서 온 요청(Sec-Fetch-Site)")
         origin = h.get("origin")
-        if origin is not None and self.origin and origin != self.origin:
+        allowed = {self.origin, self.origin.replace("://127.0.0.1:", "://localhost:")} if self.origin else set()  # 같은 PC의 localhost도
+        if origin is not None and allowed and origin not in allowed:
             raise HTTPError(403, f"다른 출처에서 온 요청(Origin {origin})")
 
     def check_csrf(self, h: dict, user: dict | None) -> None:
@@ -229,30 +243,52 @@ class App:
 
     # ---------- 처리 함수
 
+    def dummy_hash(self) -> str:
+        """없는 아이디에 쓸 가짜 해시. 서버를 열 때 미리 만들어, 첫 '없는 아이디'만 느려지지 않게(검토 참고)."""
+        with self._dummy_lock:
+            if self._dummy is None:
+                self._dummy = hash_password("dummy-password", self.scrypt_n)
+            return self._dummy
+
+    def count_attempt(self, username: str, now: float) -> bool:
+        """비밀번호를 보기 전에 이번 시도를 실패로 미리 센다(검토 M-1). 잠겨 있으면 세지 않고 False.
+
+        쓰기 트랜잭션(BEGIN IMMEDIATE)을 먼저 잡으므로, 동시에 온 요청도 하나씩 읽고 더해 셈이 사라지지 않는다.
+        성공하면 do_login이 셈을 지운다."""
+        with self.conn() as c:
+            c.execute("BEGIN IMMEDIATE")
+            fail = c.execute("SELECT count, locked_until FROM failures WHERE username = ?", (username,)).fetchone()
+            if fail and now < fail[1]:
+                return False
+            count = (fail[0] if fail else 0) + 1
+            lock = min(MAX_LOCK, 2 ** (count - FREE_TRIES - 1)) if count > FREE_TRIES else 0  # 1·2·4…초
+            c.execute("INSERT INTO failures (username, count, locked_until) VALUES (?, ?, ?) "
+                      "ON CONFLICT(username) DO UPDATE SET count = excluded.count, locked_until = excluded.locked_until",
+                      (username, count, now + lock))
+        return True
+
+    def check_password(self, username: str, password: str):
+        with self.conn() as c:
+            row = c.execute("SELECT id, pw, role FROM users WHERE username = ?", (username,)).fetchone()
+        if not self._hashing.acquire(timeout=HASH_WAIT):  # 동시에 도는 scrypt 수를 묶음(하나에 128 MiB)
+            raise HTTPError(503, "로그인 요청이 많음 - 잠시 뒤 다시")
+        try:
+            if row is None:
+                verify_password(password, self.dummy_hash())  # 없는 아이디도 비슷한 시간이 걸리게
+                return False, None
+            return verify_password(password, row[1]), row
+        finally:
+            self._hashing.release()
+
     def do_login(self, _user, _p, data, h, out):
         username, password = str(data.get("username", "")), str(data.get("password", ""))
         now = self.clock()
-        with self.conn() as c:
-            fail = c.execute("SELECT count, locked_until FROM failures WHERE username = ?", (username,)).fetchone()
-            row = c.execute("SELECT id, pw, role FROM users WHERE username = ?", (username,)).fetchone()
-        if fail and now < fail[1]:
+        if not self.count_attempt(username, now):  # 비밀번호를 보기 전에 셈(동시 요청으로 잠금을 비켜 가지 못하게)
             raise HTTPError(401, GENERIC_FAIL)  # 잠겨 있어도 같은 말·같은 코드(계정이 있는지 드러내지 않음)
-        if row is None:
-            if self._dummy is None:
-                self._dummy = hash_password("dummy-password", self.scrypt_n)
-            verify_password(password, self._dummy)  # 없는 아이디도 비슷한 시간이 걸리게
-            ok = False
-        else:
-            ok = verify_password(password, row[1])
-        old = self.current_user(h) if ok else None  # 로그인 전 세션이 있으면 지우고 새로(세션 고정 막기)
+        ok, row = self.check_password(username, password)
         if not ok:
-            count = (fail[0] if fail else 0) + 1
-            lock = min(MAX_LOCK, 2 ** (count - FREE_TRIES - 1)) if count > FREE_TRIES else 0  # 1·2·4…초
-            with self.conn() as c:  # 실패 횟수는 먼저 저장(커밋)한 뒤 거절 - 같은 묶음 안에서 거절하면 되돌려져 사라짐
-                c.execute("INSERT INTO failures (username, count, locked_until) VALUES (?, ?, ?) "
-                          "ON CONFLICT(username) DO UPDATE SET count = excluded.count, locked_until = excluded.locked_until",
-                          (username, count, now + lock))
-            raise HTTPError(401, GENERIC_FAIL)
+            raise HTTPError(401, GENERIC_FAIL)  # 셈은 이미 더해 둠
+        old = self.current_user(h)  # 로그인 전 세션이 있으면 지우고 새로(세션 고정 막기)
         with self.conn() as c:
             c.execute("DELETE FROM failures WHERE username = ?", (username,))
             if old:
@@ -335,9 +371,16 @@ def make_server(app: App, port: int = 0) -> http.server.ThreadingHTTPServer:
         protocol_version = "HTTP/1.1"
 
         def _serve(self):
-            n = int(self.headers.get("Content-Length") or 0)
-            body = self.rfile.read(min(n, MAX_BODY + 1))
-            status, headers, raw = app.handle(self.command, self.path, dict(self.headers.items()), body)
+            length = self.headers.get("Content-Length") or "0"
+            if not re.fullmatch(r"[0-9]{1,12}", length):  # 숫자가 아니거나 음수면 연결을 끊지 않고 400(검토 L-2)
+                status, headers, raw = app.respond(400, {"error": "Content-Length가 올바르지 않음"})
+                self.close_connection = True  # 읽지 않은 본문이 다음 요청으로 섞이지 않게
+            else:
+                n = int(length)
+                body = self.rfile.read(min(n, MAX_BODY + 1))
+                if n > MAX_BODY:
+                    self.close_connection = True
+                status, headers, raw = app.handle(self.command, self.path, dict(self.headers.items()), body)
             self.send_response_only(status)
             for k, v in headers.items():
                 self.send_header(k, v)
@@ -351,6 +394,7 @@ def make_server(app: App, port: int = 0) -> http.server.ThreadingHTTPServer:
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
     app.origin = app.origin or f"http://127.0.0.1:{server.server_address[1]}"
+    app.dummy_hash()  # 미리 만들어 둠
     return server
 
 

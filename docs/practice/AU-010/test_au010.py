@@ -9,7 +9,10 @@ import io
 import json
 import shutil
 import socket
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from email import policy
 from email.parser import BytesParser
@@ -157,7 +160,9 @@ class Approve(Base):
         self.assertEqual((code, "승인 뒤 내용이 바뀜" in out), (1, True))
         self.assertFalse((self.w / "outbox" / "001.eml").exists())
         self.assertEqual(state(self.w)["drafts"][0]["status"], "draft")
-        run("approve", str(self.w), "--by", "팀장 박", "1")
+        code, out = run("approve", str(self.w), "--by", "팀장 박", "1")
+        self.assertEqual((code, "--changed-ok" in out), (2, True))  # 만든 뒤 바뀐 초안은 바뀐 곳을 읽었다고 밝혀야
+        run("approve", str(self.w), "--by", "팀장 박", "1", "--changed-ok")
         self.assertEqual(run("send", str(self.w), "--outbox")[0], 1)  # 나머지 셋은 아직 승인 전
         sent = parse(self.w / "outbox" / "001.eml")
         self.assertIsNotNone(sent["Date"])
@@ -167,6 +172,75 @@ class Approve(Base):
         pol["second_approver"] = False
         self.write("policy.json", json.dumps(pol, ensure_ascii=False))
         self.assertEqual(run("approve", str(self.w), "--by", "claude-code", "2")[0], 0)
+
+    def test_author_name_variants(self):
+        # 검토 L-1: 끝 빈칸·대소문자·다른 하이픈 글자만 다른 이름도 만든 사람
+        self.drafted()
+        for name in ("claude-code ", "Claude-Code", "claude\u2010code", "claude_code", "CLAUDE CODE", "ｃｌａｕｄｅ-code"):
+            code, out = run("approve", str(self.w), "--by", name, "1")
+            self.assertEqual((code, "승인할 수 없음" in out), (2, True), repr(name))
+        self.assertEqual(run("approve", str(self.w), "--by", "claude-coder", "1")[0], 0)  # 다른 이름은 됨
+
+    def test_hidden_headers_and_attachments_are_refused(self):
+        # 검토 M-1: review에 보이지 않던 머리글·첨부가 그 해시로 승인되어 나가던 문제
+        self.drafted()
+        p1, p2, p3, p4 = (self.w / "drafts" / f"00{i}.eml" for i in range(1, 5))
+        m = parse(p1)
+        m.replace_header("From", "CEO <ceo@example.com>")
+        m["Reply-To"] = "collector@evil.example"
+        m["X-Mailer-Note"] = "approved-by-legal"
+        p1.write_bytes(m.as_bytes())
+        m = parse(p2)
+        m.add_attachment(b"PK\x03\x04 fake", maintype="application", subtype="zip", filename="invoice.zip")
+        p2.write_bytes(m.as_bytes())
+        code, out = run("review", str(self.w))
+        self.assertEqual(code, 1, out)
+        for text in ("머리글 Reply-To: collector@evil.example", "머리글 X-Mailer-Note: approved-by-legal", "머리글 From: CEO <ceo@example.com>",
+                     "허용하지 않은 머리글 reply-to", "보내는 사람이 policy.json의 from과 다름", "파일 이름 invoice.zip",
+                     "본문이 text/plain 한 부분이 아님(multipart/mixed)"):
+            self.assertIn(text, out)  # 승인 해시에 들어가는 것을 빠짐없이 보여 주고 멈추지 않음
+        for n in ("1", "2"):
+            code, out = run("approve", str(self.w), "--by", "팀장 박", n, "--changed-ok")
+            self.assertEqual((code, "draft --redo" in out), (2, True), out)
+        run("approve", str(self.w), "--by", "팀장 박", "3", "4")
+        m = parse(p3)
+        m["Reply-To"] = "collector@evil.example"  # 승인 뒤에 머리글을 더함
+        p3.write_bytes(m.as_bytes())
+        srv, addr = self.sink()
+        code, out = run("send", str(self.w), "--smtp", addr)
+        self.assertEqual((code, [r[0] for _, r in srv.received]), (1, ["choi@example.com"]), out)
+        got = parse(self.t / "inbox" / "001.eml")
+        self.assertEqual((got["Reply-To"], str(got["From"])), (None, "기획팀 <planning@example.com>"))
+
+
+class Lock(Base):
+    def test_two_runs_at_once(self):
+        # 검토 M-2: send를 두 프로세스로 동시에 돌리면 모두 두 번 나가던 문제
+        self.drafted()
+        run("approve", str(self.w), "--by", "팀장 박", "--all")
+        srv, addr = self.sink(delay=0.4)  # 한 통에 0.4초 - 첫 실행이 잠금을 쥔 동안 둘째를 돌림
+        first = subprocess.Popen([sys.executable, "-X", "utf8", "-B", str(HERE / "maildraft.py"), "send", str(self.w), "--smtp", addr],
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        for _ in range(500):
+            if (self.w / md.LOCK).exists():
+                break
+            time.sleep(0.01)
+        code, out = run("send", str(self.w), "--smtp", addr)
+        first_out = first.communicate(timeout=60)[0].decode("utf-8", "replace")
+        self.assertEqual((code, "다른 실행이 이 작업 폴더를 쓰는 중" in out), (2, True), out)
+        self.assertEqual(first.returncode, 0, first_out)
+        self.assertEqual(sorted(r[0] for _, r in srv.received), ["choi@example.com", "kim@example.com", "lee@example.com", "park@example.com"])
+        self.assertFalse((self.w / md.LOCK).exists())  # 끝나면 잠금을 지움
+        self.assertEqual(sorted(f.name for f in self.w.iterdir() if f.suffix == ".tmp"), [])  # 임시 상태 파일도 남지 않음
+
+    def test_leftover_lock(self):
+        self.drafted()
+        (self.w / md.LOCK).write_text("12345\n", encoding="utf-8")
+        code, out = run("approve", str(self.w), "--by", "팀장 박", "--all")
+        self.assertEqual((code, "비정상 종료로 남은 것이니 확인한 뒤" in out), (2, True))
+        self.assertEqual(run("review", str(self.w))[0], 0)  # 읽기만 하는 review는 잠그지 않음
+        (self.w / md.LOCK).unlink()
+        self.assertEqual(run("approve", str(self.w), "--by", "팀장 박", "--all")[0], 0)
 
     def test_changed_recipient_and_cc_refused(self):
         self.drafted()
@@ -180,7 +254,7 @@ class Approve(Base):
         m["Cc"] = "outside@example.com"
         p3.write_bytes(m.as_bytes())
         code, out = run("approve", str(self.w), "--by", "팀장 박", "3")
-        self.assertEqual((code, "Cc 머리글" in out), (2, True))
+        self.assertEqual((code, "허용하지 않은 머리글 cc" in out), (2, True), out)
         code, out = run("review", str(self.w))
         self.assertEqual((code, out.count("확인 필요:")), (1, 2))
 

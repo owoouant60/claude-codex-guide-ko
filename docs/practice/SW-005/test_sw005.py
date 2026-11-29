@@ -10,7 +10,10 @@ import io
 import json
 import os
 import sqlite3
+import socket
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -103,6 +106,48 @@ class Login(Base):
         self.assertEqual(self.login("member_park", "park practice 5678")[0], 200)
         self.assertEqual(self.rows("SELECT * FROM failures"), [])
 
+    def test_concurrent_attempts_are_counted(self):
+        # 검토 M-1: 동시에 보낸 틀린 비밀번호가 잠금을 한꺼번에 지나가고 셈이 사라지던 문제
+        real, gate = ca.verify_password, threading.Event()
+        calls, active, peak, lock = [0], [0], [0], threading.Lock()
+
+        def slow(pw, stored):  # 틀린 비밀번호의 확인은 gate가 열릴 때까지 붙잡아 둠(느린 scrypt 흉내)
+            with lock:
+                calls[0] += 1
+                active[0] += 1
+                peak[0] = max(peak[0], active[0])
+            try:
+                if pw == "wrong":
+                    gate.wait(5)
+                return real(pw, stored)
+            finally:
+                with lock:
+                    active[0] -= 1
+
+        with mock.patch.object(ca, "verify_password", slow):
+            start = threading.Barrier(29)
+
+            def wrong():
+                start.wait()
+                self.login("member_park", "wrong")
+
+            threads = [threading.Thread(target=wrong) for _ in range(29)]
+            for t in threads:
+                t.start()
+            for _ in range(200):  # 고친 코드는 확인 전에 세므로 셈이 곧 4가 됨(옛 코드는 확인이 끝나야 써서 0에 머묾)
+                if self.rows("SELECT count FROM failures") == [(ca.FREE_TRIES + 1,)]:
+                    break
+                time.sleep(0.01)
+            time.sleep(0.2)
+            status = self.login("member_park", "park practice 5678")[0]  # 같은 묶음의 맞는 비밀번호
+            gate.set()
+            for t in threads:
+                t.join(10)
+        self.assertEqual(status, 401)  # 넷째 실패가 이미 잠가 맞는 비밀번호도 들어가지 못함
+        self.assertEqual(calls[0], ca.FREE_TRIES + 1)  # 비밀번호 확인까지 간 요청은 넷뿐(나머지는 잠금으로 바로 거절)
+        self.assertEqual(self.rows("SELECT count FROM failures"), [(ca.FREE_TRIES + 1,)])  # 확인한 만큼 셈(사라짐 없음)
+        self.assertEqual(peak[0], 2)  # 동시에 도는 확인은 2개까지(MAX_HASHING - 하나에 128 MiB라 메모리를 지킴)
+
 
 class Session(Base):
     def test_timeouts_logout_and_fixation(self):
@@ -134,6 +179,8 @@ class Csrf(Base):
         self.assertEqual(self.req("POST", "/api/login", {"username": "member_lee", "password": "lee practice 1234"},
                                   **{"Sec-Fetch-Site": "cross-site"})[0], 403)  # 로그인도(로그인 CSRF)
         self.assertEqual(self.req("POST", "/api/notes", note, cookie=cookie, csrf=csrf, Origin="http://127.0.0.1:8000")[0], 201)
+        self.assertEqual(self.req("POST", "/api/notes", note, cookie=cookie, csrf=csrf, Origin="http://localhost:8000")[0], 201)  # 같은 PC
+        self.assertEqual(self.req("POST", "/api/notes", note, cookie=cookie, csrf=csrf, Origin="http://localhost:9999")[0], 403)
         self.assertEqual(self.req("GET", "/api/notes", cookie=cookie)[0], 200)  # 읽기는 토큰 없이
 
 
@@ -168,11 +215,34 @@ class Input(Base):
         self.assertEqual(self.app.handle("POST", "/api/notes", {**h, "Content-Type": "application/json"}, b" " * (ca.MAX_BODY + 1))[0], 413)
         for bad in ({"title": ""}, {"title": "x" * 101}, {"title": "t", "body": "x" * 10_001}, {"title": 3}):
             self.assertEqual(self.req("POST", "/api/notes", bad, cookie=cookie, csrf=csrf)[0], 400, bad)
-        for user, pw, role, code in (("A", "long-enough-1", "member", 400), ("new_one", "short", "member", 400),
-                                     ("new_one", "long-enough-1", "root", 400), ("member_lee", "long-enough-1", "member", 409)):
+        for user, pw, role, code in (("A", "long enough pass 1", "member", 400), ("new_one", "fourteen chars", "member", 400),
+                                     ("new_one", "x" * 129, "member", 400), ("new_one", "long enough pass 1", "root", 400),
+                                     ("member_lee", "long enough pass 1", "member", 409)):
             with self.assertRaises(ca.HTTPError) as cx:
                 self.app.add_user(user, pw, role)
-            self.assertEqual(cx.exception.status, code)
+            self.assertEqual(cx.exception.status, code, pw)
+        self.assertGreater(self.app.add_user("new_one", "fifteen chars 1", "member"), 0)  # 15자는 받음(OWASP: MFA 없으면 15자 이상)
+        self.assertEqual(self.req("GET", "/api/notes/" + "9" * 23, cookie=cookie)[0], 404)  # 아주 큰 번호도 연결을 끊지 않음(검토 L-2)
+        with mock.patch.object(ca.App, "do_me", side_effect=RuntimeError("비밀")), contextlib.redirect_stderr(io.StringIO()) as err:
+            status, _, body = self.req("GET", "/api/me", cookie=cookie)
+        self.assertEqual((status, body, "비밀" in err.getvalue()), (500, {"error": "서버 오류"}, False))  # 예외 내용은 내보내지 않음
+
+    def test_bad_content_length_on_server(self):
+        server = ca.make_server(self.app, 0)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            for value in ("abc", "-1"):
+                with socket.create_connection(("127.0.0.1", server.server_address[1]), timeout=10) as sock:
+                    sock.sendall(f"POST /api/login HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: {value}\r\n\r\n".encode())
+                    chunks = []
+                    while chunk := sock.recv(4096):  # 서버가 답한 뒤 연결을 닫을 때까지
+                        chunks.append(chunk)
+                    reply = b"".join(chunks).decode("utf-8", "replace")
+                self.assertTrue(reply.startswith("HTTP/1.1 400"), (value, reply[:40]))
+                self.assertIn("Content-Length가 올바르지 않음", reply)
+        finally:
+            server.shutdown()
+            server.server_close()
 
 
 class Cli(unittest.TestCase):
