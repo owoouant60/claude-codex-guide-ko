@@ -42,7 +42,29 @@ class Parse(unittest.TestCase):
         self.assertNotIn("title: x", [s for _, s in d.prose])  # 머리말은 건너뜀
 
 
+    def test_list_fence(self):
+        src = "10. 실행\n\n    ```bash\n    run --fast\n    ```\n\n끝\n\n    ```\n    목록 밖 4칸은 펜스 아님\n    ```\n"
+        d = lc.parse(src)
+        codes = [b for b in d.blocks if b.kind == "code"]
+        self.assertEqual([(c.text, c.info) for c in codes], [("run --fast", "bash")])  # 목록 안 들여쓴 펜스는 코드 블록
+        f = check(src, src.replace("--fast", "--slow"))
+        self.assertTrue(any(x.level == lc.ERROR and x.kind == "코드" for x in f))
+
+
 class Inline(unittest.TestCase):
+    def test_link_forms(self):
+        d = lc.parse("[a](https://a.example/x 'T') [b](https://b.example/x (T)) [c](<https://c.example/a b>) "
+                     "[d](https://d.example/wiki/A_(B)) <https://e.example/x> see https://f.example/y. and www.g.example/z, "
+                     "(https://h.example/p) [r](docs/guide.md 'Title') ![p](img/a.png (T))")
+        self.assertEqual(sorted(lc.collect(d)["link"]), ["docs/guide.md", "https://a.example/x", "https://b.example/x", "https://c.example/a b",
+                                                         "https://d.example/wiki/A_(B)", "https://e.example/x", "https://f.example/y",
+                                                         "https://h.example/p", "img/a.png", "www.g.example/z"])  # 상대 경로도
+        for src, tgt in (("[안내](https://a.example/docs 'T')", "[guide](https://evil.example/docs 'T')"),
+                         ("<https://a.example/docs>", "<https://evil.example/docs>"),
+                         ("주소는 https://a.example/docs 입니다.", "The address is https://evil.example/docs.")):
+            self.assertTrue(any(x.level == lc.ERROR and x.kind == "링크·그림 주소" for x in check(src + "\n", tgt + "\n")), src)
+
+
     def test_spans_links_placeholders_numbers(self):
         self.assertEqual(lc.code_spans("`a` 와 ``b ` c`` 그리고 ` d `"), ["a", "b ` c", "d"])
         d = lc.parse("[문서](https://x.example/a \"제목\") ![그림](img/a.png) [위](#위) {count}·{0}·{{글자}}·%s·%(name)s 100% done 10,000줄 3단계")
@@ -70,6 +92,19 @@ class Structure(unittest.TestCase):
         self.assertEqual([(x.level, x.kind) for x in f if x.kind == "코드"], [(lc.NOTE, "코드")])  # 주석 줄만 다르면 참고
         f = check(self.SRC, self.SRC.replace("- 둘\n", ""))
         self.assertIn((lc.WARN, "구조"), kinds(f))
+
+    def test_comment_languages(self):
+        def kinds_of(lang, old, new):
+            src = f"```{lang}\n{old}\nrun()\n```\n"
+            return [(x.level, x.kind) for x in check(src, src.replace(old, new)) if x.kind == "코드"]
+        self.assertEqual(kinds_of("c", "#include <stdio.h>", "#include <stdlib.h>"), [(lc.ERROR, "코드")])  # 전처리 지시문은 코드
+        self.assertEqual(kinds_of("css", "#main { color: red; }", "#menu { color: red; }"), [(lc.ERROR, "코드")])  # CSS의 #id는 코드
+        self.assertEqual(kinds_of("rust", "#[derive(Debug)]", "#[derive(Clone)]"), [(lc.ERROR, "코드")])  # Rust 속성은 코드
+        self.assertEqual(kinds_of("bash", "#!/bin/bash", "#!/bin/sh"), [(lc.ERROR, "코드")])  # 셔뱅은 코드
+        self.assertEqual(kinds_of("", "# 설명", "# note"), [(lc.ERROR, "코드")])  # 언어를 모르면 주석으로 단정하지 않음
+        self.assertEqual(kinds_of("js", "// 설명", "// note"), [(lc.NOTE, "코드")])  # 언어가 //를 쓰면 주석
+        self.assertEqual(kinds_of("python", "# 설명", "# note"), [(lc.NOTE, "코드")])
+        self.assertEqual(kinds_of("js", "# 설명", "# note"), [(lc.ERROR, "코드")])  # js에서 #는 주석 기호가 아님
 
     def test_inline_compare(self):
         src = "글 `run --x` [문서](https://a.example/doc) 파일 {count}개, 10,000줄 [위](#가)\n"
@@ -121,6 +156,21 @@ class Korean(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
+    def test_nfd_text(self):
+        import unicodedata
+        s = HERE / "samples"
+        with tempfile.TemporaryDirectory() as tmp:
+            nfd = Path(tmp) / "notes.ko.nfd.md"
+            nfd.write_text(unicodedata.normalize("NFD", (s / "notes.ko.draft.md").read_text(encoding="utf-8")), encoding="utf-8")
+            code, out, _ = self.run_main([str(s / "notes.en.md"), str(nfd), "--from", "en", "--to", "ko", "--terms", str(s / "terms.csv")])
+            self.assertEqual(code, 1)
+            self.assertIn("'작업 폴더을' - 받침에 맞으면 '작업 폴더를'", out)  # 조합형(NFD)으로 저장해도 완성형과 같게 점검
+            en = Path(tmp) / "en.md"
+            en.write_text(unicodedata.normalize("NFD", "A line with 한글 left.\n"), encoding="utf-8")
+            (Path(tmp) / "ko.md").write_text("한 줄.\n", encoding="utf-8")
+            code, out, _ = self.run_main([str(Path(tmp) / "ko.md"), str(en), "--from", "ko", "--to", "en"])
+            self.assertIn("번역 안 됨", out)
+
     def run_main(self, argv):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):

@@ -72,8 +72,13 @@ MUTANTS = [
      "test_cr011.Parse.test_blocks"),
     ("인라인 코드의 같은 길이 백틱 규칙을 모름", 'CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\\1(?!`)", re.S)',
      'CODE_SPAN = re.compile(r"(`)([^`]*)`", re.S)', "test_cr011.Inline.test_spans_links_placeholders_numbers"),
-    ("문서 안 #앵커를 링크 주소로 비교함", '            out["anchor" if m.group(2).startswith("#") else "link"][m.group(2)] += 1',
-     '            out["link"][m.group(2)] += 1', "test_cr011.Inline.test_spans_links_placeholders_numbers"),
+    ("문서 안 #앵커를 링크 주소로 비교함", '            out["anchor" if dest.startswith("#") else "link"][dest] += 1',
+     '            out["link"][dest] += 1', "test_cr011.Inline.test_spans_links_placeholders_numbers"),
+    ("작은따옴표·괄호 제목의 링크를 모름", r'''r"(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^()]*\)))?\s*\)")''', r'''r"(?:\s+(?:\"[^\"]*\"))?\s*\)")''',
+     "test_cr011.Inline.test_link_forms"),
+    ("자동 링크 <…>를 보지 않음", "        for m in AUTOLINK.finditer(rest):", "        for m in []:", "test_cr011.Inline.test_link_forms"),
+    ("본문의 맨 URL을 보지 않음", "        for u in bare_urls(rest):", "        for u in []:", "test_cr011.Inline.test_link_forms"),
+    ("목록 안 들여쓴 펜스를 모름", "        limit = 3 + (list_indent or 0)", "        limit = 3", "test_cr011.Parse.test_list_fence"),
     ("{{ }}도 자리표시자로 봄", 'PLACEHOLDER = re.compile(r"(?<!\\{)\\{(?:[A-Za-z_]\\w*|\\d+)?(?:![rsa])?(?::[^{}]*)?\\}(?!\\})"',
      'PLACEHOLDER = re.compile(r"\\{(?:[A-Za-z_]\\w*|\\d+|[^{}]*)?(?:![rsa])?(?::[^{}]*)?\\}"',
      "test_cr011.Inline.test_spans_links_placeholders_numbers"),
@@ -87,8 +92,14 @@ MUTANTS = [
      "test_cr011.Structure.test_headings_tables_code"),
     ("코드 블록 내용을 비교하지 않음", "        if a.text == b.text and a.info == b.info:\n            continue", "        if True:\n            continue",
      "test_cr011.Structure.test_headings_tables_code"),
-    ("주석 줄만 다른 코드도 오류로 봄", "        if strip_comments(a.text) == strip_comments(b.text) and a.info == b.info:", "        if False:",
-     "test_cr011.Structure.test_headings_tables_code"),
+    ("주석 줄만 다른 코드도 오류로 봄", "        if strip_comments(a.text, a.info) == strip_comments(b.text, b.info) and a.info == b.info:",
+     "        if False:", "test_cr011.Structure.test_headings_tables_code"),
+    ("모르는 언어도 #를 주석으로 봄", "    return None  # 모르는 언어·언어 없음: 주석으로 낮추지 않음", '    return "#"',
+     "test_cr011.Structure.test_comment_languages"),
+    ("셔뱅·#include 같은 코드 줄도 주석으로 봄", "if not ln.lstrip().startswith(prefix) or CODE_LIKE.match(ln))",
+     "if not ln.lstrip().startswith(prefix))", "test_cr011.Structure.test_comment_languages"),
+    ("//를 쓰는 언어도 #로 봄", '    if lang in SLASH_LANGS:\n        return "//"', '    if lang in SLASH_LANGS:\n        return "#"',
+     "test_cr011.Structure.test_comment_languages"),
     ("표 모양을 비교하지 않음", "    if [b.shape for b in st] != [b.shape for b in tt]:", "    if False:",
      "test_cr011.Structure.test_headings_tables_code"),
     ("자리표시자가 바뀌어도 주의로만 봄", '("ph", ERROR, "자리표시자")', '("ph", WARN, "자리표시자")', "test_cr011.Structure.test_inline_compare"),
@@ -112,8 +123,10 @@ MUTANTS = [
      "    tbody = ttext", "test_cr011.Cli.test_samples_exit_codes_and_input_errors"),
     ("병기를 보지 않음", '            if not re.match(r"\\s*\\(\\s*" + re.escape(t.en) + r"\\s*\\)", tail, re.IGNORECASE):', "            if False:",
      "test_cr011.Korean.test_pair_and_untranslated"),
-    ("UTF-8이 아닌 파일을 깨진 채 읽음", '        return raw.decode("utf-8-sig").replace("\\r\\n", "\\n")',
-     '        return raw.decode("utf-8-sig", "replace").replace("\\r\\n", "\\n")', "test_cr011.Cli.test_samples_exit_codes_and_input_errors"),
+    ("UTF-8이 아닌 파일을 깨진 채 읽음", '        text = raw.decode("utf-8-sig").replace("\\r\\n", "\\n")',
+     '        text = raw.decode("utf-8-sig", "replace").replace("\\r\\n", "\\n")', "test_cr011.Cli.test_samples_exit_codes_and_input_errors"),
+    ("조합형(NFD) 한글을 완성형으로 맞추지 않음", '    return unicodedata.normalize("NFC", text)  # 조합형(NFD) 한글도 완성형으로 맞춤(정규 동등)',
+     "    return text", "test_cr011.Cli.test_nfd_text"),
 ]
 
 
@@ -133,7 +146,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "9" and " ... skipped" not in text, "단위 테스트 9개 통과(건너뛴 것 없음)")
+    expect(code == 0 and ran is not None and ran.group(1) == "13" and " ... skipped" not in text, "단위 테스트 13개 통과(건너뛴 것 없음)")
 
     log("")
     log("## 2. 한→영 번역 초안 점검(결함을 일부러 넣은 초안)")
