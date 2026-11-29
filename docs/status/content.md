@@ -277,6 +277,7 @@
 | 17 | SW-010 | 전자상거래 데모(결제 모의) (`ecommerce-mock-payment-idempotency`) | 고급 | in_review | passed | not-run | blocked | 12 | `docs/practice/SW-010/evidence/run-2026-11-26.txt` |
 | 18 | AU-016 | 안전한 자동 백업·복원 검사 (`safe-backup-restore-verification`) | 전문가 | in_review | passed | not-run | blocked | 13 | `docs/practice/AU-016/evidence/run-2026-11-29.txt` |
 | 19 | DA-005 | 공정 품질 관리도 분석 (`control-chart-spc-weco`) | 중급 | in_review | passed | not-run | blocked | 9 | `docs/practice/DA-005/evidence/run-2026-11-29.txt` |
+| 20 | AI-014 | LLM API 예산·요청 제한 (`llm-api-budget-rate-limit`) | 전문가 | in_review | passed | not-run | blocked | 8 | `docs/practice/AI-014/evidence/run-2026-11-29.txt` |
 
 ### SW-006 기록
 
@@ -647,3 +648,13 @@
 - 작성 중 발견·수정: ① 시험 두 곳의 기대값을 잘못 계산(MR̄의 이어지는 차, [0.5]*8+[3.5]는 규칙 3이 아님) — 도구가 맞았고 시험을 고침 ② cp949 캡처에서 긴 줄표(—)가 ?로 바뀜 → 도구가 콘솔에 쓰는 글은 ASCII 하이픈으로.
 - 도구 지원: 두 도구 `integration`.
 - 검사: check:content 오류 0·경고 0(문서 27개) · check:render 27개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+
+### AI-014 기록 (2라운드 세 번째 순환 넷째 글)
+
+- 선정 이유: AI-006(중급)·AI-012(고급)·AI-002(입문)와 다른 **전문가**(백로그 AI-014 'LLM API 예산·요청 제한'). 실제 API를 부르지 않고 Python 표준 라이브러리와 127.0.0.1 모의 서버로 끝까지 검증 가능(비용 0).
+- 출처(2026-11-29 직접 확인 8개): Claude API Rate limits(토큰 버킷, 60 RPM이 초당 1번처럼, 캐시 인식 ITPM, OTPM과 max_tokens, 급증 제한 ramp_limit_exceeded와 대응, 월 상한 Start $500·Build $1,000·Scale $200,000, 상한 429는 retry-after 없음·enforced_spend_limit_reached·다음 달 1일 00:00 UTC까지, 직접 정한 한도 400, 머리글)·Errors(상태 코드, SDK 재시도 기본 두 번·max_retries 0이면 끔·x-should-retry·408·409·429·5xx·0.5~8초, SDK 없이 쓸 때의 안내, 스트림 안 오류, request-id)·Pricing(Opus 5.5·Sonnet 5.5·Haiku 5.5, Haiku 10만 토큰 경계에 캐시 읽기·쓰기 포함)·Token counting(추정치), Claude Code 권한 모드, Codex 보안, 비용 문장 근거 2개(Plus 가격은 11-26 확인).
+- 실습: 단위 테스트 16개, 가격 계산, HTTP 모의 서버 몰아 보내기(429 12개) 대 Guard(0개), 캐시 읽기 환급, 출력 예약 맞춤, 남은 양 머리글, 재시도 판단 8가지, 급증 제한, 지출 한도 429·400 멈춤과 장부 막힘, 회로 차단기, 최악 비용 예약·깨진 장부 거절, 기록에 프롬프트 없음, 결함 사본 18종, cp949 캡처 — passed. 대부분 가짜 시계로 돌림(HTTP 부분만 실제 시간 약 4초).
+- 작성 중 발견·수정: ① '요청 간격 없이 몰아 보냄' 결함 사본을 처음 시험이 못 잡음 — 남은 양 머리글을 따르는 기능이 결함을 가림 → 머리글 없는 상황(동시 요청)을 따로 시험 ② cp949 캡처 단계가 가짜 시계로 12월로 넘어간 장부를 다시 써서 기대와 어긋남 → 막힌 상태의 사본을 따로 둠 ③ envguard가 토큰 개수 필드 이름(max_tokens 등)을 비밀 같은 대입으로 잡음 → 두 줄에 허용 표시.
+- 한계(본문 표시): 실제 API로 확인 안 함(not-run, 비용·키 필요), 모의 서버의 버킷 크기는 실제와 같다고 볼 수 없음, 장부는 한 프로세스용, 스트리밍 없음. 실제 SDK 연결은 요청문으로만 제시(SDK 함수 이름은 본문에 쓰지 않음).
+- 도구 지원: 두 도구 `integration`.
+- 검사: check:content 오류 0·경고 0(문서 28개) · check:render 28개 · astro check 0 errors · build·lint 통과 · envguard 0건.

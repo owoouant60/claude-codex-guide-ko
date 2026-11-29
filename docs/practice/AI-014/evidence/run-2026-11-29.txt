@@ -1,0 +1,152 @@
+# AI-014 실습 실행 기록 - 2026-11-29T11:37:13+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7
+실제 Claude API는 부르지 않음(127.0.0.1 모의 서버와 같은 프로세스 안 모의 논리만, 비용 0)
+
+## 1. 단위 테스트
+test_cli (test_ai014.Budget.test_cli) ... ok
+test_ledger_file (test_ai014.Budget.test_ledger_file) ... ok
+test_logs_without_prompt (test_ai014.Budget.test_logs_without_prompt) ... ok
+test_worst_case_reservation (test_ai014.Budget.test_worst_case_reservation) ... ok
+test_haiku_long_prompt (test_ai014.Cost.test_haiku_long_prompt) ... ok
+test_prices (test_ai014.Cost.test_prices) ... ok
+test_even_spacing (test_ai014.Pacing.test_even_spacing) ... ok
+test_header_sync (test_ai014.Pacing.test_header_sync) ... ok
+test_http_burst (test_ai014.Pacing.test_http_burst) ... ok
+test_itpm_cache_read_refund (test_ai014.Pacing.test_itpm_cache_read_refund) ... ok
+test_otpm_estimate_adjust (test_ai014.Pacing.test_otpm_estimate_adjust) ... ok
+test_breaker (test_ai014.Retry.test_breaker) ... ok
+test_not_retried (test_ai014.Retry.test_not_retried) ... ok
+test_ramp_slowdown (test_ai014.Retry.test_ramp_slowdown) ... ok
+test_retry_after_and_backoff (test_ai014.Retry.test_retry_after_and_backoff) ... ok
+test_spend_cap_stops_and_persists (test_ai014.Retry.test_spend_cap_stops_and_persists) ... ok
+Ran 16 tests in <시간>s
+OK
+  - 기대: 단위 테스트 16개 통과 -> OK
+
+## 2. 가격 계산(2026-11-29 가격 문서의 값, USD)
+$ python llmguard.py cost --model claude-opus-5-5 --input 1000 --output 500
+claude-opus-5-5: 입력 1,000 · 출력 500 · 캐시 읽기 0 · 캐시 쓰기(1h) 0 토큰 -> $0.01400000
+$ python llmguard.py cost --model claude-opus-5-5 --input 52000 --output 500
+claude-opus-5-5: 입력 52,000 · 출력 500 · 캐시 읽기 0 · 캐시 쓰기(1h) 0 토큰 -> $0.21800000
+$ python llmguard.py cost --model claude-opus-5-5 --input 2000 --cache-read 50000 --output 500
+claude-opus-5-5: 입력 2,000 · 출력 500 · 캐시 읽기 50,000 · 캐시 쓰기(1h) 0 토큰 -> $0.02800000
+$ python llmguard.py cost --model claude-haiku-5-5 --input 100000 --output 1000
+claude-haiku-5-5: 입력 100,000 · 출력 1,000 · 캐시 읽기 0 · 캐시 쓰기(1h) 0 토큰 -> $0.01050000
+$ python llmguard.py cost --model claude-haiku-5-5 --input 99000 --cache-read 1001 --output 1000
+claude-haiku-5-5: 입력 99,000 · 출력 1,000 · 캐시 읽기 1,001 · 캐시 쓰기(1h) 0 토큰 -> $0.05205005
+  - 기대: 같은 5만 2천 토큰도 5만이 캐시 읽기면 $0.218 -> $0.028, Haiku 5.5는 프롬프트가 10만을 넘으면 요청 전체가 높은 가격 -> OK
+
+## 3. 몰아 보내기 대 고르게 보내기 - HTTP 모의 서버(분당 240요청, 요청 버킷은 1초 분량 = 4개)
+  제한 없이 16개를 한꺼번에: 200 4개 · 429 12개
+  Guard로 16개(스레드 16개, 동시 실행 4개까지): 200 16개 · 서버가 본 429 0개 · 걸린 시간 3.8초 · 요청 사이 최소 간격 0.24초
+  - 기대: 몰아 보내면 1초 분량을 넘는 요청이 429, 60/RPM초(0.25초) 간격으로 보내면 429 없이 모두 성공 -> OK
+
+## 4. 캐시 읽기는 ITPM에 들지 않음 - 추정으로 예약했다가 실제 사용량으로 맞춤(가짜 시계, ITPM 12,000)
+  1번째: 프롬프트 추정 10,011토큰으로 예약 -> 실제 새 입력 11 · 캐시 읽기 10,000 · ITPM에 든 양 11 · 비용 $0.00304400
+  2번째: 기다린 시간 1.0초(요청 간격 1초뿐 - 1만 토큰을 돌려받았으므로)
+  같은 프롬프트를 캐시 없이 보냈다면 비용 $0.04104400
+  - 기대: 캐시 읽기를 ITPM에서 빼 다음 요청이 기다리지 않고, 비용도 크게 줄어듦 -> OK
+
+## 5. 출력은 예상치로 예약했다가 실제 값으로 맞춤(OTPM 1,200, max_tokens 2,000)
+  출력 예상치를 주지 않음 -> 1,024로 예약, 실제 출력 50 -> 974를 돌려받음 · 2번째가 기다린 시간 2.5초
+  출력 예상치 2,000(분당 한도 1,200보다 큼): GuardError: 한 요청의 output-tokens 추정(2,000)이 분당 한도(1,200)보다 큼 - 요청을 나누거나 한도를 확인할 것
+  - 기대: max_tokens가 아니라 실제 출력으로 셈하고, 한 요청이 분당 한도를 넘으면 보내기 전에 거절 -> OK
+
+## 6. 서버가 알려 준 남은 양(anthropic-ratelimit-*-remaining)을 따름 - 다른 프로세스가 한도를 거의 다 쓴 상황
+  머리글을 따름: 서버가 본 상태 [200, 200] · 2번째 요청이 기다린 시간 5.2초
+  머리글을 무시: 서버가 본 상태 [200, 429, 200] · 2번째 요청이 기다린 시간 5.9초
+  - 기대: 남은 양 머리글을 따르면 429 없이 기다리고, 무시하면 429를 받고서야 기다림 -> OK
+
+## 7. 재시도 판단 표(max_retries 3, max_wait 60초)
+  429 + retry-after 3: 보낸 횟수 2 · 429:retry(3.0초) · 결과 성공 200
+  529 과부하 2번: 보낸 횟수 3 · 529:retry(0.28초) -> 529:retry(0.85초) · 결과 성공 200
+  500(x-should-retry 없음): 보낸 횟수 2 · 500:retry(0.28초) · 결과 성공 200
+  500 + x-should-retry: false: 보낸 횟수 1 · 500:fail · 결과 ApiFailed: 500 - 서버가 다시 시도하지 말라고 함(x-should-retry: false)
+  400 요청 오류: 보낸 횟수 1 · 400:fail · 결과 ApiFailed: 400 - 다시 보내도 같은 결과(요청을 고칠 것)
+  429 + retry-after 120: 보낸 횟수 1 · 429:retry(120.0초) · 결과 RetryLater: retry-after 120초가 max_wait(60초)보다 김 - 나중에 다시
+  529 4번: 보낸 횟수 4 · 529:retry(0.28초) -> 529:retry(0.85초) -> 529:retry(1.65초) -> 529:retry(3.88초) · 결과 ApiFailed: 다시 시도 3번 뒤에도 실패: 529
+  연결 거부(서버 없음): 보낸 횟수 4 · None:retry(0.28초) -> None:retry(0.85초) -> None:retry(1.65초) -> None:retry(3.88초) · 결과 ApiFailed: 다시 시도 3번 뒤에도 실패: 연결 오류·시간 초과
+  - 기대: retry-after·지수 대기로 다시 시도, x-should-retry: false·400은 1번으로 끝, 너무 긴 대기는 나중으로, 횟수 제한 -> OK
+
+## 8. 급증 제한(429 ramp_limit_exceeded) - 간격을 넓혔다가 1분에 한 단계씩 되돌림(60 RPM)
+  429 ramp -> retry-after 2초 뒤 성공 시각: [2.0, 4.0, 6.0, 8.0] … [60.0, 62.0, 63.0, 64.0](초)
+  간격: 처음 2.0초 x 30번 -> 1분 뒤 1.0초 · 지금 배율 1.0
+  - 기대: 급증 제한을 받으면 요청 간격을 2배로, 1분 뒤 원래대로 -> OK
+
+## 9. 월 지출 한도(429 enforced_spend_limit_reached)와 직접 정한 한도(400) - 다시 시도하지 않고 멈춤
+  1번째: SpendCapReached: 월 지출 한도(429) - 다음 달 1일 00:00 UTC까지 다시 시도해도 실패하므로 멈춤
+  2번째(같은 Guard): SpendCapReached: 보내지 않음: 월 지출 한도(429) - 다음 달 1일 00:00 UTC까지 다시 시도해도 실패하므로 멈춤 (풀리는 때: 2026-12-01T00:00:00+00:00)
+  장부의 막힘: until=2026-12-01T00:00:00+00:00 · 서버가 받은 요청 1개
+$ python llmguard.py ledger spend.json --cap 5   (종료 코드 3)
+장부 2026-11: 쓴 돈 $0 / 한도 $5 · 성공한 호출 0번 · 막힘: 월 지출 한도(429) - 다음 달 1일 00:00 UTC까지 다시 시도해도 실패하므로 멈춤 (풀리는 때: 2026-12-01T00:00:00+00:00)
+  가짜 시계를 12월 1일 09:00 UTC로 옮긴 뒤 같은 장부로 새로 시작: 성공 200 · 서버가 받은 요청 2개
+  직접 정한 한도(400): SpendCapReached: 직접 정한 지출 한도(400) - 한도를 바꾸기 전에는 실패하므로 멈춤
+$ python llmguard.py ledger userlimit.json --cap 5 --unblock   (한도를 바꾼 뒤 사람이 풂, 종료 코드 0)
+장부 2026-11: 쓴 돈 $0 / 한도 $5 · 성공한 호출 0번 · 막힘 없음
+  - 기대: 지출 한도 429는 1번만 보내고 다음 달 1일 00:00 UTC까지 막음, 400 한도는 사람이 풀 때까지 -> OK
+
+## 10. 회로 차단기 - 서버 쪽 실패 5번 연속이면 30초 동안 보내지 않음
+  500 x 5: ApiFailed: 다시 시도 4번 뒤에도 실패: 500
+  바로 다음 호출: CircuitOpen: 서버 쪽 실패가 이어져 잠시 보내지 않음(남은 30.0초) · 서버가 받은 요청 5개
+  30초 뒤 시험 호출: 성공 200 · 차단기 닫힘
+  - 기대: 연속 실패 뒤에는 보내지 않고 기다렸다가, 한 번 시험해 성공하면 다시 보냄 -> OK
+
+## 11. 예산 - 보내기 전에 최악 비용(추정 입력 + max_tokens 출력)을 예약(이번 달 한도 $0.05)
+  max_tokens 4,096: BudgetExceeded: 이번 달 예산 $0.05 중 쓴 돈 $0, 예약 $0 - 이 요청의 최악 비용 $0.08196000을(를) 더하면 넘음 · 서버가 받은 요청 0개
+  max_tokens 1,000: 성공 200 · 예약한 최악 비용 $0.02004000 -> 실제 $0.00104000(출력 50토큰)
+$ python llmguard.py ledger budget-broken.json   (쓴 돈이 음수인 장부, 종료 코드 2)
+오류: 장부를 읽지 못함(ValueError) - 예산을 모르므로 보내지 않음. 장부를 고치거나 사람이 확인할 것
+  - 기대: 최악 비용이 남은 예산을 넘으면 보내지 않고, 깨진 장부로는 0부터 다시 시작하지 않음 -> OK
+
+## 12. 기록에는 요청 ID·상태·토큰·비용만 - 프롬프트는 남기지 않음
+  {"request_id": "req_mock_0001", "status": 200, "attempt": 1, "waited_s": 0.0, "input_tokens": 11, "cache_write": 0, "cache_read": 0, "output_tokens": 50, "cost_usd": "0.00104400", "worst_usd": "0.00516400"}
+  {"request_id": "req_mock_0002", "status": 400, "attempt": 1, "decision": "fail", "wait_s": 0.0, "why": "400 - 다시 보내도 같은 결과(요청을 고칠 것)"}
+  - 기대: 서버에는 프롬프트를 보냈지만 기록·장부에는 남지 않음 -> OK
+
+## 13. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest Pacing.test_itpm_cache_read_refund   (결함 사본: 캐시 읽기도 ITPM에 셈, 종료 코드 1) -> AssertionError: 44.1 not less than or equal to 1.0 / FAILED (failures=1)
+  - 기대: 결함 사본(캐시 읽기도 ITPM에 셈)에서 시험이 실패한다 -> OK
+$ python -m unittest Pacing.test_otpm_estimate_adjust   (결함 사본: 출력 예약을 실제 값으로 맞추지 않음, 종료 코드 1) -> AssertionError: 51.2 not less than or equal to 2.6 / FAILED (failures=1)
+  - 기대: 결함 사본(출력 예약을 실제 값으로 맞추지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Pacing.test_header_sync   (결함 사본: 남은 양 머리글을 무시, 종료 코드 1) -> AssertionError: Lists differ: [200, 429, 200] != [200, 200] / FAILED (failures=1)
+  - 기대: 결함 사본(남은 양 머리글을 무시)에서 시험이 실패한다 -> OK
+$ python -m unittest Pacing.test_even_spacing   (결함 사본: 요청 간격 없이 몰아 보냄, 종료 코드 1) -> AssertionError: Lists differ: [0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0] != [0.0, 1.0, 2.0, 3.0, 4.0] / FAILED (failures=1)
+  - 기대: 결함 사본(요청 간격 없이 몰아 보냄)에서 시험이 실패한다 -> OK
+$ python -m unittest Retry.test_retry_after_and_backoff   (결함 사본: retry-after 무시, 종료 코드 1) -> AssertionError: 0.28 != 3.0 / FAILED (failures=1)
+  - 기대: 결함 사본(retry-after 무시)에서 시험이 실패한다 -> OK
+$ python -m unittest Retry.test_not_retried   (결함 사본: x-should-retry: false 무시, 종료 코드 1) -> AssertionError: ApiFailed not raised : ['server_noretry'] / FAILED (failures=1)
+  - 기대: 결함 사본(x-should-retry: false 무시)에서 시험이 실패한다 -> OK
+$ python -m unittest Retry.test_spend_cap_stops_and_persists   (결함 사본: 월 지출 한도 429도 다시 시도, 종료 코드 1) -> AssertionError: SpendCapReached not raised / FAILED (failures=1)
+  - 기대: 결함 사본(월 지출 한도 429도 다시 시도)에서 시험이 실패한다 -> OK
+$ python -m unittest Retry.test_spend_cap_stops_and_persists   (결함 사본: 지출 한도를 장부에 남기지 않음, 종료 코드 1) -> AssertionError: SpendCapReached not raised / FAILED (failures=1)
+  - 기대: 결함 사본(지출 한도를 장부에 남기지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Retry.test_ramp_slowdown   (결함 사본: 급증 제한에도 간격을 넓히지 않음, 종료 코드 1) -> AssertionError: Items in the first set but not the second: / FAILED (failures=1)
+  - 기대: 결함 사본(급증 제한에도 간격을 넓히지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Retry.test_ramp_slowdown   (결함 사본: 간격을 한꺼번에 되돌림, 종료 코드 1) -> AssertionError: Items in the first set but not the second: / FAILED (failures=1)
+  - 기대: 결함 사본(간격을 한꺼번에 되돌림)에서 시험이 실패한다 -> OK
+$ python -m unittest Retry.test_breaker   (결함 사본: 회로 차단기가 열리지 않음, 종료 코드 1) -> AssertionError: CircuitOpen not raised / FAILED (failures=1)
+  - 기대: 결함 사본(회로 차단기가 열리지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Retry.test_breaker   (결함 사본: 4xx 답을 받아도 차단기를 닫지 않음, 종료 코드 1) -> llmguard.CircuitOpen: 서버 쪽 실패가 이어져 잠시 보내지 않음(남은 0.0초) / FAILED (errors=1)
+  - 기대: 결함 사본(4xx 답을 받아도 차단기를 닫지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Budget.test_worst_case_reservation   (결함 사본: 최악 비용에 max_tokens 대신 출력 예상치, 종료 코드 1) -> AssertionError: BudgetExceeded not raised / FAILED (failures=1)
+  - 기대: 결함 사본(최악 비용에 max_tokens 대신 출력 예상치)에서 시험이 실패한다 -> OK
+$ python -m unittest Budget.test_worst_case_reservation   (결함 사본: 진행 중인 예약을 세지 않음, 종료 코드 1) -> AssertionError: BudgetExceeded not raised / FAILED (failures=1)
+  - 기대: 결함 사본(진행 중인 예약을 세지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Budget.test_worst_case_reservation   (결함 사본: 실패한 요청의 예약을 풀지 않음, 종료 코드 1) -> AssertionError: {4: Decimal('0.02004000')} != {} / FAILED (failures=1)
+  - 기대: 결함 사본(실패한 요청의 예약을 풀지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Budget.test_ledger_file   (결함 사본: 깨진 장부를 0부터 다시 시작, 종료 코드 1) -> AssertionError: LedgerError not raised : { / FAILED (failures=1)
+  - 기대: 결함 사본(깨진 장부를 0부터 다시 시작)에서 시험이 실패한다 -> OK
+$ python -m unittest Cost.test_haiku_long_prompt   (결함 사본: Haiku 긴 프롬프트 판단에서 캐시 읽기를 뺌, 종료 코드 1) -> AssertionError: Decimal('0.01041001') != Decimal('0.05205005') / FAILED (failures=1)
+  - 기대: 결함 사본(Haiku 긴 프롬프트 판단에서 캐시 읽기를 뺌)에서 시험이 실패한다 -> OK
+$ python -m unittest Budget.test_logs_without_prompt   (결함 사본: 기록에 프롬프트를 넣음, 종료 코드 1) -> AssertionError: '회의록 원문 표식' unexpectedly found in '{"request_id": "req_mock_0001", "status": 200, "prompt": [{"role": "u …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(기록에 프롬프트를 넣음)에서 시험이 실패한다 -> OK
+  결함 사본 18개 중 18개를 시험이 잡음
+
+## 14. 출력 캡처 상태(UTF-8 모드 없이)
+$ (UTF-8 모드 없이) python llmguard.py ledger spend-blocked.json --cap 5   (종료 코드 3, cp949로 읽음)
+장부 2026-11: 쓴 돈 $0 / 한도 $5 · 성공한 호출 0번 · 막힘: 월 지출 한도(429) - 다음 달 1일 00:00 UTC까지 다시 시도해도 실패하므로 멈춤 (풀리는 때: 2026-12-01T00:00:00+00:00)
+$ (UTF-8 모드 없이) python llmguard.py cost --model claude-opus-5-5 --input 1000 --output 500   (종료 코드 0)
+claude-opus-5-5: 입력 1,000 · 출력 500 · 캐시 읽기 0 · 캐시 쓰기(1h) 0 토큰 -> $0.01400000
+  - 기대: 콘솔 인코딩으로 캡처해도 중단·깨짐 없이 출력 -> OK
+
+결과: 모든 기대값 일치 (passed)
