@@ -503,6 +503,8 @@
 | CR-016 | `6655e08` | review/step02 `64ad886` **승인 가능**(낮음 3) → 반영 | L-1 제목의 HTML 엔티티를 풀고 인용·목록 속 `#` 제목도 앵커로, L-2 뾰족 괄호 없이 공백이 든 주소를 `space-in-destination`으로 경고(파일이 있으면 `<…>` 패치), L-3 429(·Retry-After 있는 503) 뒤 같은 호스트는 Retry-After만큼 쉬거나(`--max-retry-wait`, 기본 30초) 남은 주소를 건너뜀·`--exclude-host`·robots.txt 방침 본문에. 참고 반영: NFC·NFD 정규화만 다른 이름 알림. 시험 18개·결함 사본 18종 | in_review |
 | AD-009 | `167ce5b` | 재확인 review/step02 `97eb0bd` **승인 가능**(새 낮음 2) → R-1·R-2 반영 | R-1 비밀 파일 보내기·묶기(명령과 관계없이 `@.env`, `curl -T`·`wget --post-file`·`zip`·`tar`·`scp`·`Compress-Archive`)와 `… | powershell`(`-`)·`pwsh -Command -`·`… | cmd` 막음(시험 14개). R-2 감사 기록의 붙여 쓴 `curl -u`·키 머리글 값 가림(Bearer가 닫는 따옴표를 먹던 것도 고침). 참고 반영: 예시 파일(`.env.example` 등)은 비밀로 보지 않고 복사는 원본만 봐서 IN-006의 `cp .env.example .env` 허용, Codex 예시에 `commandWindows`. 위험 73·안전 36·ask 3, 결함 사본 18종 | in_review |
 | SW-010 | `5b18461` | review/step02 `8b456f7` **승인 가능**(낮음 3) → 반영 | L-1 결제된 주문은 금액 다른 성공으로 바뀌지 않음(열린 주문만 `needs_review`), L-2 음수·숫자 아닌 `Content-Length` 400·64 KB 초과 413·서명 `t`·`v1` 형식 검사(ASCII 아닌 값 500 → 400)·nosniff, L-3 `add_product` 형 검사와 `CHECK(typeof(price) = 'integer')`. 참고 반영: 멱등 키·주문 번호 범위, 화면 이스케이프, 재고 부족 저장 선택, 콘솔 기호 문장. 시험 14개·결함 사본 18종, 증거를 `run-2026-11-29.txt`로 교체 | in_review |
+| AU-016 | `1386898` | review/step02 `3180862` **수정 후 승인**(중간 1·낮음 3) → 반영 | M-1 `prune --yes`가 백업과 같은 `lock`을 잡아 진행 중이면 거절(백업 도중 정리 시험·결함 사본, 실습 10-1단계), verify·restore-test·계획은 lock이 있으면 알림. L-1 목록마다 `<ID>.sha256` 확인 값(쓰기 순서: 확인 값 → 목록), load가 대조, 같은 경로·대소문자만 다른 경로 겹침은 복원 거절. L-2 저장소·원본에 닿지 못하면 종료 코드 2('멈춤'), 예약 예시를 `$env:LOCALAPPDATA` 아래로·스크립트 폴더 권한(이 PC `C:\` 상속 icacls로 확인)·`/it`·`schtasks /run`(문서 다시 확인, 놓친 실행은 문서에서 못 찾음 → 검증 필요). L-3 안전 절 문장을 CPG 2.0 3.O 권장 조치(복원 전 무결성 확인, 쓰기 전 침해 흔적·손상 점검)로. 시험 14개·결함 사본 17종 | in_review |
+| DA-005 | `e6cb87d` | review/step02 `3b6da21` **수정 후 승인**(중간 1·낮음 3) → 반영 | M-1 MR 상한·R 한계 밖도 신호로 세어 결과 줄(`신호 I n점 · MR m개`)·종료 코드에 넣고 '변동부터 볼 것' 알림(퍼짐만 커진 자료 시험·결함 사본, 실습 9-1단계). L-1 기준 구간 sigma 추정 0은 입력 오류(2). L-2 X̄-R 규격은 측정값 하나하나로(125개 중 50개). L-3 NIST 6.3.2.2의 'Phase 2 시작에는 이렇게'는 글 순서상 s/c4 방식(원문 다시 확인)으로 고침. 참고 반영: 콘솔 기호 MR-bar·R-bar·X-bar(cp949 `?` 없음을 실행기가 확인), 4단계 중심선 설명. 시험 14개·결함 사본 15종 | in_review |
 
 - AD-013 실습 첫 실행은 저장 전 실패(임시 폴더 정리 중 Windows 파일 잠금으로 추정, 확인 안 함) → `ignore_cleanup_errors=True`로 바꾸고 다시 실행해 passed.
 - 운영 방식 변경 안내(총괄, 2026-11-26): 관리자 워크플로가 운영에 올라가면 published 전환은 사용자가 `/admin/`에서 승인하고 총괄이 `publish:apply`로 맞춘다. **콘텐츠 담당은 in_review까지만 올린다.**
@@ -669,3 +671,11 @@
 - 한계(본문 표시): 상용 FEA 결과 파일로는 확인 안 함(not-run), 등가 응력 계산 없음, 일정한 r만, 발산 예는 지어낸 숫자, 판정 허용값(점근 비 0.1·차수 0.3)과 여유 식은 이 가이드가 정한 값.
 - 도구 지원: 두 도구 `integration`.
 - 검사: check:content 오류 0·경고 0(문서 29개) · check:render 29개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+
+### AU-016·DA-005 검토 반영 (총괄 전달 2026-11-29, AI-014·EN-009 커밋 뒤 처리)
+
+- 각 글 파일만 담은 별도 커밋: AU-016 `1386898`, DA-005 `e6cb87d`. 이 기록은 별도 커밋.
+- 출처 다시 확인(2026-11-29): Microsoft schtasks create(`/ru` 기본 권한, `/it`)·schtasks run, CISA CPG 2.0 3.O(복원 전 무결성 확인, 침해 흔적·손상 점검 — 악성 코드 검사 문장은 찾지 못함), NIST 6.3.2.2(s/c4 식 바로 뒤의 Phase 2 문장).
+- 작성 중 발견: DA-005 새 시험의 기대값(MR 10개)이 틀림 — 기준 끝(500.375)에서 498.5로 가는 이동 범위 1.875는 상한 안이라 9개가 맞음(도구가 맞고 시험을 고침).
+- AU-016 증거를 다시 저장해 스냅숏 ID(실행 시각)가 바뀌어, 본문 결과 블록도 새 줄로 맞춤(블록 11줄 모두 증거와 같음을 스크립트로 확인). DA-005 그림(SVG)은 바뀌지 않음.
+- 검사: 두 글 모두 실습 passed · check:content 오류 0·경고 0(문서 29개) · check:render 29개 · astro check 0 errors · build·lint 통과 · envguard 0건.
