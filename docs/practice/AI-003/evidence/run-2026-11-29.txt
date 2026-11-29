@@ -1,0 +1,156 @@
+# AI-003 실습 실행 기록 - 2026-11-29T20:58:47+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · AI 모델·네트워크 쓰지 않음(요청문은 파일로만)
+
+## 1. 단위 테스트
+test_found_not_found_and_prompt (test_ai003.Ask.test_found_not_found_and_prompt) ... ok
+test_stale_index (test_ai003.Ask.test_stale_index) ... ok
+test_errors (test_ai003.Cli.test_errors) ... ok
+test_sample_questions (test_ai003.Eval.test_sample_questions) ... ok
+test_bm25_matches_formula (test_ai003.Index.test_bm25_matches_formula) ... ok
+test_chunks_and_lines (test_ai003.Index.test_chunks_and_lines) ... ok
+test_common_words_need_idf (test_ai003.Index.test_common_words_need_idf) ... ok
+test_bigram_and_word (test_ai003.Tokens.test_bigram_and_word) ... ok
+Ran 8 tests in <시간>s
+OK
+  - 기대: 단위 테스트 8개 통과(건너뛴 것 없음) -> OK
+
+## 2. 색인 만들기(가짜 사내 문서 5개)
+$ python docqa.py index samples/docs --out <임시>\index.json   (종료 코드 0)
+색인: 파일 5개 · 조각 24개 · 낱말 종류 322개 · 나누기 bigram
+  - 기대: 문서 5개를 제목 단위 조각 24개로 나눠 색인 -> OK
+
+## 3. 질문하기
+$ python docqa.py ask <임시>\index.json 연차는 며칠 전에 신청해야 하나요? --prompt <임시>\prompt.txt   (종료 코드 0)
+[1] 점수 2.97 · 휴가.md 12~13줄 · 휴가 규정 > 신청 방법
+    연차는 쓰려는 날의 3일 전까지 인사 시스템에서 신청합니다.
+    팀장이 승인하면 신청이 끝납니다.
+[2] 점수 2.16 · 휴가.md 7~8줄 · 휴가 규정 > 연차 휴가
+    입사 1년이 지나면 해마다 연차 휴가 15일을 받습니다.
+    남은 연차는 다음 해 3월 말까지 쓸 수 있습니다.
+[3] 점수 1.93 · 휴가.md 17~18줄 · 휴가 규정 > 반차
+    반차는 오전 또는 오후 4시간 단위로 씁니다.
+    반차 두 번은 연차 하루로 셉니다.
+(1위 점수 2.97 - 기준 2.10 이상)
+요청문을 씀: <임시>\prompt.txt (AI 모델에 보내지는 않음)
+요청문(AI 모델에 보내지 않음):
+  아래 <발췌>만 근거로 <질문>에 답하세요.
+  - 발췌에 없는 내용은 짐작하지 말고 "문서에서 찾지 못했습니다"라고 답하세요.
+  - 일반 지식이나 다른 회사의 관행으로 채우지 마세요.
+  - 답의 문장마다 근거가 된 발췌 번호를 [1]처럼 붙이세요.
+  
+  <발췌 1> 휴가.md 12~13줄 · 휴가 규정 > 신청 방법
+  연차는 쓰려는 날의 3일 전까지 인사 시스템에서 신청합니다.
+  팀장이 승인하면 신청이 끝납니다.
+  </발췌 1>
+  
+  <발췌 2> 휴가.md 7~8줄 · 휴가 규정 > 연차 휴가
+  입사 1년이 지나면 해마다 연차 휴가 15일을 받습니다.
+  남은 연차는 다음 해 3월 말까지 쓸 수 있습니다.
+  </발췌 2>
+  
+  <발췌 3> 휴가.md 17~18줄 · 휴가 규정 > 반차
+  반차는 오전 또는 오후 4시간 단위로 씁니다.
+  반차 두 번은 연차 하루로 셉니다.
+  </발췌 3>
+  
+  <질문>
+  연차는 며칠 전에 신청해야 하나요?
+  </질문>
+$ python docqa.py ask <임시>\index.json 회사 주차장은 몇 대까지 되나요?   (종료 코드 1)
+문서에서 찾지 못함 (1위 점수 1.92 - 기준 2.10 미만)
+  가장 가까웠던 조각: 출장.md 12~13줄 · 출장비 규정 > 숙박
+$ python docqa.py ask <임시>\index.json 환불은 언제까지 받을 수 있어?   (평가에서 놓치는 질문)   (종료 코드 0)
+[1] 점수 2.34 · 환불.md 22줄 · 고객 환불 정책 > 환불 처리 기간
+    환불은 반품 상품이 도착한 뒤 영업일 3~5일 안에 처리합니다.
+[2] 점수 1.61 · 장비.md 12~13줄 · 업무 장비 안내 > 모니터
+    모니터는 한 사람에게 두 대까지 신청할 수 있습니다.
+    신청은 장비 담당자에게 메일로 합니다.
+[3] 점수 1.59 · 휴가.md 7~8줄 · 휴가 규정 > 연차 휴가
+    입사 1년이 지나면 해마다 연차 휴가 15일을 받습니다.
+    남은 연차는 다음 해 3월 말까지 쓸 수 있습니다.
+(1위 점수 2.34 - 기준 2.10 이상)
+  - 기대: 찾으면 출처와 함께, 없는 내용은 '찾지 못함', 말이 다른 질문은 엉뚱한 조각을 1~3위로 냄 -> OK
+
+## 4. 평가(질문 12개: 답이 있는 10개 · 없는 2개)
+$ python docqa.py eval samples/docs samples/questions.csv --compare   (종료 코드 1)
+순위만 비교(기준 없이):
+  띄어쓰기 낱말 + 맞은 수만: 1위 맞힘 5/10 · 3위 안 6/10 · MRR 0.55
+  띄어쓰기 낱말 + BM25: 1위 맞힘 7/10 · 3위 안 7/10 · MRR 0.70
+  두 글자씩 + 맞은 수만: 1위 맞힘 8/10 · 3위 안 10/10 · MRR 0.88
+  두 글자씩 + BM25: 1위 맞힘 8/10 · 3위 안 9/10 · MRR 0.85
+두 글자씩 + BM25 + 기준 2.10: 1위 맞힘 8/10 · 3위 안 9/10 · MRR 0.85 · 없는 질문에 모른다고 함 2/2
+점수 틈: 답이 있는 질문의 가장 낮은 1위 점수 2.34 · 답이 없는 질문의 가장 높은 1위 점수 1.92 - 기준을 그 사이에 둘 것
+질문별:
+  1위           1위 점수  2.97 · 연차는 며칠 전에 신청해야 하나요? → 정답 휴가.md#신청 방법
+  목록에 없음       1위 점수  2.34 · 환불은 언제까지 받을 수 있어? → 정답 환불.md#환불 기한
+  2위           1위 점수  3.70 · 노트북을 잃어버렸을 때 누구에게 알려야 하나요 → 정답 보안.md#분실 신고
+  1위           1위 점수  5.87 · 퇴사하면 장비 반납은 언제까지? → 정답 장비.md#반납
+  1위           1위 점수  6.25 · 출장 영수증 정산 기한 → 정답 출장.md#정산
+  1위           1위 점수  8.25 · 숙박비는 하룻밤에 얼마까지 되나요 → 정답 출장.md#숙박
+  1위           1위 점수  8.76 · 비밀번호는 몇 자 이상이어야 해? → 정답 보안.md#비밀번호
+  1위           1위 점수  4.96 · 병가를 쓰려면 진단서가 필요한가요 → 정답 휴가.md#병가
+  1위           1위 점수  4.31 · 모니터를 하나 더 받을 수 있나요 → 정답 장비.md#모니터
+  1위           1위 점수  4.48 · 배송비는 누가 내나요 → 정답 환불.md#배송비
+  맞음(모른다고 함)   1위 점수  1.92 · 회사 주차장은 몇 대까지 되나요? → 정답 없음
+  맞음(모른다고 함)   1위 점수  1.25 · 점심 식대 지원이 있나요 → 정답 없음
+결과: 기준 미달(답이 있는 질문은 모두 3위 안, 없는 질문은 모두 모른다고)
+  - 기대: 두 글자씩 나누기가 띄어쓰기 낱말보다 많이 맞힘, 기준 2.10은 점수 틈 안, 환불 질문 하나를 놓쳐 '기준 미달'(종료 코드 1) -> OK
+
+## 5. 흔한 낱말에 끌리는 경우(만든 예: 세 글에 '회사'가 여러 번, 한 글에만 '주차')
+$ python docqa.py eval samples/common/docs samples/common/questions.csv --compare --k 1 --min-score 0.5   (조각이 넷뿐인 작은 묶음이라 기준을 0.5로)   (종료 코드 0)
+순위만 비교(기준 없이):
+  띄어쓰기 낱말 + 맞은 수만: 1위 맞힘 0/1 · 1위 안 0/1 · MRR 0.00
+  띄어쓰기 낱말 + BM25: 1위 맞힘 1/1 · 1위 안 1/1 · MRR 1.00
+  두 글자씩 + 맞은 수만: 1위 맞힘 0/1 · 1위 안 0/1 · MRR 0.00
+  두 글자씩 + BM25: 1위 맞힘 1/1 · 1위 안 1/1 · MRR 1.00
+두 글자씩 + BM25 + 기준 0.50: 1위 맞힘 1/1 · 1위 안 1/1 · MRR 1.00 · 없는 질문에 모른다고 함 0/0
+점수 틈: 답이 없는 질문이 없어 기준을 정할 수 없음 - 평가셋에 답이 없는 질문도 넣을 것
+질문별:
+  1위           1위 점수  0.62 · 회사 주차 위치 → 정답 총무.md#차량
+결과: 기준 통과(답이 있는 질문은 모두 1위 안, 없는 질문은 모두 모른다고)
+  - 기대: 맞은 수만 세면 '회사'가 가장 많은 글이 이기고, BM25는 흔한 '회사'를 IDF로 낮춰 맞힘 -> OK
+
+## 6. 문서를 고친 뒤 옛 색인으로 물을 때
+$ python docqa.py ask <임시>\index2.json 숙박비 한도   (출장.md의 숙박 한도를 고친 뒤)   (종료 코드 1)
+색인이 오래됨: 출장.md - 색인한 뒤에 바뀌었거나 생겼거나 없어진 파일, 다시 index 할 것
+  - 기대: 옛 색인의 답(12만 원)을 내지 않고 다시 색인하라고 알림 -> OK
+
+## 7. 입력 오류(종료 코드 2)
+$ python docqa.py ask <임시>\없음.json 질문   (종료 코드 2) -> 입력 오류: 색인 파일이 없음: <임시>\없음.json - 먼저 index
+$ python docqa.py index <임시>\empty --out <임시>\x.json   (종료 코드 2) -> 입력 오류: 문서 폴더에 .md 파일이 없음: <임시>\empty
+$ python docqa.py eval samples/docs <임시>\q.csv   (종료 코드 2) -> 입력 오류: 질문 파일의 열은 question,expected
+  - 기대: 세 가지 모두 종료 코드 2 -> OK
+
+## 8. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest Tokens.test_bigram_and_word   (결함 사본: 한글을 두 글자씩 나누지 않음, 종료 코드 1) -> AssertionError: Lists differ: ['환불은', '7', '일'] != ['환불', '불은', '7', '일'] / FAILED (failures=1)
+  - 기대: 결함 사본(한글을 두 글자씩 나누지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Tokens.test_bigram_and_word   (결함 사본: 한 글자 한글을 버림, 종료 코드 1) -> AssertionError: Lists differ: ['환불', '불은', '7'] != ['환불', '불은', '7', '일'] / FAILED (failures=1)
+  - 기대: 결함 사본(한 글자 한글을 버림)에서 시험이 실패한다 -> OK
+$ python -m unittest Tokens.test_bigram_and_word   (결함 사본: 전각 글자를 맞추지 않음(NFKC 없음), 종료 코드 1) -> AssertionError: Lists differ: ['vpn', '과', 'usb', 'c'] != ['vpn', 'vpn', '과', 'usb', 'c'] / FAILED (failures=1)
+  - 기대: 결함 사본(전각 글자를 맞추지 않음(NFKC 없음))에서 시험이 실패한다 -> OK
+$ python -m unittest Index.test_common_words_need_idf   (결함 사본: IDF를 빼고 셈, 종료 코드 1) -> AssertionError: '동호회.md' != '총무.md' / FAILED (failures=1)
+  - 기대: 결함 사본(IDF를 빼고 셈)에서 시험이 실패한다 -> OK
+$ python -m unittest Index.test_bm25_matches_formula   (결함 사본: 조각 길이로 나누지 않음(b=0과 같음), 종료 코드 1) -> AssertionError: 0.81017202922591 != 0.860416183937275 within 12 places (0.05024415471136501 difference) / FAILED (failures=1)
+  - 기대: 결함 사본(조각 길이로 나누지 않음(b=0과 같음))에서 시험이 실패한다 -> OK
+$ python -m unittest Index.test_bm25_matches_formula   (결함 사본: 같은 낱말이 많을수록 끝없이 더함(포화 없음), 종료 코드 1) -> AssertionError: 2.772588722239781 != 0.860416183937275 within 12 places (1.912172538302506 difference) / FAILED (failures=1)
+  - 기대: 결함 사본(같은 낱말이 많을수록 끝없이 더함(포화 없음))에서 시험이 실패한다 -> OK
+$ python -m unittest Index.test_bm25_matches_formula   (결함 사본: 제목을 조각의 낱말에 넣지 않음, 종료 코드 1) -> AssertionError: Tuples differ: (4.0, 3) != (5.0, 4) / FAILED (failures=1)
+  - 기대: 결함 사본(제목을 조각의 낱말에 넣지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Index.test_chunks_and_lines   (결함 사본: 출처 줄 번호가 하나 어긋남, 종료 코드 1) -> AssertionError: Lists differ: [('휴가 규정', 2, 3), ('연차 휴가', 6, 8), ('신청 방법', 11, 13)[28 chars] 23)] != [('휴가 규정', 3, 3), ( …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(출처 줄 번호가 하나 어긋남)에서 시험이 실패한다 -> OK
+$ python -m unittest Ask.test_found_not_found_and_prompt   (결함 사본: 기준 점수를 보지 않고 답함, 종료 코드 1) -> AssertionError: Tuples differ: (0, False) != (1, True) / FAILED (failures=1)
+  - 기대: 결함 사본(기준 점수를 보지 않고 답함)에서 시험이 실패한다 -> OK
+$ python -m unittest Ask.test_found_not_found_and_prompt   (결함 사본: 요청문에 '일반 지식으로 채우지 말 것'이 없음, 종료 코드 1) -> AssertionError: '일반 지식' not found in '아래 <발췌>만 근거로 <질문>에 답하세요.\n- 발췌에 없는 내용은 짐작하지 말고 "문서에서 찾지 못했습니다"라고 답하세요.\n- 답의 문장마다  …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(요청문에 '일반 지식으로 채우지 말 것'이 없음)에서 시험이 실패한다 -> OK
+$ python -m unittest Ask.test_stale_index   (결함 사본: 색인이 오래됐는지 보지 않음, 종료 코드 1) -> AssertionError: Tuples differ: (0, False) != (1, True) / FAILED (failures=1)
+  - 기대: 결함 사본(색인이 오래됐는지 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Eval.test_sample_questions   (결함 사본: 평가에서 기준 점수를 보지 않음, 종료 코드 1) -> AssertionError: Tuples differ: (8, 9, 10, 0, 2) != (8, 9, 10, 2, 2) / FAILED (failures=1)
+  - 기대: 결함 사본(평가에서 기준 점수를 보지 않음)에서 시험이 실패한다 -> OK
+  결함 사본 12개 중 12개를 시험이 잡음
+
+## 9. 출력 캡처 상태(UTF-8 모드 없이)
+$ (UTF-8 모드 없이) python docqa.py ask <임시>/index.json "병가를 쓰려면 진단서가 필요한가요"   (종료 코드 0, cp949로 읽은 첫 줄)
+[1] 점수 4.96 · 휴가.md 22~23줄 · 휴가 규정 > 병가
+  - 기대: 콘솔 인코딩으로 캡처해도 한글이 깨지지 않음 -> OK
+
+결과: 모든 기대값 일치 (passed)
