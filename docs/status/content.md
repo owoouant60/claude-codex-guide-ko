@@ -268,12 +268,12 @@
 | 8 | CR-005 | 접근성 높은 문서 템플릿 (`accessible-document-template`) | 중급 | **published**(통합 `ffd9f5c`) | passed | not-run | blocked | 7 | `docs/practice/CR-005/evidence/run-2026-11-26.txt` |
 | 9 | SW-015 | 버그 재현·자동 테스트 작성 (`bug-reproduction-bisect-tests`) | 전문가 | **published**(통합 `ffd9f5c`) | passed | not-run | blocked | 9 | `docs/practice/SW-015/evidence/run-2026-11-26.txt` |
 | 10 | AU-007 | 허용된 웹페이지의 데이터 수집 (`polite-web-collection-robots`) | 중급 | **published**(통합 `ffd9f5c`) | passed | not-run | blocked | 14 | `docs/practice/AU-007/evidence/run-2026-11-26.txt` |
-| 11 | DA-010 | 분류 모델 베이스라인 구축 (`classification-baseline-dummy-cv`) | 고급 | in_review | passed | not-run | blocked | 10 | `docs/practice/DA-010/evidence/run-2026-11-26.txt` |
-| 12 | AI-012 | MCP 서버 기초 구현 (`mcp-server-stdio-basics`) | 고급 | in_review | passed | not-run | blocked | 16 | `docs/practice/AI-012/evidence/run-2026-11-26.txt` |
-| 13 | EN-007 | STL 메시 유효성 검사 (`stl-mesh-validity-check`) | 중급 | in_review | passed | not-run | blocked | 9 | `docs/practice/EN-007/evidence/run-2026-11-26.txt` |
-| 14 | IN-006 | 환경 변수와 비밀정보 관리 (`env-vars-secrets-management`) | 중급 | in_review | passed | not-run | blocked | 15 | `docs/practice/IN-006/evidence/run-2026-11-26.txt` |
-| 15 | AD-009 | Claude Code Hooks 활용 (`claude-code-hooks-guard-audit`) | 고급 | in_review | passed | not-run | blocked | 7 | `docs/practice/AD-009/evidence/run-2026-11-26.txt` |
-| 16 | CR-016 | 문서 링크·일관성 자동 감사 (`docs-link-consistency-audit`) | 전문가 | in_review | passed | not-run | blocked | 17 | `docs/practice/CR-016/evidence/run-2026-11-26.txt` |
+| 11 | DA-010 | 분류 모델 베이스라인 구축 (`classification-baseline-dummy-cv`) | 고급 | **published**(통합 `12822e7`) | passed | not-run | blocked | 10 | `docs/practice/DA-010/evidence/run-2026-11-26.txt` |
+| 12 | AI-012 | MCP 서버 기초 구현 (`mcp-server-stdio-basics`) | 고급 | **published**(통합 `12822e7`) | passed | not-run | blocked | 16 | `docs/practice/AI-012/evidence/run-2026-11-26.txt` |
+| 13 | EN-007 | STL 메시 유효성 검사 (`stl-mesh-validity-check`) | 중급 | **published**(통합 `12822e7`) | passed | not-run | blocked | 9 | `docs/practice/EN-007/evidence/run-2026-11-26.txt` |
+| 14 | IN-006 | 환경 변수와 비밀정보 관리 (`env-vars-secrets-management`) | 중급 | **published**(통합 `12822e7`) | passed | not-run | blocked | 15 | `docs/practice/IN-006/evidence/run-2026-11-26.txt` |
+| 15 | AD-009 | Claude Code Hooks 활용 (`claude-code-hooks-guard-audit`) | 고급 | **published**(통합 `12822e7`) | passed | not-run | blocked | 7 | `docs/practice/AD-009/evidence/run-2026-11-26.txt` |
+| 16 | CR-016 | 문서 링크·일관성 자동 감사 (`docs-link-consistency-audit`) | 전문가 | **published**(통합 `12822e7`) | passed | not-run | blocked | 17 | `docs/practice/CR-016/evidence/run-2026-11-26.txt` |
 | 17 | SW-010 | 전자상거래 데모(결제 모의) (`ecommerce-mock-payment-idempotency`) | 고급 | in_review | passed | not-run | blocked | 12 | `docs/practice/SW-010/evidence/run-2026-11-26.txt` |
 
 ### SW-006 기록
@@ -498,6 +498,7 @@
 | AD-009 | `55085ce` | review/step02 `13cef4d` **수정 후 승인**(중간 2·낮음 3) → 반영 | M-1 검토의 우회 후보 32개 중 통과하던 31개를 모두 시험에 넣어 막음(`Remove-Item -Recurse`는 ask) — 앞말·`bash -lc`·파이프와 here-string으로 셸에 넘기기·명령 치환·`find -delete`·`git -C`·`-uf`·`:브랜치`·`--mirror`·Windows 경로, 남는 우회를 본문에 명시. M-2 예시 설정에 `onFailure: "block"`, 실행기가 실패 4종을 흉내(원문: 실패 종류·기본 진행·v2.1.295 이상). L-1 가린 뒤 자름·비밀번호 표기. L-2 Codex 예시 git 루트 경로(원문 예시). L-3 best-effort는 `if` 필터 문장, Codex 'useful guardrail, not a complete enforcement boundary' 원문 인용. 위험 59·안전 26·ask 3, 결함 사본 15종 | in_review |
 | CR-016 | `6655e08` | review/step02 `64ad886` **승인 가능**(낮음 3) → 반영 | L-1 제목의 HTML 엔티티를 풀고 인용·목록 속 `#` 제목도 앵커로, L-2 뾰족 괄호 없이 공백이 든 주소를 `space-in-destination`으로 경고(파일이 있으면 `<…>` 패치), L-3 429(·Retry-After 있는 503) 뒤 같은 호스트는 Retry-After만큼 쉬거나(`--max-retry-wait`, 기본 30초) 남은 주소를 건너뜀·`--exclude-host`·robots.txt 방침 본문에. 참고 반영: NFC·NFD 정규화만 다른 이름 알림. 시험 18개·결함 사본 18종 | in_review |
 | AD-009 | `167ce5b` | 재확인 review/step02 `97eb0bd` **승인 가능**(새 낮음 2) → R-1·R-2 반영 | R-1 비밀 파일 보내기·묶기(명령과 관계없이 `@.env`, `curl -T`·`wget --post-file`·`zip`·`tar`·`scp`·`Compress-Archive`)와 `… | powershell`(`-`)·`pwsh -Command -`·`… | cmd` 막음(시험 14개). R-2 감사 기록의 붙여 쓴 `curl -u`·키 머리글 값 가림(Bearer가 닫는 따옴표를 먹던 것도 고침). 참고 반영: 예시 파일(`.env.example` 등)은 비밀로 보지 않고 복사는 원본만 봐서 IN-006의 `cp .env.example .env` 허용, Codex 예시에 `commandWindows`. 위험 73·안전 36·ask 3, 결함 사본 18종 | in_review |
+| SW-010 | `5b18461` | review/step02 `8b456f7` **승인 가능**(낮음 3) → 반영 | L-1 결제된 주문은 금액 다른 성공으로 바뀌지 않음(열린 주문만 `needs_review`), L-2 음수·숫자 아닌 `Content-Length` 400·64 KB 초과 413·서명 `t`·`v1` 형식 검사(ASCII 아닌 값 500 → 400)·nosniff, L-3 `add_product` 형 검사와 `CHECK(typeof(price) = 'integer')`. 참고 반영: 멱등 키·주문 번호 범위, 화면 이스케이프, 재고 부족 저장 선택, 콘솔 기호 문장. 시험 14개·결함 사본 18종, 증거를 `run-2026-11-29.txt`로 교체 | in_review |
 
 - AD-013 실습 첫 실행은 저장 전 실패(임시 폴더 정리 중 Windows 파일 잠금으로 추정, 확인 안 함) → `ignore_cleanup_errors=True`로 바꾸고 다시 실행해 passed.
 - 운영 방식 변경 안내(총괄, 2026-11-26): 관리자 워크플로가 운영에 올라가면 published 전환은 사용자가 `/admin/`에서 승인하고 총괄이 `publish:apply`로 맞춘다. **콘텐츠 담당은 in_review까지만 올린다.**
@@ -617,3 +618,12 @@
 - 실습: 단위 테스트 12개, 멱등 키(재시도·422·400·409), 재고 5개에 20명 동시(순진한 방식 20건 판매 vs 5건), 웹훅 서명·시각·중복·순서·금액, 만료, HTTP, 결함 사본 13종 검출, cp949 캡처 — passed.
 - 작성 중 발견: 데모의 빼기 기호(U+2212)가 cp949 캡처에서 ?로 바뀜 → ASCII 하이픈.
 - 검사: check:content 오류 0·경고 0(문서 25개) · check:render 25개.
+
+### 6개 승인·공개 전환 (총괄 전달, 2026-11-29)
+
+- 사용자가 `/admin/`에서 DA-010·AI-012·EN-007·IN-006·AD-009·CR-016을 승인, 공개 배포 버전 `191068be`.
+- 총괄이 통합 `12822e7`에서 그 6개 파일의 세 줄을 바꿈. 공개 글 24개(8개 분야 모두 3/16).
+- 이 브랜치의 여섯 파일은 아직 in_review 그대로(통합에서만 바뀜). 고칠 일이 생기면 통합 `12822e7`을 먼저 받아 옴.
+- SW-010 검토 반영(`5b18461`)은 SW-010 파일만 담은 별도 커밋. 날짜가 바뀌어 실습을 2026-11-29에 다시 돌렸고, 증거 파일을 `run-2026-11-29.txt`로 바꿈(본문의 참조·`content_updated_at`도 함께). 출처 확인일은 2026-11-26 그대로.
+- 검사: 실습 passed · `npm run check:content` 오류 0·경고 0 · `npm run check:render` 25개 · `npx astro check` 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 세 번째 순환 AU(AU-011 고급·AU-007 중급과 다른 난이도).
