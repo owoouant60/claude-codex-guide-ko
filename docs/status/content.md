@@ -278,6 +278,7 @@
 | 18 | AU-016 | 안전한 자동 백업·복원 검사 (`safe-backup-restore-verification`) | 전문가 | in_review | passed | not-run | blocked | 13 | `docs/practice/AU-016/evidence/run-2026-11-29.txt` |
 | 19 | DA-005 | 공정 품질 관리도 분석 (`control-chart-spc-weco`) | 중급 | in_review | passed | not-run | blocked | 9 | `docs/practice/DA-005/evidence/run-2026-11-29.txt` |
 | 20 | AI-014 | LLM API 예산·요청 제한 (`llm-api-budget-rate-limit`) | 전문가 | in_review | passed | not-run | blocked | 8 | `docs/practice/AI-014/evidence/run-2026-11-29.txt` |
+| 21 | EN-009 | FEA 해석 결과 후처리 (`fea-results-postprocessing-gci`) | 고급 | in_review | passed | not-run | blocked | 7 | `docs/practice/EN-009/evidence/run-2026-11-29.txt` |
 
 ### SW-006 기록
 
@@ -658,3 +659,13 @@
 - 한계(본문 표시): 실제 API로 확인 안 함(not-run, 비용·키 필요), 모의 서버의 버킷 크기는 실제와 같다고 볼 수 없음, 장부는 한 프로세스용, 스트리밍 없음. 실제 SDK 연결은 요청문으로만 제시(SDK 함수 이름은 본문에 쓰지 않음).
 - 도구 지원: 두 도구 `integration`.
 - 검사: check:content 오류 0·경고 0(문서 28개) · check:render 28개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+
+### EN-009 기록 (2라운드 세 번째 순환 다섯째 글)
+
+- 선정 이유: EN-004(입문)·EN-007(중급)·EN-001(입문)과 다른 **고급**(백로그 EN-009 'FEA 해석 결과 후처리'). 상용 FEA 없이 직접 만든 1차원 막대 해석기(손 계산 있음)와 Python 표준 라이브러리로 끝까지 검증 가능. EN-011·EN-012(하드웨어)·EN-013(ROS2)은 이 PC에서 실행할 수 없어 고르지 않음.
+- 출처(2026-11-29 직접 확인 7개): NASA Glenn NPARC Alliance 'Examining Spatial (Grid) Convergence'(격자 1이 가장 촘촘, 일정한 r의 세 해로 p, 예 p 1.786170·외삽·GCI12 0.103083%·GCI23 0.356249%·점근 비 1.002019, Fs 3.0·1.25, r ≥ 1.1 — 식 대부분이 그림이라 예제 글로 확인), NIST SP 811 부록 B.8(in·ft 정확값, psi·ksi 반올림값), Python csv(newline='', DictReader restkey·restval), Claude Code 권한 모드, Codex 보안, 비용 문장 근거 2개(Plus 가격은 11-26 확인).
+- 실습: 단위 테스트 10개, NASA 예 다시 계산, 막대 해석(요소 10·20·40개)과 손 계산, 끝 변위 p 1.9971·최대 응력 p 0.9475와 참값이 GCI 띠 안, 여유 1.233배, 점근 비 = f1/f2와 이론 차수 비교, 가짜 발산·진동, in·psi 환산, 입력 검증, 간격 비, 결함 사본 20종, cp949 캡처 — passed.
+- 작성 중 발견·수정: ① 시험 기대값(점근 범위 밖 예)이 틀려 따져 보니, 같은 세 값에서 p를 구하면 점근 비가 늘 f1/f2와 같음(이 가이드의 유도, 본문 표시) → 이론 차수와 견주는 `--expected-order`를 더하고 시험·결함 사본 추가 ② NASA 쪽의 점근 비 1.002019는 반올림한 중간값으로 계산한 것(전체 정밀도로는 1.002024 = f1/f2) — 본문에 적음 ③ envguard가 번호 열 변수 이름(key)을 비밀 같은 대입으로 잡음 → 이름을 바꿈.
+- 한계(본문 표시): 상용 FEA 결과 파일로는 확인 안 함(not-run), 등가 응력 계산 없음, 일정한 r만, 발산 예는 지어낸 숫자, 판정 허용값(점근 비 0.1·차수 0.3)과 여유 식은 이 가이드가 정한 값.
+- 도구 지원: 두 도구 `integration`.
+- 검사: check:content 오류 0·경고 0(문서 29개) · check:render 29개 · astro check 0 errors · build·lint 통과 · envguard 0건.
