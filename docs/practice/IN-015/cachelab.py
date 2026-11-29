@@ -21,6 +21,7 @@ import http.client
 import http.server
 import json
 import os
+import posixpath
 import re
 import shutil
 import sys
@@ -43,6 +44,8 @@ RULES = [
 ]
 DEFAULT_CC = "public, max-age=300"
 REF = re.compile(r'(?:src|href|data-fetch)="([^"#?]+)"')
+REF_SINGLE = re.compile(r"(?:src|href|data-fetch)='([^'#?]+)'")  # 작은따옴표 속성 — 고치지 않으므로 멈춤
+EXTERNAL = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|//)", re.IGNORECASE)  # https:, mailto:, data:, //cdn… 은 다른 곳
 
 
 class InputError(Exception):
@@ -243,9 +246,13 @@ class Cache:
             return _seconds(cc["s-maxage"]), "s-maxage"
         if "max-age" in cc:
             return _seconds(cc["max-age"]), "max-age"
-        date, expires = parse_date(h.get("date")), parse_date(h.get("expires"))
-        if expires is not None and date is not None:
-            return max(0.0, expires - date), "Expires"
+        date = parse_date(h.get("date"))
+        if "expires" in h:
+            expires = parse_date(h.get("expires"))
+            if expires is None:  # RFC 9111 5.3: 잘못된 날짜(특히 "0")는 이미 지난 시각으로
+                return 0.0, "Expires(잘못된 날짜 - 이미 지남)"
+            base = date if date is not None else st.response_time  # 4.2.1: Date가 없으면 받은 시각
+            return max(0.0, expires - base), "Expires"
         lm = parse_date(h.get("last-modified"))
         if lm is not None and date is not None:
             return max(0.0, 0.1 * (date - lm)), "휴리스틱(Last-Modified 이후 10%)"
@@ -265,10 +272,16 @@ class Cache:
     def store(self, url: str, req: dict, status: int, headers: dict, body: bytes, t0: float, t1: float) -> bool:
         headers = {k.lower(): v for k, v in headers.items()}  # 헤더 이름은 대소문자를 가리지 않음
         cc = parse_cc(headers.get("cache-control"))
-        if status != 200 or "no-store" in cc or (self.shared and "private" in cc):
-            return False
         r = {k.lower(): v for k, v in req.items()}
-        st = Stored(headers, body, t0, t1, {f: r.get(f) for f in self.vary_fields(headers)})
+        vary_now = {f: r.get(f) for f in self.vary_fields(headers)}
+        if status != 200 or "no-store" in cc or (self.shared and "private" in cc):
+            if "no-store" in cc and url in self.entries:  # 저장 금지 응답이 오면 같은 꼴의 옛 항목도 지움(옛 내용을 다시 쓰지 않게)
+                old = self.lookup(url, req)  # 이 요청에 쓰였을 저장 항목
+                self.entries[url] = [s for s in self.entries[url] if s is not old]
+                if not self.entries[url]:
+                    del self.entries[url]
+            return False
+        st = Stored(headers, body, t0, t1, vary_now)
         keep = [s for s in self.entries.get(url, []) if s.vary_values != st.vary_values]
         self.entries[url] = keep + [st]
         return True
@@ -337,14 +350,38 @@ def build(src: Path, out: Path) -> dict[str, str]:
         d = out / dest_rel
         d.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(f, d)
+    def exists(abs_path: str) -> bool:
+        f = out / abs_path.lstrip("/")
+        return f.is_file() or (f.is_dir() and (f / "index.html").is_file())
+
     for html in out.rglob("*.html"):
+        rel_dir = posixpath.dirname("/" + html.relative_to(out).as_posix())
         text = html.read_text(encoding="utf-8")
-        new = REF.sub(lambda m: m.group(0).replace(m.group(1), mapping.get(m.group(1), m.group(1))), text)
-        missing = [r for r in REF.findall(new) if r.startswith("/") and not (out / r.lstrip("/")).is_file()]
+        single = [r for r in REF_SINGLE.findall(text) if not EXTERNAL.match(r)]
+        if single:
+            raise InputError(f"{html.name}: 작은따옴표 속성의 참조는 고치지 않음({', '.join(single)}) - 큰따옴표로 바꿀 것")
+
+        def target(ref: str) -> str:  # HTML 위치 기준으로 푼 사이트 안 경로
+            return ref if ref.startswith("/") else posixpath.normpath(posixpath.join(rel_dir, ref))
+
+        def fix(m: re.Match) -> str:
+            ref = m.group(1)
+            if EXTERNAL.match(ref) or target(ref) not in mapping:
+                return m.group(0)
+            new_abs = mapping[target(ref)]
+            new_ref = new_abs if ref.startswith("/") else posixpath.relpath(new_abs, rel_dir)
+            if ref.startswith("./") and not new_ref.startswith("."):
+                new_ref = "./" + new_ref
+            return m.group(0).replace(ref, new_ref)
+
+        new = REF.sub(fix, text)
+        local = [r for r in REF.findall(new) if not EXTERNAL.match(r)]
+        missing = [r for r in local if not exists(target(r))]
         if missing:
             raise InputError(f"{html.name}이(가) 없는 파일을 가리킴: {', '.join(missing)}")
         if new != text:  # 고친 HTML의 수정 시각 = 원본과 가리키는 파일 중 가장 늦은 시각(빌드할 때마다 같게)
-            mtime = max([html.stat().st_mtime] + [(out / r.lstrip("/")).stat().st_mtime for r in REF.findall(new) if r.startswith("/")])
+            mtime = max([html.stat().st_mtime] + [(out / target(r).lstrip("/")).stat().st_mtime for r in local
+                                                   if (out / target(r).lstrip("/")).is_file()])
             html.write_text(new, encoding="utf-8", newline="")
             os.utime(html, (mtime, mtime))
     return mapping

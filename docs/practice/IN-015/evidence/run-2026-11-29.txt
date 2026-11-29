@@ -1,4 +1,4 @@
-# IN-015 실습 실행 기록 - 2026-11-29T17:20:22+09:00
+# IN-015 실습 실행 기록 - 2026-11-29T18:46:37+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · 네트워크는 127.0.0.1만, 시간은 가짜 시계
 
 ## 1. 단위 테스트
@@ -193,9 +193,19 @@ $ python -m unittest Cache.test_vary_and_reload   (결함 사본: 새로고침 �
   - 기대: 결함 사본(새로고침 때 immutable도 재검증)에서 시험이 실패한다 -> OK
 $ python -m unittest Build.test_fingerprint_and_rewrite   (결함 사본: HTML의 참조를 고치지 않음, 종료 코드 1) -> cachelab.InputError: index.html이(가) 없는 파일을 가리킴: /style.css, /app.js / FAILED (errors=1)
   - 기대: 결함 사본(HTML의 참조를 고치지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Cache.test_heuristic_and_age_formula   (결함 사본: 잘못된 Expires를 없음으로 봄(검토 L-1), 종료 코드 1) -> TypeError: unsupported operand type(s) for -: 'NoneType' and 'float' / FAILED (errors=1)
+  - 기대: 결함 사본(잘못된 Expires를 없음으로 봄(검토 L-1))에서 시험이 실패한다 -> OK
+$ python -m unittest Cache.test_heuristic_and_age_formula   (결함 사본: Date 없는 Expires에 받은 시각을 쓰지 않음, 종료 코드 1) -> AssertionError: Tuples differ: (1000.0, 'Expires') != (900.0, 'Expires') / FAILED (failures=1)
+  - 기대: 결함 사본(Date 없는 Expires에 받은 시각을 쓰지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Cache.test_freshness_and_revalidation   (결함 사본: no-store가 와도 옛 항목을 남김, 종료 코드 1) -> AssertionError: '/logo.svg' unexpectedly found in {'/logo.svg': [Stored(headers={'date': 'Fri, 15 Jan 2027 08:06:00 GMT' …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(no-store가 와도 옛 항목을 남김)에서 시험이 실패한다 -> OK
+$ python -m unittest Build.test_fingerprint_and_rewrite   (결함 사본: 상대 경로 참조를 풀지 않음(검토 L-2), 종료 코드 1) -> cachelab.InputError: rel.html이(가) 없는 파일을 가리킴: style.css, ./app.js / FAILED (errors=1)
+  - 기대: 결함 사본(상대 경로 참조를 풀지 않음(검토 L-2))에서 시험이 실패한다 -> OK
+$ python -m unittest Build.test_fingerprint_and_rewrite   (결함 사본: 작은따옴표 참조를 그냥 둠, 종료 코드 1) -> AssertionError: InputError not raised : s6 / FAILED (failures=1)
+  - 기대: 결함 사본(작은따옴표 참조를 그냥 둠)에서 시험이 실패한다 -> OK
 $ python -m unittest Build.test_fingerprint_and_rewrite   (결함 사본: 이름의 해시가 내용과 무관, 종료 코드 1) -> AssertionError: '/app.0123abcd.js' == '/app.0123abcd.js' / FAILED (failures=1)
   - 기대: 결함 사본(이름의 해시가 내용과 무관)에서 시험이 실패한다 -> OK
-  결함 사본 20개 중 20개를 시험이 잡음
+  결함 사본 25개 중 25개를 시험이 잡음
 
 ## 8. 출력 캡처 상태(UTF-8 모드 없이)
 $ (UTF-8 모드 없이) python cachelab.py demo   (종료 코드 0, cp949로 읽은 끝 줄)

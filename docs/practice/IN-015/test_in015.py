@@ -106,6 +106,8 @@ class Cache(Base):
         c.get(self.fetch, "/api/stock.json", {})
         self.assertNotIn("/api/stock.json", c.entries)
         self.assertEqual(c.get(self.fetch, "/api/stock.json", {})[2], 200)
+        self.assertFalse(c.store("/logo.svg", {}, 200, {"Cache-Control": "no-store"}, b"new", START, START))
+        self.assertNotIn("/logo.svg", c.entries)  # 저장 금지 응답이 오면 옛 항목도 지움
 
     def test_heuristic_and_age_formula(self):
         c = cl.Cache(self.clock)
@@ -122,6 +124,11 @@ class Cache(Base):
         self.assertEqual(c2.freshness_lifetime(both), (5.0, "max-age"))
         both.headers.pop("cache-control")
         self.assertEqual(c2.freshness_lifetime(both), (900.0, "Expires"))
+        for bad in ("0", "-1", "abc"):  # RFC 9111 5.3: 잘못된 날짜(특히 0)는 이미 지남 - 휴리스틱으로 넘어가지 않음
+            st_bad = cl.Stored({"date": cl.http_date(100), "expires": bad, "last-modified": cl.http_date(0)}, b"", 100, 100, {})
+            self.assertEqual(c2.freshness_lifetime(st_bad), (0.0, "Expires(잘못된 날짜 - 이미 지남)"), bad)
+        no_date = cl.Stored({"expires": cl.http_date(1000)}, b"", 90, 100, {})
+        self.assertEqual(c2.freshness_lifetime(no_date), (900.0, "Expires"))  # 4.2.1: Date가 없으면 받은 시각(100)
 
     def test_vary_and_reload(self):
         c = cl.Cache(self.clock)
@@ -160,6 +167,22 @@ class Build(unittest.TestCase):
             (t / "s3" / "index.html").write_text('<script src="/missing.js"></script>', encoding="utf-8")
             with self.assertRaises(cl.InputError):
                 cl.build(t / "s3", t / "o3")
+            cl.write_site(t / "s4", LM)  # 상대 경로 참조(검토 L-2)
+            (t / "s4" / "rel.html").write_text('<link href="style.css"><script src="./app.js"></script><a href="/">처음</a>'
+                                               '<a href="https://example.com/x.css">밖</a>', encoding="utf-8")
+            (t / "s4" / "docs").mkdir()
+            (t / "s4" / "docs" / "page.html").write_text('<link href="../style.css">', encoding="utf-8")
+            m4 = cl.build(t / "s4", t / "o4")
+            rel = (t / "o4" / "rel.html").read_text(encoding="utf-8")
+            self.assertIn(f'href="{m4["/style.css"][1:]}"', rel)
+            self.assertIn(f'src="./{m4["/app.js"][1:]}"', rel)
+            self.assertIn('href="https://example.com/x.css"', rel)  # 다른 곳 주소는 그대로
+            self.assertIn(f'href="..{m4["/style.css"]}"', (t / "o4" / "docs" / "page.html").read_text(encoding="utf-8"))
+            for name, html in (("s5", '<link href="nope.css">'), ("s6", "<link href='style.css'>")):
+                cl.write_site(t / name, LM)
+                (t / name / "bad.html").write_text(html, encoding="utf-8")
+                with self.assertRaises(cl.InputError, msg=name):  # 없는 상대 경로 파일, 작은따옴표 속성
+                    cl.build(t / name, t / ("o" + name))
 
 
 class Cli(unittest.TestCase):
