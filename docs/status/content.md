@@ -941,6 +941,7 @@
 | 3 | DA-002 | 기초 기술통계 자동화 (`descriptive-statistics-report`) | 입문 | in_review | passed | not-run | blocked | 8 | `docs/practice/DA-002/evidence/run-2026-11-29.txt` |
 | 4 | AI-010 | 도구 호출과 승인 단계 (`tool-calls-with-approval`) | 고급 | in_review | passed | not-run | blocked | 8 | `docs/practice/AI-010/evidence/run-2026-11-29.txt` |
 | 5 | EN-005 | CAD 파일 메타데이터 검사 (`cad-file-metadata-check`) | 중급 | in_review | passed | not-run | blocked | 15 | `docs/practice/EN-005/evidence/run-2026-11-29.txt` |
+| 6 | IN-015 | 성능·캐시 최적화 (`http-cache-performance`) | 전문가 | in_review | passed | not-run | blocked | 9 | `docs/practice/IN-015/evidence/run-2026-11-29.txt` |
 
 ### 용어 사전 추가 후보 (새 글에 나왔지만 사전에 없는 말 — 나중에 묶어서 추가)
 
@@ -981,6 +982,12 @@
 | 메타데이터 | metadata | EN-005 | 내용 자체가 아니라 내용에 대한 정보(작성자·날짜·단위 등) | 여러 분야에서 쓸 수 있음 |
 | 그룹 코드 | group code | EN-005 | DXF에서 다음 줄 값의 종류를 알리는 정수 | DXF 전용 — 사전에 넣을지 검토 |
 | 줄리안 날짜 | Julian date | EN-005 | 날짜를 하나의 일련번호로 세는 방식 | DXF 날짜 값 — Autodesk 문서의 예 기준 |
+| 캐시 | cache | IN-015 | 받은 응답을 저장해 두었다가 다시 쓰는 곳 | 브라우저(개인)·CDN(공유) 구분 |
+| 원 서버 | origin server | IN-015 | 파일을 실제로 가진 서버 | 본문에서 직접 풀이함 |
+| 조건부 요청 | conditional request, If-None-Match, If-Modified-Since | IN-015 | '바뀌었으면 보내 달라'고 묻는 요청 | 바뀌지 않았으면 304 |
+| ETag | entity tag, 검사값 | IN-015 | 응답 내용의 이름표(바뀌면 달라짐) | 강한·약한 비교 |
+| 신선도 | freshness, max-age | IN-015 | 캐시한 응답을 묻지 않고 써도 되는 기간 | RFC 9111 4.2 |
+| 압축 | gzip, Content-Encoding | IN-015 | 보내기 전에 줄여서 바이트를 아끼는 것 | Vary: Accept-Encoding과 함께 |
 
 ### SW-003 기록 (3라운드 첫 순환 첫 글)
 
@@ -1088,3 +1095,15 @@
 - 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(STEP·스키마·DXF·해시·CLI·복합 인스턴스·그룹 코드·줄리안 날짜·종료 코드·에이전트), 선행 지식은 용어 사전 표기(Python)와 가이드 제목(EN-007). 자동 설명 흉내로 첫 등장 23곳 확인(header 항목은 '머리 구역'과 맞물리지 않음).
 - 검사: check:content 오류 0·경고 0 · check:render 37개 · astro check 0 errors · build·lint 통과 · envguard 0건.
 - 다음: 3라운드 첫 순환 IN.
+
+### IN-015 기록 (3라운드 첫 순환 여섯째 글)
+
+- 선정 이유: IN은 입문(IN-001·IN-002)·중급(IN-006)·고급(IN-012)이 있고 전문가가 없어 **전문가** IN-015를 고름. 127.0.0.1의 표준 라이브러리 서버와 가짜 시계로 이 PC에서 끝까지 검증 가능(IN-007·008 Docker, IN-009 Cloudflare 배포는 이 PC·무료 범위에서 검증할 수 없어 제외). 다음 순환은 IN-004·IN-011 등에서 고를 예정.
+- 도구 지원: 두 도구 `integration`(캐시 기능이 내장된 것이 아니라 Python 스크립트를 쓰고 실행).
+- 출처(2026-11-29 직접 확인 9개): RFC 9111(3·4.1·4.2·4.2.1~4.2.4·4.3.1·4.3.3·4.3.4·5.1·5.2.2·5.3), RFC 9110(8.8.1·8.8.2.1·8.8.3·8.8.3.2·8.8.3.3·13.1.2·13.1.3·13.2.2·15.4.5·12.5.5·8.4·6.6.1·5.6.7), RFC 8246(2), Python 3.14 http.server(운영 경고·ThreadingHTTPServer·protocol_version)·gzip(compress의 mtime 기본값 0 — 3.14에서 바뀜)·email.utils(formatdate usegmt·parsedate_to_datetime), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: 실제 브라우저의 휴리스틱·새로고침 동작, CDN(공유 캐시) 동작, Codex 샌드박스에서 127.0.0.1 연결이 되는지. RFC 9110에 'Accept-Encoding으로 고르면 Vary를 보내야 한다'는 별도 문장은 없음(일반 규칙과 예만 있음 — 본문은 예와 일반 규칙으로만 씀). no-cache를 '저장은 되지만 확인 필요'로 적은 문장은 RFC에 없어, 본문은 '확인 전에는 쓰면 안 됨, 저장을 막는 뜻은 아님'으로 씀.
+- 실습: 단위 테스트 9개, 예시 사이트 빌드(CSS·JS 이름에 해시), 경로별 응답 헤더 6가지와 같은 ETag의 304, 127.0.0.1 원 서버로 다섯 번 방문(캐시 없음 30회·47,920B → 정책 20회·14,483B → 정책+gzip 20회·2,145B, 가정한 시간 1.55s → 1.00s — 측정값 아님), JSON, 입력 오류 4종, 결함 사본 20종 모두 검출, cp949 캡처 — passed.
+- 작성 중 발견: ① 캐시가 헤더 이름을 소문자로만 찾아 원 서버 응답을 그대로 넘기면 Cache-Control·Vary를 못 읽음(시험이 잡음) → 저장할 때 소문자로 ② 처음에는 SVG에도 해시 이름을 붙여 기본 규칙(max-age=300)이 한 번도 쓰이지 않음 → CSS·JS만 해시 이름으로 바꿔 짧은 max-age의 재검증 비용도 보이게 함 ③ 새 배포 때 바뀐 파일의 수정 시각을 그대로 두면 Last-Modified가 바뀌지 않음 → 바뀐 파일은 배포 시각, 고친 HTML은 가리키는 파일 중 가장 늦은 시각 ④ Git Bash에서 /index.html 인자가 Windows 경로로 바뀌어 404(사이트 밖 경로를 막는 검사가 동작) → 본문에 PowerShell에서 실행하라고 적음 ⑤ 분야 이름을 infrastructure로 적어 check:content가 막음 → infra.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(원 서버·개인 캐시·immutable·휴리스틱·결함 사본·에이전트 등), 선행 지식은 용어 사전 표기(HTTP·HTTP 상태 코드·헤더·Python·해시). 자동 설명 흉내로 첫 등장 28곳 확인('예외'가 '제외'의 뜻으로 잡혀 문장을 바꿈).
+- 검사: check:content 오류 0·경고 0 · check:render 38개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 3라운드 첫 순환 AD.
