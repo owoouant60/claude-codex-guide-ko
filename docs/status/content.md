@@ -283,7 +283,7 @@
 | 21 | EN-009 | FEA 해석 결과 후처리 (`fea-results-postprocessing-gci`) | 고급 | **published**(통합 `fa215ed`까지 받아 옴) | passed | not-run | blocked | 7 | `docs/practice/EN-009/evidence/run-2026-11-29.txt` |
 | 22 | IN-001 | Windows 개발 환경 초기 구성 (`windows-dev-environment-check`) | 입문 | in_review | passed | not-run | blocked | 12 | `docs/practice/IN-001/evidence/run-2026-11-29.txt` |
 | 23 | AD-007 | 권한·샌드박스·승인 정책 (`permission-sandbox-approval-check`) | 중급 | in_review | passed | not-run | blocked | 5 | `docs/practice/AD-007/evidence/run-2026-11-29.txt` |
-| 24 | CR-011 | 한국어·영어 기술 문서 현지화 (`ko-en-doc-localization-check`) | 고급 | in_review | passed | not-run | blocked | 12 | `docs/practice/CR-011/evidence/run-2026-11-29.txt` |
+| 24 | CR-011 | 한국어·영어 기술 문서 현지화 (`ko-en-doc-localization-check`) | 고급 | in_review | passed | not-run | blocked | 13 | `docs/practice/CR-011/evidence/run-2026-11-29.txt` |
 
 ### SW-006 기록
 
@@ -964,3 +964,23 @@
 - 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(명령줄·JSON·SHA-256·종료 코드·원자적·테스트 픽스처·메서드·핸들·POSIX·ISO 8601·인자·에이전트·CLI), 선행 지식은 용어 사전 표기(터미널·Python·JSON). 자동 설명 흉내로 첫 등장 22곳이 맞는 뜻인지 확인.
 - 검사: check:content 오류 0·경고 0 · check:render 33개 · astro check 0 errors · build·lint 통과 · envguard 0건.
 - 다음: 3라운드 첫 순환 AU.
+
+### CR-011 검토 반영 (review/step02 `f0fcafa` '수정 후 승인', 중간 1·낮음 4 — 총괄 전달 2026-11-29, 3라운드 AU보다 먼저)
+
+- 커밋 `d55da9c`(CR-011 파일만). §14 표 24행의 출처 URL 수 12 → 13(Python unicodedata 추가).
+- M-1 `#`로 시작하는 코드 줄이 '주석만 다름'으로 통과하던 문제:
+  - 주석 기호를 코드 블록의 언어 이름으로 정함. `#` 언어는 python·bash·sh·powershell·yaml·toml·ruby·r 등, `//` 언어는 js·ts·java·c·cpp·cs·go·rust·swift·kotlin 등.
+  - 언어를 모르거나 없으면 주석으로 낮추지 않음(CSS의 `#id` 변경도 오류).
+  - `#!`·`#include`·`#define`·`#pragma`·`#if`·`#region`·`#[`는 언제나 코드로 봄.
+  - 시험 8가지(C·CSS·Rust·셔뱅·언어 없음·js 주석·python 주석·js의 #)와 결함 사본 3종을 더함.
+- L-1 링크 꼴: 원문을 브라우저로 확인했다.
+  - CommonMark 6.3: 주소는 `<…>`나 짝 맞는 괄호, 제목은 따옴표 등. 6.5: 자동 링크는 `<`·`>` 안의 절대 URI와 전자우편.
+  - GFM 확장 자동 링크: `www.`·`http(s)://`, 알아보는 자리, 끝 문장부호 `?!.,:*_~` 제외.
+  - 고침: 작은따옴표·괄호 제목, `<…>` 주소, 짝 맞는 괄호 주소, 자동 링크, 맨 주소를 셈. 결함 사본 3종을 더함.
+  - 작성 중 발견: 처음 시험은 맨 주소 규칙이 대신 잡아 '제목 꼴 모름' 결함 사본이 살아남음 → 상대 경로 링크(`docs/guide.md 'Title'`)를 시험에 더해 잡게 함.
+  - 남는 한계(본문에 밝힘): 참조 꼴과 그 정의, 전자우편 자동 링크, 맨 주소의 도메인 검사.
+- L-2: 목록 항목 글이 시작하는 칸만큼 더 들여쓴 펜스를 코드 블록으로 읽고, 여는 펜스만큼 들여쓰기를 빼고 비교. 시험과 결함 사본 1종.
+- L-3: 읽을 때 `unicodedata.normalize("NFC")`(Python 문서 확인)로 맞춤. NFD 번역에서도 조사·번역 안 됨이 NFC와 같게 나오는 시험과 결함 사본 1종.
+- L-4: Unicode·GFM·펜스 풀이.
+- 단위 테스트 13개, 결함 사본 33종 모두 검출, 실습 passed, check:content 오류 0·경고 0, check:render 33개, astro check 0 errors, lint, envguard 0건. 상태 in_review.
+- 용어 사전 추가 후보(§15): 펜스, 정규화(NFC·NFD), 자동 링크 — 다음에 묶어서 추가할 때 함께 검토.
