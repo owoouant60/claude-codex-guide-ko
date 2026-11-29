@@ -7,7 +7,8 @@
     python dupfind.py move  폴더 --to 보관폴더 --apply  # 실제로 옮기고 목록(CSV)을 보관 폴더에 남김
     python dupfind.py undo  보관폴더/dupfind-….csv [--apply]   # 옮긴 것을 되돌림
 찾는 순서: 크기가 같은 파일끼리 → 앞부분 64 KiB의 SHA-256 → 전체 SHA-256. 같은 파일을 가리키는 두 이름(하드 링크)은 중복으로 세지 않는다.
-건너뛰는 것: 심볼릭 링크, 빈 파일(--min-size), 보관 폴더와 --exclude로 준 폴더 이름.
+건너뛰는 것: 심볼릭 링크, 정션(폴더를 다른 폴더로 잇는 Windows의 연결)·그 밖의 재분석 지점 폴더, 빈 파일(--min-size),
+보관 폴더와 --exclude로 준 폴더 이름. 옮기기 직전에는 옮길 파일의 실제 위치가 찾을 폴더 안인지 한 번 더 본다.
 종료 코드: 0 성공 · 1 옮기기·되돌리기에서 건너뛴 것이 있음 · 2 입력 오류(없는 폴더, 다른 드라이브의 보관 폴더, 목록 형식 오류 등)
 """
 from __future__ import annotations
@@ -18,6 +19,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import stat
 import sys
 from dataclasses import dataclass, field
 
@@ -63,20 +65,47 @@ def is_hold_folder(path: str) -> bool:
         return False
 
 
+def link_kind(path: str) -> str | None:
+    """따라가면 찾을 폴더 밖으로 나갈 수 있는 것의 종류. Windows의 os.walk(followlinks=False)는 정션 안으로 들어가고
+    os.path.islink는 정션에 거짓이라, 정션·재분석 지점(reparse point)을 따로 본다."""
+    if os.path.islink(path):
+        return "링크"
+    isjunction = getattr(os.path, "isjunction", None)  # Python 3.12부터
+    if isjunction is not None and isjunction(path):
+        return "정션"
+    try:
+        attrs = getattr(os.lstat(path), "st_file_attributes", 0)  # Windows에만 있음(3.12 미만 대비)
+    except OSError:
+        return None
+    if attrs & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400):
+        return "재분석 지점"
+    return None
+
+
+def inside(top: str, path: str) -> bool:
+    """path의 실제 위치(링크·정션을 푼 위치)가 top의 실제 위치 안인가."""
+    real_top, real = os.path.normcase(os.path.realpath(top)), os.path.normcase(os.path.realpath(path))
+    try:
+        return os.path.commonpath([real_top, real]) == real_top
+    except ValueError:  # 다른 드라이브
+        return False
+
+
 def walk(top: str, skip_dirs: list[str], exclude_names: set[str], min_size: int) -> tuple[list[Entry], list[str]]:
-    """파일 목록과 건너뛴 이유. 심볼릭 링크는 따라가지 않고, 링크 자체도 세지 않는다."""
+    """파일 목록과 건너뛴 이유. 심볼릭 링크·정션·재분석 지점 폴더는 따라가지 않고, 링크 파일도 세지 않는다."""
     files, skipped = [], []
     skip_real = [os.path.normcase(os.path.realpath(d)) for d in skip_dirs]
     for root, dirs, names in os.walk(top, followlinks=False):
         keep_dirs = []
         for d in sorted(dirs):
             full = os.path.join(root, d)
+            kind = link_kind(full)
             if d in exclude_names or os.path.normcase(os.path.realpath(full)) in skip_real:
                 skipped.append(f"폴더 건너뜀: {full}")
+            elif kind:
+                skipped.append(f"{kind} 폴더 건너뜀(따라가면 찾을 폴더 밖일 수 있음): {full}")
             elif is_hold_folder(full):
                 skipped.append(f"보관 폴더로 보여 건너뜀(옮긴 목록 dupfind-*.csv가 있음): {full}")
-            elif os.path.islink(full):
-                skipped.append(f"링크 폴더 건너뜀: {full}")
             else:
                 keep_dirs.append(d)
         dirs[:] = keep_dirs
@@ -140,11 +169,16 @@ def find_groups(files: list[Entry], rule: str = "oldest") -> list[Group]:
 
 # ---------- 옮기기·되돌리기 ----------
 
-def plan_moves(top: str, hold: str, groups: list[Group]) -> list[tuple[Entry, str, str]]:
-    """(옮길 파일, 보관 폴더 안의 새 경로, 기대 해시). 새 경로는 원래 폴더 구조를 그대로 따른다."""
+def plan_moves(top: str, hold: str, groups: list[Group], notes: list[str] | None = None) -> list[tuple[Entry, str, str]]:
+    """(옮길 파일, 보관 폴더 안의 새 경로, 기대 해시). 새 경로는 원래 폴더 구조를 그대로 따른다.
+    실제 위치가 찾을 폴더 밖인 파일은 옮기지 않는다(찾기에서 정션을 건너뛰는 것에 더한 두 번째 확인)."""
     plan = []
     for g in groups:
         for e in g.extra:
+            if not inside(top, e.path):
+                if notes is not None:
+                    notes.append(f"찾을 폴더 밖의 파일이라 옮기지 않음: {e.path}")
+                continue
             rel = os.path.relpath(e.path, top)
             plan.append((e, os.path.join(hold, rel), g.sha256))
     return plan
@@ -301,9 +335,12 @@ def main(argv: list[str] | None = None) -> int:
         print(render_groups(groups, top))
         if a.cmd == "scan":
             return 0
-        plan = plan_moves(top, hold, groups)
+        notes: list[str] = []
+        plan = plan_moves(top, hold, groups, notes)
+        for n in notes:
+            print(f"건너뜀: {n}")
         if not plan:
-            return 0
+            return 1 if notes else 0
         if not same_drive(top, hold):
             raise DupError("보관 폴더가 다른 드라이브에 있음 - 같은 드라이브에 두기(옮기기만 하고 복사·지우기는 하지 않음)")
         if not a.apply:

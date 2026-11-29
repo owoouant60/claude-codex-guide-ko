@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,6 +19,14 @@ from unittest import mock
 import dupfind as df
 
 BIG = b"A" * (70 * 1024)  # 앞부분 64 KiB보다 큰 파일
+
+
+def junction(link: Path, target: Path) -> bool:
+    """정션(폴더를 다른 폴더로 잇는 Windows의 연결)을 만든다. 관리자 권한이 없어도 된다."""
+    if os.name != "nt":
+        return False
+    r = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True)
+    return r.returncode == 0 and link.exists()
 
 
 class Base(unittest.TestCase):
@@ -100,6 +109,25 @@ class Find(Base):
         self.assertIn("보관 폴더로 보여 건너뜀", text)
         self.assertIn("폴더 건너뜀", text)
 
+    def test_junction_is_not_followed(self):
+        outside = self.top.parent / "바깥"  # 찾을 폴더 밖
+        outside.mkdir()
+        (outside / "원본.jpg").write_bytes(b"P" * 5000)
+        os.utime(outside / "원본.jpg", ns=(1_000_000_000_000_000_000, 1_000_000_000_000_000_000))
+        self.make("사진.jpg", b"P" * 5000)
+        if not junction(self.top / "연결", outside):
+            self.skipTest("정션을 만들 수 없음(Windows의 mklink /J 필요)")
+        files, skipped = df.walk(str(self.top), [], set(), 1)
+        self.assertEqual([os.path.relpath(f.path, self.top) for f in files], ["사진.jpg"])  # 정션 너머는 세지 않음
+        self.assertTrue(any(s.startswith(("정션 폴더 건너뜀", "재분석 지점 폴더 건너뜀")) for s in skipped), skipped)
+        with mock.patch("os.path.isjunction", None, create=True):  # Python 3.12 미만처럼 isjunction이 없어도
+            self.assertEqual(df.link_kind(str(self.top / "연결")), "재분석 지점")
+        hold = self.top.parent / "보관"
+        code, out, _ = self.cli("move", str(self.top), "--to", str(hold), "--keep", "newest", "--apply")
+        self.assertEqual(code, 0)
+        self.assertTrue((outside / "원본.jpg").is_file())  # 검토 M-1의 재현(바깥\원본.jpg가 옮겨짐)이 막힘
+        self.assertFalse(hold.exists())
+
 
 class Move(Base):
     def fill(self):
@@ -147,6 +175,17 @@ class Move(Base):
         self.assertEqual(moved, 0)
         self.assertEqual(sorted(s.rsplit(" - ", 1)[1] for s in skipped), ["보관 폴더에 같은 이름이 있음", "찾은 뒤 내용이 바뀜"])
         self.assertEqual(taken.read_bytes(), b"other")  # 덮어쓰지 않음
+
+
+    def test_outside_file_is_not_moved(self):
+        outside = self.top.parent / "바깥"
+        outside.mkdir()
+        (outside / "x.txt").write_bytes(b"dup")
+        extra = df.Entry(str(outside / "x.txt"), 3, 0, (1, 1))
+        group = df.Group("h", 3, df.Entry(str(self.top / "a.txt"), 3, 0, (1, 2)), [extra])
+        notes: list[str] = []
+        self.assertEqual(df.plan_moves(str(self.top), str(self.top.parent / "보관"), [group], notes), [])  # 두 번째 확인
+        self.assertIn("찾을 폴더 밖의 파일이라 옮기지 않음", notes[0])
 
 
 class Undo(Base):

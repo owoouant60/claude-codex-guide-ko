@@ -95,6 +95,10 @@ MUTANTS = [
      "            if True:\n                os.makedirs(os.path.dirname(back), exist_ok=True)", "test_au002.Undo.test_undo_restores_and_conflicts"),
     ("다른 드라이브인지 보지 않음", "        if not same_drive(top, hold):", "        if False:", "test_au002.Cli.test_exit_codes_json_and_errors"),
     ("옮긴 목록의 머리글을 확인하지 않음", "    if not rows or set(FIELDS) - set(rows[0]):", "    if not rows:", "test_au002.Cli.test_exit_codes_json_and_errors"),
+    ("정션을 따라감(검토 M-1)", "            elif kind:", "            elif False:", "test_au002.Find.test_junction_is_not_followed"),
+    ("3.12 미만에서 재분석 지점을 못 봄", '    if attrs & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400):', "    if False:",
+     "test_au002.Find.test_junction_is_not_followed"),
+    ("옮기기 전 찾을 폴더 안인지 다시 보지 않음", "            if not inside(top, e.path):", "            if False:", "test_au002.Move.test_outside_file_is_not_moved"),
 ]
 
 
@@ -114,7 +118,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "9" and " ... skipped" not in text, "단위 테스트 9개 통과(건너뛴 것 없음)")
+    expect(code == 0 and ran is not None and ran.group(1) == "11" and " ... skipped" not in text, "단위 테스트 11개 통과(건너뛴 것 없음)")
 
     with tempfile.TemporaryDirectory(prefix="au002-", ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
@@ -217,6 +221,25 @@ def main() -> int:
         log(f"$ (UTF-8 모드 없이) python dupfind.py scan 자료   (종료 코드 {code}, {locale.getencoding()}로 읽은 끝 줄)\n{lines[-1]}")
         expect(code == 0 and "�" not in text and "?" not in text.replace("…", "") and "합계: 묶음 2개" in text,
                "콘솔 인코딩으로 캡처해도 한글이 깨지지 않음")
+
+        log("")
+        log("## 10. 정션을 따라가지 않음(검토 M-1의 재현)")
+        jt = base / "정션시험"
+        (jt / "자료").mkdir(parents=True)
+        (jt / "바깥").mkdir()
+        (jt / "자료" / "사진.jpg").write_bytes(b"P" * 5000)
+        (jt / "바깥" / "원본.jpg").write_bytes(b"P" * 5000)
+        os.utime(jt / "바깥" / "원본.jpg", ns=(old, old))  # 같은 내용, 더 오래됨
+        mk = subprocess.run(["cmd", "/c", "mklink", "/J", str(jt / "자료" / "연결"), str(jt / "바깥")], capture_output=True)
+        log(f"$ mklink /J 자료\\연결 바깥   (종료 코드 {mk.returncode}) - 관리자 권한 없이 만든 정션")
+        before = snapshot(jt / "바깥")
+        for args in (["scan", str(jt / "자료")], ["move", str(jt / "자료"), "--to", str(jt / "보관"), "--keep", "newest"],
+                     ["move", str(jt / "자료"), "--to", str(jt / "보관"), "--keep", "newest", "--apply"]):
+            code, text = run(["dupfind.py", *args])
+            shown = " ".join(a if not a.startswith(str(jt)) else a.replace(str(jt) + os.sep, "") for a in args)
+            log(f"$ python dupfind.py {shown}   (종료 코드 {code})\n{text}")
+        expect(mk.returncode == 0 and "정션 폴더 건너뜀" in text and "중복 파일이 없습니다." in text, "정션 너머는 찾지 않음")
+        expect(snapshot(jt / "바깥") == before and not (jt / "보관").exists(), "바깥\\원본.jpg가 그대로이고 보관 폴더도 생기지 않음")
 
     log("")
     log(f"결과: {'모든 기대값 일치 (passed)' if not failures else '불일치 ' + str(len(failures)) + '건 (failed): ' + '; '.join(failures)}")
