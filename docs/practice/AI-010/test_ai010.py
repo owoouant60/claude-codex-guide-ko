@@ -32,12 +32,16 @@ class Protocol(unittest.TestCase):
             [{"type": "text", "text": "결과입니다"}] + ok["content"][:2],  # 글이 결과보다 먼저
             ok["content"][:1],  # toolu_2의 결과가 없음
             ok["content"][:2] + [{"type": "tool_result", "tool_use_id": "toolu_9", "content": "z"}],  # 직전에 없는 id
+            [ok["content"][0], {"type": "text", "text": "중간 글"}, ok["content"][1]],  # 결과 사이의 글(글은 모든 결과 뒤에)
         ]
         for content in bad:
             with self.assertRaises(tl.ProtocolError):
                 tl.check_request([{"role": "user", "content": "q"}, use, {"role": "user", "content": content}])
         with self.assertRaises(tl.ProtocolError):  # tool_use 바로 다음이 결과가 아닌 메시지
             tl.check_request([{"role": "user", "content": "q"}, use, {"role": "user", "content": "계속해"}])
+        split = [{"role": "user", "content": "q"}, use, {"role": "user", "content": ok["content"][:1]},
+                 {"role": "user", "content": ok["content"][1:2]}]
+        tl.check_request(split)  # 연속한 user 차례는 합쳐짐(Messages API 문서) - 오류는 아님(병렬 호출이 줄어들 뿐, 병렬 도구 문서)
 
 
 class Loop(unittest.TestCase):
@@ -126,6 +130,7 @@ class Cli(unittest.TestCase):
         self.assertEqual((code, data["exit_code"], data["sent"]), (0, 0, []))
         self.assertEqual(self.run_main("demo", "잘린응답")[0], 1)
         self.assertEqual(self.run_main("demo", "없는시나리오")[0], 2)
+        self.assertEqual(self.run_main("demo", "정리", "--max-iterations", "0")[0], 2)
         code, out, _ = self.run_main("demo", "정리", "--interactive", stdin="y\nn\nn\n")
         self.assertEqual(code, 0)
         self.assertIn("승인 요청: move_file", out)

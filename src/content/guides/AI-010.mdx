@@ -21,6 +21,7 @@ source_urls:
   - 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls'
   - 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use'
   - 'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons'
+  - 'https://platform.claude.com/docs/en/api/messages'
   - 'https://code.claude.com/docs/en/permission-modes'
   - 'https://learn.chatgpt.com/docs/agent-approvals-security'
   - 'https://learn.chatgpt.com/docs/pricing'
@@ -28,7 +29,8 @@ source_checked_at: 2026-11-29
 content_updated_at: 2026-11-29
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
-  - '[공통 실습 passed] 2026-11-29 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Claude Code가 연 PowerShell 창에서 python docs/practice/AI-010/run_practice.py --save → 단위 테스트 9개 통과, 시나리오 7개(병렬 호출과 승인·잘못된 입력·모르는 도구·max_tokens·refusal·최대 반복·실행 오류)의 종료 코드, 승인 없이 실행하면 바꾸는 도구 0개 실행, 잘못 만든 루프의 모의 400 세 가지, JSON 감사 기록, 입력 오류, 결함 사본 17종 검출, 출력 캡처(cp949) 끝까지 · 기록: docs/practice/AI-010/evidence/run-2026-11-29.txt'
+  - '[공통 실습 passed] 2026-11-29 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Claude Code가 연 PowerShell 창에서 python -X utf8 -B docs/practice/AI-010/run_practice.py --save → 단위 테스트 9개 통과, 시나리오 7개(병렬 호출과 승인·잘못된 입력·모르는 도구·max_tokens·refusal·최대 반복·실행 오류)의 종료 코드, 승인 없이 실행하면 바꾸는 도구 0개 실행, 잘못 만든 루프의 모의 400 네 가지와 나눠 보낸 결과는 통과, JSON 감사 기록, 입력 오류, 결함 사본 19종 검출, 출력 캡처(cp949) 끝까지 · 기록: docs/practice/AI-010/evidence/run-2026-11-29.txt'
+  - '[검토 반영] review/step02 b506648 L-1: 결과를 user 메시지 여러 개로 나누면 400이라는 주장은 문서 근거가 없음(Messages API 문서: 연속한 user·assistant 차례는 하나로 합쳐짐, 병렬 도구 문서: 나눠 보내면 병렬 호출이 줄어듦) → 모의 API가 연속한 같은 역할을 먼저 합치고, 본문을 문서대로 고침. L-2: 모의 API가 첫 결과 앞의 글만 봄 → 마지막 결과 앞까지. L-3: 400·user·assistant 차례 풀이. 참고 반영: --max-iterations는 1 이상, 그 밖의 stop_reason도 종료 코드 1. 시험 조건·결함 사본 2종 추가, 실습 재실행(passed)'
   - '[작성 중 발견] 모의 API가 tool_use가 있는 assistant 메시지만 검사해, 응답에서 tool_use를 빼고 이어 붙이는 잘못을 놓침 → tool_result마다 바로 앞 assistant 메시지의 tool_use에 대한 답인지도 검사'
   - '[실제 Claude API not-run] API 키·요금이 필요해 부르지 않음 — 모의 모델은 문서의 형식 규칙만 흉내 내며, 실제 모델의 판단(언제 어떤 도구를 부를지)은 시험하지 않음'
   - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음 — 요청문은 작성만 함'
@@ -43,6 +45,8 @@ approved_at: null
 changelog:
   - date: 2026-11-29
     summary: '3라운드 첫 순환 초안 — Claude 도구 사용 문서(정의·tool_use·tool_result·형식 규칙·is_error·병렬 호출)와 stop reason 문서 확인, 승인 단계가 있는 도구 호출 루프·모의 모델 형식 검사·시나리오 7개·결함 사본 실행(passed). 쉬운 말 쓰기 규칙 적용'
+  - date: 2026-11-29
+    summary: '검토 반영(review/step02 b506648) — 나눠 보낸 결과는 400이 아니라 병렬 호출이 줄어드는 것으로 바로잡음(Messages API 문서 확인), 결과 사이의 글 검사, 400·차례 풀이. 실습 재실행(passed)'
 license_notes:
   - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/AI-010/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
 related_guides: ['AI-012', 'AI-014', 'AD-007']
@@ -58,7 +62,7 @@ search_aliases: ['도구 호출', 'tool use', 'function calling', '함수 호출
   3. **막기:** 입력이 형식에 맞지 않거나, 없는 도구이거나, 응답이 잘렸거나, 같은 호출이 끝없이 이어지면 실행하지 않거나 멈춥니다.
 - **핵심 교훈:**
   - **도구는 내가 실행:** 모델은 '이 도구를 이 입력으로 불러 달라'고 요청할 뿐이고, 실제 실행은 내 프로그램이 합니다(Claude 문서의 클라이언트 도구). 그래서 승인·검사를 내 쪽에 넣을 수 있습니다.
-  - **형식 규칙이 중요:** 결과는 바로 다음 메시지에 모두, 글보다 먼저 넣어야 합니다. 이 규칙을 어긴 루프는 API가 거절합니다(모의 400으로 재현).
+  - **형식 규칙이 중요:** 결과는 바로 다음 메시지에 모두, 글보다 먼저 넣어야 합니다. 결과를 빠뜨리거나 글을 결과 앞에 넣으면 API가 거절합니다(400 — 요청 형식이 잘못됐다는 HTTP 오류 번호, 모의 400으로 재현). 결과를 여러 메시지로 나누면 오류는 나지 않을 수 있지만, 모델이 병렬 호출을 덜 하게 된다고 문서가 적습니다.
   - **거절도 결과:** 사람이 거절한 호출은 실행하지 않고, '거절됨'을 오류 결과(is_error)로 모델에 알립니다. 모델은 다른 방법을 제안하거나 사람에게 물을 수 있습니다.
 - **대상:** LLM API로 도구를 쓰는 프로그램을 만드는 개발자, AI 에이전트에게 파일·메시지 같은 권한을 줄지 고민하는 사람(고급 단계).
 - **도구 지원:** Claude Code·Codex 모두 `integration`입니다. 이 루프는 두 도구에 내장된 기능이 아니라, 두 도구가 Python 스크립트를 쓰고 실행하게 합니다. 이 PC에는 두 CLI(명령줄로 쓰는 프로그램)가 없어 그 절차는 실행하지 못했습니다(`not-run`·`blocked`).
@@ -78,8 +82,9 @@ search_aliases: ['도구 호출', 'tool use', 'function calling', '함수 호출
 결과: 모델이 끝냄 · 가짜 폴더의 파일 archive/a.md, archive/b.md, notes/todo.txt · 보낸 메시지 0개
   [1단계] read_file({}) -> 입력 오류: 입력이 맞지 않음: 필수 항목 'path'이(가) 없음
 결과: max_tokens로 잘림 - 도구를 실행하지 않음(max_tokens를 늘려 다시 요청) · 가짜 폴더의 파일 drafts/a.md, drafts/b.md, notes/todo.txt · 보낸 메시지 0개
-  글을 결과보다 먼저: 모의 400: tool_result 블록은 user 메시지 content의 맨 앞에 와야 함(글은 그 뒤에)
-  결과를 따로 나눠 하나만 보냄: 모의 400: tool_use ids were found without tool_result blocks immediately after: ['toolu_2']
+  글을 결과보다 먼저: 모의 400: tool_result 블록이 모두 user 메시지 content의 앞에 와야 함(글은 모든 결과 뒤에)
+  결과 하나를 빠뜨림: 모의 400: tool_use ids were found without tool_result blocks immediately after: ['toolu_2']
+  결과를 user 메시지 둘로 나눔: 통과(연속한 user 차례는 합쳐짐 - 오류는 아니지만 모델이 병렬 호출을 덜 하게 됨, 문서)
 ```
 
 - **병렬 호출과 승인:** 모델이 한 응답에서 도구 셋을 불렀습니다(파일 옮기기 둘, 팀 알림 하나).
@@ -87,7 +92,7 @@ search_aliases: ['도구 호출', 'tool use', 'function calling', '함수 호출
   - 거절한 `send_message`는 보내지 않고, '거절됨' 결과를 돌려줬습니다(위 출력에서는 줄이 길어 뺌 — 증거 파일 2단계).
 - **잘못된 입력:** 필수 항목이 빠진 `read_file({})`은 실행하지 않고 오류 결과로 알렸고, 모델이 고쳐 부른 호출은 실행했습니다.
 - **잘린 응답:** `max_tokens`로 잘린 응답에 든 `delete_file`은 실행하지 않았습니다. `refusal` 응답도 같습니다.
-- **잘못 만든 루프:** 결과 앞에 글을 넣거나 결과를 나눠 보내면, 모의 모델이 문서의 규칙대로 거절했습니다(실제 API라면 400 오류).
+- **잘못 만든 루프:** 결과 앞이나 결과 사이에 글을 넣거나 결과 하나를 빠뜨리면, 모의 모델이 문서의 규칙대로 거절했습니다(실제 API라면 400 오류). 결과를 user 메시지 둘로 나눈 꼴은 Messages API 문서대로 합쳐 보고 통과시켰습니다.
 
 ## 문제 정의와 성공 기준
 
@@ -96,7 +101,7 @@ search_aliases: ['도구 호출', 'tool use', 'function calling', '함수 호출
 - **묻지 않고 실행:** 모델이 '파일 지우기'를 부르면, 루프가 그대로 실행해 버립니다.
 - **이상한 입력:** 모델이 필수 항목을 빠뜨리거나, 정의하지 않은 도구를 부르기도 합니다.
 - **잘린 호출:** 응답이 `max_tokens`(응답 길이 한도)에서 잘리면 도구 입력도 중간에 끊겼을 수 있습니다.
-- **형식 실수:** 결과를 나눠 보내거나 글을 앞에 넣으면 API가 요청을 거절하고, 루프가 거기서 멈춥니다.
+- **형식 실수:** 결과를 빠뜨리거나 글을 결과 앞에 넣으면 API가 요청을 거절하고, 루프가 거기서 멈춥니다. 결과를 여러 메시지로 나누면 오류 없이 모델이 병렬 호출을 덜 하게 되어, 알아채기 어렵습니다.
 - **끝없는 호출:** 모델이 같은 도구를 계속 부르면 요금과 시간이 계속 듭니다.
 
 **성공 기준 (테스트·실행기로 확인):**
@@ -104,7 +109,7 @@ search_aliases: ['도구 호출', 'tool use', 'function calling', '함수 호출
 1. **도구 정의:** 도구마다 `name`·`description`·`input_schema`(입력의 모양을 JSON Schema로 적은 것)를 둔다. 이름은 문서의 규칙(`^[a-zA-Z0-9_-]{1,128}$`)을 따르고, 어기면 정의할 때 멈춘다.
 2. **결과 돌려주기:**
    - 모델 응답의 `tool_use` 블록마다 `tool_result` 하나(`tool_use_id`·`content`·`is_error`)를 만든다.
-   - 모든 결과를 바로 다음 user 메시지 하나에, 글보다 먼저 넣는다.
+   - 모든 결과를 바로 다음 user 메시지 하나에, 글보다 먼저 넣는다. API 대화는 user·assistant 차례가 번갈아 오며, 도구 결과는 사람이 아니라 프로그램이 user 차례에 넣는다.
    - 응답 전체(`tool_use` 포함)를 그대로 대화에 이어 붙인다.
 3. **승인 단계:** 바꾸는 도구(`move_file`·`delete_file`·`send_message`)는 승인자가 '예'라고 할 때만 실행한다.
    - 승인자는 도구 이름과 실제 입력을 본다.
@@ -118,10 +123,11 @@ search_aliases: ['도구 호출', 'tool use', 'function calling', '함수 호출
    - 최대 반복(기본 8)에 닿으면 멈춘다.
 7. **모의 모델의 형식 검사(문서의 규칙):** 요청마다 다음을 확인해 어기면 '모의 400'으로 거절한다.
    - `tool_use` 바로 다음 user 메시지에 모든 `tool_use_id`의 결과가 있는가.
-   - 결과가 글보다 먼저인가.
+   - 결과가 모두 글보다 먼저인가(결과 사이의 글도 안 됨).
+   - 연속한 같은 역할의 메시지는 먼저 합쳐서 본다(Messages API 문서).
    - 결과마다 바로 앞 assistant 메시지의 `tool_use`에 대한 답인가.
-8. **종료 코드:** 0 모델이 끝냄 · 1 도중에 멈춤(max_tokens·refusal·최대 반복) · 2 입력 오류·모의 400.
-9. **결함 사본 17개가 시험에 잡힌다** (7단계). 결함 사본은 시험이 정말 잘못을 잡는지 보려고 코드 한 곳을 일부러 틀리게 바꾼 사본입니다.
+8. **종료 코드:** 0 모델이 끝냄 · 1 도중에 멈춤(max_tokens·refusal·최대 반복, 그 밖에 예상하지 못한 stop_reason) · 2 입력 오류(`--max-iterations` 0 이하 포함)·모의 400.
+9. **결함 사본 19개가 시험에 잡힌다** (7단계). 결함 사본은 시험이 정말 잘못을 잡는지 보려고 코드 한 곳을 일부러 틀리게 바꾼 사본입니다.
    - 승인·실행: 승인 없이 실행, 잘린·거절된 응답의 도구도 실행, 최대 반복을 넘김, 잘못된 입력도 실행, 예상 못 한 오류로 루프가 멈춤.
    - 형식: 결과를 따로 보냄, 결과 앞에 글, 응답의 tool_use를 빼고 이어 붙임, 오류를 is_error 없이.
    - 입력 확인: 필수 항목·모르는 항목·enum·true/false를 안 봄, 도구 이름 규칙을 안 봄.
@@ -162,6 +168,7 @@ run(모델, 도구들, 사용자 글, 승인자)
 
 - **바로 다음에:** 결과 블록은 대응하는 `tool_use` 블록 바로 다음에 와야 하고, 그 사이에 다른 메시지를 넣을 수 없다고 적습니다. 결과가 빠지면 "tool_use ids were found without tool_result blocks immediately after" 오류가 난다고 적습니다.
 - **글보다 먼저:** 결과가 든 user 메시지에서 `tool_result` 블록이 content의 맨 앞에 와야 하고, 글은 모든 결과 뒤에 와야 한다고 적습니다. 글을 결과 앞에 넣은 예는 400 오류가 난다고 보여 줍니다.
+- **연속한 차례(Messages API 참조):** 모델은 user·assistant 차례가 번갈아 오는 대화로 학습됐고, 요청에서 연속한 user 또는 assistant 차례는 하나로 합쳐진다고 적습니다. 그래서 결과를 user 메시지 여러 개로 나눠도 오류라고 단정할 수 없어, 모의 API는 합쳐서 봅니다(실제 API로는 확인하지 않음).
 - **병렬 호출:** 모델은 기본으로 한 응답에서 여러 도구를 부를 수 있고, `tool_use`마다 `tool_result` 하나를 다음 user 메시지에 모두 함께 돌려주라고 적습니다. 결과를 user 메시지 여러 개로 나누면 모델이 병렬 호출을 덜 하게 된다고 적습니다. 끄려면 `tool_choice` 안에 `disable_parallel_tool_use: true`를 넣습니다.
 
 **오류와 멈춤(Claude 문서 'Handle tool calls'·'Handling stop reasons'):**
@@ -229,7 +236,7 @@ python -X utf8 -B toolloop.py demo 정리
 ```
 
 - **읽는 법:** 줄마다 '도구(입력) -> 결정: 결과'입니다. 결정은 '자동 실행(읽기만)'·'승인 후 실행'·'거절'·'입력 오류'·'모르는 도구'·'실행 오류' 중 하나입니다.
-- **비교하기:** `--approve`를 주지 않으면 파일이 하나도 옮겨지지 않는 것을 확인하세요.
+- **비교하기:** `--approve`를 주지 않으면 파일이 하나도 옮겨지지 않는 것을 확인하세요. 모델의 마지막 글은 모의 모델이 정해 둔 것이라 '옮겼습니다'로 나오지만, 판단은 '결과:' 줄로 합니다.
 
 체크리스트:
 
@@ -258,7 +265,7 @@ python -X utf8 -B -m unittest -v test_ai010
 python -X utf8 -B run_practice.py --save
 ```
 
-- **결함 사본:** 7단계는 17종을 만들고, 17종 모두 시험이 실패하는 것을 확인합니다.
+- **결함 사본:** 7단계는 19종을 만들고, 19종 모두 시험이 실패하는 것을 확인합니다.
 - **작성 중 발견:** 처음 만든 모의 API는 '응답에서 tool_use를 빼고 이어 붙이는' 잘못을 놓쳤습니다. 결과마다 바로 앞 메시지의 `tool_use`에 대한 답인지도 보게 고쳤습니다. 모의 검사도 결함 사본으로 시험해야 믿을 수 있습니다.
 
 ## 실행 결과 검증
@@ -268,10 +275,10 @@ python -X utf8 -B run_practice.py --save
 | 단위 테스트 9개(형식 규칙, 병렬 결과와 승인, 승인 없이 실행 안 함, 잘못된 입력·모르는 도구·실행 오류, 예상 못 한 예외, 멈춤 조건, 입력 확인, 도구 이름 규칙, 종료 코드·JSON·묻기) | passed(건너뛴 것 없음) | `docs/practice/AI-010/evidence/run-2026-11-29.txt` 1단계 |
 | 시나리오 7개의 종료 코드(0·0·0·1·1·1·0), 승인한 도구만 실행, 잘린·거절된 응답의 도구는 실행 안 함 | passed | 같은 파일 2단계 |
 | 승인 없이: 바꾸는 도구 0개 실행 | passed | 같은 파일 3단계 |
-| 잘못 만든 루프 세 가지는 모의 400, 바른 꼴은 통과 | passed | 같은 파일 4단계 |
+| 잘못 만든 루프 네 가지(결과 앞·사이의 글, 빠진 결과, 결과 대신 글)는 모의 400, 바른 꼴과 나눠 보낸 꼴은 통과 | passed | 같은 파일 4단계 |
 | JSON 감사 기록(자동·승인·거절) | passed | 같은 파일 5단계 |
 | 모르는 시나리오는 종료 코드 2 | passed | 같은 파일 6단계 |
-| 결함 사본 17종에서 시험 실패 | passed(열일곱 다 검출) | 같은 파일 7단계 |
+| 결함 사본 19종에서 시험 실패 | passed(열아홉 다 검출) | 같은 파일 7단계 |
 | UTF-8 모드 없이 출력 캡처(cp949) | passed | 같은 파일 8단계 |
 | 실제 Claude API로 같은 루프 | not-run | API 키·요금이 필요해 부르지 않음 |
 | Claude Code로 도구 더하기 | not-run | 이 PC에 claude CLI 없음 |
@@ -288,8 +295,8 @@ python -X utf8 -B run_practice.py --save
 
 | 증상 | 진단 | 해결 | 이 가이드에서 재현 |
 |---|---|---|---|
-| 400 "tool_use ids were found without tool_result blocks immediately after" | 결과를 빠뜨리거나 나눠 보냄, 사이에 다른 메시지 | 모든 결과를 바로 다음 user 메시지 하나에 | 모의 400으로 재현(4단계), 결함 사본 검출 |
-| 결과를 보냈는데 400 | 결과 앞에 글을 넣음 | `tool_result`를 content 맨 앞에, 글은 뒤에 | 모의 400으로 재현(4단계), 결함 사본 검출 |
+| 400 "tool_use ids were found without tool_result blocks immediately after" | 결과를 빠뜨림, 결과 대신 다른 글만 보냄 | 모든 결과를 바로 다음 user 메시지 하나에 | 모의 400으로 재현(4단계), 결함 사본 검출 |
+| 결과를 보냈는데 400 | 결과 앞이나 결과 사이에 글을 넣음 | `tool_result`를 모두 content 앞에, 글은 모든 결과 뒤에 | 모의 400으로 재현(4단계), 결함 사본 검출 |
 | 위험한 도구가 묻지 않고 실행됨 | 승인 단계 없이 바로 실행 | 바꾸는 도구는 승인자를 거치게 | 재현(3단계), 결함 사본 검출 |
 | 끊긴 입력으로 도구가 실행됨 | `max_tokens`로 잘린 응답의 도구를 실행 | 잘린 응답은 실행하지 않고 `max_tokens`를 늘려 다시 요청 | 재현(2단계), 결함 사본 검출 |
 | 모델이 같은 도구를 계속 부름 | 반복 한도가 없음 | 최대 반복을 정함 | 재현(2단계), 결함 사본 검출 |
@@ -317,6 +324,7 @@ python -X utf8 -B run_practice.py --save
 
 | 문서 | 확인한 섹션 |
 |---|---|
+| Claude Docs — Messages API 참조 | 모델은 user·assistant 차례가 번갈아 오는 대화로 학습됨, 연속한 user·assistant 차례는 하나로 합쳐짐 |
 | Claude Docs — Tool use overview | 클라이언트 도구는 내 애플리케이션에서, 서버 도구는 Anthropic 쪽에서 실행, `stop_reason: "tool_use"`와 `tool_use` 블록, `strict: true` 팁 |
 | Claude Docs — Define tools | `name`(정규식 `^[a-zA-Z0-9_-]{1,128}$`)·`description`·`input_schema`(JSON Schema) |
 | Claude Docs — Handle tool calls | `tool_use`의 `id`·`name`·`input`, `tool_result`의 `tool_use_id`·`content`·`is_error`, 결과는 바로 다음에·글보다 먼저(어기면 400), 빠진 결과의 오류 문장, `is_error`와 재시도 한도, 잘못된 호출 |

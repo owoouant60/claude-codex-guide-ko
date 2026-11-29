@@ -95,8 +95,10 @@ MUTANTS = [
     ("true·false를 정수로 받음", '(spec.get("type") in ("integer", "number") and isinstance(v, bool))', "False",
      "test_ai010.Schema.test_validate_subset"),
     ("도구 이름 규칙을 보지 않음", "        if not NAME_RE.match(self.name):", "        if False:", "test_ai010.Schema.test_tool_name_rule"),
-    ("모의 API가 결과 앞의 글을 놓침", '        if "tool_result" in kinds and "text" in kinds[: kinds.index("tool_result") + 1]:', "        if False:",
-     "test_ai010.Protocol.test_check_request_rules"),
+    ("모의 API가 결과 앞의 글을 놓침", '        if "tool_result" in kinds:', "        if False:", "test_ai010.Protocol.test_check_request_rules"),
+    ("모의 API가 결과 사이의 글을 놓침(첫 결과 앞만 봄, 검토 L-2)", '            if "text" in kinds[:last]:  # 첫 결과 앞만이 아니라 마지막 결과 앞까지',
+     '            if "text" in kinds[: kinds.index("tool_result") + 1]:', "test_ai010.Protocol.test_check_request_rules"),
+    ("모의 API가 연속한 user 차례를 합치지 않음(검토 L-1)", "    messages = merge_turns(messages)", "    pass", "test_ai010.Protocol.test_check_request_rules"),
     ("모의 API가 빠진 결과를 놓침", "        if missing:", "        if False:", "test_ai010.Protocol.test_check_request_rules"),
     ("모의 API가 낯선 id를 놓침", "        if extra:", "        if False:", "test_ai010.Protocol.test_check_request_rules"),
 ]
@@ -149,7 +151,8 @@ def main() -> int:
     r1 = {"type": "tool_result", "tool_use_id": "toolu_1", "content": "x"}
     r2 = {"type": "tool_result", "tool_use_id": "toolu_2", "content": "y"}
     cases = [("글을 결과보다 먼저", [{"type": "text", "text": "결과입니다"}, r1, r2]),
-             ("결과를 따로 나눠 하나만 보냄", [r1]),
+             ("결과 사이에 글", [r1, {"type": "text", "text": "중간 글"}, r2]),
+             ("결과 하나를 빠뜨림", [r1]),
              ("tool_use 다음에 결과 대신 글만", "계속해")]
     for label, content in cases:
         try:
@@ -160,7 +163,9 @@ def main() -> int:
             log(f"  {label}: {e}")
     tl.check_request([{"role": "user", "content": "q"}, use, {"role": "user", "content": [r1, r2, {"type": "text", "text": "참고"}]}])
     log("  결과 둘을 한 메시지에, 글은 그 뒤에: 통과")
-    expect(len([f for f in failures if f in [c[0] for c in cases]]) == 0, "형식 규칙을 어긴 세 가지는 모두 '모의 400', 바른 꼴은 통과")
+    tl.check_request([{"role": "user", "content": "q"}, use, {"role": "user", "content": [r1]}, {"role": "user", "content": [r2]}])
+    log("  결과를 user 메시지 둘로 나눔: 통과(연속한 user 차례는 합쳐짐 - 오류는 아니지만 모델이 병렬 호출을 덜 하게 됨, 문서)")
+    expect(len([f for f in failures if f in [c[0] for c in cases]]) == 0, "형식 규칙을 어긴 네 가지는 모두 '모의 400', 바른 꼴과 나눠 보낸 꼴은 통과")
 
     log("")
     log("## 5. JSON(자동 점검용) 요약")

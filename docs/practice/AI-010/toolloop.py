@@ -145,8 +145,22 @@ class FakeFS:
 
 # ---------- 모의 모델(정해 둔 응답 + 형식 검사) ----------
 
+def merge_turns(messages: list[dict]) -> list[dict]:
+    """Messages API 문서: 연속한 user·assistant 차례는 하나로 합쳐짐. 글자 content는 text 블록 하나로 본다."""
+    out: list[dict] = []
+    for m in messages:
+        blocks = m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": m["content"]}]
+        if out and out[-1]["role"] == m["role"]:
+            out[-1]["content"] = out[-1]["content"] + list(blocks)
+        else:
+            out.append({"role": m["role"], "content": list(blocks)})
+    return out
+
+
 def check_request(messages: list[dict]) -> None:
-    """문서의 형식 규칙: tool_use 바로 다음 user 메시지에 모든 tool_use_id의 tool_result가 있어야 하고, tool_result는 글보다 먼저."""
+    """문서의 형식 규칙: tool_use 바로 다음 user 메시지에 모든 tool_use_id의 tool_result가 있어야 하고, 글은 모든 tool_result 뒤에.
+    연속한 같은 역할의 메시지는 먼저 합친다(나눠 보내도 오류는 아님 - 다만 모델이 병렬 호출을 덜 하게 된다고 문서가 적음)."""
+    messages = merge_turns(messages)
     for i, m in enumerate(messages):
         if m["role"] != "assistant" or not isinstance(m["content"], list):
             continue
@@ -160,8 +174,10 @@ def check_request(messages: list[dict]) -> None:
             raise ProtocolError(f"모의 400: tool_use ids were found without tool_result blocks immediately after: {ids}")
         blocks = nxt["content"]
         kinds = [b.get("type") for b in blocks]
-        if "tool_result" in kinds and "text" in kinds[: kinds.index("tool_result") + 1]:
-            raise ProtocolError("모의 400: tool_result 블록은 user 메시지 content의 맨 앞에 와야 함(글은 그 뒤에)")
+        if "tool_result" in kinds:
+            last = len(kinds) - 1 - kinds[::-1].index("tool_result")
+            if "text" in kinds[:last]:  # 첫 결과 앞만이 아니라 마지막 결과 앞까지
+                raise ProtocolError("모의 400: tool_result 블록이 모두 user 메시지 content의 앞에 와야 함(글은 모든 결과 뒤에)")
         got = [b["tool_use_id"] for b in blocks if b.get("type") == "tool_result"]
         missing = [x for x in ids if x not in got]
         if missing:
@@ -339,6 +355,9 @@ def main(argv: list[str] | None = None) -> int:
     fs = FakeFS(START)
     approver = interactive if a.interactive else allow_only({x.strip() for x in a.approve.split(",") if x.strip()})
     try:
+        if a.max_iterations < 1:
+            print("입력 오류: --max-iterations는 1 이상", file=sys.stderr)
+            return 2
         out = run(ScriptedModel(script), fs.tools(), prompt, approver, a.max_iterations)
     except ProtocolError as e:
         print(f"입력 오류: {e}", file=sys.stderr)
