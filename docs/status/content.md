@@ -943,6 +943,7 @@
 | 5 | EN-005 | CAD 파일 메타데이터 검사 (`cad-file-metadata-check`) | 중급 | in_review | passed | not-run | blocked | 15 | `docs/practice/EN-005/evidence/run-2026-11-29.txt` |
 | 6 | IN-015 | 성능·캐시 최적화 (`http-cache-performance`) | 전문가 | in_review | passed | not-run | blocked | 9 | `docs/practice/IN-015/evidence/run-2026-11-29.txt` |
 | 7 | AD-008 | 반복 워크플로 Skills 설계 (`reusable-skills-design-check`) | 중급 | in_review | passed | not-run | blocked | 6 | `docs/practice/AD-008/evidence/run-2026-11-29.txt` |
+| 8 | CR-010 | 퀴즈와 학습 체크리스트 (`quiz-spaced-repetition-checklist`) | 고급 | in_review | passed | not-run | blocked | 4 | `docs/practice/CR-010/evidence/run-2026-11-29.txt` |
 
 ### 용어 사전 추가 후보 (새 글에 나왔지만 사전에 없는 말 — 나중에 묶어서 추가)
 
@@ -993,6 +994,9 @@
 | frontmatter | 머리 설정, YAML frontmatter | AD-008 | 파일 맨 위 --- 사이에 적는 설정 | 본문에서 직접 풀이함 |
 | 점진적 공개 | progressive disclosure | AD-008 | 처음에는 이름·설명만 읽고, 쓸 때 본문을 읽는 방식 | Agent Skills 사양 |
 | 문맥 | context, 문맥 창 | AD-008 | AI 모델이 한 번에 보고 있는 글의 양 | 기존 context-window 항목과 관계 정리 |
+| 간격 반복 | spaced repetition | CR-010 | 기억이 흐려질 즈음 다시 보도록 복습 간격을 점점 늘리는 학습법 | 본문에서 직접 풀이함 |
+| SM-2 | SuperMemo 2 | CR-010 | Wozniak(1990)의 간격 반복 계산법 | 원문 sm2.htm |
+| E-Factor | 쉬움 정도, easiness factor | CR-010 | 문제마다 쉬운 정도를 나타내는 수(처음 2.5, 최소 1.3) | 본문에서 직접 풀이함 |
 
 ### SW-003 기록 (3라운드 첫 순환 첫 글)
 
@@ -1124,3 +1128,16 @@
 - 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(frontmatter·Agent Skills 사양·CLI·에이전트·문맥·점진적 공개·종료 코드·결함 사본), 선행 지식은 용어 사전 표기(마크다운·Python)와 가이드 제목(AD-003·AD-007). 자동 설명 흉내로 첫 등장 25곳 확인.
 - 검사: check:content 오류 0·경고 0 · check:render 39개 · astro check 0 errors · build·lint 통과 · envguard 0건.
 - 다음: 3라운드 첫 순환 CR(이 순환의 마지막).
+
+### CR-010 기록 (3라운드 첫 순환 여덟째 글 — 순환 끝)
+
+- 선정 이유: CR은 입문(CR-003)·중급(CR-005)·고급(CR-011)·전문가(CR-016)가 하나씩 있음. 이번 순환이 입문 셋·중급 둘·고급 하나·전문가 하나여서 **고급** CR-010을 골라 맞춤. 원문(SM-2)과 표준 라이브러리만으로 이 PC에서 끝까지 검증 가능. 다음 순환은 CR-004 입문·CR-014 전문가 예정.
+- 도구 지원: 두 도구 `integration`(퀴즈·복습 기능이 내장된 것이 아니라 Python 스크립트를 쓰고 실행).
+- 출처(2026-11-29 직접 확인 4개): SuperMemo 2: Algorithm(P. A. Wozniak, 1990 석사 논문을 1998년 웹에 옮김 — 1~7단계, 간격과 올림, 점수 0~5, E-Factor 식 두 꼴과 q=4, 하한 1.3, 3점 미만·4점 미만, 글 앞부분의 1.1~2.5), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: 원문의 이용 조건(표시 없음 — 식과 규칙만 요약·링크), 간격을 바뀐 EF로 계산할지(원문이 분명히 적지 않음 — 바뀐 값으로, 본문에 밝힘), 같은 날 다시 푼 답이 일정에 주는 영향(원문에 없음 — 일정은 첫 답으로, 본문에 밝힘), 다른 플래시카드 프로그램의 가져오기 형식.
+  - 원문 안의 차이: 앞부분 'E-Factor 1.1~2.5' ↔ 알고리즘 '1.3 아래로 내려가지 않음' — 알고리즘 단계를 따름(evidence 항목에 적음).
+- 실습: 단위 테스트 10개, 예시 퀴즈 5문제·체크리스트 점검, SM-2 점수 열(1·6·17·48·128·1·6·16일), 가짜 날짜 사흘 복습(같은 날 다시, 1·6·15일), 체크리스트 진행률, 입력 오류 4종(깨진 기록은 그대로), 결함 사본 21종 모두 검출, cp949 캡처 — passed.
+- 작성 중 발견: ① 진행률 기준을 처음에 '두 번 이상 연달아 맞힘'으로 적었으나, 틀린 답도 n=1(새로 외운 것으로 봄)이 되어 맞지 않는 말이었음 → '두 번째 복습 통과(n≥2)'로 고침 ② 시험 기대값을 잘못 적음(q-304는 n 1이라 아직 0/2) → 시험을 고침 ③ 표 안의 인라인 코드 속 세로 막대(\|)가 렌더에서 어떻게 보일지 확인할 수 없어(in_review 쪽은 dist에 없음) 말로 바꿈.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(간격 반복·E-Factor·CLI·JSON·에이전트·종료 코드·결함 사본), 선행 지식은 용어 사전 표기(마크다운·JSON·Python)와 가이드 제목(IN-015). 자동 설명 흉내로 첫 등장 24곳 확인.
+- 검사: check:content 오류 0·경고 0 · check:render 40개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 3라운드 두 번째 순환 SW(SW-005 중급 예정).
