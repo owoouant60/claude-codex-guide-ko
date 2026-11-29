@@ -177,6 +177,40 @@ class Move(Base):
         self.assertEqual(taken.read_bytes(), b"other")  # 덮어쓰지 않음
 
 
+    def test_junction_appearing_after_plan(self):
+        outside = self.top.parent / "바깥"
+        outside.mkdir()
+        self.make("a.jpg", b"Q" * 3000, mtime=1_000_000_000_000_000_000)
+        self.make("하위/b.jpg", b"Q" * 3000, mtime=1_600_000_000_000_000_000)  # 사본(더 새것)
+        (outside / "b.jpg").write_bytes(b"Q" * 3000)  # 같은 내용의 바깥 파일
+        hold = self.top.parent / "보관"
+        gs, _ = self.groups()
+        plan = df.plan_moves(str(self.top), str(hold), gs)
+        self.assertEqual([os.path.basename(e.path) for e, _, _ in plan], ["b.jpg"])
+        os.rename(self.top / "하위", self.top.parent / "옛하위")  # 계획을 세운 뒤 폴더를 정션으로 바꿈(재확인 R-1 재현 1)
+        if not junction(self.top / "하위", outside):
+            self.skipTest("정션을 만들 수 없음(Windows의 mklink /J 필요)")
+        hold.mkdir()
+        moved, skipped = df.apply_moves(plan, str(hold / "dupfind-test.csv"), str(self.top), str(hold))
+        self.assertEqual((moved, len(skipped)), (0, 1))
+        self.assertIn("찾은 뒤 바뀜", skipped[0])
+        self.assertTrue((outside / "b.jpg").is_file())  # 바깥 파일은 그대로
+
+    def test_junction_inside_hold_folder(self):
+        outside = self.top.parent / "바깥2"
+        outside.mkdir()
+        self.make("a.jpg", b"R" * 3000, mtime=1_000_000_000_000_000_000)
+        self.make("하위/b.jpg", b"R" * 3000, mtime=1_600_000_000_000_000_000)
+        hold = self.top.parent / "보관"
+        hold.mkdir()
+        if not junction(hold / "하위", outside):  # 보관 폴더 안에 미리 있는 정션(재확인 R-1 재현 2)
+            self.skipTest("정션을 만들 수 없음(Windows의 mklink /J 필요)")
+        code, out, _ = self.cli("move", str(self.top), "--to", str(hold), "--apply")
+        self.assertEqual(code, 1)
+        self.assertIn("옮길 곳에 정션·링크가 있음", out)
+        self.assertEqual(list(outside.iterdir()), [])  # 사본이 정션 너머로 가지 않음
+        self.assertTrue((self.top / "하위" / "b.jpg").is_file())
+
     def test_outside_file_is_not_moved(self):
         outside = self.top.parent / "바깥"
         outside.mkdir()

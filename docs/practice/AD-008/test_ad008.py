@@ -34,7 +34,7 @@ class Frontmatter(unittest.TestCase):
                 "tools: [Read, Grep]\nlist:\n  - x\n  - y\nmetadata:\n  version: \"1.0\"\n  owner: team\nflag: false\n# 주석\n---\n본문")
         meta, body, start = sc.parse_frontmatter(text)
         self.assertEqual(meta["description"], "쓸 때: '따옴표'")
-        self.assertEqual((meta["license"], meta["long"], meta["fold"]), ("MIT", "첫 줄\n둘째 줄", "한 줄"))
+        self.assertEqual((meta["license"], meta["long"], meta["fold"]), ("MIT", "첫 줄\n둘째 줄\n", "한 줄\n"))  # | > 는 끝 줄바꿈 하나(표준 YAML)
         self.assertEqual((meta["tools"], meta["list"], meta["metadata"], meta["flag"]),
                          (["Read", "Grep"], ["x", "y"], {"version": "1.0", "owner": "team"}, False))
         self.assertEqual((body, start), ("본문", 21))
@@ -53,6 +53,35 @@ class Frontmatter(unittest.TestCase):
         for desc in ("'Deploys the app. Use when: the user says deploy'", '"Use when: deploy"', "10:30 회의 정리", "a:b 꼴의 값"):
             meta, _, _ = sc.parse_frontmatter(f"---\nname: d\ndescription: {desc}\ndisable-model-invocation: true\n---\n")
             self.assertIs(meta["disable-model-invocation"], True, desc)  # 따옴표로 감싸거나 ': '가 없으면 읽힘
+
+    def test_only_listed_forms(self):
+        # 검토 R-1: PyYAML·npm yaml이 둘 다 거부하는데 통과하던 꼴 7가지 - 읽을 꼴만 받고 나머지는 형식 오류
+        rejected = {
+            "N1 둘째 단계 줄의 탭 들여쓰기": "metadata:\n\tversion: '1'",
+            "N4 블록 줄이 첫 줄보다 덜 들여써짐": "description: |\n    첫 줄\n  둘째 줄",
+            "N6 콜론 뒤 빈칸 없음": "disable-model-invocation:true",
+            "N7 작은따옴표 안의 '": "description: 'It's a deploy helper.'",
+            "N8 큰따옴표 안의 \"": 'description: "Say "deploy" to use."',
+            "N9 콜론 뒤 탭": "description: Use when:\tdeploying",
+            "N10 '- '로 시작": "description: - deploy helper",
+        }
+        for label, line in rejected.items():
+            with self.assertRaises(sc.InputError, msg=label) as cx:
+                sc.parse_frontmatter(f"---\nname: d\n{line}\n---\n")
+            self.assertIn("번째 줄", str(cx.exception), label)
+        with self.assertRaises(sc.InputError) as cx:
+            sc.parse_frontmatter("---\ndescription: 'It's a deploy helper.'\n---\n")
+        self.assertIn("''로 두 번", str(cx.exception))  # 작은따옴표 안의 '는 ''
+        # 표준 YAML이 글자가 아닌 값으로 읽는 따옴표 없는 값, 이 도구가 읽지 않는 블록 꼴
+        for line in ("metadata:\n  version: 1.0", "metadata:\n  updated: 2026-11-29", "description: yes", "description: ~",
+                     "description: >\n  첫 줄\n    더 들여씀", "description: |+\n  줄", "metadata:\n  a: x\n   b: y",
+                     "description: 보이지\u200b않는 글자"):
+            with self.assertRaises(sc.InputError, msg=line):
+                sc.parse_frontmatter(f"---\nname: d\n{line}\n---\n")
+        meta, _, _ = sc.parse_frontmatter("---\nname: -good\ndescription: 'It''s a deploy helper. Say \"deploy\".'\n"
+                                          "when_to_use: \"Say \\\"deploy\\\" to use.\"\nnote: |\n  첫 줄\n    더 들여씀\n---\n")
+        self.assertEqual((meta["name"], meta["description"], meta["when_to_use"], meta["note"]),
+                         ("-good", 'It\'s a deploy helper. Say "deploy".', 'Say "deploy" to use.', "첫 줄\n  더 들여씀\n"))
 
 
 class Lint(unittest.TestCase):

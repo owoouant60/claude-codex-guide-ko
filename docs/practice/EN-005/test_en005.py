@@ -95,6 +95,14 @@ class Step(unittest.TestCase):
         self.assertEqual(len(found), 2, found)  # PERSON(#5)과 조직 주소(#8) - 빈 조직 이름(#7)과 참조만 있는 #6은 아님
         self.assertTrue(found[0].startswith("#5 PERSON") and "office@example.com" in found[1])
         self.assertEqual(check_text(make(data=data), external=False).warnings, 0)  # 사내 공유면 참고
+        # 검토 참고: 사람 레코드가 아닌 문장의 글자 값에 'ADDRESS'와 \P…\ 지시가 함께 있어도 파일 전체가 멈추지 않음
+        other = data + "\n#9=PRODUCT('p','IP ADDRESS label','\\PA\\caf\\S\\e',(#10));\n#10=PRODUCT_CONTEXT('',#11,'mechanical');"
+        rep = check_text(make(data=other))
+        self.assertEqual(len([f for f in rep.findings if f.field == "DATA 사람·조직"]), 2)
+        self.assertEqual(cm.record_names("(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.))"), {"LENGTH_UNIT", "NAMED_UNIT", "SI_UNIT"})
+        self.assertEqual(cm.record_names("PRODUCT('p','PERSON (x) ADDRESS',(#10))"), {"PRODUCT"})
+        with self.assertRaises(cm.InputError):  # 사람 레코드 안의 \P…\ 는 지금처럼 형식 오류
+            cm.parse_step(make(data="#5=PERSON('p1',$,'\\PA\\caf\\S\\e',$,$,$);"))
 
     def test_sharing_and_policy_findings(self):
         rep = cm.check_file(S / "bracket_mm.step", POLICY, True, "utf-8")

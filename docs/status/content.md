@@ -945,6 +945,8 @@
 | 6 | IN-015 | 성능·캐시 최적화 (`http-cache-performance`) | 전문가 | in_review | passed | not-run | blocked | 9 | `docs/practice/IN-015/evidence/run-2026-11-29.txt` |
 | 7 | AD-008 | 반복 워크플로 Skills 설계 (`reusable-skills-design-check`) | 중급 | in_review | passed | not-run | blocked | 6 | `docs/practice/AD-008/evidence/run-2026-11-29.txt` |
 | 8 | CR-010 | 퀴즈와 학습 체크리스트 (`quiz-spaced-repetition-checklist`) | 고급 | in_review | passed | not-run | blocked | 4 | `docs/practice/CR-010/evidence/run-2026-11-29.txt` |
+| 9 | SW-005 | 로그인·권한이 있는 CRUD 데모 (`login-permission-crud-demo`) | 중급 | in_review | passed | not-run | blocked | 14 | `docs/practice/SW-005/evidence/run-2026-11-29.txt` |
+| 10 | AU-010 | 이메일 초안 생성·승인 워크플로 (`email-draft-approval-workflow`) | 고급 | in_review | passed | not-run | blocked | 10 | `docs/practice/AU-010/evidence/run-2026-11-29.txt` |
 
 ### 용어 사전 추가 후보 (새 글에 나왔지만 사전에 없는 말 — 나중에 묶어서 추가)
 
@@ -998,6 +1000,24 @@
 | 간격 반복 | spaced repetition | CR-010 | 기억이 흐려질 즈음 다시 보도록 복습 간격을 점점 늘리는 학습법 | 본문에서 직접 풀이함 |
 | SM-2 | SuperMemo 2 | CR-010 | Wozniak(1990)의 간격 반복 계산법 | 원문 sm2.htm |
 | E-Factor | 쉬움 정도, easiness factor | CR-010 | 문제마다 쉬운 정도를 나타내는 수(처음 2.5, 최소 1.3) | 본문에서 직접 풀이함 |
+| 세션 | session, 세션 토큰, 세션 ID | SW-005 | 로그인한 뒤 서버가 '이 사람이 누구인지' 기억하는 상태와 그 열쇠 값 | OWASP Session Management |
+| 쿠키 | cookie, Set-Cookie, HttpOnly, SameSite, Secure | SW-005 | 서버가 브라우저에 맡겨 두고 다음 요청마다 돌려받는 작은 값 | Python http.cookies |
+| 인증·권한 | authentication, authorization, 인가 | SW-005 | 인증은 '누구인가'를 확인하는 것, 권한은 '무엇을 해도 되는가'를 정하는 것 | OWASP 두 문서 — 한 항목으로 둘지 둘로 나눌지 검토 |
+| CSRF | cross-site request forgery, 교차 사이트 요청 위조 | SW-005 | 다른 사이트가 내 브라우저로 몰래 요청을 보내는 공격 | 본문에서 직접 풀이함 |
+| XSS | cross-site scripting | SW-005 | 남의 페이지에 스크립트를 심는 공격 | 이 글은 다루지 않음(풀이만) |
+| IDOR | insecure direct object reference | SW-005 | 번호만 바꿔 남의 것을 여는 공격 | OWASP Authorization |
+| 솔트 | salt | SW-005 | 비밀번호마다 다른 임의 값(해시에 섞음) | 기존 '해시' 항목과 관계 정리 |
+| 비밀번호 해시 | password hashing, scrypt, Argon2id, PBKDF2 | SW-005 | 일부러 느리고 메모리를 많이 쓰게 만든 비밀번호용 해시 | OWASP Password Storage |
+| 다중 인증 | MFA, multi-factor authentication, 2단계 인증 | SW-005 | 비밀번호 말고 다른 확인을 하나 더 받는 것 | 이 글에는 구현 없음 |
+| 자리표시자 | placeholder, SQL 인젝션, SQL 끼워 넣기 | SW-005 | 값이 들어갈 자리만 표시하는 ?(값을 SQL 문장에 이어 붙이지 않음) | Python sqlite3 |
+| 출처 | origin, Origin 머리글 | SW-005 | 요청을 시작한 사이트의 주소(방식·호스트·포트) | 일반어 '출처(참고 문서)'와 겹쳐 exclude 필요 |
+| 이메일 머리글 | email header, To, Cc, Bcc, Subject | AU-010 | 메일 맨 위의 '이름: 값' 줄(받는 사람·제목 등) | 기존 '머리글'(HTTP 쪽 풀이)과 관계 정리 |
+| SMTP | Simple Mail Transfer Protocol, smtplib | AU-010 | 메일을 서버로 넘기는 약속 | RFC 5321 |
+| Message-ID | 메시지 ID | AU-010 | 메일마다 붙는 고유한 이름표 | RFC 5322 3.6.4 — 고친 판은 새 ID |
+| RFC | Request for Comments | AU-010 | 인터넷 표준 문서 | 다른 글(IN-015 등)에도 많이 나옴 |
+| base64 | Base64 | AU-010 | 글자를 영문·숫자로 바꿔 적는 방식 | 메일 본문·첨부에 씀 |
+| 승인 | approval, 사람 승인, human in the loop | AU-010 | 사람이 내용을 보고 '보내도 됨'을 기록하는 단계 | AI-010 후보 '승인 단계'와 합칠지 검토 |
+| 중복 실행 방지 | idempotency, 한 번만 | AU-010 | 같은 일을 다시 돌려도 결과가 한 번만 일어나게 하는 것 | SW-010(결제 모의)과 함께 정리 |
 
 ### SW-003 기록 (3라운드 첫 순환 첫 글)
 
@@ -1193,3 +1213,65 @@
 - 공통: 네 글(EN-005·IN-015·AD-008·CR-010)의 본문 '전제'를 frontmatter prerequisites와 맞춤. 같은 문제를 찾는 검사는 §6 개발 요청 10.
 - 검사(다섯 글 모두): check:content 오류 0·경고 0 · check:render 40개 · astro check 0 errors · build·lint 통과 · envguard 0건.
 - 작성 중 있었던 일: ① EN-005 실행기의 옛 결함 사본 한 줄이 바뀐 코드와 맞지 않아(단위 비교에 lower 추가) 실행기가 멈춤 → 고쳐 다시 실행 ② AI-010 결함 사본 두 줄을 실행기의 꼴과 다르게 적음 → 바로잡음 ③ IN-015의 no-store 시험이 Vary 값 비교에 걸려 실패 → '이 요청에 쓰였을 항목'을 지우는 쪽으로 고침(설계가 더 정확함).
+
+### 3라운드 재확인 반영: AU-002 · DA-002
+
+- **AU-002 `a17ecd6`** (재확인 review/step02 `fe1d066` — 승인 가능, 새 낮음 R-1 반영, in_review 유지)
+  - R-1: '옮기기 직전 한 번 더 확인'이 실제로는 계획을 세울 때만 있었음. 재현 ① 계획 뒤 폴더가 정션으로 바뀌면 바깥 파일을 옮김 ② 보관 폴더 안에 미리 있는 정션으로 사본이 넘어감(종료 코드 0).
+    - 고침: apply_moves가 os.rename 바로 앞에서 원본의 실제 위치(찾을 폴더 안)·원본 경로의 각 단계·옮길 곳(보관 폴더 쪽 경로의 각 단계)에 링크·정션·재분석 지점이 없는지 다시 보고, 있으면 건너뜀(종료 코드 1). 찾을 폴더 자체가 정션이면 실제 위치를 알림(참고 반영).
+    - 시험 2개(두 재현)·결함 사본 2종·실습 11단계(보관 폴더 안의 정션, mklink /J). 본문 성공 기준·작업 흐름 문장을 실제 동작과 맞춤.
+  - 재실행 passed: 시험 13개, 결함 사본 23종.
+- **DA-002 `c94a347`** (재확인 review/step02 `7428692` — 승인 가능, 새 낮음 R-1·R-2 반영, in_review 유지)
+  - R-1: NaN·#N/A·없음 같은 표시가 절반을 넘거나 수량 열에 05 하나만 있어도 숫자 열이 조용히 글자 열로 바뀜(종료 코드 0) → 숫자가 있는데 판정으로 글자 열이 된 열은 '주의'(앞 0 값은 줄 번호와 함께)와 종료 코드 1. --text로 직접 정한 열과 --by 열은 예외. JSON에도 converted·note.
+  - R-2: 0.01~1 사이 값이 소수 둘째 자리라 비율 자료가 구별 안 됨 → 1 미만은 유효 숫자 3자리(0.015·0.0099·0.00365), 지수 표기 없음.
+  - 시험 조건(결측 표시가 많은 열·05 하나·--text 지정, 1 미만 값 표기)·결함 사본 2종, 실습 9단계에 nan.csv·rate.csv·--text 지정 실행 추가. 재실행 passed: 시험 9개, 결함 사본 25종.
+- 검사(두 글): check:content 오류 0·경고 0 · check:render 40개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 작성 중 있었던 일: DA-002 실행기의 옛 결함 사본 줄 하나가 바뀐 종료 코드 줄과 맞지 않아 실행기가 멈춤 → 고쳐 다시 실행. 보고 문장에서 '--text 상품로'처럼 조사가 틀려 조사가 필요 없는 문장으로 바꿈.
+- 다음: 3라운드 두 번째 순환 SW.
+
+### SW-005 기록 (3라운드 두 번째 순환 첫 글)
+
+- 선정 이유: SW는 입문(SW-001·SW-003)·중급(SW-006)·고급(SW-010)·전문가(SW-015)가 있음. 두 번째 순환을 **중급**으로 시작하고, 사용자 데이터·권한을 서버에서 다루는 주제(CLAUDE.md '권한 제어' 원칙)를 표준 라이브러리만으로 이 PC에서 끝까지 검증할 수 있어 SW-005를 고름.
+- 도구 지원: 두 도구 `integration`(로그인·권한 기능이 내장된 것이 아니라 Python 서버 코드를 쓰고 시험을 돌림).
+- 출처(2026-11-29 직접 확인 14개): OWASP Cheat Sheet 다섯 — Password Storage(Argon2id 먼저, scrypt N=2^17·r=8·p=1, PBKDF2 600,000회, 고유한 솔트), Session Management(64비트 이상·직접 만들면 128비트 이상, HttpOnly·Secure 꼭 필요, SameSite=Strict(권장)·Lax 직접 적기, __Host-, 권한이 바뀌면 새 세션, 쉬는 시간 15~30분·절대 4~8시간, 서버 쪽 무효화), CSRF Prevention(세션·요청마다 토큰, 머리글이 숨은 칸보다 안전, 쿠키로 보내지 않기, SameSite는 대부분의 배포에서 대신 못 함, Sec-Fetch-Site가 주된 신호·Origin 확인으로 되돌아가기 꼭 필요), Authorization(기본은 거부, 모든 요청, 클라이언트 확인에 기대지 않기, IDOR), Authentication(같은 일반 문구, 응답 코드로도 샘, 셈은 계정에, 1초에서 두 배로 늘리는 잠금의 예, MFA) · Python 3.14.10 문서 여섯(hashlib scrypt 솔트 약 16바이트·maxmem 32 MiB, secrets 32바이트(2015년 기준)·기본 길이는 바뀔 수 있음, hmac.compare_digest, sqlite3 자리표시자, http.cookies samesite(3.8), http.server 운영 사용 경고) · 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: 실제 브라우저의 쿠키 처리(SameSite·Secure·__Host-)와 HTTPS(시험은 쿠키를 직접 다룸), Codex 샌드박스에서 127.0.0.1 연결, 관리자 비밀번호를 Read-Host로 직접 입력하는 줄(가짜 값으로 바꾸기만 확인).
+  - OWASP Cheat Sheet Series는 CC BY-SA 4.0 — 문장을 옮기지 않고 권고를 우리말로 요약·링크(license_notes에 적음).
+- 실습: 단위 테스트 8개, 127.0.0.1 실제 서버로 28장면 시연(모두 기대대로), 비밀번호 해시 꼴, 관리자 만들기는 환경 변수로만·입력 오류, 결함 사본 21종 모두 검출, cp949 캡처 — passed. 토큰·해시 값은 기록에서 가리고 꼴만 남김.
+- 이 도구가 정한 것(본문에 밝힘): 잠금 숫자(셋째까지 그냥, 넷째부터 1·2·4…초, 최대 15분 — OWASP는 숫자를 정하지 않음), 남의 메모는 404, 관리자는 남의 메모를 읽고 지우기만, 비밀번호 8자 이상, 시연·시험은 scrypt N을 줄여 빠르게(저장 기본값은 2^17).
+- 작성 중 발견: ① 실패 횟수를 저장한 트랜잭션 안에서 거절(예외)해 저장이 되돌려지고 잠금이 걸리지 않음 — 28장면 시연의 '잠긴 동안 맞는 비밀번호'가 200을 받아 잡음 → 셈을 먼저 저장한 뒤 거절 ② sqlite3 연결을 with로만 써서 닫히지 않아 Windows에서 임시 DB를 지우지 못했고, 로그인 안에서 연결을 겹쳐 열어 database is locked → 요청마다 커밋·닫기를 하는 연결 도우미, 현재 세션은 쓰기 묶음 앞에서 읽음 ③ 시험용 가짜 비밀번호가 envguard에 걸림 → 띄어쓰기가 든 문장으로 바꿈(envguard 0건) ④ 본문 초안의 PowerShell 비밀번호 입력 줄(ConvertFrom-SecureString -AsPlainText)이 이 PC의 Windows PowerShell 5.1에 없는 옵션이라 NetworkCredential로 바꾸는 방법으로 고쳤고, `$env:이름 = 식` 꼴이 envguard에 걸려 Set-Item 꼴로 바꿈(가짜 값으로 확인).
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(CRUD·scrypt·세션 토큰·CSRF·솔트·IDOR·HTTPS·Argon2id·MFA·OWASP·HttpOnly·SameSite·세션 고정·자리표시자·XSS·트랜잭션·결함 사본·에이전트), 선행 지식은 용어 사전 표기(HTTP·HTTP 상태 코드·JSON·SQL·해시)와 가이드 제목(SW-006). 자동 설명 흉내로 첫 등장 확인 — Python 모듈 이름 secrets가 '비밀정보'로, DB 커밋이 Git '커밋'으로 잡혀 코드 표기·다른 말로 바꿈.
+- 검사: check:content 오류 0·경고 0 · check:render 41개 · astro check 0 errors · build·lint 통과 · envguard 0건(글·실습 폴더).
+- 다음: 두 번째 순환 AU.
+
+### 3라운드 재확인 반영(둘째 묶음): AD-008 · EN-005 · 용어 사전 CSS
+
+- **AD-008 `db48fc0`** (재확인 review/step02 `4a8d069` — 수정 후 승인 유지, 새 중간 R-1 반영, in_review 유지)
+  - R-1: PyYAML·npm yaml이 둘 다 거부하는데 통과하던 꼴 7가지(둘째 단계 줄의 탭, `key:true`, 작은따옴표 안의 `It's`, 큰따옴표 안의 큰따옴표, 콜론 뒤 탭, `- `로 시작하는 값, 덜 들여쓴 블록 줄).
+    - 고침: 막을 꼴을 하나씩 더하지 않고 읽을 꼴만 받는 방식(허용 목록)으로 frontmatter 읽기를 다시 짬. 줄(`key: 값`·`- 목록`·한 단계 map·`|`·`>`·`|-`·`>-`), 값(작은따옴표 안 `''`, 큰따옴표 안 `\"`·`\\`·`\n`·`\t`, 한 줄 `[목록]`, true·false, 따옴표 없는 한 줄 글)만 읽고 나머지는 형식 오류(종료 코드 2).
+    - 함께 막은 것: 표준 YAML이 숫자·날짜·참거짓·빈 값으로 읽는 따옴표 없는 값(`1.0`·`2026-11-29`·`yes`·`~`), 보이지 않는 글자, `|+`·`|2`, `>` 블록의 더 들여쓴 줄, map 줄의 들여쓰기 차이. `-`·`?`·`:`는 바로 뒤가 빈칸일 때만 예약 문자로 봄(`-good`은 표준 YAML처럼 읽음). `|`·`>`는 끝 줄바꿈 하나를 남김(표준 YAML과 같게).
+    - 시험 1개(일곱 꼴과 함께 막은 꼴, 읽어야 하는 꼴), 결함 사본 10종, 실습 7단계에 작은따옴표 안 `It's` 예. 본문: 성공 기준 1을 허용 목록으로, 핵심 교훈·흔한 오류에 `''` 규칙, 하지 못하는 것에 '표준 YAML은 읽는데 이 도구는 멈추는 꼴'(목록 안의 map — Claude Code `hooks` 등)과 '최종 확인은 표준 YAML 파서로', 검증 표의 시험 수(전부터 8개로 남아 있던 것도 10개로).
+  - 재실행 passed: 시험 10개, 입력 오류 7종, 결함 사본 34종.
+- **EN-005 `c292d50`** (재확인 review/step02 `fbd7991` — 승인 가능, 참고 2건 반영, in_review 유지)
+  - (b) 사람 레코드를 고르려고 PERSON·ORGANIZATION·ADDRESS가 글자 어디든 든 문장을 읽어, 제품 설명에 'IP ADDRESS'와 `\P…\`가 함께 있으면 파일 전체가 형식 오류로 멈춤(오탐) → 글자 값을 빼고 레코드 이름('=' 바로 뒤, 복합 인스턴스 안)으로만 고름. 시험 조건 3개(그 문장, 레코드 이름 고르기, 사람 레코드 안의 `\P…\`는 지금처럼 형식 오류)·결함 사본 1종.
+  - (a) '하지 못하는 것'에 사람·조직·주소 레코드 밖의 글자 칸(제품 설명·사용자 속성)은 보지 않음과, 실제 CAD 프로그램이 사용자 속성을 어떤 레코드로 내보내는지 확인하지 못했음을 적음. `\P…\` 줄도 '읽는 레코드 안에서만 멈춤'으로 고침.
+  - 재실행 passed: 시험 11개, 결함 사본 27종.
+- **용어 사전 `da4d9ee`** (총괄 전달 — 개발 담당 참고: 새 '전제' 경고에서 'CSS 기초'가 HTML로 잡힘)
+  - 판단: CSS는 HTML과 다른 말이고 5개 글(공개 SW-001·CR-003·CR-005, 검토 중 CR-011·IN-015)과 전제 두 줄('CSS 기초(선택)'·'CSS 선택자 기초')에 나와, 별칭에서 빼기만 하지 않고 따로 항목 `css`를 둠. HTML 항목의 별칭에서 'CSS'를 뺌.
+  - 공개 영향: 공개 글 셋의 자동 설명이 바뀜(전에는 CSS에 HTML 설명이 붙었고, HTML·CSS 중 먼저 나온 쪽에만 붙음). 다섯 글 모두 CSS·HTML이 각자 맞는 문장에 처음 붙는 것을 자동 설명 흉내로 확인. 따로 커밋함.
+- 검사: check:content 오류 0·경고 0(용어 63개) · check:render 41개 · astro check 0 errors · build·lint 통과 · 단위 테스트 262개 통과 · envguard 0건(두 글·실습 폴더).
+- 작성 중 있었던 일: ① AD-008의 '탭' 결함 사본이 살아남음 — 보이지 않는 글자 검사(isprintable)가 탭도 잡아서 → 탭은 따로 알리고 보이지 않는 글자 검사는 탭을 빼고 보게 나눠, 결함 사본을 따로 둠(보이지 않는 글자 시험 추가) ② Bash heredoc 안의 `\t`가 실제 탭으로 바뀌어 코드에 들어감 → Write로 만든 스크립트로 다시 고치고 탭 0개 확인 ③ 기존 시험 `name: -good`이 새 규칙에 막혀, 표준 YAML처럼 `-`·`?`·`:`는 바로 뒤가 빈칸일 때만 막게 고침.
+- 다음: 3라운드 두 번째 순환 AU.
+
+### AU-010 기록 (3라운드 두 번째 순환 둘째 글)
+
+- 선정 이유: AU는 입문(AU-001·AU-002)·중급(AU-007)·고급(AU-011)·전문가(AU-016)가 있음. 두 번째 순환이 중급(SW-005)으로 시작해 **고급** AU-010을 고름(첫 순환 기록의 예정대로, AU-014 전문가는 세 번째 순환). 실제 메일을 보내지 않고 127.0.0.1의 시험 서버와 보낼 편지함 폴더만으로 이 PC에서 끝까지 검증 가능.
+- 도구 지원: 두 도구 `integration`(메일 기능이 내장된 것이 아니라 템플릿·초안을 쓰고 Python 스크립트를 돌림).
+- 출처(2026-11-29 직접 확인 10개): RFC 5322(2.1.1 줄 길이 998·78, 3.6 필수 머리글은 날짜·보내는 사람, 3.6.1 Date는 보낼 준비가 된 때, 3.6.4 Message-ID SHOULD·한 판에 하나·고친 판은 새 ID), RFC 5321(4.2.2 응답 번호, 4.5.2 점으로 시작하는 줄), Python 3.14.10 문서 넷(email.policy SMTP·utf8·verify_generated_headers(3.13), email.utils make_msgid 기본 domain은 이 PC 이름·formatdate·parseaddr strict(3.13), smtplib sendmail 반환 사전·SMTPRecipientsRefused·send_message는 Bcc를 보내지 않음, string.Template substitute KeyError·$$·is_valid·get_identifiers(3.11)), Claude Code 권한 규칙(deny → ask → allow, Bash 규칙은 보안 경계가 아님)·권한 모드, Codex 보안·요금.
+  - 이 PC에서 따로 확인: 줄바꿈이 든 값을 머리글·주소에 넣으면 ValueError(3.14.7), parseaddr('kim')은 ('', 'kim')으로 받아 줌 → 주소는 도구가 따로 좁게 검사.
+  - 확인하지 못한 것: 실제 SMTP 서버(로그인·암호화)와 메일 프로그램에서 .eml 열기, Codex 샌드박스에서 127.0.0.1 연결, 보내는 도중 프로세스 강제 종료.
+- 실습: 단위 테스트 10개, 초안 4개·본문 전체 검토·만든 사람 승인 거부·승인 뒤 바뀜·시험 서버(550 거절, 다시 돌려도 한 번만)·답 없이 끊김(다시 보내지 않고 resolve)·보낼 편지함·입력 오류 4종, 결함 사본 22종 모두 검출, cp949 캡처 — passed. 본문의 PowerShell 명령도 Windows PowerShell 5.1에서 그대로 실행(4통 저장, 종료 코드 0). 기록에서는 Message-ID·날짜·해시·포트를 가림(PC 이름·사용자 이름 0건 확인).
+- 이 도구가 정한 것(본문에 밝힘): 한 통에 받는 사람 한 명, Cc·Bcc 없음, 주소는 좁은 꼴만, 칸당 200자, 만든 사람은 승인 못 함(정책으로 끌 수 있음), 127.0.0.1·localhost·::1만.
+- 작성 중 발견: ① 처음 검토 화면은 본문 두 줄만 보여 줬는데 승인은 내용 전체의 해시에 묶임 → 본문 전체를 보여 주고 결함 사본으로 고정 ② 줄이 긴 한글 본문은 Python이 base64로 적어 초안을 바이트로 고치는 시험이 실제로는 아무것도 바꾸지 못함(손 시험에서 발견) → 시험·실행기는 메일을 풀어 본문을 바꾼 뒤 다시 씀, 본문에 'review로 본다'고 밝힘 ③ 시험 서버가 '받고도 답하지 않고 끊기'를 할 때 메일을 저장하지 않으면 '모름'의 위험(이미 도착)이 드러나지 않아, 저장한 뒤 끊게 바꿈 ④ 증거의 들여쓴 Date 줄이 가려지지 않아 날짜 꼴로 가리게 고침, resolve 문구의 '이(가)'를 조사 없는 꼴로.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(.eml·해시·CLI·머리글·Message-ID·Cc·Bcc·SMTP·base64·RFC·encoded word·사전(dict)·8bit·에이전트·결함 사본), 선행 지식은 용어 사전 표기(CSV·JSON·해시·Python)와 가이드 제목(AD-007). 자동 설명 흉내로 첫 등장 확인.
+- 검사: check:content 오류 0·경고 0 · check:render 42개 · astro check 0 errors · build·lint 통과 · envguard 0건(글·실습 폴더).
+- 다음: 두 번째 순환 DA.

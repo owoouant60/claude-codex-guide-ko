@@ -1,0 +1,363 @@
+---
+id: AU-010
+slug: email-draft-approval-workflow
+category: automation
+level: advanced
+project_title: '이메일 초안 생성·승인 워크플로'
+summary: '받는 사람 목록(CSV)과 템플릿으로 사람마다 이메일 초안(.eml)을 만들고, 사람이 본문 전체를 보고 승인한 초안만, 승인 뒤 바뀌지 않았을 때, 한 번씩만 내 PC 안의 시험 SMTP 서버(127.0.0.1)나 보낼 편지함 폴더로 보내는 작업 흐름을 Python 표준 라이브러리로 만듭니다. 승인은 내용의 해시에 묶고, 초안을 만든 사람(AI 포함)은 승인하지 못하며, 서버가 답하지 않아 보냈는지 모르면 다시 보내지 않고 사람이 확인할 때까지 멈춥니다. 실제 메일 서버로는 보내지 않습니다.'
+tools: ['claude-code', 'codex']
+tool_support:
+  claude-code: integration
+  codex: integration
+supported_os: ['windows']
+prerequisites: ['CSV', 'JSON', '해시', 'Python(함수·dict·예외)', '권한·샌드박스·승인 정책(AD-007, 있으면 좋음)']
+duration_estimate: '약 90~120분 (작성자 추정, 실측 아님)'
+paid_requirements: false
+external_dependencies: ['Python 3.11 이상(표준 라이브러리만 — string.Template의 is_valid·get_identifiers가 3.11부터, 실행기가 locale.getencoding을 씀, 이 가이드는 3.14.7로만 실행)']
+applicability: 'Windows 11 Pro 10.0.26200 · Python 3.14.7(실행 확인, 문서는 3.14.10 판) · RFC 5322·RFC 5321 · 2026-11-29 확인 · 보내기는 127.0.0.1의 시험 서버와 보낼 편지함 폴더만(실제 메일 서버·메일 프로그램으로는 확인하지 않음, 두 CLI는 이 PC에 없음)'
+source_urls:
+  - 'https://www.rfc-editor.org/rfc/rfc5322.html'
+  - 'https://www.rfc-editor.org/rfc/rfc5321.html'
+  - 'https://docs.python.org/3.14/library/email.policy.html'
+  - 'https://docs.python.org/3.14/library/email.utils.html'
+  - 'https://docs.python.org/3.14/library/smtplib.html'
+  - 'https://docs.python.org/3.14/library/string.html'
+  - 'https://code.claude.com/docs/en/permissions'
+  - 'https://code.claude.com/docs/en/permission-modes'
+  - 'https://learn.chatgpt.com/docs/agent-approvals-security'
+  - 'https://learn.chatgpt.com/docs/pricing'
+source_checked_at: 2026-11-29
+content_updated_at: 2026-11-29
+hands_on_test_status: 'passed'
+hands_on_test_evidence:
+  - '[공통 실습 passed] 2026-11-29 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Claude Code가 연 PowerShell 창에서 python -X utf8 -B docs/practice/AU-010/run_practice.py --save → 단위 테스트 10개 통과, 초안 4개(날짜 없음·Message-ID는 보내는 주소의 도메인), 본문 전체 검토, 만든 사람의 승인 거부, 승인 뒤 바뀐 초안 알림·보내지 않음, 127.0.0.1 시험 서버로 보내기(550 거절·다시 돌려도 한 번만), 답 없이 끊긴 초안은 다시 보내지 않고 사람이 확인한 뒤 정리, 보낼 편지함 폴더, 입력 오류 4종 종료 코드 2, 결함 사본 22종 검출, 출력 캡처(cp949) 끝까지 · 기록: docs/practice/AU-010/evidence/run-2026-11-29.txt'
+  - '[Windows 환경 구성 passed] 같은 날 Windows PowerShell 5.1에서 본문의 명령(작업 폴더 복사 → draft → approve → 다른 프로세스로 띄운 smtpsink → send)을 그대로 실행 — 4통 모두 시험 서버의 폴더에 저장, 종료 코드 0'
+  - '[작성 중 발견] 처음 검토 화면은 본문 두 줄만 보여 줬는데, 승인은 내용 전체(해시)에 묶이므로 본문을 모두 보여 주게 고침(결함 사본으로 고정)'
+  - '[작성 중 발견] 샘플처럼 줄이 긴 한글 본문은 Python이 base64로 적어 초안 파일을 직접 읽거나 고치기 어려움 → 승인하는 사람은 review로 풀린 본문을 봄'
+  - '[실제 메일 서버·메일 프로그램 not-run] 실제 SMTP 서버(인증·암호화)로 보내거나 .eml을 메일 프로그램에서 열어 보지 않음 — 이 도구는 127.0.0.1 밖으로는 보내지 않음'
+  - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음 — 요청문은 작성만 함'
+  - '[Codex 절차 blocked] Codex CLI 미설치'
+hands_on_by_tool:
+  common: 'passed'
+  claude-code: 'not-run'
+  codex: 'blocked'
+editorial_status: 'in_review'
+approved_by: null
+approved_at: null
+changelog:
+  - date: 2026-11-29
+    summary: '3라운드 두 번째 순환 초안 — RFC 5322(필수 머리글·Date·Message-ID·줄 길이), RFC 5321(응답 번호·점 처리), Python email.policy·email.utils·smtplib·string 문서, Claude Code 권한 규칙 확인, 초안·검토·승인·보내기·결함 사본 실행(passed). 쉬운 말 쓰기 규칙 적용'
+license_notes:
+  - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/AU-010/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
+related_guides: ['AD-007', 'IN-006', 'AU-001']
+search_aliases: ['이메일', 'email', '메일 머지', 'mail merge', '초안', 'draft', '승인', 'approval', 'SMTP', 'smtplib', '.eml', 'Message-ID', 'RFC 5322', 'RFC 5321', '보낼 편지함', 'outbox', '중복 발송', '머리글 끼워 넣기', 'header injection', 'string.Template']
+---
+
+## 30초 요약
+
+- **한 줄로:** AI에게 받는 사람마다 메일 초안을 쓰게 하되, 사람이 내용을 다 읽고 승인한 것만, 그리고 한 사람에게 한 번씩만 나가게 하는 작업 흐름을 만들고 시험합니다.
+- **만드는 것:** `maildraft.py`와 시험용 받는 쪽 `smtpsink.py`(둘 다 Python 표준 라이브러리만 씀)입니다.
+  1. **초안:** 제목·본문 템플릿(`$name` 같은 자리)과 받는 사람 목록 CSV로 사람마다 `.eml`(메일 한 통을 담는 파일)을 만듭니다. 이때는 날짜를 붙이지 않습니다.
+  2. **검토·승인:** `review`는 초안 파일을 다시 읽어 본문 전체를 보여 줍니다. `approve`는 지금 내용의 해시(SHA-256)에 승인 기록을 남기고, 초안을 만든 사람은 승인하지 못하게 합니다.
+  3. **보내기:** 승인된 뒤 바뀌지 않은 초안만 내 PC 안의 시험 서버(127.0.0.1)나 보낼 편지함 폴더로 보냅니다. 보낸 초안은 다시 보내지 않고, 보냈는지 모르는 초안은 사람이 확인할 때까지 멈춥니다.
+- **핵심 교훈:**
+  - **승인은 내용에 묶는다:** '승인함' 표시만 두면 승인 뒤에 누가 고친 내용이 그대로 나갑니다. 이 도구는 해시가 바뀌면 보내지 않고 다시 승인받게 합니다.
+  - **모르면 다시 보내지 않는다:** 서버가 답하기 전에 연결이 끊기면, 받는 쪽은 이미 받았을 수 있습니다. 시연에서도 실제로 받아 있었습니다. 자동으로 다시 보내면 같은 메일이 두 번 갑니다.
+  - **에이전트 권한만으로는 부족:** Claude Code의 권한 규칙은 같은 프로그램을 다른 꼴로 부르면 비켜 갈 수 있다고 문서가 적습니다. 그래서 승인 확인을 도구 자체에 넣고, 승인·보내기는 사람이 직접 실행합니다.
+- **대상:** 반복해서 보내는 안내 메일을 AI로 자동화하려는 사람, 또는 AI가 만든 메일 발송 코드를 검토해야 하는 개발자(고급 단계).
+- **도구 지원:** Claude Code·Codex 모두 `integration`입니다. 두 도구에 메일 기능이 내장된 것이 아니라, 두 도구가 템플릿·초안을 쓰고 Python 스크립트를 돌리게 합니다. 이 PC에는 두 CLI(명령줄로 쓰는 프로그램)가 없어 그 절차는 실행하지 못했습니다(`not-run`·`blocked`).
+- **전제:** CSV·JSON 파일과 해시라는 말을 알고, Python의 함수·dict·예외를 읽을 수 있으면 됩니다. 권한·샌드박스·승인 정책(AD-007)을 읽었으면 더 좋습니다.
+- **비용(무료 범위):** 이 가이드의 실습은 무료입니다(Python 표준 라이브러리, 내 PC 안의 임시 폴더와 127.0.0.1 시험 서버). Claude Code·Codex 절차는 각 도구의 이용 조건을 따릅니다 — Claude Code는 Pro·Max·Ultra·Team·Enterprise 또는 Console 계정이 필요하고(무료 claude.ai 플랜은 포함 안 됨), Codex는 요금 안내 맨 위 문장에 따르면 ChatGPT Free·Go·Plus·Pro·Business·Edu·Enterprise 플랜에 포함됩니다. 다만 플랜별 항목에서 **CLI**가 적힌 것은 Plus($20/월)부터이고, Free($0/월)·Go($8/월) 항목에는 데스크톱 앱만 적혀 있어 두 플랜에서 CLI를 쓸 수 있는지는 문서로 확인하지 못했습니다. API 키로 쓰면 API 요금이 따로 듭니다(2026-11-26 확인).
+
+## 완성 결과물
+
+이 PC에서 실제로 돌린 결과에서 줄 몇 개를 골라 옮겼습니다(전체는 증거 파일 4~9단계와 10단계 끝). 받는 사람은 모두 가짜(example.com)이고, 해시·포트는 기록에서 가렸습니다.
+
+```text
+입력 오류: 초안을 만든 사람(claude-code)은 승인할 수 없음 - 다른 사람이 볼 것(policy.json second_approver)
+002 [승인됨 · 승인 팀장 박] To: 이서연 <lee@example.com> · 제목: [신제품 출시] 자료 검토 요청 · 해시 <12자> · 승인 뒤 바뀜 - 다시 승인 필요
+002: 승인 뒤 내용이 바뀜 - 보내지 않고 '승인 전'으로 되돌림(review 후 다시 승인)
+001: 보냄 - kim@example.com (250 받음)
+003: 서버가 거절함 - park@example.com (SMTPRecipientsRefused)
+결과: 보냄 1 · 거절 1 · 모름 0 · 승인 안 됨 1 · 승인 뒤 바뀜 1
+002: 보내는 중 연결이 끊김 - 보냈는지 모름('보내는 중'으로 남김)
+002: 보냈는지 모름 - 다시 보내지 않음(받는 쪽 기록을 확인한 뒤 resolve)
+002: 보냄 (받는 쪽에서 도착을 확인함 - 팀장 박)
+입력 오류: recipients.csv 2번째 줄 name: 줄바꿈이나 보이지 않는 글자가 있음 - 머리글에 다른 줄을 끼워 넣을 수 있어 받지 않음
+입력 오류: --smtp smtp.example.com: 이 실습 도구는 내 PC 안의 시험 서버(127.0.0.1·localhost)로만 보냄
+  결함 사본 22개 중 22개를 시험이 잡음
+```
+
+- **만든 사람은 승인 못 함:** `claude-code`가 만든 초안을 `claude-code` 이름으로 승인하려 하면 종료 코드 2로 멈춥니다. 다른 사람(시연의 '팀장 박')이 봐야 합니다.
+- **승인 뒤 바뀜:** 승인한 뒤 002의 본문에 한 마디를 더했더니, 검토 화면이 알리고 보내기에서 빠졌습니다.
+- **거절과 다시 돌리기:** 시험 서버가 park를 550(받을 수 없는 주소)으로 거절했고, 같은 보내기 명령을 한 번 더 돌려도 001은 다시 가지 않았습니다(서버가 받은 메일 1통).
+- **보냈는지 모름:** 시험 서버가 002를 다 받고도 답하지 않고 끊게 했습니다. 도구는 002를 다시 보내지 않았고, 받는 쪽 폴더에서 도착을 확인한 뒤 `resolve`로 정리했습니다.
+- **막은 입력:** 이름 칸에 줄바꿈과 `Bcc:`를 끼워 넣은 목록, 내 PC 밖의 서버 주소는 처음부터 받지 않습니다.
+
+## 문제 정의와 성공 기준
+
+**해결하는 문제:** 메일은 한번 나가면 되돌릴 수 없어, 자동화의 작은 실수가 그대로 사고가 됩니다.
+
+- **승인 전에 나감:** 초안을 만들자마자 보내는 스크립트는, 틀린 이름·날짜가 든 메일을 사람이 보기 전에 보냅니다.
+- **승인 뒤에 바뀜:** 승인한 다음 AI나 사람이 '조금만' 고치면, 아무도 보지 않은 내용이 승인된 것처럼 나갑니다.
+- **두 번 나감:** 보내다 멈춘 스크립트를 처음부터 다시 돌리면 이미 받은 사람이 또 받습니다.
+- **엉뚱한 사람에게:** 목록의 오타·다른 회사 주소·같은 사람 두 번이 그대로 나갑니다.
+- **머리글 끼워 넣기:** 이름 칸에 줄바꿈과 `Bcc: 다른 주소`를 넣으면, 머리글(메일 맨 위의 '이름: 값' 줄)에 새 줄이 생겨 숨은 받는 사람이 붙을 수 있습니다.
+- **PC 이름이 새어 나감:** Python의 Message-ID(메일마다 붙는 고유한 이름표) 기본값은 이 PC의 이름을 씁니다(문서).
+
+**성공 기준 (테스트·실행기로 확인):**
+
+1. **초안 만들기:**
+   - 템플릿(`template.txt` — 첫 줄 `Subject: 제목`, 빈 줄, 본문)의 `$이름` 자리를 CSV의 같은 열로 채워 받는 사람마다 초안 하나를 만든다. 받는 사람은 한 명(To)뿐이다.
+   - 초안에는 날짜(Date)를 붙이지 않고, Message-ID의 도메인은 보내는 주소의 것을 쓴다. 쓰지 않은 열은 알린다.
+2. **입력 확인(하나라도 틀리면 종료 코드 2, 아무 파일도 만들지 않음):**
+   - 템플릿이 쓰는 열이 없거나 값이 비어 있음, 잘못된 `$` 자리(글자 `$`는 `$$`), 칸 수가 열 이름과 다름.
+   - 주소가 '이름@도메인' 하나가 아님, `policy.json`의 `allowed_domains`에 없는 도메인, 대소문자만 다른 같은 주소, 받는 사람 수가 `max_recipients`(시연 20)를 넘음.
+   - 어느 칸이든 줄바꿈이나 보이지 않는 글자가 있음(머리글 끼워 넣기 막기), 200자를 넘음.
+3. **검토:** `review`는 상태 기록이 아니라 초안 파일을 다시 읽어 받는 사람·제목·본문 전체를 보여 준다. 승인 뒤 바뀐 초안, 보냈는지 모르는 초안은 '확인 필요'로 세고 종료 코드 1.
+4. **승인:**
+   - 지금 파일의 SHA-256 해시를 승인 기록에 남긴다. 초안을 만든 사람(`--author`)과 같은 이름은 승인하지 못한다(`second_approver`, 기본 켜짐).
+   - 받는 사람이 처음과 다르거나 Cc(참조)·Bcc(숨은 참조) 머리글이 생긴 초안은 승인하지 않는다(종료 코드 2).
+5. **보내기:**
+   - 승인되고 그 뒤 해시가 바뀌지 않은 초안만 보낸다. 바뀐 초안은 '승인 전'으로 되돌린다.
+   - 날짜는 보낼 때 붙인다. `--smtp`는 127.0.0.1·localhost·::1만 받는다(밖의 서버는 종료 코드 2).
+   - `--limit N`이면 한 번에 N통까지만 보낸다.
+6. **한 번만:**
+   - 보내기 전에 '보내는 중'을 기록해 두고, 서버가 받았다고 답하면 '보냄'으로 바꾼다. '보냄'은 다시 보내지 않는다.
+   - 서버가 거절하면(550 등) '거절됨'으로 남긴다.
+   - 답을 받기 전에 연결이 끊기면 '보내는 중'으로 남기고 그 뒤 초안도 멈춘다. 다음 실행에서도 다시 보내지 않는다.
+   - 사람이 받는 쪽을 확인한 뒤 `resolve 번호 --sent`(도착함)나 `--not-sent`(다음에 다시 보냄)로 정리한다.
+7. **다시 만들기:** 초안이 있으면 `--redo`로만 다시 만들고, 승인 기록은 지우며, Message-ID는 새로 만든다. 보냈거나 보내는 중인 초안이 있으면 다시 만들지 않는다.
+8. **시험 서버:** `smtpsink.py`는 127.0.0.1에서만 열고, 받은 메일을 폴더에 저장할 뿐 어디로도 전달하지 않는다. 받는 사람별로 거절(`--refuse`)이나 '받고도 답하지 않고 끊기'(`--drop-after-data`)를 흉내 낸다. 점으로 시작하는 줄도 그대로 오간다.
+9. **결함 사본 22개가 시험에 잡힌다** (10단계). 결함 사본은 시험이 정말 잘못을 잡는지 보려고 코드 한 곳을 일부러 틀리게 바꾼 사본입니다.
+   - 초안: 허용하지 않은 도메인·같은 주소·줄바꿈·빈 값·인원 한도·잘못된 `$`를 받음, Message-ID에 PC 이름, 초안에 날짜, 검토가 첫 줄만, 보낸 뒤 다시 만들기.
+   - 승인·보내기: 만든 사람이 승인, 바뀐 초안을 보냄, 받는 사람이 바뀐 초안 승인, Cc·Bcc를 못 봄, 보낸 것을 다시 보냄, 거절을 '보냄'으로, 모르는 것을 다시 보냄, 끊김을 '승인됨'으로, 아무 초안이나 resolve, 밖의 서버로 보냄, `--limit` 무시, 시험 서버가 점을 지우지 않음.
+
+**하지 못하는 것:**
+
+- **실제 메일 서버:** 실제 SMTP 서버(SMTP는 메일을 서버로 넘기는 약속, 실제 서버는 로그인·암호화가 필요)로 보내는 기능은 넣지 않았고, 확인하지도 않았습니다. 만든 `.eml`을 메일 프로그램에서 열어 보지도 않았습니다.
+- **누가 승인했는지 증명:** 승인 기록은 `--by`에 적은 이름일 뿐입니다. 같은 PC에서 누군가(에이전트 포함) `approve`를 직접 부르거나 `state.json`을 고치면 막지 못합니다. 그래서 승인·보내기는 사람이 직접 실행하고, 에이전트에게는 맡기지 않습니다(Claude Code 절차).
+- **프로세스가 강제로 끝날 때:** '보내는 중'을 먼저 기록하는 설계로 대비했지만, 보내는 도중 프로그램을 강제로 끝내는 경우는 시험하지 않았습니다(연결 끊김만 시험).
+- **메일의 일부만:** 받는 사람은 한 명(To)뿐이고, Cc·Bcc·첨부 파일·HTML 메일·답장 머리글은 다루지 않습니다. 주소는 '영문·숫자·`._%+-`@도메인' 꼴만 받아, 표준이 허용하는 다른 꼴(한글 주소 등)도 막습니다.
+- **본문이 base64:** 샘플처럼 줄이 긴 한글 본문은 Python이 base64(글자를 영문·숫자로 바꿔 적는 방식)로 적어 초안 파일을 직접 읽거나 고치기 어렵습니다. 승인하는 사람은 `review`로 풀린 본문을 봅니다.
+
+## 작업 흐름과 원리
+
+```text
+template.txt + recipients.csv + policy.json
+  → draft(--author claude-code): 입력 확인 → 사람마다 drafts/001.eml … (날짜 없음) → state.json '승인 전'
+  → review: 파일을 다시 읽어 받는 사람·제목·본문 전체, 승인 뒤 바뀐 것 표시
+  → approve(--by 다른 사람): 지금 파일의 SHA-256을 승인 기록에 → '승인됨'
+  → send(--smtp 127.0.0.1:포트 | --outbox):
+       '보냄' 건너뜀 · '보내는 중' 건너뜀(모름) · 해시가 승인 때와 다르면 '승인 전'으로
+       → '보내는 중' 기록 → 날짜 붙임 → 보냄 → 250이면 '보냄' / 550 등이면 '거절됨' / 답 없이 끊기면 '보내는 중'에서 멈춤
+  → resolve 번호 --sent | --not-sent: 사람이 받는 쪽을 확인한 뒤
+```
+
+(모식도이며 실제 화면이 아닙니다.)
+
+**메일의 꼴(RFC 5322 — RFC는 인터넷 표준 문서):**
+
+- **필수 머리글:** 꼭 있어야 하는 머리글은 날짜와 보내는 사람뿐이고 나머지는 문법상 선택이라고 적습니다.
+- **날짜의 뜻:** Date는 메일을 만든 사람이 '다 됐으니 보낸다'고 한 때(예: 보내기 버튼을 누른 때)이고, 실제로 전달된 때가 아니라고 적습니다. 그래서 이 도구는 초안이 아니라 보낼 때 날짜를 붙입니다.
+- **Message-ID:** 모든 메일에 있어야 하고(SHOULD), 한 메일의 한 판에 하나이며, 고친 판은 새 식별자를 받는다고 적습니다. 그래서 `--redo`는 Message-ID를 새로 만듭니다.
+- **줄 길이:** 한 줄은 998자를 넘으면 안 되고(MUST) 78자 이하가 좋다고(SHOULD) 적습니다. 이 도구는 Python에 맡깁니다 — 이 PC에서 줄이 긴 샘플의 한글 본문은 base64로, 줄이 짧은 시험 본문은 8bit(바꾸지 않고 그대로)로 적혔습니다.
+
+**Python의 email 패키지(email.policy·email.utils):**
+
+- **SMTP 정책:** `email.policy.SMTP`는 메일 표준에 맞게 줄 끝을 `\r\n`으로 쓰는 정책입니다. `utf8`이 꺼져 있으면 머리글의 한글을 RFC 5322 방식의 encoded word(한글 같은 글자를 영문 글자로 바꿔 적는 꼴)로 적는다고 적습니다 — 초안 머리글이 `=?utf-8?b?…?=`로 보이는 까닭입니다.
+- **머리글 검사:** `verify_generated_headers`(3.13부터, 기본 켜짐)는 여러 머리글로 읽힐 수 있게 잘못 접힌 머리글을 쓰려 하면 `HeaderWriteError`를 낸다고 적습니다. 이 PC의 3.14.7에서는 줄바꿈이 든 이름으로 받는 사람 주소를 만들자 그 자리에서 `ValueError`가 났습니다(결함 사본 3번 결과). 도구는 그보다 먼저 알아보기 쉬운 입력 오류로 멈춥니다.
+- **Message-ID 기본값:** `make_msgid`의 `domain`을 주지 않으면 이 PC의 이름(local hostname)을 쓴다고 적습니다. 바깥으로 나가는 메일에 PC 이름이 붙지 않게, 보내는 주소의 도메인을 넘깁니다.
+
+**보내기(smtplib·RFC 5321):**
+
+- **일부만 거절될 수 있음:** `sendmail`은 받는 사람 중 한 명이라도 받으면 정상으로 끝나고, 거절된 받는 사람을 사전(dict)으로 돌려준다고 적습니다. 모두 거절이면 `SMTPRecipientsRefused`입니다. 이 도구는 한 통에 한 명만 넣고, 돌려받은 사전도 확인합니다.
+- **Bcc:** `send_message`는 메시지에 Bcc 머리글이 있어도 보내지 않는다고 적습니다. 이 도구는 Cc·Bcc가 생긴 초안을 아예 승인하지 않습니다.
+- **응답 번호:** RFC 5321의 250(완료)·354(본문 시작)·550(받을 수 없는 주소)·221(연결 닫음)을 시험 서버가 씁니다.
+- **점으로 시작하는 줄:** 보내는 쪽은 점으로 시작하는 줄 앞에 점을 하나 더 붙이고, 받는 쪽은 그 점을 지운다고 적습니다(4.5.2). 점 하나만 있는 줄은 본문의 끝이므로, 이 처리가 없으면 본문이 잘립니다. 시험 서버도 그렇게 하고, 시험으로 확인합니다.
+
+**템플릿(string.Template):**
+
+- `substitute`는 자리에 맞는 값이 없으면 `KeyError`를 내고, `$$`는 글자 `$` 하나라고 적습니다. `is_valid`·`get_identifiers`(3.11부터)로 잘못된 자리와 쓰는 이름을 미리 봅니다.
+
+**에이전트 권한(Claude Code 권한 규칙):**
+
+- 규칙은 deny → ask → allow 순서로 보고, 처음 맞는 것이 결과를 정한다고 적습니다.
+- 다만 Bash 규칙은 Claude가 보통 만드는 꼴의 명령만 막고, 같은 프로그램을 다른 꼴로 부르면 막지 못해 프로그램 둘레의 보안 경계가 아니라고 적습니다. 그래서 승인 확인을 권한 규칙에만 맡기지 않고 도구 안에 둡니다.
+
+## Windows 환경 구성
+
+```powershell
+cd <이 저장소>\docs\practice\AU-010
+Copy-Item -Recurse samples\basic $env:TEMP\au010-work
+python -X utf8 -B maildraft.py draft $env:TEMP\au010-work --author claude-code
+python -X utf8 -B maildraft.py review $env:TEMP\au010-work
+python -X utf8 -B maildraft.py approve $env:TEMP\au010-work --by "팀장 박" --all
+```
+
+다른 PowerShell 창에서 시험 서버를 엽니다(끝내려면 그 창에서 Ctrl+C).
+
+```powershell
+cd <이 저장소>\docs\practice\AU-010
+python -X utf8 -B smtpsink.py --port 8025 --save $env:TEMP\au010-inbox
+```
+
+처음 창에서 보냅니다.
+
+```powershell
+python -X utf8 -B maildraft.py send $env:TEMP\au010-work --smtp 127.0.0.1:8025
+```
+
+이 PC 결과: Windows PowerShell 5.1에서 위 명령을 그대로 돌려(시험 서버는 다른 프로세스로 띄움) 4통이 모두 `au010-inbox`에 `001.eml`~`004.eml`로 저장됐고, 종료 코드는 모두 0이었습니다. review는 같은 명령을 실행기 3단계에서 돌렸습니다.
+
+- **작업 폴더:** 샘플을 임시 폴더로 복사해 씁니다. 초안·상태 파일(`state.json`)·보낼 편지함이 그 안에 생깁니다.
+- **실제 목록을 쓸 때:** 받는 사람 목록에는 이름·주소 같은 개인정보가 들어가므로 작업 폴더를 공유하거나 저장소에 넣지 마세요.
+
+## Claude Code 절차
+
+1. **계획부터:** `claude --permission-mode plan`으로 시작합니다. 권한 모드 문서에 따르면 plan은 바꾸지 않고 조사·제안만 합니다.
+2. **AI가 맡을 일:** 템플릿 문장 다듬기, 받는 사람 목록의 빈칸·오타 찾기, `draft`와 `review` 실행까지입니다. 에이전트(스스로 파일을 읽고 명령을 실행하는 AI 프로그램)에게 `approve`와 `send`는 맡기지 않습니다.
+3. **권한 규칙:** `approve`·`send` 명령을 deny나 ask 규칙에 둡니다(규칙의 꼴은 '권한·샌드박스·승인 정책', AD-007). 규칙은 다른 꼴의 명령을 막지 못하므로, 마지막 방어는 도구의 승인 기록과 해시 확인입니다.
+
+**복사해서 쓰는 요청문 (Claude Code):**
+
+```text
+[배경] docs/practice/AU-010 의 maildraft.py 로 안내 메일 초안을 만든다. 작업 폴더는 %TEMP%\au010-work 이다.
+[목표] template.txt 문장을 더 짧고 정중하게 다듬고, recipients.csv 에서 빈 칸·주소 오타·같은 사람 두 번을 찾아 알려 준 뒤, draft --redo 와 review 를 실행해 결과를 보여 준다.
+[제약]
+- approve, send, resolve 는 실행하지 않는다(사람이 직접 한다). state.json 과 drafts 폴더의 파일은 손으로 고치지 않는다.
+- 받는 사람을 더하거나 바꾸지 않는다. 고칠 곳은 목록으로만 알린다.
+- 127.0.0.1 밖으로 연결하지 않는다.
+[출력 형식] 1) 고친 template.txt 전체 2) 목록에서 찾은 문제(줄 번호와 이유) 3) review 출력 전체
+[검증] 내가 review 출력의 본문 전체를 읽고 직접 approve 한다.
+```
+
+## Codex 절차
+
+1. **읽기 전용으로 검토:** `--sandbox read-only`로 시작해 템플릿과 목록을 검토하게 합니다.
+
+```powershell
+codex --sandbox read-only --ask-for-approval on-request
+```
+
+2. **고칠 때:** 템플릿을 고치고 `draft`를 돌리게 하려면 작업 폴더 안 쓰기가 되는 `workspace-write`가 필요합니다(Codex 보안 문서). 작업 폴더가 임시 폴더라면 쓰기 범위에 들어가는지 확인하세요. 시험 서버(127.0.0.1)로 보내는 단계는 사람이 직접 하므로 Codex 샌드박스의 네트워크 설정은 필요 없습니다. 이 동작은 Codex로 확인하지 못했습니다.
+
+**복사해서 쓰는 요청문 (Codex):** Claude Code 요청문과 같은 [배경]·[목표]·[제약]·[출력 형식]·[검증]을 씁니다. 첫 단계에서는 "지금은 read-only 샌드박스다. 고칠 문장과 목록의 문제만 적어라"를 첫 줄에 넣습니다.
+
+## 단계별 실습
+
+### 입문: 초안과 검토
+
+```powershell
+python -X utf8 -B maildraft.py draft $env:TEMP\au010-work --author claude-code
+python -X utf8 -B maildraft.py review $env:TEMP\au010-work
+```
+
+- **읽는 법:** 줄마다 '번호 [상태] 받는 사람 · 제목 · 해시'이고, 아래에 본문 전체가 `|`로 붙습니다. 해시는 파일 내용의 지문이라 한 글자만 바뀌어도 달라집니다.
+- **`drafts\001.eml` 열어 보기:** 머리글의 한글이 `=?utf-8?b?…?=`로, 본문이 base64로 적혀 있는 것을 보세요. 사람이 읽는 것은 `review`입니다.
+
+체크리스트:
+
+- [ ] 초안에 Date 머리글이 없는 이유를 RFC 5322의 날짜 뜻으로 설명할 수 있는가?
+- [ ] Message-ID에 보내는 주소의 도메인을 쓰는 이유를 설명할 수 있는가?
+
+### 중급: 승인과 해시
+
+```powershell
+python -X utf8 -B maildraft.py approve $env:TEMP\au010-work --by claude-code --all
+python -X utf8 -B maildraft.py approve $env:TEMP\au010-work --by "팀장 박" 1 2 3
+```
+
+- **만든 사람의 승인:** 첫 줄은 종료 코드 2로 멈춥니다. `policy.json`의 `second_approver`를 `false`로 바꾸면 허용되지만, 그만큼 다른 눈이 사라집니다.
+- **승인 뒤 고치기:** 실행기 5단계처럼 승인한 초안의 본문을 바꾸면 `review`가 '승인 뒤 바뀜'을 보여 주고 `send`가 보내지 않습니다.
+
+### 고급 확장: 거절과 '보냈는지 모름'
+
+```powershell
+python -X utf8 -B smtpsink.py --port 8025 --save $env:TEMP\au010-inbox --refuse park@example.com --drop-after-data lee@example.com
+```
+
+- **거절:** park에게 가는 메일은 550으로 거절되어 '거절됨'으로 남습니다.
+- **모름:** lee에게 가는 메일은 시험 서버가 저장하고도 답하지 않고 끊습니다. `send`는 '보내는 중'에서 멈추고 다음 실행에서도 다시 보내지 않습니다. `au010-inbox`에 도착한 것을 확인했다면 `resolve 2 --by "팀장 박" --sent`로 정리합니다.
+
+### 전문가 확장: 결함 사본으로 시험 확인
+
+```powershell
+python -X utf8 -B run_practice.py --save
+```
+
+- **결함 사본:** 10단계는 22종을 만들고, 22종 모두 시험이 실패하는 것을 확인합니다. 예를 들어 '보냈는지 모르는 초안을 다시 보냄'으로 바꾸면 끊긴 002가 다음 실행에서 또 나가 시험이 잡습니다.
+- **작성 중 발견:** 처음 만든 `review`는 본문 두 줄만 보여 줬습니다. 승인은 내용 전체의 해시에 묶이는데 사람은 일부만 보고 승인하게 되므로, 본문 전체를 보여 주게 고치고 결함 사본으로 고정했습니다.
+
+## 실행 결과 검증
+
+| 검증 항목 | 상태 | 증거 |
+|---|---|---|
+| 단위 테스트 10개(초안·머리글, 입력 오류, 다시 만들기, 만든 사람 승인·해시 묶기, 받는 사람·Cc, 한 번만·거절, 모름, 내 PC만·한도·연결, 점 줄, 종료 코드) | passed(건너뛴 것 없음) | `docs/practice/AU-010/evidence/run-2026-11-29.txt` 1단계 |
+| 초안 4개, 날짜 없음, Message-ID 도메인 | passed | 같은 파일 2단계 |
+| 본문 전체 검토, 만든 사람 승인 거부 | passed | 같은 파일 3·4단계 |
+| 승인 뒤 바뀐 초안 알림·보내지 않음 | passed | 같은 파일 5·6단계 |
+| 시험 서버로 보내기(550 거절, 다시 돌려도 한 번만) | passed | 같은 파일 6단계 |
+| 답 없이 끊긴 초안을 다시 보내지 않고 사람이 정리 | passed | 같은 파일 7단계 |
+| 보낼 편지함 폴더, 날짜는 보낼 때 | passed | 같은 파일 8단계 |
+| 입력 오류 4종 종료 코드 2(머리글 끼워 넣기·도메인·밖의 서버·없는 폴더) | passed | 같은 파일 9단계 |
+| 결함 사본 22종에서 시험 실패 | passed(스물둘 다 검출) | 같은 파일 10단계 |
+| UTF-8 모드 없이 출력 캡처(cp949) | passed | 같은 파일 11단계 |
+| Windows PowerShell 5.1에서 본문의 명령 | passed | hands_on_test_evidence 둘째 줄 |
+| 실제 메일 서버·메일 프로그램 | not-run | 이 도구는 127.0.0.1 밖으로 보내지 않음 |
+| Claude Code로 템플릿 다듬기 | not-run | 이 PC에 claude CLI 없음 |
+| Codex로 템플릿 다듬기 | blocked | Codex CLI 미설치 |
+
+## 실무 변형과 최적화
+
+1. **메일 프로그램의 초안함으로:** 실제로는 보내기 대신 회사 메일의 초안함에 넣고, 사람이 메일 프로그램에서 열어 보내게 하는 편이 안전합니다(이 가이드는 구현하지 않음).
+2. **승인 기록을 다른 곳에:** 승인을 같은 폴더의 파일에 두면 고쳐 쓸 수 있습니다. 승인은 다른 사람만 쓸 수 있는 곳(검토 도구, 별도 저장소)에 두면 더 단단합니다.
+3. **보내기 한도:** `--limit`으로 처음 몇 통만 보내고 받는 쪽에서 확인한 뒤 나머지를 보냅니다.
+4. **비밀값은 환경 변수로:** 실제 서버를 쓴다면 로그인 비밀번호를 코드·명령 기록에 두지 말고 환경 변수나 비밀 관리 도구로 넘깁니다('환경 변수와 비밀정보 관리', IN-006).
+5. **먼저 드라이런:** `--outbox`로 보낼 편지함에만 써 보고 결과를 확인한 뒤 시험 서버로 보냅니다('폴더 파일 일괄 이름 변경과 드라이런', AU-001).
+
+## 흔한 오류와 해결
+
+| 증상 | 진단 | 해결 | 이 가이드에서 재현 |
+|---|---|---|---|
+| 승인한 뒤 고친 내용이 그대로 나감 | 승인이 내용과 묶이지 않음 | 해시를 승인 기록에 두고 보낼 때 다시 비교 | 재현(5·6단계), 결함 사본 검출 |
+| 같은 사람이 같은 메일을 두 번 받음 | 끊긴 뒤 처음부터 다시 돌림 | 보내기 전 '보내는 중' 기록, 모르면 사람이 확인 | 재현(7단계), 결함 사본 검출 |
+| 숨은 받는 사람이 붙음 | 칸 안의 줄바꿈이 머리글에 들어감 | 줄바꿈 든 값을 받지 않음 | 재현(9단계), 결함 사본 검출 |
+| 메일에 PC 이름이 보임 | Message-ID 기본값(이 PC의 이름) | `make_msgid(domain=보내는 주소의 도메인)` | 결함 사본 검출 |
+| 점 하나만 있는 줄 뒤 본문이 사라짐 | SMTP의 점 처리를 빼먹음 | 보내는 쪽은 점을 하나 더, 받는 쪽은 지움 | 시험으로 확인, 결함 사본 검출 |
+
+## Claude Code와 Codex 차이
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| 도구 지원 | `integration`(Python 실행) | `integration`(같음) |
+| 계획부터 받기 | `--permission-mode plan` | `--sandbox read-only` |
+| approve·send를 맡기지 않기 | deny·ask 규칙(보안 경계는 아님, AD-007) | 승인 요청 설정(AD-007) |
+| 실제 실행 | not-run(CLI 없음) | blocked(CLI 미설치) |
+
+## 안전·개인정보·라이선스
+
+- **실습용:** 이 도구는 127.0.0.1의 시험 서버와 보낼 편지함 폴더로만 보냅니다. 실제 메일을 보내도록 고치기 전에, 받는 사람과 승인 절차를 실제 업무의 규칙에 맞게 다시 정하세요.
+- **가짜 주소:** 샘플의 이름과 주소는 모두 가짜이며 example.com을 씁니다. 실제 사람의 주소로 시험하지 마세요.
+- **개인정보:** 받는 사람 목록·초안·시험 서버가 받은 메일에는 이름·주소가 들어갑니다. 작업 폴더는 임시 폴더에 두고 공유하지 마세요. 실행기의 기록에서는 Message-ID·날짜·해시·포트를 가렸고, 실습 폴더는 '환경 변수와 비밀정보 관리'(IN-006)의 `envguard.py scan`으로 검사해 0건입니다.
+- 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AU-010/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`).
+
+## 참고 출처와 변경 이력
+
+모두 2026-11-29에 직접 열어 해당 섹션을 확인했습니다(비용 줄의 Plus 가격은 2026-11-26 확인).
+
+| 문서 | 확인한 섹션 |
+|---|---|
+| RFC 5322 — Internet Message Format | 2.1.1 줄 길이(998·78), 3.6 필수 머리글(날짜·보내는 사람), 3.6.1 Date의 뜻, 3.6.4 Message-ID(SHOULD, 한 판에 하나, 고친 판은 새 식별자) |
+| RFC 5321 — Simple Mail Transfer Protocol | 4.2.2 응답 번호(220·221·250·354·550), 4.5.2 점으로 시작하는 줄 |
+| Python 3.14 문서 — email.policy | SMTP·SMTPUTF8 정책, `utf8`과 encoded word, `verify_generated_headers`(3.13부터)·HeaderWriteError |
+| Python 3.14 문서 — email.utils | `make_msgid`(기본 domain은 이 PC 이름), `formatdate`, `parseaddr`·`getaddresses`의 strict(3.13부터) |
+| Python 3.14 문서 — smtplib | `sendmail`의 반환 사전과 예외, `send_message`(Bcc를 보내지 않음), `SMTPRecipientsRefused` |
+| Python 3.14 문서 — string | Template의 `substitute`(KeyError)·`safe_substitute`, `$$`, `is_valid`·`get_identifiers`(3.11부터) |
+| Claude Code Docs — Permissions / Permission modes | deny → ask → allow 순서, Bash 규칙은 보안 경계가 아님 / plan 모드 — 절차 1·3 |
+| ChatGPT Learn — Agent approvals & security | `read-only`·`workspace-write` — Codex 절차 |
+| ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | 맨 위 포함 플랜 문장, Plus·API Key 항목의 CLI 언급, Free $0·Go $8 — 30초 요약 '비용' 줄의 근거 |
+
+라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AU-010/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
+
+변경 이력: 2026-11-29 3라운드 두 번째 순환 초안 작성(검토 대기, 관리자 승인 전).

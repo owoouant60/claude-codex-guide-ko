@@ -1,0 +1,111 @@
+# SW-005 실습 실행 기록 - 2026-11-29T19:17:10+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · 서버는 127.0.0.1에서만, DB는 임시 폴더
+
+## 1. 단위 테스트
+test_roles_and_owners (test_sw005.Authorization.test_roles_and_owners) ... ok
+test_init_and_demo (test_sw005.Cli.test_init_and_demo) ... ok
+test_token_origin_and_fetch_metadata (test_sw005.Csrf.test_token_origin_and_fetch_metadata) ... ok
+test_body_and_fields (test_sw005.Input.test_body_and_fields) ... ok
+test_generic_failures_and_cookie (test_sw005.Login.test_generic_failures_and_cookie) ... ok
+test_lockout (test_sw005.Login.test_lockout) ... ok
+test_hash_and_verify (test_sw005.Password.test_hash_and_verify) ... ok
+test_timeouts_logout_and_fixation (test_sw005.Session.test_timeouts_logout_and_fixation) ... ok
+Ran 8 tests in <시간>s
+OK
+  - 기대: 단위 테스트 8개 통과(건너뛴 것 없음) -> OK
+
+## 2. 28장면 시연(회원 둘·관리자·익명, 127.0.0.1의 실제 서버, 가짜 시계)
+$ python crudapp.py demo   (종료 코드 0)
+  익명이 메모 목록                    기대 401 · 실제 401 OK · 로그인이 필요함
+  없는 아이디로 로그인                  기대 401 · 실제 401 OK · 로그인 실패: 아이디 또는 비밀번호가 맞지 않습니다
+  틀린 비밀번호로 로그인                 기대 401 · 실제 401 OK · 로그인 실패: 아이디 또는 비밀번호가 맞지 않습니다
+  lee 로그인                      기대 200 · 실제 200 OK · {"user": "member_lee", "role": "member", "csrf": "(토큰 43자)"}
+  lee 메모 만들기                   기대 201 · 실제 201 OK · {"id": 1}
+  park 로그인                     기대 200 · 실제 200 OK · {"user": "member_park", "role": "member", "csrf": "(토큰 43자)"}
+  park가 lee 메모 읽기              기대 404 · 실제 404 OK · 없는 메모
+  park가 lee 메모 고치기             기대 404 · 실제 404 OK · 없는 메모
+  park가 사용자 목록                 기대 403 · 실제 403 OK · 관리자만 할 수 있음
+  CSRF 토큰 없이 lee 메모 만들기        기대 403 · 실제 403 OK · CSRF 토큰이 없거나 맞지 않음
+  다른 출처(Origin)에서 lee 메모 지우기   기대 403 · 실제 403 OK · 다른 출처에서 온 요청(Origin https://evil.example)
+  다른 사이트(Sec-Fetch-Site)에서 요청  기대 403 · 실제 403 OK · 다른 사이트에서 온 요청(Sec-Fetch-Site)
+  SQL 끼워 넣기로 로그인               기대 401 · 실제 401 OK · 로그인 실패: 아이디 또는 비밀번호가 맞지 않습니다
+  관리자 로그인                      기대 200 · 실제 200 OK · {"user": "admin_kim", "role": "admin", "csrf": "(토큰 43자)"}
+  관리자가 모든 메모 목록                기대 200 · 실제 200 OK · 메모 1개
+  관리자가 lee 메모 고치기              기대 404 · 실제 404 OK · 없는 메모
+  관리자가 사용자 만들기                 기대 201 · 실제 201 OK · {"id": 4}
+  16분 쉬고 lee 메모 목록             기대 401 · 실제 401 OK · 로그인이 필요함
+  lee 다시 로그인                   기대 200 · 실제 200 OK · {"user": "member_lee", "role": "member", "csrf": "(토큰 43자)"}
+  lee 로그아웃                     기대 200 · 실제 200 OK · {"ok": true}
+  로그아웃한 쿠키로 메모 목록              기대 401 · 실제 401 OK · 로그인이 필요함
+  park 비밀번호 틀림 1번째             기대 401 · 실제 401 OK · 로그인 실패: 아이디 또는 비밀번호가 맞지 않습니다
+  park 비밀번호 틀림 2번째             기대 401 · 실제 401 OK · 로그인 실패: 아이디 또는 비밀번호가 맞지 않습니다
+  park 비밀번호 틀림 3번째             기대 401 · 실제 401 OK · 로그인 실패: 아이디 또는 비밀번호가 맞지 않습니다
+  park 비밀번호 틀림 4번째             기대 401 · 실제 401 OK · 로그인 실패: 아이디 또는 비밀번호가 맞지 않습니다
+  park 비밀번호 틀림 5번째             기대 401 · 실제 401 OK · 로그인 실패: 아이디 또는 비밀번호가 맞지 않습니다
+  잠긴 동안 맞는 비밀번호                기대 401 · 실제 401 OK · 로그인 실패: 아이디 또는 비밀번호가 맞지 않습니다
+  잠금이 풀린 뒤 맞는 비밀번호             기대 200 · 실제 200 OK · {"user": "member_park", "role": "member", "csrf": "(토큰 43자)"}
+결과: 장면 28개 · 기대와 다름 0개
+  - 기대: 28장면 모두 기대한 응답 코드 -> OK
+
+## 3. 비밀번호 해시의 꼴(기본 설정)
+  scrypt$131072$8$1$<솔트 32자>$<해시 64자>  (같은 비밀번호를 다시 해시하면 솔트가 달라 결과도 다름: True)
+  - 기대: scrypt N=2^17·r=8·p=1, 솔트 16바이트, 해시 32바이트 -> OK
+
+## 4. 관리자 만들기(비밀번호는 환경 변수로만)와 입력 오류
+$ python crudapp.py init <임시>/app.db --admin admin_kim   (환경 변수 없음, 종료 코드 2) -> 입력 오류: 환경 변수 CRUD_ADMIN_PASSWORD에 관리자 비밀번호를 넣고 다시 실행
+$ (CRUD_ADMIN_PASSWORD를 넣고 다시)   (종료 코드 0) -> 만듦: app.db - 관리자 admin_kim
+$ (같은 이름으로 한 번 더)   (종료 코드 2) -> 입력 오류: 이미 있는 아이디
+$ python crudapp.py serve <임시>/없음.db   (종료 코드 2) -> 입력 오류: DB가 없음: <임시>\없음.db - 먼저 init
+  - 기대: 환경 변수가 없으면 2, 있으면 0, 같은 아이디는 2, 없는 DB로 서버를 열면 2 -> OK
+
+## 5. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest Password.test_hash_and_verify   (결함 사본: scrypt N을 2^10으로 낮춤, 종료 코드 1) -> AssertionError: False is not true / FAILED (failures=1)
+  - 기대: 결함 사본(scrypt N을 2^10으로 낮춤)에서 시험이 실패한다 -> OK
+$ python -m unittest Password.test_hash_and_verify   (결함 사본: 솔트를 모두 같게, 종료 코드 1) -> AssertionError: 'scrypt$131072$8$1$<토큰·해시 값 가림>$<토큰·해시 값 가림>' == 'scrypt$131072$8$1$<토큰·해시 값 가림>$<토큰·해시 값 가림>' / FAILED (failures=1)
+  - 기대: 결함 사본(솔트를 모두 같게)에서 시험이 실패한다 -> OK
+$ python -m unittest Login.test_generic_failures_and_cookie   (결함 사본: 없는 아이디에 다른 말, 종료 코드 1) -> AssertionError: Tuples differ: (401, {'error': '없는 아이디'}) != (401, {'error': '로그인 실패: 아이디 또는 비밀번호가 맞지 않습니다'}) / FAILED (failures=1)
+  - 기대: 결함 사본(없는 아이디에 다른 말)에서 시험이 실패한다 -> OK
+$ python -m unittest Login.test_generic_failures_and_cookie   (결함 사본: SQL을 글자 이어 붙이기로, 종료 코드 1) -> AssertionError: 200 != 401 / FAILED (failures=1)
+  - 기대: 결함 사본(SQL을 글자 이어 붙이기로)에서 시험이 실패한다 -> OK
+$ python -m unittest Login.test_generic_failures_and_cookie   (결함 사본: DB에 토큰을 그대로 저장, 종료 코드 1) -> AssertionError: '<토큰·해시 값 가림>' unexpectedly found in '[["<토큰·해시 값 가림>", 2, "<토큰·해시 값 가림>", 1800000000.0, 1800000000.0]]' / FAILED (failures=1)
+  - 기대: 결함 사본(DB에 토큰을 그대로 저장)에서 시험이 실패한다 -> OK
+$ python -m unittest Login.test_generic_failures_and_cookie   (결함 사본: 짧은 토큰(4바이트), 종료 코드 1) -> AssertionError: 6 not greater than or equal to 43 / FAILED (failures=1)
+  - 기대: 결함 사본(짧은 토큰(4바이트))에서 시험이 실패한다 -> OK
+$ python -m unittest Login.test_generic_failures_and_cookie   (결함 사본: HttpOnly를 뺌, 종료 코드 1) -> AssertionError: False is not true / FAILED (failures=1)
+  - 기대: 결함 사본(HttpOnly를 뺌)에서 시험이 실패한다 -> OK
+$ python -m unittest Login.test_generic_failures_and_cookie   (결함 사본: SameSite를 None으로, 종료 코드 1) -> AssertionError: False is not true / FAILED (failures=1)
+  - 기대: 결함 사본(SameSite를 None으로)에서 시험이 실패한다 -> OK
+$ python -m unittest Login.test_lockout   (결함 사본: 잠금을 보지 않음, 종료 코드 1) -> AssertionError: 200 != 401 / FAILED (failures=1)
+  - 기대: 결함 사본(잠금을 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Login.test_lockout   (결함 사본: 잠금 시간을 늘리지 않음(늘 1초), 종료 코드 1) -> AssertionError: Lists differ: [(5, 1800000002.0)] != [(5, 1800000003.0)] / FAILED (failures=1)
+  - 기대: 결함 사본(잠금 시간을 늘리지 않음(늘 1초))에서 시험이 실패한다 -> OK
+$ python -m unittest Session.test_timeouts_logout_and_fixation   (결함 사본: 쉬는 시간 제한을 보지 않음, 종료 코드 1) -> AssertionError: 200 != 401 / FAILED (failures=1)
+  - 기대: 결함 사본(쉬는 시간 제한을 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Session.test_timeouts_logout_and_fixation   (결함 사본: 절대 시간 제한을 보지 않음, 종료 코드 1) -> AssertionError: 200 != 401 / FAILED (failures=1)
+  - 기대: 결함 사본(절대 시간 제한을 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Session.test_timeouts_logout_and_fixation   (결함 사본: 로그인해도 옛 세션을 남김(세션 고정), 종료 코드 1) -> AssertionError: 200 != 401 / FAILED (failures=1)
+  - 기대: 결함 사본(로그인해도 옛 세션을 남김(세션 고정))에서 시험이 실패한다 -> OK
+$ python -m unittest Session.test_timeouts_logout_and_fixation   (결함 사본: 로그아웃이 서버 세션을 지우지 않음, 종료 코드 1) -> AssertionError: 200 != 401 / FAILED (failures=1)
+  - 기대: 결함 사본(로그아웃이 서버 세션을 지우지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Csrf.test_token_origin_and_fetch_metadata   (결함 사본: CSRF 토큰을 보지 않음, 종료 코드 1) -> AssertionError: 201 != 403 / FAILED (failures=1)
+  - 기대: 결함 사본(CSRF 토큰을 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Csrf.test_token_origin_and_fetch_metadata   (결함 사본: Origin을 보지 않음, 종료 코드 1) -> AssertionError: 201 != 403 / FAILED (failures=1)
+  - 기대: 결함 사본(Origin을 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Csrf.test_token_origin_and_fetch_metadata   (결함 사본: Sec-Fetch-Site를 보지 않음, 종료 코드 1) -> AssertionError: 201 != 403 / FAILED (failures=1)
+  - 기대: 결함 사본(Sec-Fetch-Site를 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Authorization.test_roles_and_owners   (결함 사본: 관리자 전용 경로를 회원에게 엶, 종료 코드 1) -> AssertionError: 200 != 403 / FAILED (failures=1)
+  - 기대: 결함 사본(관리자 전용 경로를 회원에게 엶)에서 시험이 실패한다 -> OK
+$ python -m unittest Authorization.test_roles_and_owners   (결함 사본: 남의 메모도 열어 줌(IDOR), 종료 코드 1) -> AssertionError: 200 != 404 : GET / FAILED (failures=1)
+  - 기대: 결함 사본(남의 메모도 열어 줌(IDOR))에서 시험이 실패한다 -> OK
+$ python -m unittest Authorization.test_roles_and_owners   (결함 사본: 관리자가 남의 메모를 고침, 종료 코드 1) -> AssertionError: 200 != 404 / FAILED (failures=1)
+  - 기대: 결함 사본(관리자가 남의 메모를 고침)에서 시험이 실패한다 -> OK
+$ python -m unittest Input.test_body_and_fields   (결함 사본: 본문 크기를 보지 않음, 종료 코드 1) -> AssertionError: 400 != 413 / FAILED (failures=1)
+  - 기대: 결함 사본(본문 크기를 보지 않음)에서 시험이 실패한다 -> OK
+  결함 사본 21개 중 21개를 시험이 잡음
+
+## 6. 출력 캡처 상태(UTF-8 모드 없이)
+$ (UTF-8 모드 없이) python crudapp.py demo   (종료 코드 0, cp949로 읽은 끝 줄)
+결과: 장면 28개 · 기대와 다름 0개
+  - 기대: 콘솔 인코딩으로 캡처해도 한글이 깨지지 않음 -> OK
+
+결과: 모든 기대값 일치 (passed)

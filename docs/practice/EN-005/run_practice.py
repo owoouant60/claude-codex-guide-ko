@@ -111,6 +111,10 @@ MUTANTS = [
     ("날짜 값이 inf여도 그대로 바꿈(검토 L-2)", [("    if not math.isfinite(value) or not 1721426 <= value < 5373485:  # 1년 1월 1일 ~ 9999년 12월 31일", "    if False:")],
      "test_en005.Dxf.test_header_findings_and_julian"),
     ("redact가 사본에 남은 사람 레코드를 알리지 않음", [("            return 1 if people else 0", "            return 0")], "test_en005.Cli.test_exit_codes_and_json"),
+    ("글자 값 안의 'ADDRESS'로도 레코드를 읽음(검토 참고)",
+     [('        if "LENGTH_UNIT" not in names and not names & PEOPLE.keys():',
+       '        if "LENGTH_UNIT" not in s.upper() and not any(k in s.upper() for k in ("PERSON", "ORGANIZATION", "ADDRESS")):')],
+     "test_en005.Step.test_people_records_in_data"),
 ]
 
 

@@ -1,0 +1,6 @@
+{
+  "from": {"name": "기획팀", "address": "planning@example.com"},
+  "allowed_domains": ["example.com"],
+  "max_recipients": 20,
+  "second_approver": true
+}

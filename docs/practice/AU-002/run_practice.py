@@ -99,6 +99,11 @@ MUTANTS = [
     ("3.12 미만에서 재분석 지점을 못 봄", '    if attrs & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400):', "    if False:",
      "test_au002.Find.test_junction_is_not_followed"),
     ("옮기기 전 찾을 폴더 안인지 다시 보지 않음", "            if not inside(top, e.path):", "            if False:", "test_au002.Move.test_outside_file_is_not_moved"),
+    ("옮기는 자리에서 원본 위치를 다시 보지 않음(재확인 R-1)",
+     "            elif top is not None and (not inside(top, e.path) or path_link(top, os.path.dirname(e.path))):", "            elif False:",
+     "test_au002.Move.test_junction_appearing_after_plan"),
+    ("옮길 곳(보관 폴더 안)의 정션을 따라감(재확인 R-1)", "            elif hold is not None and path_link(hold, os.path.dirname(dest)):",
+     "            elif False:", "test_au002.Move.test_junction_inside_hold_folder"),
 ]
 
 
@@ -118,7 +123,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "11" and " ... skipped" not in text, "단위 테스트 11개 통과(건너뛴 것 없음)")
+    expect(code == 0 and ran is not None and ran.group(1) == "13" and " ... skipped" not in text, "단위 테스트 13개 통과(건너뛴 것 없음)")
 
     with tempfile.TemporaryDirectory(prefix="au002-", ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
@@ -240,6 +245,22 @@ def main() -> int:
             log(f"$ python dupfind.py {shown}   (종료 코드 {code})\n{text}")
         expect(mk.returncode == 0 and "정션 폴더 건너뜀" in text and "중복 파일이 없습니다." in text, "정션 너머는 찾지 않음")
         expect(snapshot(jt / "바깥") == before and not (jt / "보관").exists(), "바깥\\원본.jpg가 그대로이고 보관 폴더도 생기지 않음")
+        log("")
+        log("## 11. 보관 폴더 안에 미리 있는 정션(재확인 R-1의 재현)")
+        ht = base / "보관정션시험"
+        (ht / "자료" / "하위").mkdir(parents=True)
+        (ht / "보관").mkdir()
+        (ht / "바깥2").mkdir()
+        (ht / "자료" / "a.jpg").write_bytes(b"R" * 3000)
+        (ht / "자료" / "하위" / "b.jpg").write_bytes(b"R" * 3000)
+        os.utime(ht / "자료" / "a.jpg", ns=(old, old))
+        os.utime(ht / "자료" / "하위" / "b.jpg", ns=(new, new))
+        mk = subprocess.run(["cmd", "/c", "mklink", "/J", str(ht / "보관" / "하위"), str(ht / "바깥2")], capture_output=True)
+        log(f"$ mklink /J 보관\\하위 바깥2   (종료 코드 {mk.returncode})")
+        code, text = run(["dupfind.py", "move", str(ht / "자료"), "--to", str(ht / "보관"), "--apply"])
+        log(f"$ python dupfind.py move 자료 --to 보관 --apply   (종료 코드 {code})\n" + "\n".join(ln for ln in text.splitlines() if ln.startswith(("건너뜀", "결과"))))
+        expect(mk.returncode == 0 and code == 1 and "옮길 곳에 정션·링크가 있음" in text and not any((ht / "바깥2").iterdir())
+               and (ht / "자료" / "하위" / "b.jpg").is_file(), "사본을 정션 너머(바깥2)로 옮기지 않고 건너뜀(종료 코드 1)")
 
     log("")
     log(f"결과: {'모든 기대값 일치 (passed)' if not failures else '불일치 ' + str(len(failures)) + '건 (failed): ' + '; '.join(failures)}")

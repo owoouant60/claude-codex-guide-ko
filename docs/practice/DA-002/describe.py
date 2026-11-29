@@ -9,7 +9,8 @@
 (가진 자료의 최솟값·최댓값을 0·100번째 백분위로 봄), exclusive도 고를 수 있고 결과에 방법을 적는다.
 숫자 읽기: 앞뒤 빈칸 무시, 1,234처럼 세 자리 쉼표 허용. 빈칸·NA·N/A·-·결측·null은 빈칸으로 본다. NaN·무한대·밑줄(1_000)은 숫자로 보지 않는다.
 숫자 열 판정: 빈칸이 아닌 값의 절반 이상이 숫자이고, 앞에 0이 붙은 정수(01234 — 우편번호·코드)가 없을 때만. --text로 글자 열을 정할 수 있다.
-보고서의 숫자: 소수 둘째 자리까지 반올림(끝의 0은 지움, 지수 표기 없음, 0.01보다 작으면 유효 숫자 3자리). 정확한 값은 --json.
+숫자가 있는데 이 판정으로 글자 열이 된 열은 '주의'로 알리고 종료 코드 1(--text로 직접 정한 열과 --by 열은 빼고).
+보고서의 숫자: 1 이상은 소수 둘째 자리까지 반올림, 1보다 작으면 유효 숫자 3자리(끝의 0은 지움, 지수 표기 없음). 정확한 값은 --json.
 
     python describe.py data.csv [--by 지점] [--columns 방문자,매출] [--text 상품코드,우편번호] [--method inclusive|exclusive] [--md 보고서.md] [--json]
 종료 코드: 0 문제 없음 · 1 숫자 열에 숫자가 아닌 값이 섞여 빼고 계산함 · 2 입력 오류(파일 없음, UTF-8 아님, 칸 수가 다른 줄, 같은 열 이름 등)
@@ -45,6 +46,9 @@ class Column:
     missing: int = 0
     bad: list[tuple[int, str]] = field(default_factory=list)  # 숫자 열의 숫자가 아닌 값(줄 번호, 값)
     why_text: str = ""  # 숫자가 있어도 글자 열로 본 까닭
+    text_lines: list[int] = field(default_factory=list)  # 빈칸이 아닌 값마다 CSV 줄 번호
+    converted: bool = False  # 숫자가 있는데 판정 규칙으로 글자 열이 됨(--text로 정한 열은 아님)
+    n_numbers: int = 0
 
     @property
     def numeric(self) -> bool:
@@ -99,6 +103,7 @@ def build_columns(header: list[str], rows: list[tuple[int, list[str]]], text_col
                 c.missing += 1
                 continue
             c.texts.append(cell.strip())
+            c.text_lines.append(n)
             v = parse_number(cell)
             if v is None:
                 c.bad.append((n, cell.strip()))
@@ -106,14 +111,18 @@ def build_columns(header: list[str], rows: list[tuple[int, list[str]]], text_col
                 c.values.append(v)
                 c.lines.append(n)
     for c in cols.values():
-        why = ""
+        why, n_num = "", len(c.values)
+        lz = [(ln, t) for ln, t in zip(c.text_lines, c.texts) if LEADING_ZERO.match(t)]
         if c.name in text_cols:
             why = "--text로 글자 열로 정함"
-        elif any(LEADING_ZERO.match(t) for t in c.texts):
-            why = "앞에 0이 붙은 값이 있어(우편번호·코드 등) 글자 열로 봄"
-        elif c.values and len(c.values) * 2 < len(c.texts):
-            why = f"숫자가 절반 미만({len(c.values)}/{len(c.texts)})이라 글자 열로 봄"
+        elif lz:
+            why = ("앞에 0이 붙은 값이 있어(우편번호·코드 등) 글자 열로 봄: "
+                   + ", ".join(f"{ln}번째 줄 '{t}'" for ln, t in lz[:3]) + (" …" if len(lz) > 3 else ""))
+        elif n_num and n_num * 2 < len(c.texts):
+            why = f"숫자가 절반 미만({n_num}/{len(c.texts)})이라 글자 열로 봄"
         if why or not c.values:  # 글자 열: 숫자가 아닌 값은 문제가 아님
+            c.converted = bool(why) and c.name not in text_cols and n_num > 0
+            c.n_numbers = n_num
             c.values, c.lines, c.bad, c.why_text = [], [], [], why
     return cols
 
@@ -166,11 +175,11 @@ def group_by(cols: dict[str, Column], header: list[str], rows, by: str, numeric:
 
 
 def fmt(x) -> str:
-    """보고서용 숫자: 소수 둘째 자리까지 반올림하고 끝의 0은 지움, 지수 표기 없음(1e+04 대신 9,999.6).
-    0.01보다 작은 값은 0으로 보이지 않게 유효 숫자 3자리. 정확한 값은 --json."""
+    """보고서용 숫자: 1 이상은 소수 둘째 자리까지 반올림하고 끝의 0은 지움, 지수 표기 없음(1e+04 대신 9,999.6).
+    1보다 작은 값은 비율처럼 구별되게 유효 숫자 3자리(0.015, 0.0099, 0.00365). 정확한 값은 --json."""
     if x is None:
         return "-"
-    if x != 0 and abs(x) < 0.01:
+    if x != 0 and abs(x) < 1:
         digits = 2 - math.floor(math.log10(abs(x)))
         return f"{x:.{digits}f}".rstrip("0").rstrip(".")
     s = f"{x:,.2f}".rstrip("0").rstrip(".")
@@ -204,8 +213,12 @@ def render(path: str, header, cols, results, groups, by, method, n_rows: int) ->
         for h in txt:
             r = results[h]
             tops = ", ".join(f"{t['value']} {t['count']}개({t['share'] * 100:.0f}%)" for t in r["top"])
-            why = f" (참고: {cols[h].why_text})" if cols[h].why_text else ""
+            c = cols[h]
+            why = f" (참고: {c.why_text})" if c.why_text and not (c.converted and h != by) else ""
             lines.append(f"- {h}: 값 {r['n']}개 · 빈칸 {r['missing']} · 서로 다른 값 {r['distinct']}개 - {tops}{why}")
+            if c.converted and h != by:
+                lines.append(f"- 주의: {h} - 숫자 {c.n_numbers}개가 있지만 {c.why_text} - 숫자 열이면 값을 고치거나 --columns로 빼고, "
+                             "코드·번호 열이면 --text에 이 열 이름을 줄 것")
     if groups:
         lines += ["", f"## {by}별", "", "| " + by + " | " + " | ".join(f"{h} 평균 | {h} 중앙값" for h in num) + " |",
                   "|---|" + "---|---|" * len(num)]
@@ -243,7 +256,10 @@ def main(argv: list[str] | None = None) -> int:
                 results[h] = {"type": "text", **describe_text(c)}
         num = [h for h in want if results[h]["type"] == "number"]
         groups = group_by(cols, header, rows, a.by, num) if a.by else []
-        code = 1 if any(results[h].get("non_numeric") for h in num) else 0
+        converted = [h for h in want if results[h]["type"] == "text" and cols[h].converted and h != a.by]
+        for h in converted:
+            results[h]["converted"], results[h]["note"] = True, cols[h].why_text
+        code = 1 if any(results[h].get("non_numeric") for h in num) or converted else 0
         if a.json:
             print(json.dumps({"file": a.csv, "method": a.method, "columns": results, "groups": groups, "exit_code": code},
                              ensure_ascii=False, indent=1))
