@@ -8,7 +8,8 @@
     python dupfind.py undo  보관폴더/dupfind-….csv [--apply]   # 옮긴 것을 되돌림
 찾는 순서: 크기가 같은 파일끼리 → 앞부분 64 KiB의 SHA-256 → 전체 SHA-256. 같은 파일을 가리키는 두 이름(하드 링크)은 중복으로 세지 않는다.
 건너뛰는 것: 심볼릭 링크, 정션(폴더를 다른 폴더로 잇는 Windows의 연결)·그 밖의 재분석 지점 폴더, 빈 파일(--min-size),
-보관 폴더와 --exclude로 준 폴더 이름. 옮기기 직전에는 옮길 파일의 실제 위치가 찾을 폴더 안인지 한 번 더 본다.
+보관 폴더와 --exclude로 준 폴더 이름. 계획을 세울 때와 실제로 옮기는 그 자리에서, 옮길 파일의 실제 위치가 찾을 폴더 안인지,
+원본 경로와 옮길 곳(보관 폴더 쪽 경로의 각 단계)에 정션·링크가 없는지 다시 본다.
 종료 코드: 0 성공 · 1 옮기기·되돌리기에서 건너뛴 것이 있음 · 2 입력 오류(없는 폴더, 다른 드라이브의 보관 폴더, 목록 형식 오류 등)
 """
 from __future__ import annotations
@@ -89,6 +90,20 @@ def inside(top: str, path: str) -> bool:
         return os.path.commonpath([real_top, real]) == real_top
     except ValueError:  # 다른 드라이브
         return False
+
+
+def path_link(base: str, path: str) -> str | None:
+    """base 아래에서 path까지 이미 있는 단계 중 링크·정션·재분석 지점인 첫 단계(없으면 None). base 자신은 보지 않음."""
+    cur = base
+    for part in os.path.relpath(path, base).split(os.sep):
+        if part in ("", "."):
+            continue
+        cur = os.path.join(cur, part)
+        if not os.path.lexists(cur):
+            return None  # 아직 없는 단계부터는 makedirs가 새로 만듦
+        if link_kind(cur):
+            return cur
+    return None
 
 
 def walk(top: str, skip_dirs: list[str], exclude_names: set[str], min_size: int) -> tuple[list[Entry], list[str]]:
@@ -199,8 +214,9 @@ def same_drive(a: str, b: str) -> bool:
         return False
 
 
-def apply_moves(plan, manifest: str) -> tuple[int, list[str]]:
-    """하나씩: 옮기기 직전에 해시를 다시 확인하고, 새 경로에 파일이 있으면 건너뛴다(덮어쓰지 않음). 목록은 한 줄씩 바로 씀."""
+def apply_moves(plan, manifest: str, top: str | None = None, hold: str | None = None) -> tuple[int, list[str]]:
+    """하나씩: 옮기는 그 자리에서 위치(찾을 폴더 안·정션 없음)와 해시를 다시 확인하고, 새 경로에 파일이 있으면 건너뛴다(덮어쓰지 않음).
+    옮길 곳도 보관 폴더 쪽 경로의 각 단계에 정션·링크가 없는지 본다. 목록은 한 줄씩 바로 씀."""
     moved, skipped = 0, []
     with open(manifest, "x", encoding="utf-8", newline="") as f:  # 같은 이름의 목록이 있으면 덮어쓰지 않음
         w = csv.DictWriter(f, fieldnames=FIELDS)
@@ -209,6 +225,10 @@ def apply_moves(plan, manifest: str) -> tuple[int, list[str]]:
             status = "moved"
             if not os.path.isfile(e.path):
                 status = "skipped: 원래 파일이 없어짐"
+            elif top is not None and (not inside(top, e.path) or path_link(top, os.path.dirname(e.path))):
+                status = "skipped: 원본 경로에 정션·링크가 생겼거나 실제 위치가 찾을 폴더 밖(찾은 뒤 바뀜)"
+            elif hold is not None and path_link(hold, os.path.dirname(dest)):
+                status = f"skipped: 옮길 곳에 정션·링크가 있음({path_link(hold, os.path.dirname(dest))}) - 보관 폴더 밖으로 나갈 수 있음"
             elif sha256_of(e.path) != digest:
                 status = "skipped: 찾은 뒤 내용이 바뀜"
             elif os.path.lexists(dest):
@@ -320,6 +340,8 @@ def main(argv: list[str] | None = None) -> int:
         hold = os.path.abspath(a.to) if a.cmd == "move" else None
         if hold and os.path.normcase(hold) == os.path.normcase(top):
             raise DupError("보관 폴더가 찾을 폴더와 같음")
+        if link_kind(top):
+            print(f"참고: 찾을 폴더가 {link_kind(top)} - 실제 위치 {os.path.realpath(top)}를 찾음")
         files, skipped = walk(top, [hold] if hold else [], set(a.exclude), max(1, a.min_size))
         groups = find_groups(files, a.keep)
         if a.json and a.cmd == "scan":
@@ -350,7 +372,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         os.makedirs(hold, exist_ok=True)
         manifest = os.path.join(hold, f"dupfind-{dt.datetime.now():%Y%m%d-%H%M%S}.csv")
-        moved, bad = apply_moves(plan, manifest)
+        moved, bad = apply_moves(plan, manifest, top, hold)
         for s in bad:
             print(f"건너뜀: {s}")
         print(f"결과: 옮김 {moved}개 · 건너뜀 {len(bad)}개 · 옮긴 목록 {manifest}")
