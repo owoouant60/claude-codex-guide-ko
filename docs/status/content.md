@@ -926,3 +926,41 @@
   - 자동 설명 흉내로 첫 등장 22곳이 맞는 뜻인지 확인.
 - 검사: check:content 오류 0·경고 0 · check:render 32개 · astro check 0 errors · build·lint 통과 · envguard 0건.
 - 2라운드 세 번째 순환(분야별 세 번째 글 8개: SW-010·AU-016·DA-005·AI-014·EN-009·IN-001·AD-007·CR-011)을 모두 in_review 이상으로 올림.
+
+## 15. 3라운드 진행 (브랜치 `content/round-02` 그대로, 2026-11-29 시작)
+
+- 배정: 총괄(2026-11-29) — PLAN_STEP01 §6에 따라 분야별 3개씩 3번 순환, 순서 SW → AU → DA → AI → EN → IN → AD → CR.
+  - 각 분야의 남은 주제 중 이 PC의 무료 환경에서 실습 검증이 가능한 것, 난이도 섞기, 쉬운 말 쓰기 규칙 적용.
+  - 새 글의 전문 용어가 용어 사전에 없으면 아래 '용어 사전 추가 후보'에 적어 두고, 나중에 묶어서 추가.
+- 1건씩 in_review로 올려 보고. 검토 수정 요청이 오면 먼저 처리.
+
+| 순번 | ID | 제목 | 난이도 | 상태 | 공통 실습 | Claude Code | Codex | 출처 URL | 증거 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | SW-003 | 테스트를 포함한 할 일 관리 앱 (`todo-app-with-tests`) | 입문 | in_review | passed | not-run | blocked | 10 | `docs/practice/SW-003/evidence/run-2026-11-29.txt` |
+
+### 용어 사전 추가 후보 (새 글에 나왔지만 사전에 없는 말 — 나중에 묶어서 추가)
+
+| 표기(후보) | 별칭 후보 | 처음 쓴 글 | 본문의 풀이 | 메모 |
+|---|---|---|---|---|
+| 테스트 픽스처 | test fixture, 픽스처 | SW-003 | 시험을 하려고 준비하는 것과 끝난 뒤 정리하는 일 | Python unittest 문서의 정의 |
+| 원자적 교체 | atomic replace, 원자적 | SW-003 | 중간 상태 없이 한 번에 바뀌는 | os.replace(POSIX 요구 사항이라고만 밝힘 — Windows는 문서에 없음) |
+| 임시 파일 | temporary file, tempfile | SW-003 | (풀이 없이 씀) | tempfile.mkstemp·TemporaryDirectory |
+| 인자 | argument, 명령줄 인자 | SW-003 | 명령 뒤에 붙인 값 | argparse |
+| 메서드 | method | SW-003 | 클래스 안에 든 함수 | 다른 가이드에도 많이 나옴 |
+| ISO 8601 | 국제 표준 날짜 표기 | SW-003 | 국제 표준 날짜 표기 | date.fromisoformat |
+| POSIX | 포직스 | SW-003 | 유닉스 계열 운영 체제의 표준 | |
+
+### SW-003 기록 (3라운드 첫 순환 첫 글)
+
+- 선정 이유: SW는 입문(SW-001)·중급(SW-006)·고급(SW-010)·전문가(SW-015)가 하나씩 있음. 비전공자 지원 결정에 맞춰 **입문** SW-003을 먼저 고름(다음 순환은 SW-005 중급·SW-014 전문가 예정). Python 표준 라이브러리만으로 이 PC에서 끝까지 검증 가능.
+- 도구 지원: SW-001과 같이 두 도구 `official`(코드 작성·시험 실행은 두 도구의 기본 기능).
+- 출처(2026-11-29 직접 확인 10개):
+  - Python unittest(픽스처·케이스·스위트·러너, test로 시작, discover와 test*.py, setUp·tearDown·addCleanup, assertRaises), json(ensure_ascii, JSONDecodeError의 lineno·colno).
+  - os.replace(조용히 바꿈, 다른 파일 시스템 실패, 원자적은 POSIX 요구 사항 — 브라우저로 원문 확인), tempfile(mkstemp·TemporaryDirectory), datetime(fromisoformat, 3.11 변경).
+  - argparse(잘못된 인자 → 종료 코드 2), sys.exit(0 성공·0 아님 비정상), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: date.fromisoformat이 잘못된 값에 ValueError를 낸다는 문장(문서에 없음 — 시험으로 확인했다고 본문에 밝힘), os.replace의 Windows 동작.
+- 실습: 단위 테스트 8개, 따라 하기, 잘못된 입력 4종(종료 코드 2·2·1·2), 깨진 JSON(종료 코드 2, SHA-256 그대로), 결함 사본 16종 모두 검출, cp949 캡처 — passed.
+- 작성 중 발견: ① '지운 번호를 다시 씀' 결함은 마지막 번호를 지울 때만 드러나 시험을 고침 ② 손으로 고친 파일의 잘못된 날짜가 목록에서 멈추게 해 읽을 때 확인 ③ 셸 heredoc의 역슬래시 문제를 피해 편집 도구로 씀.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(명령줄·JSON·SHA-256·종료 코드·원자적·테스트 픽스처·메서드·핸들·POSIX·ISO 8601·인자·에이전트·CLI), 선행 지식은 용어 사전 표기(터미널·Python·JSON). 자동 설명 흉내로 첫 등장 22곳이 맞는 뜻인지 확인.
+- 검사: check:content 오류 0·경고 0 · check:render 33개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 3라운드 첫 순환 AU.
