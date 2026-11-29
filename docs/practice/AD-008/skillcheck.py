@@ -31,6 +31,7 @@ CODEX_DEFAULT_BUDGET = 8000  # 문맥 창 크기를 모를 때 Codex 첫 목록�
 WHEN_HINT = re.compile(r"때|경우|사용|쓰|when|use|for ", re.IGNORECASE)
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 INJECT = re.compile(r"(?:^|\s)!`([^`]+)`")
+YAML_RESERVED_START = "`@*&!%{}|>#,?"  # 따옴표 없는 값이 이 글자로 시작하면 표준 YAML(PyYAML·npm yaml)이 다르게 읽거나 거부함
 TOOL_TOKEN = re.compile(r"[A-Za-z_][\w.:-]*(?:\([^)]*\))?")
 
 
@@ -77,6 +78,12 @@ def _scalar(v: str, lineno: int):
             raise InputError(f"{lineno}번째 줄: [ 목록이 닫히지 않음")
         return [_scalar(x, lineno) for x in v[1:-1].split(",") if x.strip()]
     v = re.sub(r"\s+#.*$", "", v)
+    if ": " in v or v.endswith(":"):  # 따옴표 없는 값 안의 ': '는 표준 YAML에서 새 키로 읽혀 오류
+        raise InputError(f"{lineno}번째 줄: 따옴표 없는 값에 ': '가 있어 표준 YAML이 읽지 못함 - 값을 따옴표로 감쌀 것"
+                         "(Claude Code는 YAML이 읽히지 않으면 필드 없이 읽음 - 문서)")
+    if v[0] in YAML_RESERVED_START:
+        raise InputError(f"{lineno}번째 줄: 따옴표 없는 값이 '{v[0]}'로 시작해 표준 YAML이 읽지 못함 - 값을 따옴표로 감쌀 것"
+                         "(Claude Code는 YAML이 읽히지 않으면 필드 없이 읽음 - 문서)")
     return {"true": True, "false": False}.get(v, v)
 
 
@@ -211,6 +218,15 @@ def lint(skill: Skill) -> Skill:
         elif len(parts) > 2:
             skill.add("참고", "ref-deep", f"'{t}' - 사양은 SKILL.md에서 한 단계 깊이까지만 참조하라고 권함")
     cmds = [c.strip() for ln in lines for c in INJECT.findall(ln)]
+    in_block = False
+    for ln in lines:  # 여러 줄 명령 블록: ```! 로 열고 ``` 로 닫음(Claude Code 문서)
+        t = ln.strip()
+        if not in_block and t.startswith("```!"):
+            in_block = True
+        elif in_block and t.startswith("```"):
+            in_block = False
+        elif in_block and t:
+            cmds.append(t)
     if cmds:
         skill.add("참고", "inject", f"Claude Code가 스킬을 부를 때 먼저 실행하는 명령 {len(cmds)}개: {', '.join(cmds)}")
     if "$ARGUMENTS" in skill.body and "argument-hint" not in m:

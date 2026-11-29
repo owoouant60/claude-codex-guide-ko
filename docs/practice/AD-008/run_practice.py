@@ -80,6 +80,11 @@ MUTANTS = [
     ("드라이브·홈 경로를 절대 경로로 보지 않음", [('or t.startswith("~"):', "and False:")], T + "Lint.test_body_references_and_safety"),
     ("../ 참조를 놓침", [('        if ".." in parts:', "        if False:")], T + "Lint.test_body_references_and_safety"),
     ("없는 참조 파일을 놓침", [("        if not (folder / t).exists():", "        if False:")], T + "Lint.test_body_references_and_safety"),
+    ("따옴표 없는 값의 ': '를 받음(검토 M-1)", [('    if ": " in v or v.endswith(":"):', "    if False:")], T + "Frontmatter.test_values_standard_yaml_rejects"),
+    ("YAML 예약 문자로 시작하는 값을 받음(검토 M-1)", [("    if v[0] in YAML_RESERVED_START:", "    if False:")],
+     T + "Frontmatter.test_values_standard_yaml_rejects"),
+    ("여러 줄 명령 블록(```!)을 알리지 않음(검토 L-1)", [('        if not in_block and t.startswith("```!"):', "        if False:")],
+     T + "Lint.test_body_references_and_safety"),
     ("!`명령` 을 알리지 않음", [("    cmds = [c.strip() for ln in lines for c in INJECT.findall(ln)]", "    cmds = []")],
      T + "Lint.test_body_references_and_safety"),
     ("부모 폴더의 .claude/skills 를 읽지 않음", [('for s in skill_dirs(d / ".claude" / "skills")]', 'for s in skill_dirs(cwd / ".claude" / "skills")]')],
@@ -123,7 +128,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "8" and " ... skipped" not in text, "단위 테스트 8개 통과(건너뛴 것 없음)")
+    expect(code == 0 and ran is not None and ran.group(1) == "9" and " ... skipped" not in text, "단위 테스트 9개 통과(건너뛴 것 없음)")
 
     log("")
     log("## 2. 예시 스킬 세 개 점검")
@@ -180,14 +185,17 @@ def main() -> int:
         (base / "nofront" / "SKILL.md").write_text("제목만 있음\n", encoding="utf-8")
         (base / "open").mkdir()
         (base / "open" / "SKILL.md").write_text("---\nname: open\n", encoding="utf-8")
-        checks = [["lint", str(base / "없음")], ["lint", str(base / "nofront")], ["lint", str(base / "open")],
+        (base / "use-when").mkdir()
+        (base / "use-when" / "SKILL.md").write_text("---\nname: use-when\ndescription: Deploys the app. Use when: the user says deploy\n"
+                                                    "disable-model-invocation: true\n---\n본문\n", encoding="utf-8")
+        checks = [["lint", str(base / "없음")], ["lint", str(base / "nofront")], ["lint", str(base / "open")], ["lint", str(base / "use-when")],
                   ["discover", "--cwd", str(base), "--repo-root", str(repo)], ["new", "Weekly_Report", str(base)]]
         codes = []
         for c in checks:
             code, text = run(["skillcheck.py", *c])
             codes.append(code)
             log(f"$ python skillcheck.py {' '.join(c)}   (종료 코드 {code}) -> {text.splitlines()[-1] if text else ''}")
-        expect(codes == [2, 2, 2, 2, 2], "다섯 가지 모두 종료 코드 2")
+        expect(codes == [2, 2, 2, 2, 2, 2], "여섯 가지 모두 종료 코드 2(따옴표 없는 'Use when:'은 표준 YAML이 읽지 못해 멈춤 - 검토 M-1)")
 
         log("")
         log("## 8. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가")

@@ -43,6 +43,17 @@ class Frontmatter(unittest.TestCase):
             with self.assertRaises(sc.InputError, msg=bad):
                 sc.parse_frontmatter(bad)
 
+    def test_values_standard_yaml_rejects(self):
+        # 검토 M-1: PyYAML·npm yaml이 읽지 못하는 값(Claude Code는 이때 필드 없이 읽음 - 문서)
+        for desc in ("Deploys the app. Use when: the user says deploy", "*Important* deploy helper", "`deploy` helper",
+                     "@team deploy helper", "Ends with:", "& anchor", "!tag value"):
+            with self.assertRaises(sc.InputError, msg=desc) as cx:
+                sc.parse_frontmatter(f"---\nname: d\ndescription: {desc}\ndisable-model-invocation: true\n---\n")
+            self.assertIn("따옴표로 감쌀 것", str(cx.exception))
+        for desc in ("'Deploys the app. Use when: the user says deploy'", '"Use when: deploy"', "10:30 회의 정리", "a:b 꼴의 값"):
+            meta, _, _ = sc.parse_frontmatter(f"---\nname: d\ndescription: {desc}\ndisable-model-invocation: true\n---\n")
+            self.assertIs(meta["disable-model-invocation"], True, desc)  # 따옴표로 감싸거나 ': '가 없으면 읽힘
+
 
 class Lint(unittest.TestCase):
     def setUp(self):
@@ -87,6 +98,9 @@ class Lint(unittest.TestCase):
         self.assertIn("allowed-tools-broad", codes(self.lint("r2", "name: r2\ndescription: 쓸 때\nallowed-tools: Read Bash")))
         self.assertIn("allowed-tools-broad", codes(self.lint("r3", "name: r3\ndescription: 쓸 때\nallowed-tools:\n  - Bash")))
         self.assertIn("body-long", codes(self.lint("r4", "name: r4\ndescription: 쓸 때", "줄\n" * 501)))
+        block = "- 상태: !`git branch --show-current`\n```!\ngit status --short\n\ngit log -1 --oneline\n```\n```bash\necho 보통 코드\n```\n"
+        inject = next(f.message for f in self.lint("r5", "name: r5\ndescription: 쓸 때", block).findings if f.code == "inject")
+        self.assertIn("명령 3개: git branch --show-current, git status --short, git log -1 --oneline", inject)  # 검토 L-1: ```! 블록도
 
     def test_samples(self):
         good = sc.lint(sc.load_skill(S / "good" / "release-notes"))
