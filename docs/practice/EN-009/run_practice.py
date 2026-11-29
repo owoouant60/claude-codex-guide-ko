@@ -84,7 +84,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "10", "단위 테스트 10개 통과")
+    expect(code == 0 and ran is not None and ran.group(1) == "11", "단위 테스트 11개 통과")
 
     with tempfile.TemporaryDirectory(prefix="en009-", ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
@@ -146,7 +146,11 @@ def main() -> int:
         code, text = tool("study", *elems, "--value", "stress", "--h", "4,2,1", "--expected-order", 2)
         log(f"$ python feapost.py study … --value stress --h 4,2,1 --expected-order 2   (응력인데 2차를 기대, 종료 코드 {code})\n"
             + "\n".join(ln for ln in text.splitlines() if ln.startswith(("관찰", "판정"))))
-        expect(code == 1 and "이론 차수와 다름" in text, "점근 비는 f1/f2와 같아 약한 확인 - 이론 차수와 어긋나면 수렴으로 보지 않음")
+        c9, t9 = tool("study", *elems, "--value", "stress", "--h", "4,2,1", "--allowable", "250MPa")
+        log(f"$ python feapost.py study … --value stress --h 4,2,1 --allowable 250MPa   (이론 차수를 주지 않음, 종료 코드 {c9})\n"
+            + "\n".join(ln for ln in t9.splitlines() if ln.startswith(("판정", "허용"))))
+        expect(code == 1 and "이론 차수와 다름" in text and c9 == 0 and "여유: 계산하지 않음" in t9,
+               "점근 비는 f1/f2와 같아 약한 확인 - 이론 차수와 어긋나면 수렴으로 보지 않고, 이론 차수 없이 낸 수렴으로는 여유를 말하지 않음")
 
         log("")
         log("## 7. 가짜 결과 - 날카로운 모서리(격자를 줄일수록 최대 응력이 커짐)와 오르내림")
@@ -178,8 +182,16 @@ def main() -> int:
         log(f"$ python feapost.py qoi bare.csv --value stress   (머리글에 단위 없음, 종료 코드 {c3})\n{t3}")
         log(f"$ python feapost.py qoi bare.csv --value stress --assume-unit MPa   (종료 코드 {c4})\n{t4}")
         log(f"$ python feapost.py qoi weird.csv --value stress   (종료 코드 {c5})\n{t5}")
-        expect(c1 == 0 and t1.split(" = ")[1] == t2.split(" = ")[1] and c3 == 2 and c4 == 0 and c5 == 2,
-               "in·psi 파일을 SI로 바꾸면 같은 값, 단위가 없거나 모르는 단위면 멈춤")
+        barex = base / "bare-x.csv"
+        barex.write_text("elem,x,stress (MPa)\n" + "".join(f"{k},{x},{200 - 0.08 * x:g}\n" for k, x in enumerate((0, 250, 500, 750, 1000), 1)),
+                         encoding="utf-8")
+        c6, t6 = tool("qoi", barex, "--value", "stress", "--qoi", "at:500mm")
+        c7, t7 = tool("qoi", barex, "--value", "stress", "--qoi", "at:500mm", "--x-unit", "mm")
+        log(f"$ python feapost.py qoi bare-x.csv --value stress --qoi at:500mm   (위치 열 머리글이 'x'뿐, 값은 mm 위치, 종료 코드 {c6})\n{t6}")
+        log(f"$ python feapost.py qoi bare-x.csv --value stress --qoi at:500mm --x-unit mm   (종료 코드 {c7})\n{t7}")
+        expect(c1 == 0 and t1.split(" = ")[1] == t2.split(" = ")[1] and c3 == 2 and c4 == 0 and c5 == 2 and c6 == 2
+               and c7 == 0 and "= 160 MPa" in t7,
+               "in·psi 파일을 SI로 바꾸면 같은 값, 값·위치 열에 단위가 없거나 모르는 단위면 멈춤(m로 짐작하지 않음)")
 
         log("")
         log("## 9. 입력 검증 - 실패한 요소·잘린 줄·번호 중복은 건너뛰지 않고 멈춤")
@@ -201,11 +213,22 @@ def main() -> int:
         except feapost.InputError as e:
             msg = str(e)
         log(f"  번호 열(node)을 확인하면: {msg}")
+        ci, ti = tool("qoi", dup, "--value", "u", "--ident", "node")
+        log(f"$ python feapost.py qoi dup.csv --value u --ident node   (종료 코드 {ci})\n{ti}")
+        twice = base / "twice.csv"
+        twice.write_text("elem,x (mm),stress (MPa),stress (Pa)\n1,0,10,10000000\n", encoding="utf-8")
+        cw, tw = tool("qoi", twice, "--value", "stress")
+        log(f"$ python feapost.py qoi twice.csv --value stress   (이름이 같은 열 둘, 종료 코드 {cw})\n{tw}")
+        ko = base / "cp949.csv"
+        ko.write_bytes("요소,x (mm),stress (MPa)\n1,0,10\n".encode("cp949"))
+        ck, tk = tool("qoi", ko, "--value", "stress")
+        log(f"$ python feapost.py qoi cp949.csv --value stress   (cp949로 저장한 파일, 종료 코드 {ck})\n{tk}")
         bom = base / "bom.csv"
         bom.write_bytes("﻿elem,x (mm),stress (MPa)\r\n1,0,10\r\n".encode("utf-8"))
         c, t = tool("qoi", bom, "--value", "stress")
         log(f"$ python feapost.py qoi bom.csv --value stress   (엑셀식 BOM·CRLF, 종료 코드 {c})\n{t}")
-        expect(codes == [2, 2, 2] and "두 번 나옴" in msg and c == 0, "NaN·칸 수 불일치·번호 중복은 멈추고, BOM·CRLF는 읽음")
+        expect(codes == [2, 2, 2] and "두 번 나옴" in msg and c == 0 and ci == 2 and cw == 2 and ck == 2 and "CSV UTF-8" in tk,
+               "NaN·칸 수 불일치·번호 중복(--ident)·같은 이름 열은 멈추고, cp949 파일은 'CSV UTF-8'로 저장하라고 알림, BOM·CRLF는 읽음")
 
         log("")
         log("## 10. 격자 간격 비 - 일정해야 하고 1.1 이상")
@@ -216,7 +239,10 @@ def main() -> int:
         log(f"$ python feapost.py gci 1 2 3 --r 1.05   (종료 코드 {c2})\n{t2}")
         log(f"$ python feapost.py study bar-n20-elements.csv bar-n40-elements.csv --value stress --h 2,1 --order 1   (격자 2개, 종료 코드 {c3})\n"
             + "\n".join(ln for ln in t3.splitlines() if ln.startswith(("외삽", "판정"))))
-        expect(c1 == 2 and c2 == 2 and c3 == 1 and "Fs=3.0" in t3, "간격 비가 다르거나 1.1 미만이면 거절, 격자 2개는 Fs 3.0으로 추정만")
+        c4, t4 = tool("study", *elems[1:], "--value", "stress", "--h", "2,1", "--order", 0)
+        log(f"$ python feapost.py study … --h 2,1 --order 0   (종료 코드 {c4})\n{t4}")
+        expect(c1 == 2 and c2 == 2 and c3 == 1 and "Fs=3.0" in t3 and c4 == 2 and "Traceback" not in t4,
+               "간격 비가 다르거나 1.1 미만이면 거절, 격자 2개는 Fs 3.0으로 추정만, 가정한 차수 0은 입력 오류(2)")
 
         log("")
         log("## 11. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가")
@@ -240,16 +266,24 @@ def main() -> int:
              "test_en009.Study.test_order_ratio_checks"),
             ("feapost.py", "간격 비 1.1 미만 허용", "    if any(r < MIN_RATIO for r in ratios):", "    if False:",
              "test_en009.Study.test_order_ratio_checks"),
-            ("feapost.py", "단위 환산을 하지 않음", "            xs.append(xv * xf)\n            vs.append(vv * vf)",
-             "            xs.append(xv)\n            vs.append(vv)", "test_en009.Study.test_units"),
-            ("feapost.py", "단위 없는 열을 그냥 받음", "            if not assume_unit:", "            if False:", "test_en009.Study.test_units"),
-            ("feapost.py", "NaN을 받음", "            if not (math.isfinite(xv) and math.isfinite(vv)):", "            if False:",
+            ("feapost.py", "단위 환산을 하지 않음", "        xs.append(xv * xf)\n        vs.append(vv * vf)",
+             "        xs.append(xv)\n        vs.append(vv)", "test_en009.Study.test_units"),
+            ("feapost.py", "단위 없는 열을 그냥 받음", "        if not assume_unit:", "        if False:", "test_en009.Study.test_units"),
+            ("feapost.py", "위치 열의 단위 없음을 m로 짐작", "        xu = x_unit or require_x_unit(path, xc)", '        xu = x_unit or "m"',
+             "test_en009.Study.test_position_unit_required"),
+            ("feapost.py", "NaN을 받음", "        if not (math.isfinite(xv) and math.isfinite(vv)):", "        if False:",
              "test_en009.Study.test_bad_rows"),
-            ("feapost.py", "칸이 많은 행을 받음", "            if EXTRA in row:", "            if False:", "test_en009.Study.test_bad_rows"),
-            ("feapost.py", "번호 중복을 받음", "                if num in seen:", "                if False:", "test_en009.Study.test_bad_rows"),
+            ("feapost.py", "칸이 많은 행을 받음", "        if EXTRA in row:", "        if False:", "test_en009.Study.test_bad_rows"),
+            ("feapost.py", "번호 중복을 받음", "            if num in seen:", "            if False:", "test_en009.Study.test_bad_rows"),
+            ("feapost.py", "이름이 같은 열을 받음", "    if dup:\n", "    if False:\n", "test_en009.Study.test_bad_rows"),
+            ("feapost.py", "가정한 차수 0을 받음", "    if not p > 0:", "    if False:", "test_en009.Study.test_order_ratio_checks"),
+            ("feapost.py", "--ident를 명령줄에서 넘기지 않음", "res = read_result(Path(a.file), a.value, a.x, ident=a.ident,",
+             "res = read_result(Path(a.file), a.value, a.x, ident=None,", "test_en009.Cli.test_exit_codes_and_margin"),
+            ("feapost.py", "이론 차수 없이도 여유 계산", '        if res["ok"] and res["fext"] and res.get("expected") is not None:',
+             '        if res["ok"] and res["fext"]:', "test_en009.Cli.test_exit_codes_and_margin"),
             ("feapost.py", "선형 보간 대신 가까운 점", "                return v0 + t * (v1 - v0), where  # 두 점 사이를 직선으로",
              "                return (v0 if t < 0.5 else v1), where", "test_en009.Study.test_qoi_at"),
-            ("feapost.py", "수렴 못 해도 여유 계산", '        if res["ok"] and res["fext"]:', "        if True:",
+            ("feapost.py", "수렴 못 해도 여유 계산", '        if res["ok"] and res["fext"] and res.get("expected") is not None:', "        if True:",
              "test_en009.Cli.test_exit_codes_and_margin"),
             ("bar_fe.py", "요소 강성에 가운데 대신 왼쪽 끝 단면", "k = [bar.E * bar.area((xs[e] + xs[e + 1]) / 2) / h for e in range(n)]",
              "k = [bar.E * bar.area(xs[e]) / h for e in range(n)]", "test_en009.Solver.test_orders_and_gci_band"),
