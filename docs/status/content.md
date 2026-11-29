@@ -940,6 +940,7 @@
 | 2 | AU-002 | 중복 파일 탐색 및 백업 (`duplicate-files-hold-and-undo`) | 입문 | in_review | passed | not-run | blocked | 8 | `docs/practice/AU-002/evidence/run-2026-11-29.txt` |
 | 3 | DA-002 | 기초 기술통계 자동화 (`descriptive-statistics-report`) | 입문 | in_review | passed | not-run | blocked | 8 | `docs/practice/DA-002/evidence/run-2026-11-29.txt` |
 | 4 | AI-010 | 도구 호출과 승인 단계 (`tool-calls-with-approval`) | 고급 | in_review | passed | not-run | blocked | 8 | `docs/practice/AI-010/evidence/run-2026-11-29.txt` |
+| 5 | EN-005 | CAD 파일 메타데이터 검사 (`cad-file-metadata-check`) | 중급 | in_review | passed | not-run | blocked | 15 | `docs/practice/EN-005/evidence/run-2026-11-29.txt` |
 
 ### 용어 사전 추가 후보 (새 글에 나왔지만 사전에 없는 말 — 나중에 묶어서 추가)
 
@@ -974,6 +975,12 @@
 | 승인 단계 | approval, human in the loop | AI-010 | 위험한 일을 실행하기 전에 사람에게 묻는 단계 | 기존 '권한 모드'와 관계 정리 필요 |
 | 병렬 도구 호출 | parallel tool use | AI-010 | 한 응답에서 도구 여러 개를 함께 부르는 것 | 결과는 다음 메시지에 모두 함께 |
 | 모의 모델 | mock model, 가짜 모델 | AI-010 | 실제 API 대신 정해 둔 응답을 돌려주는 시험용 객체 | 이 가이드의 말 — 사전에 넣을지 검토 |
+| CAD | computer-aided design | EN-005 | 컴퓨터로 도면·3D 모델을 그리는 일, 또는 그 프로그램 | search_aliases에만 있음 |
+| STEP | ISO 10303-21, Part 21, STP | EN-005 | CAD 프로그램끼리 3D 모델을 주고받는 표준 교환 형식 | 본문에서 직접 풀이함 |
+| DXF | Drawing Interchange Format | EN-005 | AutoCAD 도면을 글자(또는 바이너리)로 적는 교환 형식 | 본문에서 직접 풀이함 |
+| 메타데이터 | metadata | EN-005 | 내용 자체가 아니라 내용에 대한 정보(작성자·날짜·단위 등) | 여러 분야에서 쓸 수 있음 |
+| 그룹 코드 | group code | EN-005 | DXF에서 다음 줄 값의 종류를 알리는 정수 | DXF 전용 — 사전에 넣을지 검토 |
+| 줄리안 날짜 | Julian date | EN-005 | 날짜를 하나의 일련번호로 세는 방식 | DXF 날짜 값 — Autodesk 문서의 예 기준 |
 
 ### SW-003 기록 (3라운드 첫 순환 첫 글)
 
@@ -1067,3 +1074,18 @@
 - 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(LLM·JSON·CLI·JSON Schema·max_tokens·결함 사본·종료 코드·에이전트), 선행 지식은 용어 사전 표기(API·JSON·Python)와 가이드 제목(AI-012). 본문의 가이드 언급에 제목을 붙임(AD-007·AD-009·IN-006). 자동 설명 흉내로 첫 등장 23곳 확인('클라이언트'는 '서버' 항목의 별칭으로 연결되며 풀이에 클라이언트 설명이 있어 그대로 둠).
 - 검사: check:content 오류 0·경고 0 · check:render 36개 · astro check 0 errors · build·lint 통과 · envguard 0건.
 - 다음: 3라운드 첫 순환 EN.
+
+### EN-005 기록 (3라운드 첫 순환 다섯째 글)
+
+- 선정 이유: EN은 입문(EN-001·EN-004)·중급(EN-007)·고급(EN-009)이 있음. 이번 순환의 앞 글이 입문·입문·고급이라 **중급** EN-005를 고름. 하드웨어·유료 프로그램 없이 Python 표준 라이브러리와 손으로 만든 예시 파일로 이 PC에서 끝까지 검증 가능(EN-010 MATLAB·EN-011 Arduino·EN-012 Raspberry Pi·EN-013 ROS2는 이 PC에서 검증할 수 없어 제외). 다음 순환은 EN-014 전문가·EN-002 입문 예정.
+- 도구 지원: 두 도구 `integration`(CAD 기능이 내장된 것이 아니라 Python 스크립트를 쓰고 실행).
+- 출처(2026-11-29 직접 확인 15개): ISO 10303-21 제3판 작업 그룹 문서(WG11 N304, 2015-07-30, STEP Tools 사본 — 6.2·8.1·8.2.2~8.2.4·6.4.3·5.6·6.4.5·12.2.5.3·머리말), STEP Tools EXPRESS 문서 5쪽(si_unit·si_prefix·si_unit_name·length_unit·conversion_based_unit, step_merged_ap_schema), Autodesk AutoCAD 2024 DXF Reference 6쪽(General DXF File Structure·About Group Codes·HEADER Section Group Codes·Special Handling of Date/Time Variables·Writing a DXF File·About Binary DXF Files — 브라우저로 열어 확인, 자바스크립트로 그리는 쪽이라 web-fetch로는 빈 쪽), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: 발행된 ISO 표준 본문(유료 — 작업 문서로 확인했다고 본문에 밝힘), 스키마 이름과 AP 번호의 대응, 모델 전체의 단위를 묶는 인스턴스, DXF 파일의 글자 인코딩 규칙, HEADER 표에 없는 변수($LASTSAVEDBY는 표에 없어 다루지 않음), measure_with_unit의 값 위치(환산 값은 읽지 않고 가리키는 단위만 봄).
+  - 라이선스: ISO 작업 문서는 ISO 저작권, Autodesk 문서는 CC BY-NC-SA 3.0(별도 표시 없는 부분) — 문장을 옮기지 않고 사실만 요약·링크.
+- 실습: 단위 테스트 10개, 예시 폴더(STEP 2·DXF 1) 검사 종료 코드 1, 작성자 칸만 비운 사본(5번째 줄만 바뀜·DATA 해시 같음·덮어쓰기 거부), 형식 오류 5종 종료 코드 2, cp949 DXF는 --encoding으로 읽음, JSON, --internal, 문서의 날짜 예(2451544.91568287 = 1999-12-31 21:58:35) 재현, 결함 사본 22종 모두 검출, cp949 캡처 — passed. 예시 파일은 손으로 만든 가짜라 실제 CAD 출력은 not-run(본문에 밝힘).
+- 설계에서 정한 것: ① 인치 환산 단위는 mm를 기준으로 정의되므로, LENGTH_UNIT을 모두 후보로 보면 늘 '단위가 여럿' 경고가 남 → 환산 값이 가리키는 단위는 '환산 기준'으로 따로 둠(시험·결함 사본) ② 사본 만들기가 원본의 위치를 그대로 쓰도록 주석을 같은 길이의 공백으로 바꿈(시험).
+- 작성 중 있었던 일: 처음에는 $LASTSAVEDBY(마지막 저장자)도 검사하려 했으나 Autodesk HEADER 표에 없어 다루지 않음. 셸 heredoc 안에서 정규식의 	·
+이 실제 탭·줄바꿈으로 바뀌어 코드가 깨짐 → Python 스크립트 파일로 고침.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(STEP·스키마·DXF·해시·CLI·복합 인스턴스·그룹 코드·줄리안 날짜·종료 코드·에이전트), 선행 지식은 용어 사전 표기(Python)와 가이드 제목(EN-007). 자동 설명 흉내로 첫 등장 23곳 확인(header 항목은 '머리 구역'과 맞물리지 않음).
+- 검사: check:content 오류 0·경고 0 · check:render 37개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 3라운드 첫 순환 IN.
