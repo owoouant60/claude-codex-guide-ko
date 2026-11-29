@@ -937,6 +937,7 @@
 | 순번 | ID | 제목 | 난이도 | 상태 | 공통 실습 | Claude Code | Codex | 출처 URL | 증거 |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | SW-003 | 테스트를 포함한 할 일 관리 앱 (`todo-app-with-tests`) | 입문 | in_review | passed | not-run | blocked | 10 | `docs/practice/SW-003/evidence/run-2026-11-29.txt` |
+| 2 | AU-002 | 중복 파일 탐색 및 백업 (`duplicate-files-hold-and-undo`) | 입문 | in_review | passed | not-run | blocked | 8 | `docs/practice/AU-002/evidence/run-2026-11-29.txt` |
 
 ### 용어 사전 추가 후보 (새 글에 나왔지만 사전에 없는 말 — 나중에 묶어서 추가)
 
@@ -949,6 +950,15 @@
 | 메서드 | method | SW-003 | 클래스 안에 든 함수 | 다른 가이드에도 많이 나옴 |
 | ISO 8601 | 국제 표준 날짜 표기 | SW-003 | 국제 표준 날짜 표기 | date.fromisoformat |
 | POSIX | 포직스 | SW-003 | 유닉스 계열 운영 체제의 표준 | |
+| BOM | byte order mark, UTF-8 BOM | SW-003(검토 반영) | 옛 메모장이 파일 맨 앞에 붙이는 UTF-8 표시 | utf-8-sig |
+| 제어 문자 | control character, 제어 글자 | SW-003(검토 반영) | 화면 색을 바꾸는 등 눈에 안 보이는 글자 | ESC 등 |
+| fsync | 디스크까지 내려쓰기 | SW-003(검토 반영) | (풀이: 디스크에 강제로 씀) | os.fsync, Windows는 _commit() |
+| 펜스 | code fence, 코드 펜스 | CR-011(검토 반영) | 코드 블록을 여닫는 ``` 줄 | CommonMark 4.5 |
+| 정규화 | normalization, NFC, NFD | CR-011(검토 반영) | NFD는 낱자로 나눈 꼴, NFC는 다시 합친 꼴 | unicodedata.normalize |
+| 자동 링크 | autolink | CR-011(검토 반영) | (풀이 없이 씀) | CommonMark 6.5·GFM |
+| 하드 링크 | hard link | AU-002 | 같은 파일에 이름을 두 개 붙인 것 | os.link, st_ino |
+| 심볼릭 링크 | symbolic link, symlink, 바로 가기 링크 | AU-002 | 다른 파일을 가리키는 바로 가기 파일 | os.walk followlinks |
+| 보관 폴더 | quarantine, 격리 폴더 | AU-002 | (지우지 않고 옮겨 두는 폴더) | 이 가이드의 말 — 사전에 넣을지 검토 |
 
 ### SW-003 기록 (3라운드 첫 순환 첫 글)
 
@@ -1006,3 +1016,15 @@
 - 실행기: 시험 결과 속 이스케이프된 사용자 폴더 경로(`C:\\Users\\…`)도 `~`로 가리게 고침(사용자 이름은 이미 가려져 있었음).
 - 단위 테스트 11개, 결함 사본 25종 모두 검출, 실습 passed, check:content 오류 0·경고 0, check:render 33개, astro check 0 errors, lint, envguard 0건. 상태 in_review.
 - 용어 사전 추가 후보(§15)에 더할 말: BOM, 제어 문자, fsync(디스크까지 내려쓰기).
+
+### AU-002 기록 (3라운드 첫 순환 둘째 글)
+
+- 선정 이유: AU는 입문(AU-001)·중급(AU-007)·고급(AU-011)·전문가(AU-016)가 하나씩 있음. 비전공자 지원에 맞춰 **입문** AU-002를 먼저 고름(다음 순환은 AU-010 고급·AU-014 전문가 예정). Python 표준 라이브러리로 이 PC의 NTFS에서 끝까지 검증 가능(하드 링크 포함).
+- 도구 지원: AU-016과 같이 두 도구 `integration`(중복 찾기 기능이 내장된 것이 아니라 Python 스크립트를 실행).
+- 출처(2026-11-29 직접 확인 8개): Python hashlib(file_digest·바이너리 모드·3.11), os(scandir·DirEntry — Windows에서 DirEntry.stat의 st_ino·st_dev·st_nlink는 0, walk followlinks, stat_result st_ino·st_dev·st_nlink·st_mtime_ns·FAT32 2초, rename — Windows는 대상이 있으면 FileExistsError, 다른 파일 시스템은 실패할 수 있음), os.path.samefile, shutil.move(대상이 있으면 os.rename에 따라 덮어쓸 수 있음 → 쓰지 않음), csv(newline=''), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: OneDrive 같은 동기화 폴더에서의 동작(본문 '하지 못하는 것'에 밝힘), 심볼릭 링크 실제 생성(Windows에서 권한이 필요해 시험은 os.path.islink를 흉내).
+- 실습: 단위 테스트 9개, 예시 파일 10개(같은 사진 3장·같은 보고서 2개·크기만 같은 사진·하드 링크·빈 파일)로 찾기(묶음 2·200.0 KiB)·드라이런(파일·폴더 그대로)·옮기기 3개·다시 찾기·되돌리기(SHA-256이 처음과 같음), 입력 오류 3종, 결함 사본 18종 모두 검출, cp949 캡처 — passed.
+- 작성 중 발견: ① 드라이런이 보관 폴더를 미리 만들고 있었음 → --apply일 때만 만들고 드라이브 확인은 가장 가까운 상위 폴더로 ② 찾을 폴더 안의 보관 폴더를 다시 찾아 사본을 또 셈 → 옮긴 목록이 든 폴더는 건너뜀 ③ 시험에서 '보고서 - 복사본.txt'의 ' - '가 메시지 구분자와 겹쳐 rsplit으로 고침 ④ 기대값의 바이트 수(17 B)를 실제 출력으로 바로잡음.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(SHA-256·드라이런·CSV·하드 링크·심볼릭 링크·CLI·에이전트·종료 코드·결함 사본·file index), 선행 지식은 용어 사전 표기(터미널·경로·해시)와 가이드 제목(AU-001). 자동 설명이 '파일 인덱스'를 사전 '인덱스'(다른 뜻)에 붙여 'file index'로 적음.
+- 검사: check:content 오류 0·경고 0 · check:render 34개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 3라운드 첫 순환 DA.
