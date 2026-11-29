@@ -276,12 +276,13 @@
 | 14 | IN-006 | 환경 변수와 비밀정보 관리 (`env-vars-secrets-management`) | 중급 | **published**(통합 `12822e7`) | passed | not-run | blocked | 15 | `docs/practice/IN-006/evidence/run-2026-11-26.txt` |
 | 15 | AD-009 | Claude Code Hooks 활용 (`claude-code-hooks-guard-audit`) | 고급 | **published**(통합 `12822e7`) | passed | not-run | blocked | 7 | `docs/practice/AD-009/evidence/run-2026-11-26.txt` |
 | 16 | CR-016 | 문서 링크·일관성 자동 감사 (`docs-link-consistency-audit`) | 전문가 | **published**(통합 `12822e7`) | passed | not-run | blocked | 17 | `docs/practice/CR-016/evidence/run-2026-11-26.txt` |
-| 17 | SW-010 | 전자상거래 데모(결제 모의) (`ecommerce-mock-payment-idempotency`) | 고급 | in_review | passed | not-run | blocked | 12 | `docs/practice/SW-010/evidence/run-2026-11-26.txt` |
-| 18 | AU-016 | 안전한 자동 백업·복원 검사 (`safe-backup-restore-verification`) | 전문가 | in_review | passed | not-run | blocked | 13 | `docs/practice/AU-016/evidence/run-2026-11-29.txt` |
-| 19 | DA-005 | 공정 품질 관리도 분석 (`control-chart-spc-weco`) | 중급 | in_review | passed | not-run | blocked | 9 | `docs/practice/DA-005/evidence/run-2026-11-29.txt` |
-| 20 | AI-014 | LLM API 예산·요청 제한 (`llm-api-budget-rate-limit`) | 전문가 | in_review | passed | not-run | blocked | 8 | `docs/practice/AI-014/evidence/run-2026-11-29.txt` |
-| 21 | EN-009 | FEA 해석 결과 후처리 (`fea-results-postprocessing-gci`) | 고급 | in_review | passed | not-run | blocked | 7 | `docs/practice/EN-009/evidence/run-2026-11-29.txt` |
-| 22 | IN-001 | Windows 개발 환경 초기 구성 (`windows-dev-environment-check`) | 입문 | in_review | passed | not-run | blocked | 18 | `docs/practice/IN-001/evidence/run-2026-11-29.txt` |
+| 17 | SW-010 | 전자상거래 데모(결제 모의) (`ecommerce-mock-payment-idempotency`) | 고급 | **published**(통합 `fa215ed`까지 받아 옴) | passed | not-run | blocked | 12 | `docs/practice/SW-010/evidence/run-2026-11-26.txt` |
+| 18 | AU-016 | 안전한 자동 백업·복원 검사 (`safe-backup-restore-verification`) | 전문가 | **published**(통합 `fa215ed`까지 받아 옴) | passed | not-run | blocked | 13 | `docs/practice/AU-016/evidence/run-2026-11-29.txt` |
+| 19 | DA-005 | 공정 품질 관리도 분석 (`control-chart-spc-weco`) | 중급 | **published**(통합 `fa215ed`까지 받아 옴) | passed | not-run | blocked | 9 | `docs/practice/DA-005/evidence/run-2026-11-29.txt` |
+| 20 | AI-014 | LLM API 예산·요청 제한 (`llm-api-budget-rate-limit`) | 전문가 | **published**(통합 `fa215ed`까지 받아 옴) | passed | not-run | blocked | 8 | `docs/practice/AI-014/evidence/run-2026-11-29.txt` |
+| 21 | EN-009 | FEA 해석 결과 후처리 (`fea-results-postprocessing-gci`) | 고급 | **published**(통합 `fa215ed`까지 받아 옴) | passed | not-run | blocked | 7 | `docs/practice/EN-009/evidence/run-2026-11-29.txt` |
+| 22 | IN-001 | Windows 개발 환경 초기 구성 (`windows-dev-environment-check`) | 입문 | in_review | passed | not-run | blocked | 12 | `docs/practice/IN-001/evidence/run-2026-11-29.txt` |
+| 23 | AD-007 | 권한·샌드박스·승인 정책 (`permission-sandbox-approval-check`) | 중급 | in_review | passed | not-run | blocked | 5 | `docs/practice/AD-007/evidence/run-2026-11-29.txt` |
 
 ### SW-006 기록
 
@@ -850,3 +851,43 @@
 - 참고 반영: git-scm 원문 "The `Git.Git` package in winget is not maintained by the Git for Windows project…"를 확인하고 설치 안내에 한 줄을 더함. 'Python 문서의 권장 방법'은 '안내'로 고침(문서에 '권장'이라는 낱말이 없음).
 - 실습: 단위 테스트 11개, 결함 사본 18종 모두 검출, cp949 캡처 — passed.
 - 검사: check:content 오류 0·경고 0, check:render 30개, astro check 0 errors, lint, envguard 0건. 상태 in_review.
+
+### 통합 받아 오기와 용어 사전 exclude (총괄 전달 2026-11-29)
+
+- 통합 `fa215ed`(AI-014·EN-009 published, 용어 사전 화면·자동 설명)를 이 브랜치로 받아 옴(병합 커밋 `8f224fe` — 이 브랜치에 IN-001 수정이 먼저 있어 빨리 감기가 안 됨). 겹친 파일 없음.
+- §14 표: SW-010·AU-016·DA-005·AI-014·EN-009 상태를 실제 MDX(published)와 맞춤. IN-001 행의 출처 URL 수를 12로 되돌림(`cbee899`에서 결함 사본 수 18로 잘못 적음).
+- 용어 사전 `b5fcfea`(용어 파일만): 통합된 `exclude` 필드로, 빌드 결과에서 첫 등장이 다른 뜻에 붙던 곳 13개 표기를 뺌.
+  - exception: CR-005 '큰 글자 예외', AD-013 '예외는 `refs/bisect`'·표의 '예외 refs'.
+  - log: AI-006 '로그 할인'·'log(1 + …)'.
+  - path: EN-001의 계산하는 길 4곳.
+  - header: SW-001 웹 페이지 머리글 2곳.
+  - token: AU-007 robots.txt의 제품 토큰 2곳.
+  - 가이드 MDX는 바꾸지 않음(승인 판 그대로). 다시 빌드해 여섯 글의 첫 등장이 맞는 뜻이거나 없음을 확인.
+  - 자동 설명은 글자 조각(코드 앞뒤로 나뉨) 하나 안에서만 맞음. 그래서 AD-013은 '공유됩니다. 예외는'처럼 앞말을 붙여 적음.
+  - §6 개발 요청 9의 '예외 일상어'·'로그 할인'·'SI 경로'는 이것으로 해결. '센서 로그'(EN-001·EN-004·EN-009)는 기록이라는 뜻이 맞아 그대로 둠.
+
+### AD-007 기록 (2라운드 세 번째 순환 일곱째 글, 쉬운 말 쓰기 규칙 적용)
+
+- 선정 이유: AD-003(입문)·AD-009(고급)·AD-013(전문가)에 없는 **중급**. 권한·샌드박스·승인 정책은 두 도구에 내장된 기능이라 `official`. 설정 파일을 읽기만 해서 이 PC에서 끝까지 검증 가능.
+- 출처(2026-11-29 직접 확인 5개): Claude Code permissions·settings·permission-modes, Codex Agent approvals & security, 요금(비용 문장).
+  - permissions 원문: 순서(deny → ask → allow), 별표·빈칸·`:*`·가운데 별표 경고, 복합 명령 구분자와 하위 셸, 깨지기 쉬운 인자 규칙, 보안 경계가 아님, 읽기 전용 명령 목록(바꿀 수 없음), 경로 꼴(`//`·`~/`·`/`·상대, `*`·`**`, Windows `/c/…`), 파일 명령·리디렉션 deny와 한계, WebFetch 도메인, 승인 표, 권한 모드 표.
+  - settings 원문: 파일 세 가지, 우선순위, 목록은 합침, 신뢰 전 allow.
+  - Codex 원문: 샌드박스 세 가지, `on-request`·`never`, 은퇴한 `untrusted`, 네트워크 기본 꺼짐과 `network_access`, 작업 공간과 `.git`·`.agents`·`.codex`·`.aws` 보호, `--yolo`.
+  - 확인하지 못한 것(본문에 밝힘):
+    - Claude Code: 규칙이 하나도 맞지 않을 때의 문장(승인 표로 대신함), `./.env`가 아래 폴더까지 닿는지, 경로의 대소문자.
+    - settings-reference: 키 설명은 요약으로만 봄(인용하지 않음).
+    - Codex: 설정 참조의 `writable_roots`·프로필·`on-failure`(요약만 봄 — 다루지 않거나 '확인한 값이 아님'으로 알림), `never`에서 샌드박스 밖 동작이 막힌다는 문장(이 가이드의 해석으로 밝힘).
+- 실습:
+  - 단위 테스트 11개.
+  - 처음 설정 위험 1·주의 5·참고 2(종료 코드 1)와 도구 호출 15개 판정, 고친 설정 위험·주의 0(종료 코드 0)과 판정이 바뀐 호출 5개.
+  - JSON, Codex 설정 5개, 입력 오류 4종, 결함 사본 28종 모두 검출, cp949 캡처 — passed.
+  - 예시 설정은 가상 경로(`C:\work\app`, `C:\Users\demo`)만 쓰고, 이 PC의 Claude Code·Codex 설정은 읽지 않음.
+- 작성 중 발견: ① 큰따옴표 안의 `$(…)`도 실행되므로 조각으로 꺼냄 ② `Bash(curl https://api.example.com/*)`의 별표가 빈칸을 넘어, 다른 주소와 `-d @.env`를 붙인 명령까지 허용됨(문서의 '깨지기 쉬움'을 재현, 이 도구의 판정) ③ 셸 heredoc의 역슬래시 문제로 예시 파일은 편집 도구로 만든 스크립트로 씀.
+- 쉬운 말 쓰기:
+  - 30초 요약 '한 줄로'.
+  - 처음 나오는 용어 풀이: 권한 규칙·도구 호출·샌드박스·승인 정책·CLI·에이전트·명령 치환·리디렉션·도메인·TOML·하위 명령·프로토콜·gitignore·종료 코드.
+  - 선행 지식은 용어 사전 표기(권한 모드·JSON·경로·샌드박스)와 가이드 제목(AD-003).
+  - 자동 설명 흉내로 첫 등장 24곳이 맞는 뜻인지 확인.
+- 도구 지원: 두 도구 `official`. Claude Code 판정 비교 not-run(CLI 없음), Codex blocked(미설치).
+- 검사: check:content 오류 0·경고 0 · check:render 31개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: CR 세 번째 글(CR-005 중급·CR-016 전문가와 다른 입문이나 고급).
