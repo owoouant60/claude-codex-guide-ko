@@ -275,6 +275,7 @@
 | 15 | AD-009 | Claude Code Hooks 활용 (`claude-code-hooks-guard-audit`) | 고급 | **published**(통합 `12822e7`) | passed | not-run | blocked | 7 | `docs/practice/AD-009/evidence/run-2026-11-26.txt` |
 | 16 | CR-016 | 문서 링크·일관성 자동 감사 (`docs-link-consistency-audit`) | 전문가 | **published**(통합 `12822e7`) | passed | not-run | blocked | 17 | `docs/practice/CR-016/evidence/run-2026-11-26.txt` |
 | 17 | SW-010 | 전자상거래 데모(결제 모의) (`ecommerce-mock-payment-idempotency`) | 고급 | in_review | passed | not-run | blocked | 12 | `docs/practice/SW-010/evidence/run-2026-11-26.txt` |
+| 18 | AU-016 | 안전한 자동 백업·복원 검사 (`safe-backup-restore-verification`) | 전문가 | in_review | passed | not-run | blocked | 13 | `docs/practice/AU-016/evidence/run-2026-11-29.txt` |
 
 ### SW-006 기록
 
@@ -627,3 +628,12 @@
 - SW-010 검토 반영(`5b18461`)은 SW-010 파일만 담은 별도 커밋. 날짜가 바뀌어 실습을 2026-11-29에 다시 돌렸고, 증거 파일을 `run-2026-11-29.txt`로 바꿈(본문의 참조·`content_updated_at`도 함께). 출처 확인일은 2026-11-26 그대로.
 - 검사: 실습 passed · `npm run check:content` 오류 0·경고 0 · `npm run check:render` 25개 · `npx astro check` 0 errors · build·lint 통과 · envguard 0건.
 - 다음: 세 번째 순환 AU(AU-011 고급·AU-007 중급과 다른 난이도).
+
+### AU-016 기록 (2라운드 세 번째 순환 둘째 글)
+
+- 선정 이유: AU-011(고급)·AU-007(중급)·AU-001(입문)과 다른 **전문가**(백로그 AU-016 '안전한 자동 백업·복원 검사'). Python 표준 라이브러리와 이 PC의 임시 폴더로 끝까지 검증 가능.
+- 출처(2026-11-29 직접 확인 13개): CISA 사업 자료 백업(전체·일부 복원 시험, 최소 7일, 오프라인 사본, 3-2-1)·CPG 2.0(오프라인 보관, 적어도 1년에 한 번 시험), Python os(replace의 원자성은 POSIX 요구 사항 — Windows 문장은 찾지 못해 **검증 필요**)·shutil(메타데이터 한계)·hashlib·msvcrt(다른 핸들의 동작은 문서에 없음 → 이 PC 관찰로만), Microsoft schtasks·robocopy(/mir = /e + /purge)·경로 길이, Claude Code 권한 모드, Codex 보안, 비용 문장 근거 2개(Plus 가격은 11-26 확인).
+- 실습: 단위 테스트 12개(건너뜀 없음), 증분(새로 저장 5 → 2), 1바이트 손상·없어진 보관본 검증, 전체·일부 복원과 거절, 복원 시험, 위험한 목록 거절, 계속 바뀜·잠김(msvcrt.locking → PermissionError)·원본 안 저장소, 강제 종료 시 스냅숏 없음·lock 남음, 보관 정리(40 → 10개), 거울 복사 비교, 결함 사본 13종, cp949 캡처 — passed.
+- 작성 중 발견·수정: ① 드라이런이 같은 실행 안의 같은 내용을 따로 세어 6개로 보임(실제 5개) → 고치고 시험 ② 실행기가 시험 이름의 skipped를 건너뛴 시험으로 읽음 → unittest의 "... skipped" 상태로 확인 ③ 소스·저장소 관계 검사 식이 엉켜 있던 것을 정리(원본이 저장소이거나 저장소 안이면 거절, 저장소가 원본 안이면 그 폴더만 건너뜀).
+- 작업 스케줄러 등록은 하지 않음(not-run, 시스템 설정 변경). 도구 지원: 두 도구 `integration`.
+- 검사: check:content 오류 0·경고 0(문서 26개) · check:render 26개 · astro check 0 errors · build·lint 통과 · envguard 0건.
