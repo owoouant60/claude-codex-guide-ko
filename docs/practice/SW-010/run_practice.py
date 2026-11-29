@@ -120,7 +120,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "12", "단위 테스트 12개 통과")
+    expect(code == 0 and ran is not None and ran.group(1) == "14", "단위 테스트 14개 통과")
 
     with tempfile.TemporaryDirectory(prefix="sw010-", ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
@@ -143,8 +143,15 @@ def main() -> int:
                 log(f"  {json.dumps(body, ensure_ascii=False)} → 소계 {q['subtotal']:,} · 할인 {q['discount']:,} · 합계 {q['total']:,}")
             st, body = attempt(s.quote, c, {**ONE_MUG, "total": 1})
             log(f"  본문에 total을 넣으면 → {st} {body['error']}")
-        expect(even == 1234 and up == 1235 and rows == [(12345, 1235, 11110), (44590, 4459, 40131), (1500, 1500, 0)] and st == 400,
-               "반올림 규칙에 따라 1원이 달라짐(이 상점은 0.5원 올림), 정액 할인은 합계를 넘지 않음, 가격·합계는 본문에서 받지 않음")
+        try:
+            s.add_product("x", "엑스", 1000.5, 5)
+            float_msg = "받아들임(결함)"
+        except ValueError as e:
+            float_msg = f"ValueError: {e}"
+        log(f"  상품을 1000.5원으로 등록 → {float_msg}")
+        expect(even == 1234 and up == 1235 and rows == [(12345, 1235, 11110), (44590, 4459, 40131), (1500, 1500, 0)] and st == 400
+               and float_msg.startswith("ValueError"),
+               "반올림 규칙에 따라 1원이 달라짐(이 상점은 0.5원 올림), 정액 할인은 합계를 넘지 않음, 가격·합계는 본문에서 받지 않음, 실수 가격은 등록 거절")
 
         log("")
         log("## 3. 멱등 키(Idempotency-Key)")
@@ -229,7 +236,8 @@ def main() -> int:
         ok = pay.event(r1["payment"]["id"], "succeeded")
         seq = [("ord_0001 성공", ok), ("ord_0001 성공(같은 이벤트를 또 보냄)", ok), ("ord_0001 실패(먼저 만들어졌지만 늦게 도착)", old_fail),
                ("ord_0002 실패", pay.event(r2["payment"]["id"], "failed")), ("ord_0002 다시 결제해 성공", pay.event(r2["payment"]["id"], "succeeded")),
-               ("ord_0003 성공인데 금액 1원", pay.event(r3["payment"]["id"], "succeeded", amount=1))]
+               ("ord_0003 성공인데 금액 1원", pay.event(r3["payment"]["id"], "succeeded", amount=1)),
+               ("ord_0001 이미 paid인데 금액 1원 성공(새 이벤트)", pay.event(r1["payment"]["id"], "succeeded", amount=1))]
         results = []
         for label, e in seq:
             st, r = s.handle_webhook(*pay.signed(e))
@@ -237,9 +245,10 @@ def main() -> int:
             log(f"  {label} [{e['id']}] → {st} {results[-1]}")
         states = [s.order(f"ord_000{i}")["status"] for i in (1, 2, 3)]
         log(f"  주문 상태: {states} · 받은 이벤트 {s.count('events')}개")
-        expect(results == ["paid", "duplicate", "ignored:paid", "payment_failed", "paid", "needs_review:amount-mismatch"]
-               and states == ["paid", "paid", "needs_review"],
-               "중복은 한 번만 처리, paid 뒤 늦은 실패는 무시, 실패 뒤 재결제 성공은 paid, 금액이 다르면 결제 완료로 보지 않음")
+        expect(results == ["paid", "duplicate", "ignored:paid", "payment_failed", "paid", "needs_review:amount-mismatch",
+                           "ignored:amount-mismatch:paid"] and states == ["paid", "paid", "needs_review"],
+               "중복은 한 번만 처리, paid 뒤 늦은 실패는 무시, 실패 뒤 재결제 성공은 paid, 금액이 다르면 결제 완료로 보지 않음, "
+               "이미 paid인 주문은 금액 다른 성공으로도 바뀌지 않음")
 
         log("")
         log("## 7. 결제를 기다리는 주문의 만료와 늦게 온 성공")
@@ -299,9 +308,23 @@ def main() -> int:
         finally:
             server.shutdown()
             server.server_close()
+        from test_sw010 import wsgi
+        bounds = []
+        for label, kw, raw in (("Content-Length: -1", {"CONTENT_LENGTH": "-1", "HTTP_IDEMPOTENCY_KEY": "b-1"}, json.dumps(ONE_MUG).encode()),
+                               ("Content-Length: abc", {"CONTENT_LENGTH": "abc", "HTTP_IDEMPOTENCY_KEY": "b-2"}, json.dumps(ONE_MUG).encode()),
+                               ("본문 70,000바이트", {"CONTENT_LENGTH": "70000"}, b"x" * 70000)):
+            st, data, hdrs = wsgi(s, "POST", "/orders", raw, **kw)
+            bounds.append(st.split()[0])
+            log(f"$ (WSGI app을 직접 불러) POST /orders {label} → {st} {data['error']}")
+        st, data, hdrs = wsgi(s, "POST", "/webhooks/mockpay", b"{}", CONTENT_LENGTH="2",
+                              HTTP_MOCKPAY_SIGNATURE=f"t={int(time.time())},v1=\u00e9")
+        bounds.append(st.split()[0])
+        log(f"$ (WSGI app을 직접 불러) 서명 값이 ASCII가 아닌 웹훅 → {st} {data['error']} · X-Content-Type-Options: {hdrs.get('X-Content-Type-Options')}")
         expect(a[0] == 201 and b[0] == 201 and b[2].get("Idempotent-Replayed") == "true" and c_[0] == 400
-               and d1 == [503, 200] and d2 == [200] and g[1]["status"] == "paid" and bad[0] == 400,
-               "HTTP에서도 재시도는 같은 주문, 키 없음 400, 웹훅은 다시 보내도 한 번만 처리, 서명이 틀리면 400")
+               and d1 == [503, 200] and d2 == [200] and g[1]["status"] == "paid" and bad[0] == 400
+               and bounds == ["400", "400", "413", "400"],
+               "HTTP에서도 재시도는 같은 주문, 키 없음 400, 웹훅은 다시 보내도 한 번만 처리, 서명이 틀리면 400, "
+               "음수·숫자 아닌 Content-Length 400·64 KB 초과 413·ASCII 아닌 서명 400(500 아님)")
 
         log("")
         log("## 9. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가")
@@ -323,8 +346,18 @@ def main() -> int:
              "test_sw010.Webhook.test_signature_and_time"),
             ("같은 이벤트를 다시 처리", "            if cur.rowcount == 0:  # 같은 이벤트가 또 옴 — 다시 처리하지 않고 받았다고만 답함",
              "            if False:", "test_sw010.Webhook.test_duplicate_and_out_of_order"),
-            ("금액·통화 확인 끔", '            if d.get("amount") != total or d.get("currency") != currency:', "            if False:",
+            ("금액·통화 확인 끔", '            mismatch = d.get("amount") != total or d.get("currency") != currency', "            mismatch = False",
              "test_sw010.Webhook.test_failed_then_retry_and_amount_mismatch"),
+            ("결제된 주문도 금액 다른 성공으로 needs_review(예전 방식)", "            if mismatch and status in OPEN:", "            if mismatch:",
+             "test_sw010.Webhook.test_failed_then_retry_and_amount_mismatch"),
+            ("상품 등록의 형 검사 끔", "        if type(price) is not int or price < 0 or type(stock) is not int or stock < 0:  # 1000.5원·True 같은 값은 거절",
+             "        if False:", "test_sw010.Money.test_add_product_rejects_non_integer"),
+            ("표의 typeof 제약 뺌", "CHECK(typeof(price) = 'integer' AND price >= 0)", "CHECK(price >= 0)",
+             "test_sw010.Money.test_add_product_rejects_non_integer"),
+            ("Content-Length를 int()로만 읽음(예전 방식)", '            if not re.fullmatch(r"[0-9]+", cl):  # 음수(-1이면 끝까지 읽음)·숫자 아닌 길이는 400',
+             "            if False:", "test_sw010.Http.test_input_bounds"),
+            ("서명 v1 형식 검사 끔", '        elif k == "v1" and HEX64.fullmatch(v):  # 16진 64자가 아닌 서명은 버림(형식 오류는 400)',
+             '        elif k == "v1" and v:', "test_sw010.Http.test_input_bounds"),
             ("paid 뒤에 늦게 온 실패도 반영", '            if status == "pending_payment":\n                return move("payment_failed")',
              '            if status in ("pending_payment", "paid"):\n                return move("payment_failed")',
              "test_sw010.Webhook.test_duplicate_and_out_of_order"),

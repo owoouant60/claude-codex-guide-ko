@@ -67,6 +67,14 @@ class Money(unittest.TestCase):
             self.assertEqual(q["total"], 0)  # 정액 할인은 합계를 넘지 않음
             self.assertTrue(all(type(v) is int for v in (q["subtotal"], q["discount"], q["total"])))
 
+    def test_add_product_rejects_non_integer(self):
+        s, _, _ = make(self)
+        for price, stk in ((1000.5, 5), (True, 5), (-1, 5), (1000, 2.0), ("1000", 5)):
+            with self.subTest(price=price, stock=stk):
+                self.assertRaises(ValueError, s.add_product, "x", "엑스", price, stk)
+        with s.tx() as c:  # 함수를 거치지 않아도 표 제약이 막음(INTEGER 열의 실수는 REAL로 저장되므로 typeof로 확인)
+            self.assertRaises(sp.sqlite3.IntegrityError, c.execute, "INSERT INTO products VALUES('y', 'y', 1000.5, 1)")
+
     def test_body_rules(self):
         s, _, _ = make(self)
         bad = [{"items": [{"product_id": "mug", "qty": 2.0}]}, {"items": [{"product_id": "mug", "qty": True}]},
@@ -179,6 +187,10 @@ class Webhook(unittest.TestCase):
         s, pay, _, pid, cheap = self.order_and_event(amount=1)
         self.assertEqual(s.handle_webhook(*pay.signed(cheap))[1]["result"], "needs_review:amount-mismatch")
         self.assertEqual(s.order("ord_0001")["status"], "needs_review")
+        s, pay, _, pid, ok = self.order_and_event()
+        s.handle_webhook(*pay.signed(ok))
+        late = s.handle_webhook(*pay.signed(pay.event(pid, "succeeded", amount=1)))[1]["result"]  # 결제된 뒤 금액이 다른 성공(새 이벤트)
+        self.assertEqual((late, s.order("ord_0001")["status"]), ("ignored:amount-mismatch:paid", "paid"))
 
     def test_expiry_releases_stock_and_late_success(self):
         s, pay, clock, pid, ok = self.order_and_event()
@@ -191,7 +203,31 @@ class Webhook(unittest.TestCase):
         self.assertEqual(s.handle_webhook(*pay.signed(ok))[1]["result"], "needs_refund")
 
 
+def wsgi(s: sp.Shop, method: str, path: str, body: bytes = b"", **headers) -> tuple[str, dict, dict]:
+    import io
+    env = {"REQUEST_METHOD": method, "PATH_INFO": path, "wsgi.input": io.BytesIO(body), **headers}
+    got = {}
+    out = b"".join(s.app(env, lambda status, hdrs: got.update(status=status, headers=dict(hdrs))))
+    return got["status"], json.loads(out), got["headers"]
+
+
 class Http(unittest.TestCase):
+    def test_input_bounds(self):
+        s, pay, clock = make(self)
+        body = json.dumps(ONE_MUG).encode()
+        for cl in ("-1", "abc", "1.5", "\u0661"):
+            with self.subTest(cl=cl):
+                status, data, _ = wsgi(s, "POST", "/orders", body, CONTENT_LENGTH=cl, HTTP_IDEMPOTENCY_KEY="k")
+                self.assertTrue(status.startswith("400"), (cl, status))
+        self.assertTrue(wsgi(s, "POST", "/orders", b"x" * 70000, CONTENT_LENGTH="70000")[0].startswith("413"))
+        t = int(clock())
+        for header in (f"t={t},v1=\u00e9", f"t=\u0661\u0662,v1={'0' * 64}", f"t={t},v1={'0' * 63}"):
+            with self.subTest(header=header):
+                status, data, hdrs = wsgi(s, "POST", "/webhooks/mockpay", b"{}", CONTENT_LENGTH="2", HTTP_MOCKPAY_SIGNATURE=header)
+                self.assertTrue(status.startswith("400"), (header, status, data))
+                self.assertEqual(hdrs.get("X-Content-Type-Options"), "nosniff")
+
+
     def test_end_to_end(self):
         s, pay, _ = make(self)
         server, thread = sp.serve(s)

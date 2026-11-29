@@ -17,6 +17,7 @@ import hashlib
 import hmac
 import http
 import json
+import re
 import sqlite3
 import threading
 import time
@@ -26,7 +27,8 @@ from wsgiref.simple_server import WSGIRequestHandler, make_server
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS products(id TEXT PRIMARY KEY, name TEXT NOT NULL,
-    price INTEGER NOT NULL CHECK(price >= 0), stock INTEGER NOT NULL CHECK(stock >= 0));
+    price INTEGER NOT NULL CHECK(typeof(price) = 'integer' AND price >= 0),
+    stock INTEGER NOT NULL CHECK(typeof(stock) = 'integer' AND stock >= 0));  -- INTEGER 열도 실수는 REAL로 저장하므로 형까지 확인
 CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, status TEXT NOT NULL, subtotal INTEGER NOT NULL,
     discount INTEGER NOT NULL, total INTEGER NOT NULL, currency TEXT NOT NULL, payment_id TEXT,
     created_at REAL NOT NULL, expires_at REAL NOT NULL, paid_at REAL);
@@ -43,6 +45,8 @@ MAX_ITEMS = 20
 KEY_MAX = 255
 MAX_BODY = 64 * 1024
 OPEN = ("pending_payment", "payment_failed")
+HEX64 = re.compile(r"[0-9a-f]{64}")
+DIGITS = re.compile(r"[0-9]{1,12}")
 
 
 class ApiError(Exception):
@@ -72,9 +76,9 @@ def parse_signature(header: str | None) -> tuple[int, list[str]]:
     t, sigs = None, []
     for part in (header or "").split(","):
         k, _, v = part.strip().partition("=")
-        if k == "t" and v.isdigit():
+        if k == "t" and DIGITS.fullmatch(v):  # ASCII 숫자만(str.isdigit은 다른 문자의 숫자도 받음)
             t = int(v)
-        elif k == "v1" and v:
+        elif k == "v1" and HEX64.fullmatch(v):  # 16진 64자가 아닌 서명은 버림(형식 오류는 400)
             sigs.append(v)
     if t is None or not sigs:
         raise ApiError(400, "서명 머리글 형식이 틀림(t=시각,v1=서명 필요)")
@@ -107,6 +111,8 @@ class Shop:
 
     # ---------- 상품·금액 ----------
     def add_product(self, pid: str, name: str, price: int, stock: int) -> None:
+        if type(price) is not int or price < 0 or type(stock) is not int or stock < 0:  # 1000.5원·True 같은 값은 거절
+            raise ValueError("가격·재고는 0 이상의 정수(원 단위)여야 함")
         with self.tx() as c:
             c.execute("INSERT INTO products VALUES(?,?,?,?)", (pid, name, price, stock))
 
@@ -240,8 +246,11 @@ class Shop:
             return new
 
         if etype == "payment.succeeded":
-            if d.get("amount") != total or d.get("currency") != currency:
-                return move("needs_review") + ":amount-mismatch"  # 금액·통화가 다르면 결제 완료로 보지 않음
+            mismatch = d.get("amount") != total or d.get("currency") != currency
+            if mismatch and status in OPEN:
+                return move("needs_review") + ":amount-mismatch"  # 금액·통화가 다르면 결제 완료로 보지 않음(재고는 잡아 둔 채 사람이 처리)
+            if mismatch:
+                return f"ignored:amount-mismatch:{status}"  # 이미 정해진 상태(paid 등)는 되돌리지 않고 기록만
             if status in OPEN:
                 return move("paid", paid_at=self.clock())
             if status == "expired":
@@ -270,7 +279,10 @@ class Shop:
         method, path = environ["REQUEST_METHOD"], environ.get("PATH_INFO", "")
         extra: list[tuple[str, str]] = []
         try:
-            length = int(environ.get("CONTENT_LENGTH") or 0)
+            cl = environ.get("CONTENT_LENGTH") or "0"
+            if not re.fullmatch(r"[0-9]+", cl):  # 음수(-1이면 끝까지 읽음)·숫자 아닌 길이는 400
+                raise ApiError(400, "Content-Length가 0 이상의 정수가 아님")
+            length = int(cl)
             if length > MAX_BODY:
                 raise ApiError(413, "본문이 너무 큼")
             raw = environ["wsgi.input"].read(length) if length else b""
@@ -296,7 +308,7 @@ class Shop:
         except Exception as e:  # 처리하지 못한 예외도 JSON 500으로(내부 내용은 응답에 넣지 않음)
             status, data = 500, {"error": "서버 오류", "kind": type(e).__name__}
         start_response(f"{status} {http.HTTPStatus(status).phrase}",
-                       [("Content-Type", "application/json; charset=utf-8"), *extra])
+                       [("Content-Type", "application/json; charset=utf-8"), ("X-Content-Type-Options", "nosniff"), *extra])
         return [json.dumps(data, ensure_ascii=False).encode("utf-8")]
 
 
