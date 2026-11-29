@@ -25,7 +25,7 @@ source_checked_at: 2026-11-29
 content_updated_at: 2026-11-29
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
-  - '[공통 실습 passed] 2026-11-29 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Claude Code가 연 PowerShell 창에서 python docs/practice/AD-007/run_practice.py --save → 단위 테스트 11개 통과, 처음 설정(사용자·프로젝트 공유·프로젝트 로컬) 점검 위험 1·주의 5·참고 2(종료 코드 1)와 도구 호출 15개 판정, 고친 설정 위험·주의 0(종료 코드 0)과 판정이 바뀐 호출 5개, JSON 요약, Codex 설정 5개 점검과 동작별 결과, 입력 오류 4종 종료 코드 2, 결함 사본 28종 검출, 출력 캡처(cp949) 끝까지 · 기록: docs/practice/AD-007/evidence/run-2026-11-29.txt'
+  - '[공통 실습 passed] 2026-11-29 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Claude Code가 연 PowerShell 창에서 python docs/practice/AD-007/run_practice.py --save → 단위 테스트 11개 통과, 처음 설정(사용자·프로젝트 공유·프로젝트 로컬) 점검 위험 1·주의 5·참고 3(종료 코드 1)과 도구 호출 15개 판정, 고친 설정 위험·주의 0(종료 코드 0)과 판정이 바뀐 호출 5개, JSON 요약, Codex 설정 5개 점검과 동작별 결과, 입력 오류 4종 종료 코드 2, 결함 사본 29종 검출, 출력 캡처(cp949) 끝까지 · 기록: docs/practice/AD-007/evidence/run-2026-11-29.txt'
   - '[작성 중 발견] 큰따옴표 안의 명령 치환("$(…)")도 셸이 실행하므로 조각으로 봐야 함 → 따옴표 안에서도 $(…)와 `…`를 꺼내 판정'
   - '[작성 중 발견] 결함 사본의 시험 메시지가 이 PC의 사용자 폴더 가리기와 겹치지 않게, 예시 설정은 가상 경로(C:\work\app, C:\Users\demo)만 씀'
   - '[Claude Code 판정 비교 not-run] 이 PC의 PATH에 claude 없음 — 도구의 판정은 문서 규칙을 흉내 낸 것이고 실제 Claude Code의 판정과 비교하지 못함'
@@ -40,6 +40,8 @@ approved_at: null
 changelog:
   - date: 2026-11-29
     summary: '2라운드 세 번째 순환 초안 — Claude Code 권한·설정·권한 모드 문서, Codex 승인·보안 문서 확인, 권한 규칙 판정·느슨한 규칙 알림·Codex 동작별 결과·입력 오류·결함 사본 실행(passed). 쉬운 말 쓰기 규칙 적용'
+  - date: 2026-11-29
+    summary: '검토(review/step02 abadcff) 낮음 3건 반영 — 권한 모드 auto와 disableAutoMode를 본문에 넣고 기본 모드 auto(주의)·acceptEdits·dontAsk(참고)를 알림(L-1), Codex의 Auto는 workspace-write + on-request 묶음으로 바로잡음(L-2), 30초 요약의 보안 경계·Bash·.git·curl 풀이(L-3), 실습 재실행(passed)'
 license_notes:
   - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/AD-007/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
 related_guides: ['AD-003', 'AD-009', 'IN-006']
@@ -54,12 +56,12 @@ search_aliases: ['권한', 'permissions', 'allow', 'ask', 'deny', 'settings.json
      - 권한 규칙은 allow(묻지 않고 허용)·ask(물어보고)·deny(막음) 세 목록에 적는 줄입니다.
      - 도구 호출(AI가 명령 실행·파일 읽기·고치기·웹 가져오기를 하려는 것)마다 '막힘·물음·허용'을 판정하고, 느슨하거나 위험한 규칙을 알립니다.
   2. **Codex:** 설정 파일(config.toml)의 샌드박스(프로그램이 건드릴 수 있는 범위를 제한해 실행하는 방식)와 승인 정책(언제 사람에게 묻는지)을 읽습니다.
-     - 작업 폴더 쓰기·`.git` 쓰기·밖에 쓰기·네트워크마다 '허용·승인 요청·막힘'을 표로 보여 줍니다.
+     - 작업 폴더 쓰기·`.git`(Git이 기록을 넣어 두는 숨은 폴더) 쓰기·밖에 쓰기·네트워크마다 '허용·승인 요청·막힘'을 표로 보여 줍니다.
 - **핵심 교훈:**
   - **규칙의 순서:** Claude Code의 규칙은 deny → ask → allow 순서로 처음 맞는 것이 이깁니다. 더 자세한 규칙이 먼저 오지 않습니다.
   - **글자 하나의 차이:** `Bash(ls *)`와 `Bash(ls*)`는 빈칸 하나 차이지만, 뒤의 것은 `lsof`도 허용합니다.
-  - **인자 제한은 깨지기 쉬움:** 주소를 묶으려는 `Bash(curl https://api.example.com/*)`는, 이 도구의 판정에서 같은 줄에 다른 주소와 `-d @.env`를 붙인 명령까지 허용됐습니다(2단계, 별표가 빈칸을 넘어 뒤의 글자까지 맞기 때문).
-  - **보안 경계가 아님:** Bash 규칙은 프로그램을 둘러싼 보안 경계가 아닙니다. 막아야 할 것은 deny와 샌드박스로 함께 막습니다.
+  - **인자 제한은 깨지기 쉬움:** 주소를 묶으려는 `Bash(curl https://api.example.com/*)`(curl은 웹 주소로 자료를 주고받는 명령)는, 이 도구의 판정에서 같은 줄에 다른 주소와 `-d @.env`를 붙인 명령까지 허용됐습니다(2단계, 별표가 빈칸을 넘어 뒤의 글자까지 맞기 때문).
+  - **보안 경계가 아님:** Bash(Claude Code가 명령을 실행하는 셸) 규칙은 프로그램을 둘러싼 보안 경계(피해 갈 수 없게 막는 벽)가 아닙니다. 같은 프로그램을 다른 꼴로 부르면 비켜 갈 수 있으니, 막아야 할 것은 deny와 샌드박스로 함께 막습니다.
 - **대상:** Claude Code·Codex를 팀 저장소에서 쓰려는 사람, 매번 묻는 것이 번거로워 허용 규칙을 늘리고 있는 사람(중급 단계).
 - **도구 지원:** 두 도구 모두 `official`입니다. 권한 규칙과 샌드박스·승인 정책은 각 도구에 내장된 기능입니다. 이 PC에는 두 CLI(명령줄로 쓰는 프로그램)가 없어, 도구의 판정을 실제 판정과 비교하지 못했습니다(`not-run`·`blocked`).
 - **전제:** 권한 모드(plan·default 정도)를 알고, JSON 설정 파일을 열어 고쳐 본 적이 있으면 됩니다. 경로와 샌드박스라는 말은 들어 본 정도면 됩니다. CLAUDE.md 프로젝트 지침 설계(AD-003)를 읽었으면 더 좋습니다.
@@ -86,7 +88,7 @@ search_aliases: ['권한', 'permissions', 'allow', 'ask', 'deny', 'settings.json
   작업 폴더의 .git 쓰기: 승인 요청
 ```
 
-- **처음 설정:** 위험 1개(로컬 설정의 `bypassPermissions`), 주의 5개, 참고 2개로 종료 코드 1이었습니다.
+- **처음 설정:** 위험 1개(로컬 설정의 `bypassPermissions`), 주의 5개, 참고 3개로 종료 코드 1이었습니다.
   - `Bash(ls*)`는 `lsof`를, `Bash(git *)`은 `git reset --hard`를 묻지 않고 허용했습니다.
   - `Read(./.env)`는 맨 위의 `.env`만 막고 `config/.env`는 막지 못했습니다.
   - 빗금 하나로 시작한 `Read(/Users/demo/.ssh/**)`는 홈의 `.ssh`에 닿지 않았습니다.
@@ -128,27 +130,28 @@ search_aliases: ['권한', 'permissions', 'allow', 'ask', 'deny', 'settings.json
 7. **웹 가져오기:** `WebFetch(domain:docs.python.org)`는 그 도메인(웹 주소의 사이트 이름 부분)만, `domain:*.example.com`은 하위 도메인 어디든(맨 도메인 자신은 아님) 맞는다. 호스트 이름은 대소문자를 무시한다.
 8. **합치기:** allow·ask·deny 목록은 세 파일에서 합친다. 하나만 쓰는 값(`defaultMode`)은 로컬 → 프로젝트 공유 → 사용자 순으로 앞의 것을 쓴다.
 9. **알림:**
-   - **위험:** `Bash` 통째 허용, `bypassPermissions`.
+   - **위험:** `Bash` 통째 허용, 기본 모드 `bypassPermissions`.
    - **주의:**
      - 끝이 아닌 별표, 빈칸 없이 붙은 별표, 프로그램 이름 바로 뒤의 별표(읽기 전용 명령 빼고).
      - 주소를 묶는 curl·wget 허용, 빗금 하나로 시작한 `/Users/…`, 역슬래시 경로, 깨진 규칙.
-   - **참고:** curl·wget deny의 한계, `.env` deny 없음, `disableBypassPermissionsMode` 없음.
+     - 기본 모드 `auto`(사람 대신 분류기가 확인).
+   - **참고:** curl·wget deny의 한계, `.env` deny 없음, 기본 모드 `acceptEdits`·`dontAsk`, `disableBypassPermissionsMode`·`disableAutoMode` 없음.
 10. **Codex:**
     - **알림:** 은퇴한 `untrusted`는 오류, `danger-full-access`는 위험, `workspace-write`에서 네트워크를 켜면 주의.
     - **동작별 표:** `.git`은 쓰기 가능한 곳 안에서도 읽기 전용으로 본다. 샌드박스 밖 동작은 `on-request`면 승인 요청, `never`면 막힘으로 본다.
 11. **종료 코드:** 0 위험·오류 없음 · 1 위험이나 오류 있음 · 2 입력 오류(파일 없음, JSON·TOML(이름 = 값 줄로 쓰는 설정 파일 형식, Codex의 config.toml) 형식 오류, 도구 호출 형식 오류). `--json`의 `exit_code`도 같다.
-12. **결함 사본 28개가 시험에 잡힌다** (7단계). 결함 사본은 시험이 정말 잘못을 잡는지 보려고 코드 한 곳을 일부러 틀리게 바꾼 사본입니다.
+12. **결함 사본 29개가 시험에 잡힌다** (7단계). 결함 사본은 시험이 정말 잘못을 잡는지 보려고 코드 한 곳을 일부러 틀리게 바꾼 사본입니다.
     - 순서·별표: 경로 규칙을 allow부터 봄, Bash deny를 안 봄, `:*`를 모름, 맨 명령과 안 맞음, 별표가 빈칸을 못 넘음.
     - 복합 명령: 구분자 일부를 빠뜨림, `$(…)` 안을 안 봄, 큰따옴표 안의 치환을 안 봄, 따옴표를 무시함, `2>&1`을 나눔.
     - 파일: 읽기 전용 명령을 모름, `cat` 등의 파일에 deny를 안 씀, 리디렉션을 안 봄.
     - 경로: `//`를 모름, 사용자 설정의 `/` 기준이 틀림, `.env`를 맨 위에만 맞춤, `*`가 폴더를 넘음, 드라이브 경로를 안 바꿈, 밖 읽기도 허용.
-    - 그 밖: `*.`가 맨 도메인과 맞음, 목록을 안 합침, 우선순위가 거꾸로, `bypassPermissions`를 안 알림, 끝이 아닌 별표를 안 알림.
+    - 그 밖: `*.`가 맨 도메인과 맞음, 목록을 안 합침, 우선순위가 거꾸로, `bypassPermissions`를 안 알림, `auto`를 안 알림, 끝이 아닌 별표를 안 알림.
     - Codex: `untrusted`를 안 알림, `.git` 보호를 모름, `never`를 승인 요청으로 봄, 네트워크 설정을 안 봄.
 
 **하지 못하는 것:**
 
 - **흉내일 뿐:** 이 도구의 판정은 문서에 적힌 규칙을 흉내 낸 것입니다. 실제 Claude Code·Codex의 판정과 이 PC에서 비교하지 못했습니다(두 CLI 없음).
-- **권한 모드:** 판정은 규칙 단계까지입니다. `bypassPermissions`·`acceptEdits`·`dontAsk` 같은 모드가 '물음'을 어떻게 바꾸는지는 흉내 내지 않고, 위험한 모드만 알립니다.
+- **권한 모드:** 판정은 규칙 단계까지입니다. `bypassPermissions`·`auto`·`acceptEdits`·`dontAsk` 같은 모드가 '물음'을 어떻게 바꾸는지는 흉내 내지 않습니다. 기본 모드로 정한 값만 알립니다(`bypassPermissions` 위험, `auto` 주의, `acceptEdits`·`dontAsk` 참고).
 - **관리 설정:** 조직이 내려 주는 관리 설정(managed settings)과 명령줄 옵션은 읽지 않습니다. 문서는 이 둘이 로컬 설정보다 우선한다고 적습니다.
 - **`./.env`의 범위:** `./`를 붙인 꼴이 아래 폴더까지 닿는지는 문서로 확인하지 못했습니다. 이 도구는 지금 폴더에만 맞춥니다. 확실히 막으려면 문서가 '지금 폴더와 그 아래 어디든'이라고 적은 `Read(**/.env)`를 쓰세요.
 - **경로의 대소문자:** Read·Edit 경로의 대소문자 구별은 문서에서 찾지 못했습니다. 이 도구는 구별합니다.
@@ -201,13 +204,13 @@ permcheck.py codex
 - **목록은 합침:** `permissions.allow` 같은 목록은 하나를 고르지 않고 합친다고 적습니다. 그래서 사용자 설정의 느슨한 allow가 팀 프로젝트에서도 살아 있습니다(2단계의 `Bash(git *)`).
 - **신뢰 전 allow:** 공유 프로젝트의 allow 규칙은 각자가 그 폴더를 신뢰한 뒤에 적용되고, deny·ask는 바로 적용된다고 적습니다.
 
-**권한 모드(Claude Code 권한 문서):** `default`는 대부분의 편집·셸 명령·네트워크 요청 전에 묻습니다. `acceptEdits`는 파일 고치기와 흔한 파일 명령을 자동으로 받아들이고, `plan`은 읽고 조사만 합니다. `dontAsk`는 물어야 할 호출을 모두 거절하고, `bypassPermissions`는 묻기를 건너뜁니다. `permissions.disableBypassPermissionsMode`를 `"disable"`로 두면 `bypassPermissions`를 쓰지 못하게 할 수 있다고 적습니다.
+**권한 모드(Claude Code 권한 문서):** `default`는 대부분의 편집·셸 명령·네트워크 요청 전에 묻습니다. `acceptEdits`는 파일 고치기와 흔한 파일 명령을 자동으로 받아들이고, `plan`은 읽고 조사만 합니다. `auto`는 평소에는 묻지 않고, 셸 명령·네트워크 요청 같은 동작 전에는 사람 대신 백그라운드 분류기(동작을 자동으로 판정하는 프로그램)가 확인합니다. `dontAsk`는 물어야 할 호출을 모두 거절하고, `bypassPermissions`는 묻기를 건너뜁니다. `permissions.disableBypassPermissionsMode`나 `permissions.disableAutoMode`를 `"disable"`로 두면 `bypassPermissions`나 `auto`를 쓰지 못하게 할 수 있다고 적습니다.
 
 **Codex 샌드박스와 승인(Codex 'Agent approvals & security' 문서):**
 
 - **샌드박스 세 가지:**
   - `read-only`는 파일 읽기와 읽기 전용 샌드박스 안의 명령만 됩니다.
-  - `workspace-write`(문서의 Auto)는 작업 폴더 안에서 읽기·고치기·명령 실행까지 됩니다.
+  - `workspace-write`는 작업 폴더 안에서 읽기·고치기·명령 실행까지 됩니다. 문서의 'Auto'는 샌드박스 이름이 아니라 `workspace-write` + `on-request`(승인 정책)의 묶음(preset)입니다. 그래서 `workspace-write`만 정하고 승인 정책을 `never`로 두면 Auto와 같지 않습니다.
   - `danger-full-access`는 샌드박스가 없습니다. `--dangerously-bypass-approvals-and-sandbox`(줄여서 `--yolo`)는 샌드박스도 승인도 없이 실행하며, 문서는 권하지 않는다고 표시합니다.
 - **승인 정책:** `on-request`는 샌드박스가 허용한 명령은 묻지 않고 실행합니다. `never`(`-a never`)는 승인 묻기를 끕니다. `approval_policy = "untrusted"`는 더는 지원하지 않으며, 남아 있으면 Codex가 시작하지 못할 수 있다고 적습니다.
 - **작업 공간:** 지금 폴더와 `/tmp` 같은 임시 폴더입니다. 다만 쓰기 가능한 곳 안에서도 `.git`은 읽기 전용으로 보호하고, `.agents`·`.codex`·`.aws` 폴더가 있으면 그것도 보호한다고 적습니다. 그래서 Codex가 커밋하려면 승인이 필요합니다.
@@ -299,7 +302,7 @@ python -X utf8 -B -m unittest -v test_ad007
 python -X utf8 -B run_practice.py --save
 ```
 
-- **결함 사본:** 7단계는 28종을 만들고, 28종 모두 시험이 실패하는 것을 확인합니다. 규칙을 하나 더 흉내 내면 시험과 결함 사본을 함께 더하세요.
+- **결함 사본:** 7단계는 29종을 만들고, 29종 모두 시험이 실패하는 것을 확인합니다. 규칙을 하나 더 흉내 내면 시험과 결함 사본을 함께 더하세요.
 - **실제와 비교:** 두 CLI가 있는 PC라면 같은 설정으로 Claude Code를 plan 모드로 열고, 판정 목록의 명령을 하나씩 요청해 이 도구의 판정과 같은지 기록하세요. 이 가이드는 그 비교를 하지 못했습니다.
 
 ## 실행 결과 검증
@@ -307,12 +310,12 @@ python -X utf8 -B run_practice.py --save
 | 검증 항목 | 상태 | 증거 |
 |---|---|---|
 | 단위 테스트 11개(규칙 순서, 별표, 복합 명령·명령 치환, 읽기 전용 명령과 파일, 경로 꼴·Windows, 규칙 없을 때, 웹 가져오기, 합치기·우선순위, 알림, Codex 알림·표, 종료 코드·JSON·입력 오류) | passed(건너뛴 것 없음) | `docs/practice/AD-007/evidence/run-2026-11-29.txt` 1단계 |
-| 처음 설정: 위험 1·주의 5·참고 2, 종료 코드 1, 도구 호출 15개 판정 | passed | 같은 파일 2단계 |
+| 처음 설정: 위험 1·주의 5·참고 3, 종료 코드 1, 도구 호출 15개 판정 | passed | 같은 파일 2단계 |
 | 고친 설정: 위험·주의 0, 종료 코드 0, 판정이 바뀐 호출 5개 | passed | 같은 파일 3단계 |
 | JSON 요약(판정 15개, exit_code 일치) | passed | 같은 파일 4단계 |
 | Codex 설정 5개(종료 코드, `.git` 승인 요청, 네트워크, 위험·오류) | passed | 같은 파일 5단계 |
 | 입력 오류 4종(JSON 쉼표, 없는 파일, TOML, 도구 호출 형식)에서 종료 코드 2 | passed | 같은 파일 6단계 |
-| 결함 사본 28종에서 시험 실패 | passed(스물여덟 다 검출) | 같은 파일 7단계 |
+| 결함 사본 29종에서 시험 실패 | passed(스물아홉 다 검출) | 같은 파일 7단계 |
 | UTF-8 모드 없이 출력 캡처(cp949) | passed | 같은 파일 8단계 |
 | Claude Code의 실제 판정과 비교 | not-run | 이 PC에 claude CLI 없음 |
 | Codex의 실제 샌드박스와 비교 | blocked | Codex CLI 미설치 |
@@ -362,12 +365,12 @@ python -X utf8 -B run_practice.py --save
 
 | 문서 | 확인한 섹션 |
 |---|---|
-| Claude Code Docs — Permissions | 규칙 순서(deny → ask → allow, 자세함은 순서를 바꾸지 않음), 규칙 꼴, 별표·빈칸·`:*`·가운데 별표(`git * main`, 시작할 때 경고), 복합 명령과 구분자, 깨지기 쉬운 인자 규칙과 curl·wget 권고, 보안 경계가 아님, 읽기 전용 명령 목록, 경로 꼴(`//`·`~/`·`/`·상대, `*`·`**`, Windows `/c/…`), 파일 명령·리디렉션에 deny 적용과 그 한계, WebFetch 도메인, 승인 표, 권한 모드 표, `disableBypassPermissionsMode` |
+| Claude Code Docs — Permissions | 규칙 순서(deny → ask → allow, 자세함은 순서를 바꾸지 않음), 규칙 꼴, 별표·빈칸·`:*`·가운데 별표(`git * main`, 시작할 때 경고), 복합 명령과 구분자, 깨지기 쉬운 인자 규칙과 curl·wget 권고, 보안 경계가 아님, 읽기 전용 명령 목록, 경로 꼴(`//`·`~/`·`/`·상대, `*`·`**`, Windows `/c/…`), 파일 명령·리디렉션에 deny 적용과 그 한계, WebFetch 도메인, 승인 표, 권한 모드 표(`auto`의 백그라운드 분류기 포함), `disableBypassPermissionsMode`·`disableAutoMode` |
 | Claude Code Docs — Settings | 설정 파일 세 가지와 대상, 우선순위(관리 → 명령줄 → 로컬 → 공유 → 사용자), 목록은 합침, 공유 프로젝트 allow는 신뢰 뒤 적용 |
 | Claude Code Docs — Permission modes | plan 모드(바꾸지 않고 조사·제안) — 절차 1 |
-| ChatGPT Learn — Agent approvals & security | 샌드박스 세 가지, `on-request`·`never`, 은퇴한 `untrusted`, 네트워크 기본 꺼짐과 `network_access`, 작업 공간과 `.git` 등 보호 경로, `--yolo`, `codex --sandbox read-only --ask-for-approval on-request` |
+| ChatGPT Learn — Agent approvals & security | 샌드박스 세 가지, 'Auto' 묶음(`workspace-write` + `on-request`), `on-request`·`never`, 은퇴한 `untrusted`, 네트워크 기본 꺼짐과 `network_access`, 작업 공간과 `.git` 등 보호 경로, `--yolo`, `codex --sandbox read-only --ask-for-approval on-request` |
 | ChatGPT Learn — Pricing (`learn.chatgpt.com/docs/pricing`) | 맨 위 포함 플랜 문장, Plus·API Key 항목의 CLI 언급, Free $0·Go $8 — 30초 요약 '비용' 줄의 근거 |
 
 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/AD-007/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
-변경 이력: 2026-11-29 2라운드 세 번째 순환 초안 작성(검토 대기, 관리자 승인 전).
+변경 이력: 2026-11-29 2라운드 세 번째 순환 초안 작성. 같은 날 검토 낮음 3건 반영(권한 모드 auto, Codex의 Auto 묶음, 용어 풀이) — 검토 대기, 관리자 승인 전.

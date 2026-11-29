@@ -76,6 +76,7 @@ class Settings:
     rules: list[Rule] = field(default_factory=list)
     default_mode: tuple[str, str] | None = None  # (값, 범위)
     disable_bypass: tuple[str, str] | None = None
+    disable_auto: tuple[str, str] | None = None
     bad: list[Finding] = field(default_factory=list)
 
 
@@ -383,6 +384,8 @@ def load_settings(files: dict[str, str]) -> Settings:
             st.default_mode = (str(perm["defaultMode"]), scope)
         if "disableBypassPermissionsMode" in perm:
             st.disable_bypass = (str(perm["disableBypassPermissionsMode"]), scope)
+        if "disableAutoMode" in perm:
+            st.disable_auto = (str(perm["disableAutoMode"]), scope)
     return st
 
 
@@ -515,9 +518,22 @@ def lint_claude(st: Settings, ctx: Ctx) -> list[Finding]:
     if st.default_mode and st.default_mode[0] == "bypassPermissions":
         out.append(Finding(DANGER, f"{SCOPE_NAME[st.default_mode[1]]} defaultMode", "bypassPermissions: 권한 묻기를 건너뜀(문서)",
                            "default·plan·acceptEdits 중에서 고르기"))
+    mode_where = f"{SCOPE_NAME[st.default_mode[1]]} defaultMode" if st.default_mode else ""
+    mode = st.default_mode[0] if st.default_mode else ""
+    if mode == "auto":
+        out.append(Finding(WARN, mode_where, "auto: 평소에는 묻지 않고, 셸 명령·네트워크 요청 전에는 사람 대신 백그라운드 분류기가 확인함(문서)",
+                           '팀 설정의 기본은 default나 plan으로, auto를 막으려면 permissions.disableAutoMode를 "disable"로(문서)'))
+    elif mode == "acceptEdits":
+        out.append(Finding(NOTE, mode_where, "acceptEdits: 파일 고치기와 흔한 파일 명령(mkdir·touch·mv·cp 등)을 묻지 않고 받아들임(문서)",
+                           "고친 내용은 변경 내역(diff)으로 확인하기"))
+    elif mode == "dontAsk":
+        out.append(Finding(NOTE, mode_where, "dontAsk: 물어야 할 호출을 모두 거절함(문서) - 허용 규칙에 없는 일은 멈춤"))
     if not st.disable_bypass or st.disable_bypass[0] != "disable":
         out.append(Finding(NOTE, "permissions", "disableBypassPermissionsMode가 disable이 아님 - bypassPermissions 모드를 쓸 수 있음",
                            'permissions.disableBypassPermissionsMode를 "disable"로(문서)'))
+    if not st.disable_auto or st.disable_auto[0] != "disable":
+        out.append(Finding(NOTE, "permissions", "disableAutoMode가 disable이 아님 - auto 모드를 쓸 수 있음",
+                           'permissions.disableAutoMode를 "disable"로(문서)'))
     return sorted(out, key=lambda f: LEVEL_ORDER.index(f.level))
 
 

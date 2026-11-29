@@ -1,4 +1,4 @@
-# AD-007 실습 실행 기록 - 2026-11-29T14:21:50+09:00
+# AD-007 실습 실행 기록 - 2026-11-29T15:33:30+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · 설정은 samples/의 가상 파일만 읽음
 
 ## 1. 단위 테스트
@@ -36,6 +36,8 @@ $ python permcheck.py claude --user samples/before/user.json --project … --loc
        고치는 법: permissions.deny에 "Read(**/.env)"를 더하기
 [참고] permissions: disableBypassPermissionsMode가 disable이 아님 - bypassPermissions 모드를 쓸 수 있음
        고치는 법: permissions.disableBypassPermissionsMode를 "disable"로(문서)
+[참고] permissions: disableAutoMode가 disable이 아님 - auto 모드를 쓸 수 있음
+       고치는 법: permissions.disableAutoMode를 "disable"로(문서)
 도구 호출 판정:
   [허용] Bash(npm run test --watch) <- Bash(npm run test *) (프로젝트 공유) - allow 규칙
   [물음] Bash(npm run test && npm run deploy) - 규칙 없음 - 허용되지 않은 조각 'npm run deploy'(셸 명령은 물음, 문서)
@@ -200,9 +202,11 @@ $ python -m unittest Merge.test_lists_merge_and_precedence   (결함 사본: 여
   - 기대: 결함 사본(여러 설정 파일의 목록을 합치지 않음(마지막 것만))에서 시험이 실패한다 -> OK
 $ python -m unittest Merge.test_lists_merge_and_precedence   (결함 사본: 하나만 쓰는 값의 우선순위를 거꾸로, 종료 코드 1) -> AssertionError: Tuples differ: ('acceptEdits', 'user') != ('default', 'local') / FAILED (failures=1)
   - 기대: 결함 사본(하나만 쓰는 값의 우선순위를 거꾸로)에서 시험이 실패한다 -> OK
-$ python -m unittest Lint.test_lint_claude   (결함 사본: bypassPermissions를 위험으로 알리지 않음, 종료 코드 1) -> AssertionError: ('위험', '프로젝트 공유 defaultMode') not found in {('참고', 'permissions'), ('참고', '프로젝트 공유 deny Bash(curl *)'),  …(생략) / FAILED (failures=1)
+$ python -m unittest Lint.test_lint_claude   (결함 사본: bypassPermissions를 위험으로 알리지 않음, 종료 코드 1) -> AssertionError: ('위험', '프로젝트 공유 defaultMode') not found in {('주의', '프로젝트 공유 allow Bash(git *)'), ('주의', '프로젝트 공유 allow B …(생략) / FAILED (failures=1)
   - 기대: 결함 사본(bypassPermissions를 위험으로 알리지 않음)에서 시험이 실패한다 -> OK
-$ python -m unittest Lint.test_lint_claude   (결함 사본: *가 하위 명령 앞에 있는 allow를 알리지 않음, 종료 코드 1) -> AssertionError: ('주의', '프로젝트 공유 allow Bash(git * main)') not found in {('참고', 'Read(.env)'), ('주의', '프로젝트 공유 allow Bash( …(생략) / FAILED (failures=1)
+$ python -m unittest Lint.test_lint_claude   (결함 사본: auto 모드를 알리지 않음, 종료 코드 1) -> AssertionError: Lists differ: [] != ['주의'] / FAILED (failures=1)
+  - 기대: 결함 사본(auto 모드를 알리지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest Lint.test_lint_claude   (결함 사본: *가 하위 명령 앞에 있는 allow를 알리지 않음, 종료 코드 1) -> AssertionError: ('주의', '프로젝트 공유 allow Bash(git * main)') not found in {('주의', '프로젝트 공유 allow Bash(git *)'), ('주의', '프로젝트 …(생략) / FAILED (failures=1)
   - 기대: 결함 사본(*가 하위 명령 앞에 있는 allow를 알리지 않음)에서 시험이 실패한다 -> OK
 $ python -m unittest Codex.test_lint_and_matrix   (결함 사본: Codex의 은퇴한 untrusted를 알리지 않음, 종료 코드 1) -> AssertionError: Lists differ: ['주의'] != ['오류'] / FAILED (failures=1)
   - 기대: 결함 사본(Codex의 은퇴한 untrusted를 알리지 않음)에서 시험이 실패한다 -> OK
@@ -212,7 +216,7 @@ $ python -m unittest Codex.test_lint_and_matrix   (결함 사본: never를 승�
   - 기대: 결함 사본(never를 승인 요청으로 봄)에서 시험이 실패한다 -> OK
 $ python -m unittest Codex.test_lint_and_matrix   (결함 사본: network_access를 보지 않음, 종료 코드 1) -> AssertionError: Lists differ: [] != ['주의'] / FAILED (failures=1)
   - 기대: 결함 사본(network_access를 보지 않음)에서 시험이 실패한다 -> OK
-  결함 사본 28개 중 28개를 시험이 잡음
+  결함 사본 29개 중 29개를 시험이 잡음
 
 ## 8. 출력 캡처 상태(UTF-8 모드 없이)
 $ (UTF-8 모드 없이) 2단계 명령   (종료 코드 1, cp949로 읽은 첫 줄·끝 줄)

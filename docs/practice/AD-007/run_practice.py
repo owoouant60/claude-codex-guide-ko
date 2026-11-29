@@ -119,6 +119,7 @@ MUTANTS = [
      'SCOPES = ["local", "project", "user"]', "test_ad007.Merge.test_lists_merge_and_precedence"),
     ("bypassPermissions를 위험으로 알리지 않음", '    if st.default_mode and st.default_mode[0] == "bypassPermissions":', "    if False:",
      "test_ad007.Lint.test_lint_claude"),
+    ("auto 모드를 알리지 않음", '    if mode == "auto":', "    if False:", "test_ad007.Lint.test_lint_claude"),
     ("*가 하위 명령 앞에 있는 allow를 알리지 않음", '                elif "*" in spec[:-1]:', "                elif False:",
      "test_ad007.Lint.test_lint_claude"),
     ("Codex의 은퇴한 untrusted를 알리지 않음", '    if ap == "untrusted":', "    if False:", "test_ad007.Codex.test_lint_and_matrix"),

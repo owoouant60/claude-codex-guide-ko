@@ -16,6 +16,7 @@
       "Bash(curl *)",
       "Bash(wget *)"
     ],
-    "disableBypassPermissionsMode": "disable"
+    "disableBypassPermissionsMode": "disable",
+    "disableAutoMode": "disable"
   }
 }

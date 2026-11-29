@@ -144,11 +144,17 @@ class Lint(Base):
         self.assertTrue(any(f.where.startswith("Read(") and f.level == pc.NOTE for f in found))  # .env deny 없음
         self.assertEqual(pc.exit_code(found), 1)
         st = self.settings(project={"allow": ["Bash(npm run test *)", "Bash(ls *)"], "deny": ["Read(**/.env)", "Bash(x("],
-                                    "disableBypassPermissionsMode": "disable"})
+                                    "disableBypassPermissionsMode": "disable", "disableAutoMode": "disable"})
         found = pc.lint_claude(st, CTX)
         self.assertEqual([f.level for f in found], [pc.WARN])  # 깨진 규칙 하나만(.env deny 있음, ls *는 읽기 전용)
         self.assertIn("규칙 형식이 아님", found[0].message)
         self.assertEqual(pc.exit_code(found), 0)
+        for mode, level in (("auto", pc.WARN), ("acceptEdits", pc.NOTE), ("dontAsk", pc.NOTE), ("plan", None)):
+            st = self.settings(user={"defaultMode": mode})
+            got = [f.level for f in pc.lint_claude(st, CTX) if f.where.endswith("defaultMode")]
+            self.assertEqual(got, [level] if level else [], mode)  # auto는 분류기가 확인(사람이 아님) - 주의
+        notes = [f.message for f in pc.lint_claude(self.settings(project={"deny": ["Read(**/.env)"]}), CTX)]
+        self.assertTrue(any("disableAutoMode" in m for m in notes) and any("disableBypassPermissionsMode" in m for m in notes))
 
 
 class Codex(Base):
