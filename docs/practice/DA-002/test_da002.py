@@ -49,6 +49,8 @@ class Parse(unittest.TestCase):
         self.assertEqual(ds.describe_text(cols["우편번호"])["top"][0]["value"], "01234")  # 앞의 0이 그대로
         self.assertTrue(cols["수량"].numeric)
         self.assertEqual((cols["사번"].numeric, cols["사번"].why_text), (False, "--text로 글자 열로 정함"))  # 2/3이 숫자여도
+        self.assertEqual((cols["상품"].converted, cols["우편번호"].converted, cols["사번"].converted), (True, True, False))  # --text는 예외
+        self.assertIn("2번째 줄 '01234'", cols["우편번호"].why_text)
         half = ds.build_columns(["x"], [(2, ["1"]), (3, ["a"])])  # 딱 절반이면 숫자 열(섞인 글자는 알림)
         self.assertEqual((half["x"].numeric, half["x"].bad), (True, [(3, "a")]))
 
@@ -56,7 +58,8 @@ class Parse(unittest.TestCase):
 class Format(unittest.TestCase):
     def test_report_numbers(self):
         cases = {9999.6: "9,999.6", 1234.5: "1,234.5", 0.00001234: "0.0000123", 2554672.4137: "2,554,672.41", 980.0: "980",
-                 -0.0004: "-0.0004", 0.0: "0", 1234.567: "1,234.57", None: "-"}
+                 -0.0004: "-0.0004", 0.0: "0", 1234.567: "1,234.57", None: "-",
+                 0.015: "0.015", 0.0099: "0.0099", 0.0101: "0.0101", 0.00365: "0.00365", 0.5: "0.5", 0.1234: "0.123"}  # 1 미만은 유효 숫자 3자리
         for x, want in cases.items():  # 지수 표기(1e+04)나 잘린 값(1,234) 없이
             self.assertEqual(ds.fmt(x), want, x)
 
@@ -141,6 +144,13 @@ class Cli(unittest.TestCase):
             md = t / "보고서.md"
             self.assertEqual(self.run_main(sample, "--by", "없는열")[0], 2)
             self.assertEqual(self.run_main(sample, "--text", "없는열")[0], 2)
+            mixed = t / "mixed.csv"  # 재확인 R-1: 결측 표시가 절반을 넘는 숫자 열, 앞 0 값 하나가 든 수량 열
+            mixed.write_text("측정,수량\n1,10\n2,11\n3,12\n4,05\n" + "".join(f"NaN,{13 + i}\n" for i in range(6)), encoding="utf-8")
+            code, out, _ = self.run_main(str(mixed))
+            self.assertEqual(code, 1)  # 조용히 글자 열로 바뀌지 않고 주의·종료 코드 1
+            self.assertIn("주의: 측정 - 숫자 4개가 있지만 숫자가 절반 미만(4/10)", out)
+            self.assertIn("주의: 수량 - 숫자 10개가 있지만 앞에 0이 붙은 값이 있어(우편번호·코드 등) 글자 열로 봄: 5번째 줄 '05'", out)
+            self.assertEqual(self.run_main(str(mixed), "--text", "측정,수량")[0], 0)  # 직접 정하면 주의 없음
             self.run_main(sample, "--md", str(md))
             self.assertTrue(md.read_text(encoding="utf-8").startswith("# 기초 기술통계"))
 

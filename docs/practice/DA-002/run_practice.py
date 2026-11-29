@@ -80,7 +80,7 @@ MUTANTS = [
      "test_da002.Parse.test_numbers"),
     ("결측 표시(-·NA)를 모름", 'MISSING = {"", "na", "n/a", "-", "결측", "null", "none"}', 'MISSING = {""}',
      "test_da002.Parse.test_columns_missing_and_mixed"),
-    ("섞인 글자가 있어도 종료 코드 0", '        code = 1 if any(results[h].get("non_numeric") for h in num) else 0', "        code = 0",
+    ("섞인 글자가 있어도 종료 코드 0", '        code = 1 if any(results[h].get("non_numeric") for h in num) or converted else 0', "        code = 0",
      "test_da002.Cli.test_sample_report_json_and_errors"),
     ("칸 수가 다른 줄을 받아들임", "        if len(r) != len(header):", "        if False:", "test_da002.Cli.test_sample_report_json_and_errors"),
     ("같은 열 이름을 받아들임", "    if dup:", "    if False:", "test_da002.Cli.test_sample_report_json_and_errors"),
@@ -90,14 +90,17 @@ MUTANTS = [
      "test_da002.TextAndGroups.test_text_counts_and_groups"),
     ("많은 순으로 정렬하지 않음", "    top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:10]", "    top = list(counts.items())[:10]",
      "test_da002.TextAndGroups.test_text_counts_and_groups"),
-    ("숫자가 하나만 있어도 숫자 열(검토 L-1)", "        elif c.values and len(c.values) * 2 < len(c.texts):", "        elif False:",
+    ("숫자가 하나만 있어도 숫자 열(검토 L-1)", "        elif n_num and n_num * 2 < len(c.texts):", "        elif False:",
      "test_da002.Parse.test_code_columns_are_text"),
-    ("앞에 0이 붙은 코드를 숫자로(검토 L-1)", "        elif any(LEADING_ZERO.match(t) for t in c.texts):", "        elif False:",
+    ("앞에 0이 붙은 코드를 숫자로(검토 L-1)", "        elif lz:", "        elif False:",
      "test_da002.Parse.test_code_columns_are_text"),
     ("--text를 무시", "        if c.name in text_cols:", "        if False:", "test_da002.Parse.test_code_columns_are_text"),
     ("밑줄 숫자(1_000)를 받음", '    if "_" in s:\n        return None', '    if False:\n        return None', "test_da002.Parse.test_numbers"),
     ("유효 숫자 4자리로 되돌림(검토 L-2)", '    s = f"{x:,.2f}".rstrip("0").rstrip(".")', '    s = f"{x:,.4g}"', "test_da002.Format.test_report_numbers"),
-    ("작은 값을 0으로 보임", "    if x != 0 and abs(x) < 0.01:", "    if False:", "test_da002.Format.test_report_numbers"),
+    ("작은 값을 0으로 보임", "    if x != 0 and abs(x) < 1:", "    if False:", "test_da002.Format.test_report_numbers"),
+    ("0.01~1 사이 값을 소수 둘째 자리로(재확인 R-2)", "    if x != 0 and abs(x) < 1:", "    if x != 0 and abs(x) < 0.01:", "test_da002.Format.test_report_numbers"),
+    ("숫자가 있는데 글자 열로 바꾼 열을 알리지 않음(재확인 R-1)", "            c.converted = bool(why) and c.name not in text_cols and n_num > 0",
+     "            c.converted = False", "test_da002.Parse.test_code_columns_are_text"),
 ]
 
 
@@ -206,8 +209,22 @@ def main() -> int:
         codes.write_text("상품,우편번호,가격,사번\n사과,01234,9999.6,A-1\n배,04524,9999.6,1002\n2,13579,1234.5,1003\n", encoding="utf-8")
         code, text = run(["describe.py", str(codes), "--text", "사번"])
         log(f"$ python describe.py codes.csv --text 사번   (종료 코드 {code})\n" + "\n".join(text.splitlines()[2:]))
-        expect(code == 0 and "| 가격 | 3 | 0 | 7,077.9 | 9,999.6 |" in text and "01234 1개" in text and "절반 미만(1/3)" in text
-               and "--text로 글자 열로 정함" in text, "상품·우편번호·사번은 글자 열(앞의 0 그대로), 가격은 지수 표기 없이")
+        expect(code == 1 and "| 가격 | 3 | 0 | 7,077.9 | 9,999.6 |" in text and "01234 1개" in text and "절반 미만(1/3)" in text
+               and "--text로 글자 열로 정함" in text and "주의: 우편번호 - 숫자 3개가 있지만" in text,
+               "상품·우편번호는 글자 열(앞의 0 그대로)이지만 숫자가 있어 주의·종료 코드 1, 사번(--text)은 주의 없음, 가격은 지수 표기 없이")
+        code, text = run(["describe.py", str(codes), "--text", "상품,우편번호,사번"])
+        log(f"$ python describe.py codes.csv --text 상품,우편번호,사번   (종료 코드 {code}) -> 주의 {text.count('주의')}줄")
+        expect(code == 0 and "주의" not in text, "코드 열을 --text로 직접 정하면 주의 없이 종료 코드 0")
+        mixed = base / "nan.csv"
+        mixed.write_text("측정\n1\n2\n3\n4\n" + "NaN\n" * 6, encoding="utf-8")
+        code, text = run(["describe.py", str(mixed)])
+        log(f"$ python describe.py nan.csv   (종료 코드 {code}) -> " + next(ln for ln in text.splitlines() if ln.startswith("- 주의")))
+        expect(code == 1, "NaN이 절반을 넘어 글자 열이 된 숫자 열도 주의·종료 코드 1(재확인 R-1)")
+        rate = base / "rate.csv"
+        rate.write_text("전환율\n0.011\n0.013\n0.017\n0.019\n", encoding="utf-8")
+        code, text = run(["describe.py", str(rate)])
+        log(f"$ python describe.py rate.csv   (종료 코드 {code}) -> " + next(ln for ln in text.splitlines() if ln.startswith("| 전환율")))
+        expect(code == 0 and "| 전환율 | 4 | 0 | 0.015 | 0.015 | 0.00365 | 0.011 |" in text, "비율 자료도 유효 숫자 3자리로 구별됨(재확인 R-2)")
         small = base / "small.csv"
         small.write_text("농도\n0.00001234\n0.00001234\n", encoding="utf-8")
         code, text = run(["describe.py", str(small)])
