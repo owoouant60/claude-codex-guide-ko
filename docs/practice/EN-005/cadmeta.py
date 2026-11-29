@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import sys
 from dataclasses import dataclass, field
@@ -40,6 +41,9 @@ DXF_DATES = {"$TDCREATE": "만든 때, 현지 시각", "$TDUCREATE": "만든 때
 DXF_PATHLIKE = ("$PROJECTNAME", "$HYPERLINKBASE", "$MENU")
 # STEP Tools의 EXPRESS 문서(si_prefix·si_unit_name): 접두어 + metre
 SI_PREFIX = {None: "m", "MILLI": "mm", "CENTI": "cm", "DECI": "dm", "KILO": "km", "MICRO": "um", "NANO": "nm"}
+# STEP Tools의 EXPRESS 문서(step_merged_ap_schema): 사람·조직·주소(이름·전화·전자우편 등)를 적는 레코드
+PEOPLE = {"PERSON": "사람", "ORGANIZATION": "조직", "ADDRESS": "주소", "PERSONAL_ADDRESS": "개인 주소",
+          "ORGANIZATIONAL_ADDRESS": "조직 주소", "PERSON_AND_ORGANIZATION_ADDRESS": "사람·조직 주소"}
 TIME_STAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)?")
 
 
@@ -290,6 +294,18 @@ def parse_body(body: str) -> list[tuple[str, list]]:
     return recs
 
 
+def strings_in(vals) -> list[str]:
+    found = []
+    for v in vals:
+        if isinstance(v, str) and v is not DERIVED and not v.startswith('"'):
+            found.append(v)
+        elif isinstance(v, list):
+            found += strings_in(v)
+        elif isinstance(v, tuple):
+            found += strings_in(v[1])
+    return found
+
+
 def refs_in(vals) -> list[int]:
     found = []
     for v in vals:
@@ -337,18 +353,24 @@ def parse_step(text: str) -> dict:
     fd, fn, fs = header[0][1], header[1][1], header[2][1]
     if len(fd) != 2 or len(fn) != 7 or len(fs) != 1:
         raise InputError("머리 구역 레코드의 값 개수가 맞지 않음(FILE_DESCRIPTION 2 · FILE_NAME 7 · FILE_SCHEMA 1)")
-    units, conv_bases, end_idx = {}, set(), words.index("END-ISO-10303-21")
+    units, conv_bases, people, end_idx = {}, set(), [], words.index("END-ISO-10303-21")
     data_from = h_end + 1
     for s, _, _ in stm[data_from:end_idx]:
-        if "LENGTH_UNIT" not in s.upper():
+        up = s.upper()
+        if "LENGTH_UNIT" not in up and not any(k in up for k in ("PERSON", "ORGANIZATION", "ADDRESS")):
             continue
         m = re.match(r"#(\d+)\s*=\s*(.*)\Z", s, re.S)
         if not m:
             continue
         recs = dict(parse_body(m.group(2)))
+        iid = int(m.group(1))
+        hit = [n for n in recs if n in PEOPLE]
+        if hit:
+            texts = [t for n in hit for t in strings_in(recs[n]) if t.strip()]
+            if texts:  # 사람·조직·주소 레코드에 글자 값(이름·전화·전자우편 등)이 있음
+                people.append((iid, hit, texts))
         if "LENGTH_UNIT" not in recs:
             continue
-        iid = int(m.group(1))
         if "SI_UNIT" in recs:
             prefix, name = (recs["SI_UNIT"] + [None, None])[:2]
             p = prefix.name if isinstance(prefix, Enum) else None
@@ -363,18 +385,23 @@ def parse_step(text: str) -> dict:
         else:
             units[iid] = "알 수 없는 꼴"
     data_text = text[stm[h_end][2]:]
-    return {"fd": fd, "fn": fn, "fs": fs, "fn_record": header[1], "units": units, "conv_refs": conv_bases,
+    return {"fd": fd, "fn": fn, "fs": fs, "fn_record": header[1], "units": units, "conv_refs": conv_bases, "people": people,
             "statements": {int(m.group(1)): s for s, _, _ in stm[data_from:end_idx]
                            if (m := re.match(r"#(\d+)\s*=", s))}, "data_sha256": hashlib.sha256(data_text.encode("utf-8")).hexdigest()}
 
 
 def length_units(parsed: dict) -> tuple[dict, dict]:
-    """(후보, 환산 기준). 환산 단위(INCH 등)의 환산 값이 가리키는 SI 단위는 '환산 기준'으로 따로 둔다."""
-    units, base = dict(parsed["units"]), {}
-    for ref in parsed["conv_refs"]:  # 환산 값 인스턴스(#n)가 가리키는 길이 단위
+    """(후보, 환산 기준). 환산 단위(INCH 등)의 환산 값만 가리키는 SI 단위는 '환산 기준'으로 따로 둔다.
+    그 단위를 다른 문장(예: GLOBAL_UNIT_ASSIGNED_CONTEXT)도 가리키면 모델의 단위일 수 있어 후보에 남긴다."""
+    units, base, conv = dict(parsed["units"]), {}, set(parsed["conv_refs"])
+    referrers: dict[int, set[int]] = {}
+    for sid, stmt in parsed["statements"].items():
+        for rid in {int(x) for x in re.findall(r"#(\d+)", stmt.split("=", 1)[-1])}:
+            referrers.setdefault(rid, set()).add(sid)
+    for ref in conv:  # 환산 값 인스턴스(#n)가 가리키는 길이 단위
         stmt = parsed["statements"].get(ref, "")
         for rid in [int(x) for x in re.findall(r"#(\d+)", stmt.split("=", 1)[-1])]:
-            if rid in units:
+            if rid in units and referrers.get(rid, set()) <= conv:  # 환산 값 말고는 가리키는 곳이 없을 때만
                 base[rid] = units.pop(rid)
     return units, base
 
@@ -399,6 +426,10 @@ def check_step(rep: Report, text: str, policy: dict, external: bool) -> None:
     for fld, val in (("preprocessor_version", prep), ("originating_system", origin)):
         if val and str(val).strip():
             rep.add("참고", fld, f"만든 프로그램이 드러남: {val}")
+    for iid, kinds, texts in p["people"]:
+        what = "·".join(PEOPLE[k] for k in kinds)
+        rep.add("경고" if external else "참고", "DATA 사람·조직",
+                f"#{iid} {'·'.join(kinds)}({what} 레코드)에 값이 있음: {' / '.join(texts)[:120]} - redact는 DATA 구역을 바꾸지 않음")
     if re.search(r"[\\/]|^[A-Za-z]:", str(name or "")):
         rep.add("경고" if external else "참고", "name", f"파일 이름 칸에 경로가 들어 있음: {name}")
     allowed = policy.get("step_schemas") or []
@@ -425,6 +456,8 @@ def check_step(rep: Report, text: str, policy: dict, external: bool) -> None:
 def julian_to_datetime(value: float) -> datetime:
     """DXF 날짜 값 → 날짜·시각. 문서의 예(2451544.91568287 = 1999-12-31 21:58:35)에 맞춰
     정수 부분은 날짜(줄리안 날짜), 소수 부분은 그날 자정부터 지난 시간으로 본다."""
+    if not math.isfinite(value) or not 1721426 <= value < 5373485:  # 1년 1월 1일 ~ 9999년 12월 31일
+        raise ValueError("날짜 값이 아님")
     days = int(value)
     if days < 1721426:
         raise ValueError("날짜 값이 아님")
@@ -495,7 +528,7 @@ def check_dxf(rep: Report, text: str, policy: dict, external: bool) -> None:
     if ins is not None:
         label, unit = INSUNITS.get(int(ins), ("표에 없는 값", None)) if re.fullmatch(r"-?\d+", ins) else ("정수가 아님", None)
         rep.info["$INSUNITS"] = f"{ins} = {label}"
-        if want and unit != want:
+        if want and (unit or "").lower() != want.lower():
             rep.add("경고", "$INSUNITS", f"{ins} = {label} - 정책 단위 {want}와 다름(문서: DesignCenter 블록의 기본 단위)")
     else:
         rep.add("경고", "$INSUNITS", "없음 - 받는 쪽과 단위를 따로 확인")
@@ -601,7 +634,7 @@ def redact_step(src: Path, dst: Path, encoding: str = "utf-8") -> str:
         raise InputError("DATA 구역이 바뀜 - 쓰지 않음")
     with open(dst, "xb") as f:  # 이미 있으면 실패(덮어쓰지 않음)
         f.write((b"\xef\xbb\xbf" if bom else b"") + out.encode(encoding))
-    return after["data_sha256"]
+    return after["data_sha256"], after["people"]
 
 
 def print_report(reports: list[Report]) -> None:
@@ -646,9 +679,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{julian_to_datetime(float(args.value)):%Y-%m-%d %H:%M:%S}")
             return 0
         if args.cmd == "redact":
-            digest = redact_step(Path(args.src), Path(args.dst))
+            digest, people = redact_step(Path(args.src), Path(args.dst))
             print(f"만듦: {Path(args.dst).name} - author·organization·authorization을 비움, DATA 구역 SHA-256 같음({digest[:16]})")
-            return 0
+            for iid, kinds, _ in people:
+                print(f"경고 DATA 사람·조직: #{iid} {'·'.join(kinds)} 레코드가 사본에도 남음 - 이 도구는 DATA 구역을 바꾸지 않음(CAD 프로그램의 내보내기 설정에서 끄거나 받는 쪽과 정할 것)")
+            return 1 if people else 0
         policy = load_policy(args.policy)
         files = collect(args.paths)
         if not files:

@@ -91,7 +91,7 @@ MUTANTS = [
      "test_en005.Dxf.test_pairs_and_structure_errors"),
     ("바이너리 DXF를 알아보지 못함", [('    if data.startswith(b"AutoCAD Binary DXF"):', "    if False:")],
      "test_en005.Dxf.test_binary_and_encoding"),
-    ("$INSUNITS 단위 차이를 놓침", [("        if want and unit != want:", "        if False:")],
+    ("$INSUNITS 단위 차이를 놓침", [("        if want and (unit or \"\").lower() != want.lower():", "        if False:")],
      "test_en005.Dxf.test_header_findings_and_julian"),
     ("DXF 경로 값을 놓침", [("        if v and re.search(", "        if False and re.search(")],
      "test_en005.Dxf.test_header_findings_and_julian"),
@@ -103,6 +103,14 @@ MUTANTS = [
     ("redact가 DATA 구역을 바꾸고 확인도 뺌", [('    if after["data_sha256"] != before["data_sha256"]:', "    if False:"),
                                        ("    out = text[:start] + new + text[end:]", "    out = text[:start] + new + text[end:].replace(\"origin\", \"\")")],
      "test_en005.Redact.test_redact_makes_copy_and_keeps_the_rest"),
+    ("DATA의 사람 레코드를 보지 않음(검토 M-1)", [("            if texts:  # 사람·조직·주소 레코드에 글자 값(이름·전화·전자우편 등)이 있음", "            if False:")],
+     "test_en005.Step.test_people_records_in_data"),
+    ("모델이 쓰는 mm도 환산 기준으로만 봄(검토 L-1)",
+     [("            if rid in units and referrers.get(rid, set()) <= conv:  # 환산 값 말고는 가리키는 곳이 없을 때만", "            if rid in units:")],
+     "test_en005.Step.test_length_units"),
+    ("날짜 값이 inf여도 그대로 바꿈(검토 L-2)", [("    if not math.isfinite(value) or not 1721426 <= value < 5373485:  # 1년 1월 1일 ~ 9999년 12월 31일", "    if False:")],
+     "test_en005.Dxf.test_header_findings_and_julian"),
+    ("redact가 사본에 남은 사람 레코드를 알리지 않음", [("            return 1 if people else 0", "            return 0")], "test_en005.Cli.test_exit_codes_and_json"),
 ]
 
 
@@ -122,7 +130,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "10" and " ... skipped" not in text, "단위 테스트 10개 통과(건너뛴 것 없음)")
+    expect(code == 0 and ran is not None and ran.group(1) == "11" and " ... skipped" not in text, "단위 테스트 11개 통과(건너뛴 것 없음)")
 
     log("")
     log("## 2. 예시 폴더 검사(정책: 길이 단위 mm · STEP 스키마 CONFIG_CONTROL_DESIGN · DXF 최소 판 AC1015)")
@@ -148,10 +156,13 @@ def main() -> int:
         new = out.read_text(encoding="utf-8").split("\n") if out.exists() else []
         changed = [i + 1 for i, (a, b) in enumerate(zip(old, new)) if a != b]
         log(f"  바뀐 줄: {changed} -> {new[changed[0] - 1] if changed else '-'}")
-        expect(code == 0 and changed == [5] and len(old) == len(new), "FILE_NAME 줄(5번째)만 바뀌고 나머지는 그대로")
+        expect(code == 1 and changed == [5] and len(old) == len(new) and text.count("경고 DATA 사람·조직") == 3,
+               "FILE_NAME 줄(5번째)만 바뀌고, DATA 구역에 남은 사람·조직·주소 레코드 3개를 알림(종료 코드 1)")
         code, text = run(["cadmeta.py", "check", str(out), "--policy", "samples/policy.json"])
-        log(f"$ python cadmeta.py check <임시>/bracket_share.step --policy samples/policy.json   (종료 코드 {code}) -> {text.splitlines()[-1]}")
-        expect(code == 0, "비운 사본은 경고 없음(만든 프로그램 이름은 참고로 남음)")
+        log(f"$ python cadmeta.py check <임시>/bracket_share.step --policy samples/policy.json   (종료 코드 {code})\n"
+            + "\n".join(ln for ln in text.splitlines() if ln.startswith(("  경고", "  판정", "결과"))))
+        expect(code == 1 and "경고 author" not in text and text.count("경고 DATA 사람·조직") == 3,
+               "사본에서 머리 구역 경고는 사라지고, DATA 구역의 사람 레코드 경고는 남음(거짓 '경고 없음'이 아님)")
         code, text = run(["cadmeta.py", "redact", "samples/bracket_mm.step", str(out)])
         log(f"$ (같은 명령 다시)   (종료 코드 {code}) -> {text.splitlines()[-1]}")
         expect(code == 2 and "이미 있는 파일에는 쓰지 않음" in text, "이미 있는 파일은 덮어쓰지 않고 종료 코드 2")

@@ -1,4 +1,4 @@
-# EN-005 실습 실행 기록 - 2026-11-29T17:04:14+09:00
+# EN-005 실습 실행 기록 - 2026-11-29T18:35:56+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · 예시 파일은 손으로 만든 가짜(실제 CAD 프로그램 출력 아님)
 
 ## 1. 단위 테스트
@@ -8,13 +8,14 @@ test_header_findings_and_julian (test_en005.Dxf.test_header_findings_and_julian)
 test_pairs_and_structure_errors (test_en005.Dxf.test_pairs_and_structure_errors) ... ok
 test_redact_makes_copy_and_keeps_the_rest (test_en005.Redact.test_redact_makes_copy_and_keeps_the_rest) ... ok
 test_length_units (test_en005.Step.test_length_units) ... ok
+test_people_records_in_data (test_en005.Step.test_people_records_in_data) ... ok
 test_sharing_and_policy_findings (test_en005.Step.test_sharing_and_policy_findings) ... ok
 test_structure_errors (test_en005.Step.test_structure_errors) ... ok
 test_comments_and_semicolons_inside_strings (test_en005.Strings.test_comments_and_semicolons_inside_strings) ... ok
 test_decode_examples (test_en005.Strings.test_decode_examples) ... ok
-Ran 10 tests in <시간>s
+Ran 11 tests in <시간>s
 OK
-  - 기대: 단위 테스트 10개 통과(건너뛴 것 없음) -> OK
+  - 기대: 단위 테스트 11개 통과(건너뛴 것 없음) -> OK
 
 ## 2. 예시 폴더 검사(정책: 길이 단위 mm · STEP 스키마 CONFIG_CONTROL_DESIGN · DXF 최소 판 AC1015)
 $ python cadmeta.py check samples --policy samples/policy.json   (종료 코드 1)
@@ -24,13 +25,16 @@ $ python cadmeta.py check samples --policy samples/policy.json   (종료 코드 
   스키마: CONFIG_CONTROL_DESIGN
   구현 수준: 2;1
   길이 단위: mm (#10)
-  DATA SHA-256: cc7fb130fb09840d
+  DATA SHA-256: 3baefa80fa305e7e
   참고 구현 수준: '2;1'은 문서상 제1판 적합성 등급 1을 뜻함(옛 파일)
   경고 author: 사람 이름과 우편 주소를 적는 칸(문서)에 값이 있음: 설계자A / Example-ro 1, Seoul
   경고 organization: 작성자가 속한 조직을 적는 칸(문서)에 값이 있음: Example Co
   참고 preprocessor_version: 만든 프로그램이 드러남: ExampleCAD STEP writer 1.0
   참고 originating_system: 만든 프로그램이 드러남: ExampleCAD 1.0
-  판정: 경고 2건
+  경고 DATA 사람·조직: #13 PERSON(사람 레코드)에 값이 있음: designer-a / 설계자 / A - redact는 DATA 구역을 바꾸지 않음
+  경고 DATA 사람·조직: #14 ORGANIZATION(조직 레코드)에 값이 있음: O1 / Example Co - redact는 DATA 구역을 바꾸지 않음
+  경고 DATA 사람·조직: #15 PERSONAL_ADDRESS(개인 주소 레코드)에 값이 있음: Example-ro 1 / Seoul / KR / +82-2-000-0000 / designer-a@example.com - redact는 DATA 구역을 바꾸지 않음
+  판정: 경고 5건
 [DXF] samples/layout.dxf
   구역: HEADER, ENTITIES
   $ACADVER: AC1009 (R11·R12)
@@ -66,12 +70,20 @@ $ python cadmeta.py check samples --policy samples/policy.json   (종료 코드 
   - 기대: DXF 판·단위·날짜를 문서의 표대로 읽음 -> OK
 
 ## 3. 작성자·조직·승인자 칸을 비운 사본(redact)
-$ python cadmeta.py redact samples/bracket_mm.step <임시>/bracket_share.step   (종료 코드 0)
-만듦: bracket_share.step - author·organization·authorization을 비움, DATA 구역 SHA-256 같음(cc7fb130fb09840d)
+$ python cadmeta.py redact samples/bracket_mm.step <임시>/bracket_share.step   (종료 코드 1)
+만듦: bracket_share.step - author·organization·authorization을 비움, DATA 구역 SHA-256 같음(3baefa80fa305e7e)
+경고 DATA 사람·조직: #13 PERSON 레코드가 사본에도 남음 - 이 도구는 DATA 구역을 바꾸지 않음(CAD 프로그램의 내보내기 설정에서 끄거나 받는 쪽과 정할 것)
+경고 DATA 사람·조직: #14 ORGANIZATION 레코드가 사본에도 남음 - 이 도구는 DATA 구역을 바꾸지 않음(CAD 프로그램의 내보내기 설정에서 끄거나 받는 쪽과 정할 것)
+경고 DATA 사람·조직: #15 PERSONAL_ADDRESS 레코드가 사본에도 남음 - 이 도구는 DATA 구역을 바꾸지 않음(CAD 프로그램의 내보내기 설정에서 끄거나 받는 쪽과 정할 것)
   바뀐 줄: [5] -> FILE_NAME('bracket_mm.step','2026-11-29T10:00:00+09:00',(''),(''),'ExampleCAD STEP writer 1.0','ExampleCAD 1.0','');
-  - 기대: FILE_NAME 줄(5번째)만 바뀌고 나머지는 그대로 -> OK
-$ python cadmeta.py check <임시>/bracket_share.step --policy samples/policy.json   (종료 코드 0) -> 결과: 파일 1개 · 형식 오류 0 · 경고 있는 파일 0 · 종료 코드 0
-  - 기대: 비운 사본은 경고 없음(만든 프로그램 이름은 참고로 남음) -> OK
+  - 기대: FILE_NAME 줄(5번째)만 바뀌고, DATA 구역에 남은 사람·조직·주소 레코드 3개를 알림(종료 코드 1) -> OK
+$ python cadmeta.py check <임시>/bracket_share.step --policy samples/policy.json   (종료 코드 1)
+  경고 DATA 사람·조직: #13 PERSON(사람 레코드)에 값이 있음: designer-a / 설계자 / A - redact는 DATA 구역을 바꾸지 않음
+  경고 DATA 사람·조직: #14 ORGANIZATION(조직 레코드)에 값이 있음: O1 / Example Co - redact는 DATA 구역을 바꾸지 않음
+  경고 DATA 사람·조직: #15 PERSONAL_ADDRESS(개인 주소 레코드)에 값이 있음: Example-ro 1 / Seoul / KR / +82-2-000-0000 / designer-a@example.com - redact는 DATA 구역을 바꾸지 않음
+  판정: 경고 3건
+결과: 파일 1개 · 형식 오류 0 · 경고 있는 파일 1 · 종료 코드 1
+  - 기대: 사본에서 머리 구역 경고는 사라지고, DATA 구역의 사람 레코드 경고는 남음(거짓 '경고 없음'이 아님) -> OK
 $ (같은 명령 다시)   (종료 코드 2) -> 입력 오류: 이미 있는 파일에는 쓰지 않음: bracket_share.step
   - 기대: 이미 있는 파일은 덮어쓰지 않고 종료 코드 2 -> OK
 
@@ -88,7 +100,7 @@ $ python cadmeta.py check samples --policy <임시>/nope.json   (종료 코드 2
   - 기대: 정책 파일이 없으면 종료 코드 2 -> OK
 
 ## 5. JSON(자동 점검용)
-$ python cadmeta.py check samples --policy samples/policy.json --json   (종료 코드 1) -> bracket_mm.step 경고 2 · layout.dxf 경고 3 · plate_inch.stp 경고 2
+$ python cadmeta.py check samples --policy samples/policy.json --json   (종료 코드 1) -> bracket_mm.step 경고 5 · layout.dxf 경고 3 · plate_inch.stp 경고 2
   - 기대: JSON에 파일마다 종류와 결과 -> OK
 
 ## 6. 사내 공유(--internal): 작성자·경로 경고를 참고로 낮춤
@@ -118,7 +130,7 @@ $ python -m unittest Step.test_structure_errors   (결함 사본: 머리 구역 
   - 기대: 결함 사본(머리 구역 순서를 보지 않음)에서 시험이 실패한다 -> OK
 $ python -m unittest Step.test_structure_errors   (결함 사본: END-ISO-10303-21 을 보지 않음, 종료 코드 1) -> ValueError: list.index(x): x not in list / FAILED (errors=1)
   - 기대: 결함 사본(END-ISO-10303-21 을 보지 않음)에서 시험이 실패한다 -> OK
-$ python -m unittest Step.test_sharing_and_policy_findings   (결함 사본: 작성자·조직 칸 경고를 뺌, 종료 코드 1) -> AssertionError: Tuples differ: (None, set()) != (None, {'author', 'organization'}) / FAILED (failures=1)
+$ python -m unittest Step.test_sharing_and_policy_findings   (결함 사본: 작성자·조직 칸 경고를 뺌, 종료 코드 1) -> AssertionError: Tuples differ: (None, {'DATA 사람·조직'}) != (None, {'DATA 사람·조직', 'author', 'organization'}) / FAILED (failures=1)
   - 기대: 결함 사본(작성자·조직 칸 경고를 뺌)에서 시험이 실패한다 -> OK
 $ python -m unittest Step.test_length_units   (결함 사본: MILLI 접두어를 무시(mm를 m로), 종료 코드 1) -> AssertionError: Tuples differ: ({1: 'm'}, {}) != ({1: 'mm'}, {}) / FAILED (failures=1)
   - 기대: 결함 사본(MILLI 접두어를 무시(mm를 m로))에서 시험이 실패한다 -> OK
@@ -146,7 +158,15 @@ $ python -m unittest Redact.test_redact_makes_copy_and_keeps_the_rest   (결함 
   - 기대: 결함 사본(redact가 이미 있는 파일을 덮어씀)에서 시험이 실패한다 -> OK
 $ python -m unittest Redact.test_redact_makes_copy_and_keeps_the_rest   (결함 사본: redact가 DATA 구역을 바꾸고 확인도 뺌, 종료 코드 1) -> AssertionError: Lists differ: [4, 10] != [4] / FAILED (failures=1)
   - 기대: 결함 사본(redact가 DATA 구역을 바꾸고 확인도 뺌)에서 시험이 실패한다 -> OK
-  결함 사본 22개 중 22개를 시험이 잡음
+$ python -m unittest Step.test_people_records_in_data   (결함 사본: DATA의 사람 레코드를 보지 않음(검토 M-1), 종료 코드 1) -> AssertionError: 0 != 2 : [] / FAILED (failures=1)
+  - 기대: 결함 사본(DATA의 사람 레코드를 보지 않음(검토 M-1))에서 시험이 실패한다 -> OK
+$ python -m unittest Step.test_length_units   (결함 사본: 모델이 쓰는 mm도 환산 기준으로만 봄(검토 L-1), 종료 코드 1) -> AssertionError: Tuples differ: ({14: 'INCH'}, {10: 'mm'}) != ({10: 'mm', 14: 'INCH'}, {}) / FAILED (failures=1)
+  - 기대: 결함 사본(모델이 쓰는 mm도 환산 기준으로만 봄(검토 L-1))에서 시험이 실패한다 -> OK
+$ python -m unittest Dxf.test_header_findings_and_julian   (결함 사본: 날짜 값이 inf여도 그대로 바꿈(검토 L-2), 종료 코드 1) -> FAILED (errors=1)
+  - 기대: 결함 사본(날짜 값이 inf여도 그대로 바꿈(검토 L-2))에서 시험이 실패한다 -> OK
+$ python -m unittest Cli.test_exit_codes_and_json   (결함 사본: redact가 사본에 남은 사람 레코드를 알리지 않음, 종료 코드 1) -> AssertionError: Tuples differ: (0, 3) != (1, 3) / FAILED (failures=1)
+  - 기대: 결함 사본(redact가 사본에 남은 사람 레코드를 알리지 않음)에서 시험이 실패한다 -> OK
+  결함 사본 26개 중 26개를 시험이 잡음
 
 ## 9. 출력 캡처 상태(UTF-8 모드 없이)
 $ (UTF-8 모드 없이) python cadmeta.py check samples --policy samples/policy.json   (종료 코드 1, cp949로 읽은 작성자 줄)

@@ -9,5 +9,8 @@ DATA;
 #10=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));
 #11=(NAMED_UNIT(*)PLANE_ANGLE_UNIT()SI_UNIT($,.RADIAN.));
 #12=CARTESIAN_POINT('origin; /* not a comment */',(0.,0.,0.));
+#13=PERSON('designer-a','\X2\C124ACC4C790\X0\','A',$,$,$);
+#14=ORGANIZATION('O1','Example Co','');
+#15=PERSONAL_ADDRESS($,$,'Example-ro 1',$,'Seoul',$,$,'KR',$,'+82-2-000-0000','designer-a@example.com',$,(#13),$);
 ENDSEC;
 END-ISO-10303-21;

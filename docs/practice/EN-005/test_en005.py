@@ -78,12 +78,28 @@ class Step(unittest.TestCase):
         self.assertIn("여럿", next(f.message for f in check_text(two).findings if f.field == "길이 단위"))
         none = check_text(make(data="#5=CARTESIAN_POINT('',(0.,0.,0.));"))
         self.assertIn("찾지 못함", next(f.message for f in none.findings if f.field == "길이 단위"))
+        model_mm = make(data="#10=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));\n#11=(NAMED_UNIT(*)PLANE_ANGLE_UNIT()SI_UNIT($,.RADIAN.));\n"
+                             "#12=(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNIT_ASSIGNED_CONTEXT((#10,#11))REPRESENTATION_CONTEXT('',''));\n"
+                             "#13=LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(25.4),#10);\n#14=(CONVERSION_BASED_UNIT('INCH',#13)LENGTH_UNIT()NAMED_UNIT(#15));\n"
+                             "#15=DIMENSIONAL_EXPONENTS(1.,0.,0.,0.,0.,0.,0.);")
+        self.assertEqual(cm.length_units(cm.parse_step(model_mm)), ({10: "mm", 14: "INCH"}, {}))  # 모델도 쓰는 mm는 후보에 남김
         self.assertIn("정책 단위 mm와 다름", next(f.message for f in check_text(make(data="#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT($,.METRE.));")).findings
                                                if f.field == "길이 단위"))
 
+    def test_people_records_in_data(self):
+        data = ("#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));\n#5=PERSON('p1',$,'Kim',$,$,$);\n"
+                "#6=PERSON_AND_ORGANIZATION(#5,#7);\n#7=ORGANIZATION($,'',$);\n"
+                "#8=ORGANIZATIONAL_ADDRESS($,$,$,$,$,$,$,$,$,$,'office@example.com',$,(#7),$);")
+        rep = check_text(make(data=data))
+        found = [f.message for f in rep.findings if f.field == "DATA 사람·조직"]
+        self.assertEqual(len(found), 2, found)  # PERSON(#5)과 조직 주소(#8) - 빈 조직 이름(#7)과 참조만 있는 #6은 아님
+        self.assertTrue(found[0].startswith("#5 PERSON") and "office@example.com" in found[1])
+        self.assertEqual(check_text(make(data=data), external=False).warnings, 0)  # 사내 공유면 참고
+
     def test_sharing_and_policy_findings(self):
         rep = cm.check_file(S / "bracket_mm.step", POLICY, True, "utf-8")
-        self.assertEqual((rep.error, fields(rep)), (None, {"author", "organization"}))
+        self.assertEqual((rep.error, fields(rep)), (None, {"author", "organization", "DATA 사람·조직"}))
+        self.assertTrue(any("designer-a@example.com" in f.message for f in rep.findings))  # DATA 구역의 전자우편도
         self.assertIn("설계자A", next(f.message for f in rep.findings if f.field == "author"))
         self.assertEqual(cm.check_file(S / "bracket_mm.step", POLICY, False, "utf-8").warnings, 0)  # --internal
         self.assertEqual(fields(check_text(make(fn=FN.replace("2026-11-29T10:00:00", "29/11/2026")))), {"time_stamp"})
@@ -112,6 +128,15 @@ class Dxf(unittest.TestCase):
         self.assertEqual(rep.info["$TDCREATE"], "1999-12-31 21:58:35 (만든 때, 현지 시각)")
         relaxed = cm.check_file(S / "layout.dxf", {"length_unit": "inch", "step_schemas": [], "dxf_min_version": "AC1009"}, False, "utf-8")
         self.assertEqual(relaxed.warnings, 0)
+        for bad in (float("inf"), 1e400, 99999999999.0, float("nan")):
+            with self.assertRaises(ValueError):
+                cm.julian_to_datetime(bad)
+        inf_dxf = (S / "layout.dxf").read_text(encoding="utf-8").replace("2451544.91568287", "inf", 1)
+        rep_inf = check_text(inf_dxf, ".dxf")
+        self.assertIsNone(rep_inf.error)  # 예외로 멈추지 않고
+        self.assertIn("날짜로 읽지 못함: inf", next(f.message for f in rep_inf.findings if f.field == "$TDCREATE"))
+        mm_dxf = "  0\nSECTION\n  2\nHEADER\n  9\n$INSUNITS\n 70\n4\n  0\nENDSEC\n  0\nEOF\n"
+        self.assertNotIn("$INSUNITS", fields(check_text(mm_dxf, ".dxf", policy={**POLICY, "length_unit": "MM"})))  # 대소문자 무시
         no_header = check_text("  0\nSECTION\n  2\nENTITIES\n  0\nENDSEC\n  0\nEOF\n", ".dxf")
         self.assertEqual(fields(no_header), {"HEADER"})
 
@@ -136,7 +161,7 @@ class Redact(unittest.TestCase):
             new = dst.read_bytes().split(b"\n")
             self.assertEqual([i for i, (a, b) in enumerate(zip(old, new)) if a != b], [4])  # FILE_NAME 줄만 바뀜
             self.assertEqual(len(old), len(new))
-            self.assertEqual(cm.check_file(dst, POLICY, True, "utf-8").warnings, 0)
+            self.assertEqual(fields(cm.check_file(dst, POLICY, True, "utf-8")), {"DATA 사람·조직"})  # 머리 구역 경고는 사라지고 DATA만 남음
             before = dst.read_bytes()
             with self.assertRaises(cm.InputError):
                 cm.redact_step(S / "plate_inch.stp", dst)  # 이미 있는 파일에는 쓰지 않음
@@ -166,6 +191,10 @@ class Cli(unittest.TestCase):
             self.assertEqual(self.run_main("check", str(S), "--policy", str(bad))[0], 2)
             self.assertEqual(self.run_main("check", str(Path(tmp) / "없음.step"))[0], 2)
         self.assertEqual(self.run_main("jdate", "2451544.91568287"), (0, "1999-12-31 21:58:35\n"))
+        self.assertEqual(self.run_main("jdate", "inf")[0], 2)
+        with tempfile.TemporaryDirectory() as tmp:
+            code, out = self.run_main("redact", str(S / "bracket_mm.step"), str(Path(tmp) / "c.step"))
+            self.assertEqual((code, out.count("경고 DATA 사람·조직")), (1, 3))  # 사본에 남은 사람 레코드를 알리고 종료 코드 1
 
 
 if __name__ == "__main__":
