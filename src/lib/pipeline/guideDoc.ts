@@ -38,6 +38,8 @@ export interface GuideDoc {
   testByTool: Record<string, string>;
   evidence: string[];
   related: string[];
+  /** prerequisites(선행 지식). 없으면 빈 배열 */
+  prerequisites: string[];
   media: MediaEntry[];
 }
 
@@ -93,6 +95,7 @@ export function parseGuideSource(file: string, absPath: string, source: string):
     testByTool: {},
     evidence: [],
     related: [],
+    prerequisites: [],
     media: [],
   };
   const m = (source.startsWith(BOM) ? source.slice(1) : source).match(FRONTMATTER);
@@ -128,6 +131,7 @@ export function parseGuideSource(file: string, absPath: string, source: string):
         : {},
     evidence: strList(d.hands_on_test_evidence),
     related: strList(d.related_guides),
+    prerequisites: strList(d.prerequisites),
     media: toMedia(d.media),
   };
 }
