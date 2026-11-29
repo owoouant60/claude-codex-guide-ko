@@ -946,6 +946,7 @@
 | 7 | AD-008 | 반복 워크플로 Skills 설계 (`reusable-skills-design-check`) | 중급 | in_review | passed | not-run | blocked | 6 | `docs/practice/AD-008/evidence/run-2026-11-29.txt` |
 | 8 | CR-010 | 퀴즈와 학습 체크리스트 (`quiz-spaced-repetition-checklist`) | 고급 | in_review | passed | not-run | blocked | 4 | `docs/practice/CR-010/evidence/run-2026-11-29.txt` |
 | 9 | SW-005 | 로그인·권한이 있는 CRUD 데모 (`login-permission-crud-demo`) | 중급 | in_review | passed | not-run | blocked | 14 | `docs/practice/SW-005/evidence/run-2026-11-29.txt` |
+| 10 | AU-010 | 이메일 초안 생성·승인 워크플로 (`email-draft-approval-workflow`) | 고급 | in_review | passed | not-run | blocked | 10 | `docs/practice/AU-010/evidence/run-2026-11-29.txt` |
 
 ### 용어 사전 추가 후보 (새 글에 나왔지만 사전에 없는 말 — 나중에 묶어서 추가)
 
@@ -1010,6 +1011,13 @@
 | 다중 인증 | MFA, multi-factor authentication, 2단계 인증 | SW-005 | 비밀번호 말고 다른 확인을 하나 더 받는 것 | 이 글에는 구현 없음 |
 | 자리표시자 | placeholder, SQL 인젝션, SQL 끼워 넣기 | SW-005 | 값이 들어갈 자리만 표시하는 ?(값을 SQL 문장에 이어 붙이지 않음) | Python sqlite3 |
 | 출처 | origin, Origin 머리글 | SW-005 | 요청을 시작한 사이트의 주소(방식·호스트·포트) | 일반어 '출처(참고 문서)'와 겹쳐 exclude 필요 |
+| 이메일 머리글 | email header, To, Cc, Bcc, Subject | AU-010 | 메일 맨 위의 '이름: 값' 줄(받는 사람·제목 등) | 기존 '머리글'(HTTP 쪽 풀이)과 관계 정리 |
+| SMTP | Simple Mail Transfer Protocol, smtplib | AU-010 | 메일을 서버로 넘기는 약속 | RFC 5321 |
+| Message-ID | 메시지 ID | AU-010 | 메일마다 붙는 고유한 이름표 | RFC 5322 3.6.4 — 고친 판은 새 ID |
+| RFC | Request for Comments | AU-010 | 인터넷 표준 문서 | 다른 글(IN-015 등)에도 많이 나옴 |
+| base64 | Base64 | AU-010 | 글자를 영문·숫자로 바꿔 적는 방식 | 메일 본문·첨부에 씀 |
+| 승인 | approval, 사람 승인, human in the loop | AU-010 | 사람이 내용을 보고 '보내도 됨'을 기록하는 단계 | AI-010 후보 '승인 단계'와 합칠지 검토 |
+| 중복 실행 방지 | idempotency, 한 번만 | AU-010 | 같은 일을 다시 돌려도 결과가 한 번만 일어나게 하는 것 | SW-010(결제 모의)과 함께 정리 |
 
 ### SW-003 기록 (3라운드 첫 순환 첫 글)
 
@@ -1253,3 +1261,17 @@
 - 검사: check:content 오류 0·경고 0(용어 63개) · check:render 41개 · astro check 0 errors · build·lint 통과 · 단위 테스트 262개 통과 · envguard 0건(두 글·실습 폴더).
 - 작성 중 있었던 일: ① AD-008의 '탭' 결함 사본이 살아남음 — 보이지 않는 글자 검사(isprintable)가 탭도 잡아서 → 탭은 따로 알리고 보이지 않는 글자 검사는 탭을 빼고 보게 나눠, 결함 사본을 따로 둠(보이지 않는 글자 시험 추가) ② Bash heredoc 안의 `\t`가 실제 탭으로 바뀌어 코드에 들어감 → Write로 만든 스크립트로 다시 고치고 탭 0개 확인 ③ 기존 시험 `name: -good`이 새 규칙에 막혀, 표준 YAML처럼 `-`·`?`·`:`는 바로 뒤가 빈칸일 때만 막게 고침.
 - 다음: 3라운드 두 번째 순환 AU.
+
+### AU-010 기록 (3라운드 두 번째 순환 둘째 글)
+
+- 선정 이유: AU는 입문(AU-001·AU-002)·중급(AU-007)·고급(AU-011)·전문가(AU-016)가 있음. 두 번째 순환이 중급(SW-005)으로 시작해 **고급** AU-010을 고름(첫 순환 기록의 예정대로, AU-014 전문가는 세 번째 순환). 실제 메일을 보내지 않고 127.0.0.1의 시험 서버와 보낼 편지함 폴더만으로 이 PC에서 끝까지 검증 가능.
+- 도구 지원: 두 도구 `integration`(메일 기능이 내장된 것이 아니라 템플릿·초안을 쓰고 Python 스크립트를 돌림).
+- 출처(2026-11-29 직접 확인 10개): RFC 5322(2.1.1 줄 길이 998·78, 3.6 필수 머리글은 날짜·보내는 사람, 3.6.1 Date는 보낼 준비가 된 때, 3.6.4 Message-ID SHOULD·한 판에 하나·고친 판은 새 ID), RFC 5321(4.2.2 응답 번호, 4.5.2 점으로 시작하는 줄), Python 3.14.10 문서 넷(email.policy SMTP·utf8·verify_generated_headers(3.13), email.utils make_msgid 기본 domain은 이 PC 이름·formatdate·parseaddr strict(3.13), smtplib sendmail 반환 사전·SMTPRecipientsRefused·send_message는 Bcc를 보내지 않음, string.Template substitute KeyError·$$·is_valid·get_identifiers(3.11)), Claude Code 권한 규칙(deny → ask → allow, Bash 규칙은 보안 경계가 아님)·권한 모드, Codex 보안·요금.
+  - 이 PC에서 따로 확인: 줄바꿈이 든 값을 머리글·주소에 넣으면 ValueError(3.14.7), parseaddr('kim')은 ('', 'kim')으로 받아 줌 → 주소는 도구가 따로 좁게 검사.
+  - 확인하지 못한 것: 실제 SMTP 서버(로그인·암호화)와 메일 프로그램에서 .eml 열기, Codex 샌드박스에서 127.0.0.1 연결, 보내는 도중 프로세스 강제 종료.
+- 실습: 단위 테스트 10개, 초안 4개·본문 전체 검토·만든 사람 승인 거부·승인 뒤 바뀜·시험 서버(550 거절, 다시 돌려도 한 번만)·답 없이 끊김(다시 보내지 않고 resolve)·보낼 편지함·입력 오류 4종, 결함 사본 22종 모두 검출, cp949 캡처 — passed. 본문의 PowerShell 명령도 Windows PowerShell 5.1에서 그대로 실행(4통 저장, 종료 코드 0). 기록에서는 Message-ID·날짜·해시·포트를 가림(PC 이름·사용자 이름 0건 확인).
+- 이 도구가 정한 것(본문에 밝힘): 한 통에 받는 사람 한 명, Cc·Bcc 없음, 주소는 좁은 꼴만, 칸당 200자, 만든 사람은 승인 못 함(정책으로 끌 수 있음), 127.0.0.1·localhost·::1만.
+- 작성 중 발견: ① 처음 검토 화면은 본문 두 줄만 보여 줬는데 승인은 내용 전체의 해시에 묶임 → 본문 전체를 보여 주고 결함 사본으로 고정 ② 줄이 긴 한글 본문은 Python이 base64로 적어 초안을 바이트로 고치는 시험이 실제로는 아무것도 바꾸지 못함(손 시험에서 발견) → 시험·실행기는 메일을 풀어 본문을 바꾼 뒤 다시 씀, 본문에 'review로 본다'고 밝힘 ③ 시험 서버가 '받고도 답하지 않고 끊기'를 할 때 메일을 저장하지 않으면 '모름'의 위험(이미 도착)이 드러나지 않아, 저장한 뒤 끊게 바꿈 ④ 증거의 들여쓴 Date 줄이 가려지지 않아 날짜 꼴로 가리게 고침, resolve 문구의 '이(가)'를 조사 없는 꼴로.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(.eml·해시·CLI·머리글·Message-ID·Cc·Bcc·SMTP·base64·RFC·encoded word·사전(dict)·8bit·에이전트·결함 사본), 선행 지식은 용어 사전 표기(CSV·JSON·해시·Python)와 가이드 제목(AD-007). 자동 설명 흉내로 첫 등장 확인.
+- 검사: check:content 오류 0·경고 0 · check:render 42개 · astro check 0 errors · build·lint 통과 · envguard 0건(글·실습 폴더).
+- 다음: 두 번째 순환 DA.
