@@ -33,8 +33,9 @@ describe('용어 사전 항목 형식', () => {
     expect(issues({ ...ok, related_guides: ['in-002'] }).join()).toMatch(/related_guides/);
     expect(issues({ ...ok, sources: ['http://example.com'] }).join()).toMatch(/sources/);
   });
-  it('한 항목 안의 표기 중복(대소문자·공백 무시)·별칭 개수 상한', () => {
-    expect(issues({ ...ok, aliases: ['ENV', 'env'] }).join()).toMatch(/같은 표기가 두 번/);
+  it('한 항목 안의 표기 중복(공백 무시, 대소문자 변형은 허용 — 일치가 대소문자 구별)·별칭 개수 상한', () => {
+    expect(issues({ ...ok, aliases: ['env', 'env'] }).join()).toMatch(/같은 표기가 두 번/);
+    expect(issues({ ...ok, aliases: ['ENV', 'env'] })).toEqual([]);
     expect(issues({ ...ok, aliases: ['환경  변수'] }).join()).toMatch(/같은 표기가 두 번/);
     expect(issues({ ...ok, aliases: Array.from({ length: 11 }, (_, i) => `a${i}`) }).join()).toMatch(/aliases/);
     expect(normTerm('  Environment   Variable ')).toBe('environment variable');

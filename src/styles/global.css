@@ -313,6 +313,43 @@ textarea.field {
   border-color: var(--color-primary);
 }
 
+/* 용어 첫 등장 설명(비전공자 지원 ③, src/lib/glossaryPlugin.ts — 위치 보정은 src/scripts/site.ts initGlossary) */
+.gl {
+  position: relative;
+}
+.gl-term {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.gl-term:hover,
+.gl-term[aria-expanded='true'] {
+  text-decoration-color: var(--color-primary);
+}
+.gl-pop {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 30;
+  width: max-content;
+  max-width: min(22rem, calc(100vw - 2rem));
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: normal;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
+}
+.gl-pop[hidden] {
+  display: none;
+}
+
 .notice {
   padding: 0.75rem 1rem;
   border: 1px solid var(--color-border);

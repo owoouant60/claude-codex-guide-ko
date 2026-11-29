@@ -1,0 +1,129 @@
+---
+// 용어 사전(비전공자 지원 ②, 2026-11-29): 가나다순(첫 자음별 묶음)과 분야별 색인, 항목마다 고정 앵커(/glossary/#id), 관련 가이드 링크.
+// 가이드 본문의 첫 등장 자동 설명과 선행 지식 연결이 여기 앵커로 이어진다. 항목이 있을 때만 검색(Pagefind)에 들어간다(data-pagefind-body).
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PageHeader from '@/components/PageHeader.astro';
+import { isIndexable } from '@/data/siteContent';
+import { getVisibleGuides, isPubliclyVisible, isoDate } from '@/lib/content';
+import { GLOSSARY_CATEGORIES } from '@/lib/glossary';
+import { CATEGORIES } from '@/lib/taxonomy';
+
+const entries = (await getCollection('glossary')).sort((a, b) => a.data.term.localeCompare(b.data.term, 'ko'));
+const guides = new Map((await getVisibleGuides()).filter(isPubliclyVisible).map((g) => [g.data.id, g]));
+
+// 첫 글자 묶음: 한글은 첫 자음(ㄱ~ㅎ, 쌍자음은 기본 자음에), 영문은 대문자, 그 밖은 '#'
+const CHO = ['ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+const BASE: Record<string, string> = { ㄲ: 'ㄱ', ㄸ: 'ㄷ', ㅃ: 'ㅂ', ㅆ: 'ㅅ', ㅉ: 'ㅈ' };
+function initialOf(term: string): string {
+  const c = term.trim().normalize('NFC')[0] ?? '#';
+  const code = c.charCodeAt(0);
+  if (code >= 0xac00 && code <= 0xd7a3) {
+    const cho = CHO[Math.floor((code - 0xac00) / 588)];
+    return BASE[cho] ?? cho;
+  }
+  return /[a-z]/i.test(c) ? c.toUpperCase() : '#';
+}
+const groups = new Map<string, typeof entries>();
+for (const e of entries) groups.set(initialOf(e.data.term), [...(groups.get(initialOf(e.data.term)) ?? []), e]);
+const groupKey = (k: string) => (k === '#' ? 'etc' : encodeURIComponent(k));
+const catName = (k: string) => (k === 'common' ? '공통' : (CATEGORIES.find((c) => c.key === k)?.name ?? k));
+const byCategory = GLOSSARY_CATEGORIES.map((k) => ({ key: k, items: entries.filter((e) => e.data.category === k) })).filter((c) => c.items.length);
+const rendered = new Map(await Promise.all(entries.map(async (e) => [e.data.id, (await render(e)).Content] as const)));
+---
+
+<BaseLayout title="용어 사전" description="가이드에 나오는 낯선 말을 쉬운 말로 풀었습니다." noindex={!isIndexable('glossary')}>
+  <section class="mx-auto max-w-4xl px-4 py-10" data-pagefind-body={entries.length > 0 ? '' : undefined} data-pagefind-meta="title:용어 사전">
+    <PageHeader title="용어 사전" lead="가이드에 나오는 낯선 말을 쉬운 말로 풀었습니다. 가이드 본문에서 점선 밑줄이 있는 말을 누르면 이 설명이 바로 보입니다." />
+    {
+      entries.length === 0 ? (
+        <p class="text-muted" data-testid="glossary-empty">아직 실린 용어가 없습니다.</p>
+      ) : (
+        <>
+          <nav aria-label="첫 글자로 이동" class="mt-4 flex flex-wrap gap-2 text-sm" data-pagefind-ignore>
+            {[...groups.keys()].map((k) => (
+              <a class="chip" href={`#group-${groupKey(k)}`}>
+                {k === '#' ? '기타' : k}
+              </a>
+            ))}
+          </nav>
+          <details class="mt-4 card" data-testid="glossary-by-category" data-pagefind-ignore>
+            <summary class="cursor-pointer font-semibold">분야별로 보기</summary>
+            <dl class="mt-2 space-y-2 text-sm">
+              {byCategory.map((c) => (
+                <div>
+                  <dt class="font-semibold">{catName(c.key)}</dt>
+                  <dd>
+                    {c.items.map((e, i) => (
+                      <>
+                        {i > 0 && ' · '}
+                        <a href={`#${e.data.id}`}>{e.data.term}</a>
+                      </>
+                    ))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+          <div class="mt-8 space-y-10" data-testid="glossary-list">
+            {[...groups.entries()].map(([k, items]) => (
+              <section aria-labelledby={`group-${groupKey(k)}`}>
+                <h2 id={`group-${groupKey(k)}`} class="text-xl font-bold border-b border-line pb-1">
+                  {k === '#' ? '기타' : k}
+                </h2>
+                <div class="mt-4 space-y-6">
+                  {items.map((e) => {
+                    const d = e.data;
+                    const Body = rendered.get(d.id)!;
+                    const related = d.related_guides.map((id) => guides.get(id)).filter((g) => !!g);
+                    return (
+                      <article id={d.id} class="scroll-mt-24" data-term={d.id}>
+                        <h3 class="text-lg font-semibold">{d.term}</h3>
+                        <p class="text-sm text-muted">
+                          <span data-pagefind-ignore>{catName(d.category)}</span>
+                          {d.aliases.length > 0 && <> · 다른 표기: {d.aliases.join(', ')}</>}
+                        </p>
+                        <p class="mt-1">{d.plain}</p>
+                        {d.example && <p class="mt-1 text-sm">예: {d.example}</p>}
+                        <div class="prose-guide mt-2 text-sm">
+                          <Body />
+                        </div>
+                        {related.length > 0 && (
+                          <p class="mt-2 text-sm" data-pagefind-ignore>
+                            관련 가이드:{' '}
+                            {related.map((g, i) => (
+                              <>
+                                {i > 0 && ' · '}
+                                <a href={`/guides/${g!.data.slug}/`}>{g!.data.project_title}</a>
+                              </>
+                            ))}
+                          </p>
+                        )}
+                        {d.sources.length > 0 && (
+                          <p class="mt-1 text-xs text-muted" data-pagefind-ignore>
+                            출처:{' '}
+                            {d.sources.map((u, i) => (
+                              <>
+                                {i > 0 && ' · '}
+                                <a href={u} rel="noopener">
+                                  {new URL(u).hostname}
+                                </a>
+                              </>
+                            ))}
+                          </p>
+                        )}
+                        <p class="mt-1 text-xs text-muted" data-pagefind-ignore>
+                          고친 날 {isoDate(d.updated_at)}
+                        </p>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+        </>
+      )
+    }
+  </section>
+</BaseLayout>

@@ -3,6 +3,56 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-29 (22) — 비전공자 지원 ②~⑤: 용어 사전 화면, 본문 첫 등장 자동 설명, 선행 지식 연결, 용어 사전 검사
+
+배정: 총괄(사용자 결정 2026-11-29). 시작: `git merge --ff-only feature/step02-prototype` → `09ec673..df3f17e` 빨리 감기 성공(콘텐츠 `4fe6e1b` '쉬운 말 쓰기' 포함, 겹친 파일 없음). 배포·원격 명령·푸시 없음.
+
+### 한 일
+| 영역 | 파일 | 내용 |
+|---|---|---|
+| ② 화면 | `src/pages/glossary.astro`, `BaseLayout.astro`(바닥글 링크 — 항목이 있을 때만), `siteContent.ts` | `/glossary/`: 한국어 정렬(`localeCompare 'ko'` — 한글 먼저, 그다음 영문), 첫 글자 묶음(한글 첫 자음·쌍자음은 기본 자음에, 영문 대문자)과 이동 칩, '분야별로 보기' 색인, 항목마다 고정 앵커 `/glossary/#id`, 다른 표기·쉬운 설명·예·본문·관련 가이드(공개 글만)·출처·고친 날. Pagefind에 들어감. 사이트 콘텐츠 상태 `glossary: 'draft'`(noindex·사이트맵 제외 — 항목 검토 절차가 정해지면 바꿈) |
+| ③ 자동 설명 | `src/lib/glossaryPlugin.ts`, `glossaryMatch.ts`, `astro.config.mjs`, `site.ts`, `global.css` | **빌드 때 HTML에만** 붙임(가이드 MDX 원문 그대로). 글마다 용어당 첫 등장 1회: 점선 밑줄 링크(`/glossary/#id` — JS 없으면 그대로 이동) + 숨긴 설명(`aria-describedby`로 화면 읽기 프로그램이 읽음, `data-pagefind-ignore`). JS가 있으면 `role=button`·`aria-expanded`·`aria-controls`, 누르기·Enter·Space로 열고 Esc(초점 복귀)·바깥 누르기로 닫음, 화면 오른쪽 끝이면 상자를 당겨 화면 안에. 건너뜀: 제목·코드·링크·표 머리·버튼·MDX 컴포넌트 안. 표기 규칙은 아래 '용어 사전 검토 §5 조건' |
+| ③ 처리기 | `astro.config.mjs`, `package.json` | Astro 7 기본 처리기 **Sätteri**의 hast 플러그인(`markdown.processor: satteri({ hastPlugins })`, `.mdx`도 물려받음). `markdown.rehypePlugins`는 `@astrojs/markdown-remark`(설치 안 됨)를 요구해 쓰지 않음. `@astrojs/markdown-satteri` 0.4.10을 직접 의존성으로 적음 — **이미 Astro가 쓰는 같은 판, 새 패키지 설치 없음**(lock 1줄) |
+| 형식 추가(선택 필드) | `src/lib/glossary.ts`, `CONTENT_STANDARD.md` 부록 A | `exclude`: 그 항목으로 잡지 않을 다른 뜻의 말(예: `로그` → `['로그 할인']`, `훅` → `['훅의 법칙']`). 표기를 품은 말만 허용(스키마), 다른 항목 표기와 겹치면 오류(검사). 기존 형식과 호환(스키마는 추가만). 한 항목 안 표기 중복은 이제 공백만 무시(대소문자 변형 허용 — 일치가 대소문자 구별), 항목 사이는 그대로 대소문자·공백 무시 |
+| ④ 선행 지식 | `src/pages/guides/[slug].astro`, `glossaryMatch.ts` | `prerequisites` 문자열은 그대로 보이고 링크만: ① 괄호 등의 가이드 ID가 공개 글이면 그 글 ② 가이드 제목과 같거나 품으면 그 글 ③ 용어 사전 표기 → 앵커(쉬운 설명 함께) ④ 없으면 글자 그대로('쉬운 말 쓰기' 3의 표기 규칙에 맞춤). 선행 지식이 있는 글 맨 위에 접힌 상자 '이 글이 어렵다면 먼저 읽어 보세요', 메타 표의 선행 지식도 링크 |
+| ⑤ 검사 | `src/lib/pipeline/glossaryChecks.ts`, `glossaryLoad.ts`, `scripts/check-content.mjs`, `src/lib/contentDirs.ts` | `check:content`(빌드 첫 단계)가 용어 사전도 검사: frontmatter, 스키마(쉬운 설명 필수·길이 등 — 한국어 문구), id = 파일 이름, 중복 id, 항목 사이 표기 중복(대소문자·공백 무시), 관련 가이드 실재, 뺄 낱말 충돌. 폴더는 `--glossary`/`GLOSSARY_DIR`, 없으면 가이드 폴더 옆 `glossary` |
+
+### 용어 사전 검토 §5 조건 반영(총괄 전달 2026-11-29, review/step02 `a65a8e3` `docs/reviews/2026-11-29-glossary-01.md`)
+`src/lib/glossaryMatch.ts`, 부록 A '본문에서 표기를 맞추는 규칙', 시험 `tests/unit/glossary-build.test.ts` '검토 §5 조건'.
+1. 한글 표기는 어절 첫머리에서만(앞에 한글·영문·숫자 없음), 한글로 끝나는 표기는 뒤가 조사(서술격 '이다' 꼴 일부)·'하다'꼴·복수 '들'일 때만. '인'·'인데'는 넣지 않음('로그인'). 시험: 프로그램·나머지·포트폴리오·서브모듈·로그인·로그아웃·커밋메시지 안 잡힘, 로그를·포트를·모듈을·머지했다·커밋했다/하고/한/하기를/들을/에서는/으로만/입니다 잡힘.
+2. 가장 긴 일치 먼저 + **이미 쓴 긴 표기가 다시 나와도 그 안의 짧은 표기를 따로 잡지 않음**(전에는 한 글자 뒤에서 다시 찾아 두 번째 '원격 저장소' 안의 '저장소'를 잡을 수 있었음). 파워셸>셸, 패키지 관리자>패키지, 원격 저장소>저장소, API 키>API, SQLite>SQL 시험.
+3. 일치는 대소문자 구별(`gu`, 전에는 `giu`), 겹침 검사 `normTerm`(대소문자 무시)과 따로. PATH·CLI·DB vs path·os.path·Path·cli·db·Console 시험. 덧붙임: 영문 낱말 경계에 하이픈도 낱말의 일부로 봄(User-Agent·merge-tree·JSON-RPC·SQL-92를 따로 잡지 않음).
+4. `exclude` 선택 필드(위 표). 로그 할인·훅의 법칙·큰 글자 예외 시험.
+- 덧붙여 고침: 글자 조각 하나에서 둘째 용어를 찾을 때 잘라 낸 나머지가 아니라 **전체 글자에서 위치만 옮겨** 찾는다(앞 글자가 경계 판정에 그대로 쓰이게).
+- **실제 자료로 흉내**(스크래치 폴더, 저장소 밖): 콘텐츠 `1765229`의 용어 61개 + 가이드 29개를 Astro 실제 처리기 + 이 플러그인으로 렌더 → `check:content` 오류 0·경고 0, 설명 619개(용어 58개가 한 번 이상). 검토 §3의 오탐 중 '프로그램'·'나머지'·'로그인'·'포트폴리오'·'서브모듈'은 0. 남은 것은 자료 쪽(아직 `exclude`를 쓴 항목이 없음): AI-006 '로그 할인'·CR-005 '큰 글자 예외'(사본에 `exclude`를 넣으니 사라짐), AD-013 '예외는'(일상어 — 검토가 '말 바꾸기'로 본 곳), EN-001 'SI 경로', AI-006 수식 `log(1 + …)`가 별칭 `log`에 걸림(→ `exclude: ['log(']` 또는 별칭 정리 — 콘텐츠 담당에게 전달 필요). '훅의 법칙'은 새 항목이 긴 표기로 먼저 잡힘.
+
+### 승인 내용 판(해시) 불변
+- 자동 설명·선행 지식 연결은 빌드 산출물(HTML)에만 있고 가이드 원문(`src/content/guides/*.mdx`)을 읽기만 한다. 용어 사전 파일은 가이드 내용 판(`contentVersion` — 원문 + 원문이 가리키는 git 추적 파일)에 들지 않는다.
+- 시험(`tests/unit/glossary-build.test.ts` '승인 내용 판(해시) 불변'): 임시 저장소에 픽스처 DA-001을 두고 해시 → 용어 사전 4개를 더한 뒤 해시(같음, 내용 판 파일 목록에 glossary 없음) → **Astro 실제 처리기로 본문을 렌더해 설명이 붙은 것을 확인**한 뒤 원문 바이트·해시(같음).
+
+### 실행한 명령과 결과
+(모두 2026-11-29 이 작업 폴더에서 실행)
+
+| 명령 | 결과 |
+|---|---|
+| `npx vitest run tests/unit/glossary-build.test.ts tests/unit/glossary.test.ts` | **21/21** — 표기 규칙(영문 낱말 경계·한글 앞 경계·긴 표기 먼저·뺄 낱말·특수 문자), Sätteri 실제 처리기 렌더(첫 등장 1회·속성·제목/코드/링크/표 머리 건너뜀·표 칸/강조 안은 붙임·폴더 밖 그대로), 선행 지식(ID·제목·용어·그대로), 검사 규칙 8종, **해시 불변** |
+| `node scripts/check-content.mjs --guides tests/fixtures/guides --today 2026-11-29` | 용어 사전 4개, 오류 0(기존 경고 1 — AI-002 초안) |
+| `npx playwright test --project=chromium` 1차 | 156/158 — `/glossary/` axe `link-in-text-block`(제목 링크에 밑줄 없음 + 옆 글자) 라이트·다크 → 제목을 글자로, 분야는 아랫줄로 |
+| `npm run test:all` 1차 | lint 0, astro check 0 errors, Vitest 25파일 257/257, 렌더 검사 29/29, 운영 빌드 통과, 정적 E2E 157/158 — 모바일 시험에서 열린 CSV 상자가 아랫줄 '결측'을 덮어 두 번째 탭이 막힘(시험 순서 문제: 바깥을 눌러 닫은 뒤 탭하도록 고침). 이때 운영 빌드 검색 색인이 26쪽(빈 용어 사전 쪽 포함) → 항목이 있을 때만 색인하도록 고침 |
+| `npx playwright test --project=chromium tests/e2e/glossary.spec.ts` | **8/8** |
+| `npm run test:all` 2차 | lint 0, astro check 0 errors·0 warnings·2 hints, Vitest 25파일 **257/257**, 렌더 검사 **29/29**, 운영 빌드(53쪽, 가이드 25, 검색 색인 25, 비공개 노출 0·비밀 키 0) 통과, 정적 E2E **158/158**(새 glossary 8 + axe 4 + 가로 넘침 6). `e2e:worker`는 **시작 못 함** — 다른 세션이 이 폴더의 wrangler로 4399 포트를 쓰는 중이었음(그 세션은 건드리지 않음) |
+| `npm run test:all` 3차(검토 조건 반영 전 코드) | **통과(exit 0)**: lint 0, astro check 0 errors, Vitest 257/257, 렌더 29/29, 운영 빌드(검색 색인 25, 용어 사전 없음 → 바닥글 링크 없음·'이 글이 어렵다면' 상자 25개 글), 정적 E2E 158/158, **Worker E2E 44/44(9.0분)** |
+| `npx vitest run tests/unit/glossary-build.test.ts tests/unit/glossary.test.ts`(검토 조건 반영 뒤) | **26/26**(조건 1~4·하이픈 경계 시험 포함) |
+| `node scripts/check-content.mjs --guides <스크래치>/gl-real/src/content/guides`(콘텐츠 `1765229`의 실제 용어 61개) | 오류 0, 경고 0 |
+| `npm run test:all` 4차(**최종 코드**, 검토 조건 반영) | **통과(exit 0)**: lint 0, astro check 0 errors·0 warnings·2 hints, Vitest 25파일 **262/262**, 렌더 검사 **29/29**, 운영 빌드(53쪽, 가이드 25, 검색 색인 25, 비공개 노출 0·비밀 키 0) 통과, 정적 E2E **158/158**, Worker E2E **44/44**(10.7분) |
+
+커밋(브랜치 `feature/step04-pipeline`, 푸시 안 함): 이 기록과 함께 한 커밋.
+
+### 확인 못 한 것·리스크
+- 이 브랜치에는 아직 용어 사전 항목이 없다(콘텐츠 `1765229`의 61개는 통합 전). 위 흉내는 스크래치 사본으로만 했고, 통합 뒤 `npm run build`로 실제 화면을 다시 본다. 조사 목록에 없는 꼴(예: '테스트용', '병합된' — '되다'꼴은 검토 조건대로 넣지 않음)은 설명이 붙지 않고 다음 등장으로 미뤄진다(빠뜨림은 틀린 설명보다 덜 해롭다고 봄).
+- 두 뜻 용어(저장소·헤더·인덱스·토큰)는 글자만으로 뜻을 가르지 못한다. 첫 등장이 다른 뜻이면 틀린 설명이 붙을 수 있다 → 이런 항목은 표기를 구체적으로(예: 'HTTP 헤더') 잡거나, 글에서 `<span class="not-glossary">`로 감싸는 방법이 있다(원문 수정이라 재승인 필요).
+- 화면 읽기 프로그램(NVDA·VoiceOver) 실제 낭독은 확인하지 않았다(속성·axe 검사까지).
+
 ## 2026-11-29 (21) — 비전공자 지원 ①: 용어 사전 항목 형식 확정(먼저 커밋 — 콘텐츠 담당 전달용)
 
 배정: 총괄(사용자 결정 2026-11-29 '그렇게 진행'). 이번 커밋은 형식만(화면·자동 설명·선행 지식 연결·검사는 다음 커밋). 배포·푸시 없음.
