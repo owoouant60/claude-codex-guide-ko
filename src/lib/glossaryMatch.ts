@@ -116,6 +116,9 @@ const norm = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ').toLow
 
 const GUIDE_ID = /(?<![A-Za-z0-9])(?:SW|AU|DA|AI|EN|IN|AD|CR)-\d{3}(?![0-9])/g;
 
+/** 글에 적힌 가이드 ID(SW-001 꼴) — 선행 지식 연결과 '전제' 맞춤 검사가 쓴다 */
+export const guideIdsIn = (text: string): string[] => text.match(GUIDE_ID) ?? [];
+
 /**
  * 선행 지식 한 줄을 용어 사전 또는 가이드로 잇는다(원문 문자열은 그대로 보여 주고 링크만 붙임).
  * 표기 규칙은 docs/CONTENT_STANDARD.md '쉬운 말 쓰기' 3 — 용어는 사전 이름 그대로, 가이드는 '제목(ID, …)'.
@@ -124,7 +127,7 @@ const GUIDE_ID = /(?<![A-Za-z0-9])(?:SW|AU|DA|AI|EN|IN|AD|CR)-\d{3}(?![0-9])/g;
  */
 export function linkPrerequisite(text: string, matcher: Matcher, guides: { id: string; slug: string; title: string }[]): PrereqLink {
   const n = norm(text);
-  const ids: string[] = text.match(GUIDE_ID) ?? [];
+  const ids = guideIdsIn(text);
   const g = guides.find((x) => ids.includes(x.id)) ?? guides.find((x) => x.title && (norm(x.title) === n || n.includes(norm(x.title))));
   if (g) return { text, href: `/guides/${g.slug}/`, plain: null, kind: 'guide' };
   const m = matcher.find(text);
