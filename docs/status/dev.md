@@ -3,6 +3,41 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-29 (19) — 구별되는 패스키 이름과 남은 패스키 정리 신호(WebAuthn Signal API)
+
+배정: 총괄(사용자 요청 2026-11-29 '패스키 이름도 구분이 되도록'). 사고: Windows '암호 키 선택' 창에 같은 이름(0365, dks6261 ×2, 관리자 ×2, 실명 ×2…)이 여러 개 — 서버 계정은 3개, 나머지는 지운 계정·가입 도중 서버 확인 실패로 기기에만 남은 패스키. 시작: `git merge --ff-only feature/step02-prototype` → `076c001..f423d2d` 빨리 감기 성공. 배포·원격 명령·푸시 없음.
+
+### 공식 문서 확인(2026-11-29)
+- W3C Web Authentication Level 3(https://www.w3.org/TR/webauthn-3/, W3C Recommendation 2026-08-25): §5.4.1·§5.4.3 `user.name`은 계정을 구별해 보여 주는 주된 값, `displayName`은 표시용, 둘 다 저장할 때 **64바이트 이상 기준으로 잘릴 수 있음**, `user.id`는 개인정보를 넣지 말 것(본문 그대로 확인). §5.1.10 Signal 메서드 세 개(이 절은 가져온 요약으로만 확인 — 원문 대조는 못 함): 사이트로 결과를 돌려주지 않음, RP ID 검사 실패는 SecurityError, base64url 형식 오류는 TypeError.
+- Chrome for Developers 'WebAuthn Signal API'(https://developer.chrome.com/docs/identity/webauthn-signal-api, 2024-11-29 갱신): Chrome **데스크톱 전 플랫폼과 Android**, 호환 표시 Chrome·Edge 132, Safari 26 표시(본문은 '아직 구현 전'이라 엇갈림), Firefox 미지원. 반영은 Google 비밀번호 관리자 등 패스키 제공자가 정함. `signalUnknownCredential`은 로그인 실패 때(로그인 전에도 됨), `signalAllAcceptedCredentials`는 로그인한 사용자에 대해, 빈 목록은 그 사용자 패스키를 모두 숨길 수 있다는 경고.
+- MDN `signalUnknownCredential`·`signalAllAcceptedCredentials`·`signalCurrentUserDetails`(2026-10-12 수정): 제한된 지원·보안 컨텍스트 전용, 앞의 둘 중 `signalAllAcceptedCredentials`·`signalCurrentUserDetails`는 **로그인한 사용자일 때만**(민감 정보), `signalUnknownCredential`은 로그인 전에도(민감 정보 없음). 기능 감지 `if (PublicKeyCredential.signalUnknownCredential)`.
+- **Windows Hello**: 읽은 문서 어디에도 Windows Hello(Windows 자체 패스키 저장소)가 이 신호를 반영하는지 나오지 않음 — 확인 못 함. 이번 사고 화면(Windows 보안 '암호 키 선택')의 패스키는 Windows Hello에 저장된 것일 수 있어, 그 경우 자동 정리가 되지 않을 수 있다(그때는 Windows 설정 → 계정 → 패스키에서 직접 지움). 이름 구별은 브라우저·저장소와 상관없이 새로 만드는 패스키부터 적용된다.
+
+### 한 일
+| 영역 | 파일 | 내용 |
+|---|---|---|
+| 이름 규칙(공용) | `src/lib/passkeyName.ts` | `passkeyName(표시 이름, 계정 ID)` = `'<표시 이름> (#ID 앞 4자)'`, 64바이트 안(넘으면 표시 이름 쪽을 '…'로 줄여 구별 표시 유지). `passkeyUserHandle`(Signal API용 user.id base64url). **날짜 대신 ID 조각을 고른 이유**: 같은 날 같은 이름의 여러 계정(이번 사고)도 구별, 무작위 ID 4자는 사람·기기에 대해 알려 주는 것이 없음, 가입 날짜 같은 활동 정보를 클라우드 동기화되는 비밀번호 관리자에 넣지 않음, 내 공간에 같은 표시를 보여 맞춰 볼 수 있음 |
+| 서버 | `src/server/passkey.ts` | 가입 옵션 `userName`·`userDisplayName` = 구별 이름(사이트 표시 이름 `users.display_name`은 그대로). 로그인 성공 응답에 **본인 계정의** 패스키 ID 목록·이름(`passkeys`)을 더함. 오류 코드는 그대로 |
+| 브라우저 | `src/lib/accountAuth.ts` | Signal API 기능 감지·실패 무시. `signalUnknownCredential`: 로그인 `unknown-credential`일 때 그 ID, 가입 확인이 400·403·429(단 `challenge-used` 제외)일 때 방금 만든 ID — 응답 없음·5xx·이미 처리됨은 서버에 저장됐을 수 있어 보내지 않음. 로그인 성공 뒤 `signalAllAcceptedCredentials`(본인 패스키 목록) + `signalCurrentUserDetails`(구별 이름 — 예전 이름의 패스키도 맞춰짐). 계정 삭제 직후 빈 목록 |
+| 화면 | `src/components/AccountPanel.tsx` | 가입 칸 안내 "패스키 목록(기기의 '암호 키 선택' 창)에 이 이름이 '이름 (#계정 표시)'로 보입니다. 기기나 용도를 넣어 구별하세요(예: 관리자-노트북)." 로그인 상태에 "이 계정의 패스키는 기기의 패스키 목록에 '<이름 (#xxxx)>'로 보입니다 … 같은 이름인데 계정 표시가 다른 패스키는 지운 계정이나 가입 도중 남은 것" |
+| 문서 | `docs/SECURITY_DATA_MODEL.md` §2·§4 | 패스키 이름, 신호 규칙, **계정 열거 검토** |
+
+### 보안(계정 열거) 검토
+- 신호는 브라우저 안에서 그 기기의 인증기·비밀번호 관리자에게만 가고 사이트에 결과가 돌아오지 않는다(공식 문서). 넘기는 값: 이 기기가 만들거나 방금 쓴 패스키 ID, 로그인에 성공한 **본인** 계정의 사용자 ID·패스키 ID·이름뿐.
+- 서버가 새로 내주는 것은 로그인 성공 응답(세션 발급 뒤)의 본인 계정 패스키 ID·이름뿐 — 로그인 전·다른 계정에 대해서는 아무것도 늘지 않음. `unknown-credential` 오류는 원래대로(그 기기가 가진 무작위 패스키 ID에 대해서만 답하므로 이름·이메일로 계정을 찾는 열거가 아님).
+- 잘못 지우기 방지: '모름'을 서버가 확정한 경우에만 정리 신호. 저장 여부가 불확실한 실패(연결 끊김·5xx·이미 처리됨)는 신호 없음. 빈 목록 신호는 계정 삭제가 성공한 직후 그 계정에만.
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+|---|---|
+| `npx vitest run tests/unit/passkey-name.test.ts`(새) | **4/4**: 형식, 긴 한글 이름 64바이트 안·구별 표시 유지, 정확히 64바이트, 빈 이름 '계정', user handle base64url, 서버 가입 옵션의 name·displayName·id |
+| `npx playwright test -c playwright.worker.config.ts tests/e2e-worker/passkey-signals.spec.ts`(새) | **3/3**: 가입 옵션 이름·내 공간 표시 / 로그인 성공 신호 2개(본인 패스키 ID·이름) / 삭제 빈 목록 / 지운 계정 로그인 → 그 ID / 가입 거절 → 방금 만든 ID, `challenge-used`·연결 끊김 → 신호 없음 / Signal API 없는 브라우저 → 흐름 그대로·페이지 오류 0 |
+| `npm run test:all` 1차 | Worker E2E 43/44 — `account.spec` 긴 흐름의 마지막 단계(삭제한 계정의 패스키로 로그인 → '등록된 패스키가 아닙니다')가 '패스키 요청이 취소되었거나…'로 바뀜. 원인: **Playwright의 Chromium이 Signal API를 실제로 지원**해, 삭제 직후 빈 목록 신호로 가상 인증기가 그 계정 패스키를 더는 내놓지 않음(의도한 동작이 실제로 일어남을 확인). 시험을 '지원하면 패스키 선택 없음 / 미지원이면 서버 거절'로 고침 |
+| `npm run test:all` 2차 | 1차의 다른 단계는 모두 통과(lint 0, astro check 0 errors, Vitest 23파일 **236/236**, 렌더 검사 25/25, 운영 빌드 검사, 정적 E2E **140/140**) — 시험 파일만 고친 뒤 같은 빌드로 `npm run e2e:worker` → **44/44**(7.0분) |
+
+### 확인 못 한 것
+- 실제 Chrome·Edge(132+)·Google 비밀번호 관리자·Windows Hello에서 정리·이름 바꾸기가 실제로 반영되는지. 시험에서 확인한 것은 신호 호출과, **Chromium 가상 인증기가 빈 목록 신호 뒤 그 계정 패스키를 더는 내놓지 않는 것**까지(위 1차). 이미 남은 패스키 중 **이 기기에서 다시 로그인을 시도해 '등록되지 않음'을 받은 것**만 신호 대상 — 로그인하지 않는 옛 패스키는 사용자가 직접 지워야 함(Windows: 설정 → 계정 → 패스키, Chrome: 비밀번호 관리자).
+
 ## 2026-11-26 (18) — 운영 반영 뒤 화면의 옛 문구 정리(서버 있음·없음에 맞게)
 
 배정: 총괄(관리자 워크플로 운영 반영 c5820f31 뒤). 시작: `git merge --ff-only feature/step02-prototype` → `c82697a..d3ef104` 빨리 감기 성공. 배포·원격 명령·푸시 없음.
