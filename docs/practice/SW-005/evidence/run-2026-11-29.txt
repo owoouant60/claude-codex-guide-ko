@@ -1,18 +1,20 @@
-# SW-005 실습 실행 기록 - 2026-11-29T19:17:10+09:00
+# SW-005 실습 실행 기록 - 2026-11-29T20:19:10+09:00
 환경: Windows-11-10.0.26200-SP0 · Python 3.14.7 · 서버는 127.0.0.1에서만, DB는 임시 폴더
 
 ## 1. 단위 테스트
 test_roles_and_owners (test_sw005.Authorization.test_roles_and_owners) ... ok
 test_init_and_demo (test_sw005.Cli.test_init_and_demo) ... ok
 test_token_origin_and_fetch_metadata (test_sw005.Csrf.test_token_origin_and_fetch_metadata) ... ok
+test_bad_content_length_on_server (test_sw005.Input.test_bad_content_length_on_server) ... ok
 test_body_and_fields (test_sw005.Input.test_body_and_fields) ... ok
+test_concurrent_attempts_are_counted (test_sw005.Login.test_concurrent_attempts_are_counted) ... ok
 test_generic_failures_and_cookie (test_sw005.Login.test_generic_failures_and_cookie) ... ok
 test_lockout (test_sw005.Login.test_lockout) ... ok
 test_hash_and_verify (test_sw005.Password.test_hash_and_verify) ... ok
 test_timeouts_logout_and_fixation (test_sw005.Session.test_timeouts_logout_and_fixation) ... ok
-Ran 8 tests in <시간>s
+Ran 10 tests in <시간>s
 OK
-  - 기대: 단위 테스트 8개 통과(건너뛴 것 없음) -> OK
+  - 기대: 단위 테스트 10개 통과(건너뛴 것 없음) -> OK
 
 ## 2. 28장면 시연(회원 둘·관리자·익명, 127.0.0.1의 실제 서버, 가짜 시계)
 $ python crudapp.py demo   (종료 코드 0)
@@ -101,7 +103,21 @@ $ python -m unittest Authorization.test_roles_and_owners   (결함 사본: 관�
   - 기대: 결함 사본(관리자가 남의 메모를 고침)에서 시험이 실패한다 -> OK
 $ python -m unittest Input.test_body_and_fields   (결함 사본: 본문 크기를 보지 않음, 종료 코드 1) -> AssertionError: 400 != 413 / FAILED (failures=1)
   - 기대: 결함 사본(본문 크기를 보지 않음)에서 시험이 실패한다 -> OK
-  결함 사본 21개 중 21개를 시험이 잡음
+$ python -m unittest Login.test_concurrent_attempts_are_counted   (결함 사본: 셈을 비밀번호 확인 뒤에 더함(검토 M-1), 종료 코드 1) -> AssertionError: 5 != 4 / FAILED (failures=1)
+  - 기대: 결함 사본(셈을 비밀번호 확인 뒤에 더함(검토 M-1))에서 시험이 실패한다 -> OK
+$ python -m unittest Login.test_concurrent_attempts_are_counted   (결함 사본: 동시 확인 수를 제한하지 않음(검토 참고), 종료 코드 1) -> AssertionError: 4 != 2 / FAILED (failures=1)
+  - 기대: 결함 사본(동시 확인 수를 제한하지 않음(검토 참고))에서 시험이 실패한다 -> OK
+$ python -m unittest Input.test_body_and_fields   (결함 사본: 비밀번호 최소 8자(검토 L-1), 종료 코드 1) -> AssertionError: HTTPError not raised / FAILED (failures=1)
+  - 기대: 결함 사본(비밀번호 최소 8자(검토 L-1))에서 시험이 실패한다 -> OK
+$ python -m unittest Input.test_body_and_fields   (결함 사본: 아주 큰 메모 번호를 그대로 받음(검토 L-2), 종료 코드 1) -> AssertionError: 500 != 404 / FAILED (failures=1)
+  - 기대: 결함 사본(아주 큰 메모 번호를 그대로 받음(검토 L-2))에서 시험이 실패한다 -> OK
+$ python -m unittest Input.test_body_and_fields   (결함 사본: 처리 안 된 예외로 연결이 끊김(검토 L-2), 종료 코드 1) -> FAILED (errors=1)
+  - 기대: 결함 사본(처리 안 된 예외로 연결이 끊김(검토 L-2))에서 시험이 실패한다 -> OK
+$ python -m unittest Input.test_bad_content_length_on_server   (결함 사본: 잘못된 Content-Length를 그대로 정수로(검토 L-2), 종료 코드 1) -> AssertionError: False is not true : ('abc', '') / FAILED (failures=1)
+  - 기대: 결함 사본(잘못된 Content-Length를 그대로 정수로(검토 L-2))에서 시험이 실패한다 -> OK
+$ python -m unittest Csrf.test_token_origin_and_fetch_metadata   (결함 사본: localhost 출처를 막음(검토 참고), 종료 코드 1) -> AssertionError: 403 != 201 / FAILED (failures=1)
+  - 기대: 결함 사본(localhost 출처를 막음(검토 참고))에서 시험이 실패한다 -> OK
+  결함 사본 28개 중 28개를 시험이 잡음
 
 ## 6. 출력 캡처 상태(UTF-8 모드 없이)
 $ (UTF-8 모드 없이) python crudapp.py demo   (종료 코드 0, cp949로 읽은 끝 줄)
