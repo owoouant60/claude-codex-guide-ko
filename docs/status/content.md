@@ -938,6 +938,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | SW-003 | 테스트를 포함한 할 일 관리 앱 (`todo-app-with-tests`) | 입문 | in_review | passed | not-run | blocked | 10 | `docs/practice/SW-003/evidence/run-2026-11-29.txt` |
 | 2 | AU-002 | 중복 파일 탐색 및 백업 (`duplicate-files-hold-and-undo`) | 입문 | in_review | passed | not-run | blocked | 8 | `docs/practice/AU-002/evidence/run-2026-11-29.txt` |
+| 3 | DA-002 | 기초 기술통계 자동화 (`descriptive-statistics-report`) | 입문 | in_review | passed | not-run | blocked | 8 | `docs/practice/DA-002/evidence/run-2026-11-29.txt` |
 
 ### 용어 사전 추가 후보 (새 글에 나왔지만 사전에 없는 말 — 나중에 묶어서 추가)
 
@@ -959,6 +960,12 @@
 | 하드 링크 | hard link | AU-002 | 같은 파일에 이름을 두 개 붙인 것 | os.link, st_ino |
 | 심볼릭 링크 | symbolic link, symlink, 바로 가기 링크 | AU-002 | 다른 파일을 가리키는 바로 가기 파일 | os.walk followlinks |
 | 보관 폴더 | quarantine, 격리 폴더 | AU-002 | (지우지 않고 옮겨 두는 폴더) | 이 가이드의 말 — 사전에 넣을지 검토 |
+| 평균 | mean, 산술 평균 | DA-002 | 모두 더해 개수로 나눈 값 | 극단값에 끌림(Python 문서) |
+| 중앙값 | median | DA-002 | 크기 순으로 세웠을 때 가운데 값 | 짝수 개면 가운데 두 값의 평균 |
+| 표준편차 | standard deviation, stdev | DA-002 | 값들이 평균에서 보통 얼마나 떨어져 있는지 | 표본(n−1)·모집단 구분 |
+| 사분위수 | quartile, Q1, Q3 | DA-002 | 크기 순으로 4등분하는 점 | 계산 방법(inclusive·exclusive)에 따라 다름 |
+| 사분범위 | IQR, interquartile range | DA-002 | Q3에서 Q1을 뺀 값 | NIST 1.3.5.6 |
+| 이상값 | outlier, 이상치 | DA-002 | 다른 값들과 동떨어진 값 | NIST 7.1.6 울타리 |
 
 ### SW-003 기록 (3라운드 첫 순환 첫 글)
 
@@ -1028,3 +1035,15 @@
 - 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(SHA-256·드라이런·CSV·하드 링크·심볼릭 링크·CLI·에이전트·종료 코드·결함 사본·file index), 선행 지식은 용어 사전 표기(터미널·경로·해시)와 가이드 제목(AU-001). 자동 설명이 '파일 인덱스'를 사전 '인덱스'(다른 뜻)에 붙여 'file index'로 적음.
 - 검사: check:content 오류 0·경고 0 · check:render 34개 · astro check 0 errors · build·lint 통과 · envguard 0건.
 - 다음: 3라운드 첫 순환 DA.
+
+### DA-002 기록 (3라운드 첫 순환 셋째 글)
+
+- 선정 이유: DA는 입문(DA-001)·중급(DA-005)·고급(DA-010)·전문가(DA-015)가 하나씩 있음. 비전공자 지원에 맞춰 **입문** DA-002를 먼저 고름(다음 순환은 DA-007 중급·DA-014 전문가 예정). Python 표준 라이브러리(statistics)로 이 PC에서 끝까지 검증 가능.
+- 도구 지원: DA-001과 같이 두 도구 `integration`(통계 기능이 내장된 것이 아니라 Python 스크립트를 실행).
+- 출처(2026-11-29 직접 확인 8개): Python statistics(mean의 이상값 민감, median 짝수, stdev·pstdev, variance 베셀 보정, quantiles 방법과 10분위수 예, StatisticsError), csv(newline=''), NIST e-Handbook 7.1.6(울타리 1.5·3×IQ, 약한·극단)·1.3.5.1(평균·중앙값, 꼬리에 극단값이면 중앙값)·1.3.5.6(표준편차 N−1, IQR), 권한 모드·Codex 보안·요금.
+  - 확인하지 못한 것: NIST e-Handbook의 이용 조건(공공 저작물이라는 문장을 찾지 못해 링크만 걸고 문장은 옮기지 않음), 엑셀 사분위수 함수와의 대응(본문에 밝힘).
+- 실습: 단위 테스트 7개, 예시 자료(가상 지점 3곳 × 10일) 보고서(종료 코드 1, 극단 이상값 2, 평균 150.4·중앙값 123), 사분위수 방법 비교(Q1 96·94.5), 고친 자료 종료 코드 0·마크다운, 입력 오류 4종, 결함 사본 17종 모두 검출, cp949 캡처 — passed.
+- 작성 중 발견: ① 울타리 경계 시험이 값을 더하면 사분위수가 바뀌어 되지 않음 → 울타리 위에 값이 있는 자료를 찾아 시험 ② 보고서 문장의 조사가 열 이름에 따라 틀림('매출(원)는') → 조사가 필요 없는 문장으로 ③ envguard가 변수 이름 key를 비밀 대입으로 봄 → gname으로 바꿈 ④ 셸 명령 치환 안에서 CR 세기가 잘못 나와 Python으로 다시 셈(모두 LF).
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(평균·중앙값·표준편차·사분위수·이상값·IQR·베셀 보정·CLI·에이전트·마크다운·BOM), 선행 지식은 용어 사전 표기(CSV·터미널)와 가이드 제목(DA-001). 자동 설명 흉내로 첫 등장 20곳이 맞는 뜻인지 확인.
+- 검사: check:content 오류 0·경고 0 · check:render 35개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+- 다음: 3라운드 첫 순환 AI.
