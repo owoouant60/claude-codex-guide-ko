@@ -218,7 +218,7 @@ export default function AccountPanel({ storageOk }: { storageOk: boolean }) {
             <strong>{user.displayName}</strong>(으)로 로그인했습니다{user.role === 'admin' ? ' (관리자)' : ''}. 즐겨찾기·학습 기록·내 프롬프트가 계정과 동기화됩니다.
           </p>
           <p className="text-xs text-muted" data-testid="account-passkey-name">
-            이 계정의 패스키는 기기의 패스키 목록에 <strong className="text-fg">{passkeyName(user.displayName, user.id)}</strong>(으)로 보입니다(이 형식 전에 만든 패스키는 지원하는 브라우저에서 로그인할 때 이름이 맞춰집니다). 같은 이름인데 계정 표시(#…)가 다른 패스키는 지운 계정이나 가입 도중 남은 것입니다.
+            이 계정의 패스키는 기기의 패스키 목록에 <strong className="text-fg">{passkeyName(user.displayName, user.id)}</strong>(으)로 보입니다. 이 형식 전에 만든 패스키는 지원하는 브라우저·패스키 저장소에서 로그인할 때 이름이 맞춰질 수 있습니다(Google 비밀번호 관리자·Windows Hello 등은 반영하지 않을 수 있음 — 그때는 기기의 패스키 설정에서 직접 지우세요). 같은 이름인데 계정 표시(#…)가 다른 패스키는 지운 계정이나 가입 도중 남은 것입니다.
           </p>
           <p className="text-xs text-muted">
             계정 저장 한도: 즐겨찾기 {LIMITS.favorites}개 · 학습 기록 {LIMITS.progress}단계 · 내 프롬프트 {LIMITS.prompts}개(하나 {LIMITS.promptText.toLocaleString('ko-KR')}자, 합계{' '}

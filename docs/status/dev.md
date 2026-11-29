@@ -3,6 +3,10 @@
 > 역할: 개발 (`docs/ROLES.md` §2) · 브랜치 `feature/step04-pipeline` · 작업 폴더 `worktrees/dev/`
 > 규칙: 실제로 실행한 명령과 결과만 적는다. 설계 완료 ≠ 구현 완료 ≠ 테스트 통과 ≠ 공개.
 
+## 2026-11-29 (20) — 패스키 이름 검토(`docs/reviews/2026-11-29-passkey-naming.md`, review/step02 `cb95dea`) L-1 문구 정정
+
+권고 '배포 가능', 낮음 1건. **L-1 고침**: 내 공간의 "이 형식 전에 만든 패스키는 지원하는 브라우저에서 로그인할 때 이름이 맞춰집니다"가 보장보다 강했다(Chrome 문서: Google 비밀번호 관리자는 이름 변경을 반영하지 않음, Windows Hello는 문서에 없음) → "지원하는 브라우저·패스키 저장소에서 … 이름이 맞춰질 수 있습니다(Google 비밀번호 관리자·Windows Hello 등은 반영하지 않을 수 있음 — 그때는 기기의 패스키 설정에서 직접 지우세요)". `SECURITY_DATA_MODEL` §2 같은 문장도 정정. 동작·시험 변화 없음(문구가 시험에 고정돼 있지 않음 — `account-passkey-name`은 이름 부분만 확인). 확인: `npx astro check` 0 errors, `npx eslint` 0, `npx playwright test -c playwright.worker.config.ts tests/e2e-worker/passkey-signals.spec.ts` **3/3**.
+
 ## 2026-11-29 (19) — 구별되는 패스키 이름과 남은 패스키 정리 신호(WebAuthn Signal API)
 
 배정: 총괄(사용자 요청 2026-11-29 '패스키 이름도 구분이 되도록'). 사고: Windows '암호 키 선택' 창에 같은 이름(0365, dks6261 ×2, 관리자 ×2, 실명 ×2…)이 여러 개 — 서버 계정은 3개, 나머지는 지운 계정·가입 도중 서버 확인 실패로 기기에만 남은 패스키. 시작: `git merge --ff-only feature/step02-prototype` → `076c001..f423d2d` 빨리 감기 성공. 배포·원격 명령·푸시 없음.
