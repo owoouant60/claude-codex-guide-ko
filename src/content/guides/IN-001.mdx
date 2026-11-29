@@ -4,7 +4,7 @@ slug: windows-dev-environment-check
 category: infra
 level: beginner
 project_title: 'Windows 개발 환경 초기 구성'
-summary: 'Claude Code·Codex로 실습하기 전에 Windows PC에 무엇이 준비됐는지 읽기만 해서 점검하는 도구를 Python 표준 라이브러리로 만듭니다. Windows 버전, PowerShell 실행 정책, Python·Git·Node.js·winget, 출력 인코딩, PATH, 긴 경로, 디스크 공간을 보고, 고치는 법은 사람이 직접 실행할 명령으로만 알려 줍니다. 사용자 이름·이메일·폴더 경로는 출력하지 않습니다.'
+summary: 'Claude Code·Codex로 실습하기 전에 Windows PC에 무엇이 준비됐는지 읽기만 해서 점검하는 도구를 Python 표준 라이브러리로 만듭니다. Windows 버전, PowerShell 실행 정책, Python·Git·Node.js·winget, 출력 인코딩, PATH, 긴 경로, 디스크 공간을 보고, 고치는 법은 사람이 직접 실행할 명령으로만 알려 줍니다. 사용자 폴더·사용자 이름은 가리고 Git 이름·이메일은 출력하지 않으며, Python을 부를 때도 자동 설치를 끕니다.'
 tools: ['claude-code', 'codex']
 tool_support:
   claude-code: integration
@@ -14,7 +14,7 @@ prerequisites: ['터미널(창을 열어 명령 입력)', 'PowerShell', '경로'
 duration_estimate: '약 40~60분 (작성자 추정, 실측 아님)'
 paid_requirements: false
 external_dependencies: ['Python 3.11 이상(점검 도구를 돌리려면 — 표준 라이브러리만, 실행기가 locale.getencoding을 씀, 이 가이드는 3.14.7로만 실행)']
-applicability: 'Windows 11 Pro 10.0.26200 · Windows PowerShell 5.1 · Python 3.14.7 · Git 2.56.0 · Node.js 26.13.1 · winget 1.29(이 PC에서 읽은 값) · Microsoft 실행 정책·환경 변수·winget·최대 경로 길이 문서, Python의 Windows 안내·UTF-8 모드, Git 첫 설정·Windows 설치, Claude Code 설치 문서 2026-11-29 확인(설치·설정 변경은 하지 않고 읽기만, Claude Code·Codex CLI는 이 PC에 없음)'
+applicability: 'Windows 11 Pro 10.0.26200 · Windows PowerShell 5.1 · Python 3.14.7 · Git 2.56.0 · Node.js 26.13.1 · winget 1.29(이 PC에서 읽은 값) · Microsoft 실행 정책·환경 변수·winget·최대 경로 길이 문서, Python의 Windows 안내(install manager의 자동 설치 설정 포함)·UTF-8 모드, Git 첫 설정·Windows 설치, Claude Code 설치 문서 2026-11-29 확인(설치·설정 변경은 하지 않고 읽기만, Claude Code·Codex CLI는 이 PC에 없음)'
 source_urls:
   - 'https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies'
   - 'https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_environment_variables'
@@ -32,9 +32,11 @@ source_checked_at: 2026-11-29
 content_updated_at: 2026-11-29
 hands_on_test_status: 'passed'
 hands_on_test_evidence:
-  - '[공통 실습 passed] 2026-11-29 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · python docs/practice/IN-001/run_practice.py --save → 단위 테스트 8개 통과(실제 PC를 읽는 시험 포함), 이 PC 점검 13항목(준비됨 10·주의 1·참고 2, 종료 코드 1 — PATH 겹침·없는 폴더), JSON 출력, 가짜 처음 산 PC에서 종료 코드 2, 실제로 부른 명령 9개가 모두 읽기(버전 묻기·--get·정책 목록), 사용자 폴더 ~·다른 사용자 <사용자>·Git 이름·이메일 값 숨김, 결함 사본 12종 검출, 출력 캡처(cp949) 끝까지 · 기록: docs/practice/IN-001/evidence/run-2026-11-29.txt'
+  - '[공통 실습 passed] 2026-11-29 · Windows 11 Pro 10.0.26200 · Python 3.14.7 · Claude Code가 연 PowerShell 창에서 python docs/practice/IN-001/run_practice.py --save → 단위 테스트 11개 통과(실제 PC를 읽는 시험 포함), 이 PC 점검 13항목(준비됨 10·주의 1·참고 2, 종료 코드 1 — PATH 겹침·없는 폴더), JSON 출력, 가짜 처음 산 PC에서 종료 코드 2, 실제로 부른 명령 9개가 모두 읽기(버전 묻기·--get·정책 목록)이고 python·py는 자동 설치를 끈 채(PYTHON_MANAGER_AUTOMATIC_INSTALL=false), 사용자 폴더 ~·다른 사용자와 내 사용자 이름 <사용자>(슬래시 경로·C:\Users 밖 포함)·회사 OneDrive 이름 <조직>·Git 이름·이메일 값 숨김, 가짜 Git Bash 창에서 PATH 안내, 결함 사본 18종 검출, 출력 캡처(cp949) 끝까지 · 기록: docs/practice/IN-001/evidence/run-2026-11-29.txt'
   - '[작성 중 발견] 이 PC의 python 명령은 WindowsApps 폴더에 있지만 3.14.7이 정상으로 나옴 → 경로로 Store 별칭을 판단하지 않고 버전이 실제로 나오는지로 판단'
   - '[작성 중 발견] 사용자 폴더 가리기를 PATH 예시 쪽과 마지막 쪽 두 곳에서 하고 있어, 한 곳을 지운 결함 사본을 시험이 잡지 못함 → 마지막 한 곳으로 모음'
+  - '[검토에서 발견] Python install manager에 런타임이 하나도 없으면 python·py --version만으로 설치가 시작될 수 있음(Python 문서, 기본 true) → 자동 설치를 끄는 환경 변수를 넘김. 런타임이 없는 PC에서 실제로 시험하지는 않음(이 PC에는 Python이 있음)'
+  - '[검토에서 발견] 같은 PC에서도 Git Bash 창의 PATH(폴더 33개·겹침 8개·없는 폴더 5개, 처음 기록)와 PowerShell 창의 PATH(23개·3개·2개)가 다름 → Git Bash 창이면 알리고, 새 PowerShell 창에서 다시 점검한 뒤에만 지우게 함'
   - '[설치·설정 변경 not-run] Set-ExecutionPolicy·winget install·Claude Code 설치 명령은 문서대로 적기만 하고 이 PC에서 실행하지 않음'
   - '[Claude Code 절차 not-run] 이 PC의 PATH에 claude 없음'
   - '[Codex 절차 blocked] Codex CLI 미설치'
@@ -48,6 +50,8 @@ approved_at: null
 changelog:
   - date: 2026-11-29
     summary: '2라운드 세 번째 순환 초안 — Microsoft 실행 정책·환경 변수·winget·긴 경로, Python Windows 안내·UTF-8 모드, Git 첫 설정·설치, Claude Code 설치 문서 확인, 읽기만 하는 점검 도구·가짜 PC·결함 사본 실행(passed). 쉬운 말 쓰기 규칙 적용'
+  - date: 2026-11-29
+    summary: '검토 반영 — python·py를 부를 때 Python install manager의 자동 설치를 끔(L-1, Python 문서 automatic_install 확인), Git Bash 창의 PATH임을 알리고 새 PowerShell 창에서 다시 점검한 뒤에만 지우게 함(L-2), C:\Users 밖의 내 사용자 이름·슬래시 경로·회사 OneDrive 이름도 가리고 가리기의 한계를 밝힘(L-3), 용어 풀이·자동 설명 겹침 고침(L-4), winget의 Git 패키지 관리 주체 한 줄, 실습 재실행(passed)'
 license_notes:
   - '글: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/, 안내 docs/CONTENT_LICENSE.md) · 실습 자료(docs/practice/IN-001/): MIT (docs/practice/LICENSE). 인용한 외부 문서 내용은 각 문서의 라이선스를 따름'
 related_guides: ['IN-002', 'AU-001', 'IN-006']
@@ -59,14 +63,14 @@ search_aliases: ['개발 환경', '초기 설정', 'Windows 설정', '설치 점
 - **한 줄로:** AI 코딩 도구를 쓰기 전에, 내 PC에 필요한 프로그램과 설정이 갖춰졌는지 아무것도 바꾸지 않고 한 번에 확인해 줍니다.
 - **만드는 것:** `envcheck.py` 점검 도구(Python 표준 라이브러리(Python을 설치하면 함께 들어오는 기본 기능 모음)만 씀)입니다. 다음 13가지를 읽어 '준비됨·주의·없음·참고'로 보여 줍니다.
   1. **Windows 버전:** Claude Code가 요구하는 Windows 10 1809 이상인지 봅니다.
-  2. **PowerShell 실행 정책(PowerShell이 스크립트 파일을 실행해도 되는지 정하는 설정):** 새로 여는 터미널(글자로 명령을 입력하는 창)에서 어떤 값이 적용되는지 봅니다.
+  2. **PowerShell 실행 정책(PowerShell이 스크립트 파일(명령을 모아 둔 파일, PowerShell용은 .ps1)을 실행해도 되는지 정하는 설정):** 새로 여는 터미널(글자로 명령을 입력하는 창)에서 어떤 값이 적용되는지 봅니다.
   3. **Python·Git:** 실습에 꼭 필요한 두 프로그램입니다. 실제로 버전이 나오는지, Git(파일이 바뀐 기록을 저장하는 프로그램)에 이름·이메일이 정해졌는지 봅니다. 값 자체는 출력하지 않습니다.
   4. **그 밖에:**
      - 출력 인코딩(글자를 숫자로 바꿔 저장하는 규칙 — 다르면 한글이 깨짐)을 봅니다.
-     - Node.js·npm, winget(프로그램을 명령 한 줄로 설치하는 Windows의 패키지 관리자), Claude Code·Codex가 있는지 봅니다.
+     - Node.js(JavaScript 프로그램을 PC에서 돌리는 실행 환경)·npm(Node.js용 패키지 관리자), winget(프로그램을 명령 한 줄로 설치하는 Windows의 패키지 관리자), Claude Code·Codex가 있는지 봅니다.
      - PATH(명령 프로그램을 찾아볼 폴더 목록)를 봅니다.
      - 긴 경로(260자 넘는 파일 주소) 설정과 남은 디스크 공간을 봅니다.
-- **핵심 교훈:** 점검 도구는 '읽기만' 해야 믿고 돌릴 수 있습니다. 이 도구가 실제로 부른 명령 9개는 모두 버전을 묻거나 설정을 읽는 것이었습니다. 고치는 일(설치·설정 바꾸기)은 사람이 명령을 보고 직접 합니다.
+- **핵심 교훈:** 점검 도구는 '읽기만' 해야 믿고 돌릴 수 있습니다. 이 도구가 실제로 부른 명령 9개는 모두 버전을 묻거나 설정을 읽는 것이었습니다. 다만 버전 묻기도 안전하다고 단정하지 마세요. Python install manager는 Python이 하나도 설치되지 않았으면 `python`만 입력해도 설치를 시작하는 것이 기본이라, 이 도구는 자동 설치를 끈 채로 부릅니다. 고치는 일(설치·설정 바꾸기)은 사람이 명령을 보고 직접 합니다.
 - **대상:** 이 사이트의 실습을 처음 따라 하는 사람, 새 PC를 받은 사람, 다른 사람의 PC 상태를 안전하게 확인해 주고 싶은 사람(입문 단계).
 - **도구 지원:** Claude Code·Codex 모두 `integration`입니다. 점검 기능이 내장된 것이 아니라 Python 스크립트를 실행하게 합니다. 이 PC에는 두 CLI(명령줄로 쓰는 프로그램)가 없어 그 절차는 실행하지 못했습니다(`not-run`·`blocked`).
 - **전제:** 터미널을 열어 명령을 입력할 줄 알고, PowerShell과 경로(파일이 어디 있는지 적은 주소)라는 말을 들어 봤으면 됩니다. 점검 도구를 돌리려면 Python 3.11 이상이 필요합니다. Python이 아직 없다면 아래 '처음 설치 순서'부터 보세요.
@@ -83,15 +87,19 @@ search_aliases: ['개발 환경', '초기 설정', 'Windows 설정', '설치 점
 [준비됨]    Git: Git 2.56.0 - user.name·user.email 정해짐(값은 출력하지 않음)
 [준비됨]    winget(패키지 관리자): v1.29.380
 [참고]     Claude Code: 없음
-[주의]     PATH: 폴더 33개 · 겹침 8개 · 없는 폴더 5개 (예: C:\Program Files\Git\usr\bin; C:\Program Files\Git\ucrt64\bin; ~\bin)
+[주의]     PATH: 폴더 23개 · 겹침 3개 · 없는 폴더 2개 (예: ~\AppData\Local\Programs\Python\Python313; C:\Program Files\nodejs; C:\Program Files\GitHub CLI)
+           고치는 법: 새 PowerShell 창에서 다시 점검해 같은 줄이 보일 때만, 설정 > 시스템 > 정보 > 고급 시스템 설정 > 환경 변수에서 그 줄을 한 줄씩 직접 지움
 [준비됨]    긴 경로(260자 넘음): LongPathsEnabled = 1
 결과: 주의할 것이 있음(실습은 대부분 할 수 있음) - 이 도구는 읽기만 했고, 아무것도 바꾸거나 설치하지 않았음
 결과: 꼭 필요한 것(Python·Git)이 없음 - 이 도구는 읽기만 했고, 아무것도 바꾸거나 설치하지 않았음
 ```
 
-- **이 PC:** 꼭 필요한 Python과 Git이 있고, 주의는 PATH 하나였습니다(종료 코드 1). 이 기록의 PATH는 점검 도구를 실행한 창의 값입니다. 이번에는 Claude Code가 연 Git Bash 창이라, 직접 여는 PowerShell 창의 PATH와 다를 수 있습니다.
+- **이 PC:** 꼭 필요한 Python과 Git이 있고, 주의는 PATH 하나였습니다(종료 코드 1).
+  - 이 기록의 PATH는 Claude Code가 연 PowerShell 창의 값입니다(Git Bash 창이 세우는 `MSYSTEM` 값이 없음).
+  - 같은 PC라도 이 가이드의 처음 기록(Git Bash 창)에서는 '폴더 33개 · 겹침 8개 · 없는 폴더 5개'였습니다. Git Bash 창은 그 창에만 폴더를 더하기 때문입니다.
+  - 그래서 Git Bash 창에서 돌리면 PATH 줄에 'Git Bash 창의 값' 안내가 붙습니다(6단계, 가짜 Git Bash 창).
 - **처음 산 PC(가짜 환경):** Python·Git·winget이 없고 실행 정책을 정하지 않은 가짜 환경에서는 마지막 줄처럼 '꼭 필요한 것이 없음'(종료 코드 2)이 나오고, 항목마다 고치는 명령이 함께 나왔습니다(4단계).
-- **개인정보:** 사용자 폴더는 `~`, 다른 사용자 폴더는 `<사용자>`로 가렸고, Git 이름·이메일은 '정해짐'으로만 적었습니다.
+- **개인정보:** 사용자 폴더는 `~`, 다른 사용자 폴더와 내 사용자 이름은 `<사용자>`, 회사 OneDrive 폴더의 이름은 `<조직>`으로 가렸습니다. Git 이름·이메일은 '정해짐'으로만 적었습니다(6단계).
 
 ## 문제 정의와 성공 기준
 
@@ -105,11 +113,16 @@ search_aliases: ['개발 환경', '초기 설정', 'Windows 설정', '설치 점
 
 **성공 기준 (테스트·실행기로 확인):**
 
-1. **읽기만:** 실제로 부르는 명령은 버전 묻기(`--version`), 설정 읽기(`git config --get`), 정책 목록 보기(`Get-ExecutionPolicy -List`)뿐이다. 설치하거나 설정을 바꾸는 명령은 부르지 않는다. 레지스트리(Windows 설정 저장소)는 한 곳을 읽기만 한다.
-2. **실행 정책:** 지금 창에만 적용되는 Process 범위는 빼고 '새 터미널에서의 값'을 보인다. 어느 범위에도 정하지 않았으면 Restricted로 본다(문서). 조직(그룹 정책)이 정한 값이면 바꾸라고 하지 않는다.
-3. **Python:** `python`·`py`로 버전이 실제로 나와야 '준비됨'이다(Store를 여는 별칭만 있으면 '없음'). 3.11보다 낮으면 '주의'.
+1. **읽기만:**
+   - 실제로 부르는 명령은 버전 묻기(`--version`), 설정 읽기(`git config --get`), 정책 목록 보기(`Get-ExecutionPolicy -List`)뿐이다. 설치하거나 설정을 바꾸는 명령은 부르지 않는다.
+   - `python`·`py`는 자동 설치를 끈 채(`PYTHON_MANAGER_AUTOMATIC_INSTALL=false`) 부른다. 바깥 값이 true여도 덮어쓴다.
+   - 레지스트리(Windows의 설정을 모아 둔 곳)는 한 곳을 읽기만 한다.
+2. **실행 정책:** 지금 창에만 적용되는 Process 범위는 빼고 '새 터미널에서의 값'을 보인다. 어느 범위에도 정하지 않았으면 Restricted(스크립트를 하나도 실행하지 않는 값)로 본다(문서). 조직(그룹 정책)이 정한 값이면 바꾸라고 하지 않는다.
+3. **Python:** `python`·`py`로 버전이 실제로 나와야 '준비됨'이다(Python이 없을 때 Microsoft Store를 여는 바로 가기(별칭)만 있으면 '없음'). 3.11보다 낮으면 '주의'.
 4. **Git:** 없으면 '없음'과 설치 명령, `user.name`·`user.email` 중 하나라도 없으면 '주의'. 값은 출력하지 않는다.
 5. **PATH:** 대소문자·끝의 역슬래시만 다른 줄은 같은 폴더로 보고 '겹침'으로 센다. 없는 폴더도 센다. 예시는 세 개까지, 사용자 폴더는 가린다.
+   - Git Bash 창(`MSYSTEM` 값이 있는 창)에서 돌리면, 그 창이 더한 폴더가 섞였다고 알린다.
+   - 고치는 법은 '새 PowerShell 창에서 다시 점검해 같은 줄이 보일 때만, 한 줄씩 직접 지움'이다.
 6. **그 밖:**
    - Windows 빌드가 17763(1809)보다 낮으면 '주의'.
    - 긴 경로 설정이 꺼져 있으면 '참고'(바꾸라고 하지 않음).
@@ -117,18 +130,27 @@ search_aliases: ['개발 환경', '초기 설정', 'Windows 설정', '설치 점
    - UTF-8 모드가 꺼져 있으면 '참고'.
    - Claude Code·Codex가 없어도 '참고'.
 7. **종료 코드:** 0 모두 준비됨 · 1 주의할 것 있음 · 2 꼭 필요한 Python·Git이 없음. `--json`의 `exit_code`도 같다.
-8. **개인정보:** 출력에 사용자 폴더 경로·다른 사용자 이름·Git 이름·이메일이 나오지 않는다.
-9. **결함 사본 12개가 시험에 잡힌다** (7단계). 결함 사본은 시험이 정말 잘못을 잡는지 보려고 코드 한 곳을 일부러 틀리게 바꾼 사본입니다.
+8. **개인정보:**
+   - 내 사용자 폴더는 `~`로 가린다.
+   - `C:\Users` 아래 다른 사용자 폴더와 내 사용자 이름은 `<사용자>`로 가린다. 슬래시(`/`)로 적은 경로, `C:\Users` 밖에 있는 내 이름도 가린다.
+   - 회사 OneDrive 폴더(`OneDrive - 이름` 꼴)의 이름은 `<조직>`으로 가린다.
+   - Git 이름·이메일 값은 출력하지 않는다.
+9. **결함 사본 18개가 시험에 잡힌다** (7단계). 결함 사본은 시험이 정말 잘못을 잡는지 보려고 코드 한 곳을 일부러 틀리게 바꾼 사본입니다.
    - 실행 정책: Process 범위도 봄, Restricted 규칙 바꿈, 조직 정책도 바꾸라고 함.
-   - Python: 버전이 나오는지 보지 않음, 3.11 미만도 통과.
+   - Python: 버전이 나오는지 보지 않음, 3.11 미만도 통과, 자동 설치 끄기를 넘기지 않음, 덧붙인 환경 변수를 실제 명령에 넘기지 않음.
    - Git: user.email을 보지 않음.
-   - 가리기·PATH: 사용자 폴더를 가리지 않음, PATH 겹침에서 대소문자를 다르게 봄, 없는 폴더를 보지 않음, 다른 사용자 폴더를 가리지 않음.
+   - PATH: 겹침에서 대소문자를 다르게 봄, 없는 폴더를 보지 않음, Git Bash 창인지 알리지 않음.
+   - 가리기: 사용자 폴더를 가리지 않음, 다른 사용자 폴더를 가리지 않음, 슬래시 경로를 가리지 않음, 회사 OneDrive 이름을 가리지 않음, `C:\Users` 밖의 내 이름을 가리지 않음.
    - 그 밖: 필요한 것이 없어도 종료 코드 1, Windows 최소 빌드를 보지 않음.
 
 **하지 못하는 것:**
 
 - **고치지 않음:** 이 도구는 알려 주기만 합니다. 설치·설정 변경은 사람이 명령을 확인하고 직접 실행합니다.
-- **창마다 다른 PATH:** PATH는 도구를 실행한 창의 값입니다. Git Bash 창, PowerShell 창, 프로그램이 연 창의 값이 서로 다를 수 있습니다.
+- **창마다 다른 PATH:** PATH는 도구를 실행한 창의 값입니다. Git Bash 창, PowerShell 창, 프로그램이 연 창의 값이 서로 다를 수 있습니다. 이 도구는 Git Bash 창만 알아보고(`MSYSTEM`), 다른 프로그램이 연 창은 구별하지 못합니다.
+- **가리기의 한계:** `C:\Users` 밖에 있는 다른 사람의 이름(예: `D:\otheruser\tools`)은 가리지 않습니다(6단계). PC 이름 같은 다른 정보가 경로에 들어 있을 수도 있으니, 결과를 남에게 보내기 전에 한 번 읽어 보세요.
+- **자동 설치 끄기의 한계:**
+  - Python 문서는 설정 파일에서 이 값을 직접 정해 두면 환경 변수는 더 쓰이지 않는다고 적습니다.
+  - 런타임이 하나도 없는 PC에서 실제로 시험하지는 않았습니다(이 PC에는 Python이 있음).
 - **판이 맞는지까지:** Node.js·winget은 '있다·없다'와 판 번호만 봅니다. 어느 판이 필요한지는 각 가이드를 따르세요.
 - **화면 경로:** 고치는 법의 '설정 > 시스템 > 정보 > 고급 시스템 설정 > 환경 변수'는 이 가이드가 화면을 열어 확인한 경로가 아닙니다. Windows 판에 따라 이름이 다를 수 있습니다.
 - **Codex 설치:** Codex의 설치 명령은 이 PC에서 확인하지 못해 '공식 안내를 따름'으로만 적었습니다.
@@ -137,10 +159,10 @@ search_aliases: ['개발 환경', '초기 설정', 'Windows 설정', '설치 점
 
 ```text
 envcheck.py
-  Windows 빌드 읽기 → powershell Get-ExecutionPolicy -List(목록만) → python·py --version
+  Windows 빌드 읽기 → powershell Get-ExecutionPolicy -List(목록만) → python·py --version(자동 설치를 끈 채)
   → git --version, git config --global --get user.name/user.email(값은 버리고 '있다·없다'만)
   → node·npm·winget·claude·codex --version(없으면 부르지도 않음)
-  → 환경 변수 PATH 읽기(겹침·없는 폴더) → 레지스트리 LongPathsEnabled 읽기 → 디스크 남은 공간
+  → 환경 변수 PATH 읽기(겹침·없는 폴더, Git Bash 창인지) → 레지스트리 LongPathsEnabled 읽기 → 디스크 남은 공간
   → 항목마다 준비됨·주의·없음·참고 + 고치는 명령 → 사용자 폴더 가리기 → 표 또는 JSON, 종료 코드 0/1/2
 ```
 
@@ -149,7 +171,7 @@ envcheck.py
 **실행 정책(Microsoft about_Execution_Policies):**
 
 - **무엇:** PowerShell이 설정 파일을 읽고 스크립트를 실행하는 조건을 정하는 안전장치이며, 보안 경계는 아니라고 적습니다.
-- **기본값:** 어느 범위에도 정하지 않았으면 실제 정책은 Restricted이고, 이것이 Windows 클라이언트(PC)의 기본이라고 적습니다.
+- **기본값:** 어느 범위에도 정하지 않았으면 실제 정책은 Restricted이고, 이것이 PC용 Windows의 기본이라고 적습니다. Restricted는 명령을 하나씩 입력하는 것은 되지만 스크립트 파일은 실행하지 않습니다.
 - **RemoteSigned:** 스크립트를 실행할 수 있고, 인터넷에서 받은 스크립트와 설정 파일에만 믿을 수 있는 서명을 요구합니다. 이 컴퓨터에서 만든 스크립트에는 서명을 요구하지 않습니다.
 - **바꾸는 명령:** 문서의 예는 `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`입니다(내 계정에만 적용). 지금 상태는 `Get-ExecutionPolicy -List`로 범위별로 볼 수 있습니다.
 - **이 도구의 판단:** Process 범위는 지금 연 창에만 적용되므로 '새 터미널'의 값을 셀 때 뺍니다. 이 PC에서는 Process가 Bypass였지만(Claude Code가 연 창), 새 터미널의 값은 CurrentUser의 RemoteSigned였습니다.
@@ -158,13 +180,18 @@ envcheck.py
 
 - **설치 방법:** CPython 팀이 만든 Python은 Python install manager로 받으라고 적습니다(Microsoft Store나 python.org에서 받을 수 있음). 여러 판을 쓸 때는 `py` 명령을 권합니다.
 - **WindowsApps의 python:** 이 PC의 `python`은 WindowsApps 폴더에 있는데도 3.14.7이 정상으로 나왔습니다. 그래서 이 도구는 경로가 아니라 '버전이 실제로 나오는지'로 판단합니다(작성 중 발견).
+- **자동 설치:**
+  - 문서는 install manager에 런타임(실제 Python)이 하나도 없으면, `python`·`py` 같은 실행 명령이 요청한 판을 설치하고 실행하려 한다고 적습니다.
+  - 이것을 정하는 설정은 `automatic_install`(환경 변수 `PYTHON_MANAGER_AUTOMATIC_INSTALL`)이고, 기본은 true입니다.
+  - 그래서 이 도구는 `python`·`py`를 부를 때 이 값을 `false`로 넘깁니다(검토에서 지적받아 고침). 5단계에 부른 명령마다 덧붙인 값이 적혀 있습니다.
+  - Python을 더할 때는 `py install`을 쓰고, 기본 판은 `default`로 고를 수 있다고 적습니다. 그래서 도구의 고치는 법에 `py install default`를 적었습니다(이 가이드는 실행하지 않음).
 - **UTF-8 모드:** 문서는 Python 3.15부터 UTF-8 모드가 기본이라고 적습니다. 이때는 출력·파일 기본 인코딩이 UTF-8입니다. 끄려면 `-X utf8=0`이나 `PYTHONUTF8=0`을 씁니다.
   - 이 PC의 3.14.7은 기본이 꺼져 있어, 이 사이트의 실습은 `python -X utf8`로 실행합니다(8단계: 꺼진 채로 받으면 locale이 cp949).
 
 **Git(Pro Git 'First-Time Git Setup'·git-scm Windows 설치):**
 
 - **첫 설정:** Git을 설치하면 가장 먼저 이름과 이메일을 정하라고 적습니다. 모든 커밋(바뀐 내용을 한 단계로 저장하는 일)이 그 정보를 쓰기 때문입니다. 명령은 `git config --global user.name "이름"`, `git config --global user.email 메일주소`입니다.
-- **설치:** git-scm의 Windows 쪽은 설치 프로그램과 함께 `winget install --id Git.Git -e --source winget`를 적습니다.
+- **설치:** git-scm의 Windows 쪽은 설치 프로그램과 함께 `winget install --id Git.Git -e --source winget`를 적습니다. 같은 쪽은 winget의 `Git.Git` 패키지를 Git for Windows 프로젝트가 관리하지 않으며, 최신 공식 판과 다를 수 있다고도 적습니다.
 
 **winget(Microsoft WinGet 문서):** Windows 11과 최근 Windows 10에서 '앱 설치 관리자(App Installer)'의 일부로 들어 있다고 적습니다. 처음 로그인하기 전에는 쓸 수 없다고도 적습니다.
 
@@ -186,11 +213,11 @@ envcheck.py
 ```powershell
 # 1) winget이 되는지 확인(없으면 Microsoft Store에서 '앱 설치 관리자' 업데이트)
 winget --version
-# 2) Git (git-scm의 Windows 안내)
+# 2) Git (git-scm의 Windows 안내 — 이 winget 패키지는 Git for Windows 프로젝트가 관리하지 않음, 같은 쪽에 공식 설치 프로그램도 있음)
 winget install --id Git.Git -e --source winget
 git config --global user.name "이름"
 git config --global user.email 메일주소
-# 3) Python: python.org에서 Python install manager를 받아 설치(Python 문서의 권장 방법)
+# 3) Python: python.org에서 Python install manager를 받아 설치(Python 문서의 안내)
 # 4) 설치가 끝나면 터미널을 새로 열고 점검
 cd <이 저장소>\docs\practice\IN-001
 python -X utf8 -B envcheck.py
@@ -243,6 +270,7 @@ python -X utf8 -B envcheck.py
 
 - **읽는 법:** `[준비됨]`은 그대로 두면 되는 것, `[주의]`는 고치면 좋은 것, `[없음]`은 실습 전에 꼭 설치할 것, `[참고]`는 필요할 때만 보면 되는 것입니다.
 - **고치는 법:** 각 줄 아래의 '고치는 법'은 사람이 직접 실행할 명령입니다. 이 도구는 아무것도 실행하지 않았습니다.
+- **Git Bash에서 돌렸다면:** PATH 줄에 'Git Bash 창의 값' 안내가 붙습니다. PATH를 고치기 전에 새 PowerShell 창에서 다시 점검하세요.
 
 체크리스트:
 
@@ -262,7 +290,7 @@ python -X utf8 -B -m unittest -v test_in001
 ### 고급 확장: 팀 PC를 같은 기준으로
 
 - **기준 맞추기:** 팀에서 쓰는 최소 판(예: Python 3.12)이 다르면 `MIN_PYTHON`을 바꾸고, 시험과 결함 사본도 함께 바꿉니다.
-- **결과 모으기:** `--json` 결과를 파일로 모을 때도 사용자 폴더는 가려진 채로 남습니다. 그래도 PC 이름·사용자 이름이 다른 곳에서 붙지 않게 모으는 쪽을 확인하세요.
+- **결과 모으기:** `--json` 결과를 파일로 모을 때도 사용자 폴더·사용자 이름·회사 OneDrive 이름은 가려진 채로 남습니다. 그래도 `C:\Users` 밖의 다른 사람 이름은 그대로 나올 수 있으니 모으기 전에 한 번 읽어 보세요. PC 이름·사용자 이름이 다른 곳에서 붙지 않게 모으는 쪽도 확인하세요.
 
 ### 전문가 확장: 읽기만 하는지 스스로 확인
 
@@ -270,19 +298,19 @@ python -X utf8 -B -m unittest -v test_in001
 python -X utf8 -B run_practice.py --save
 ```
 
-- **부른 명령 목록:** 5단계는 도구가 실제로 부른 명령을 모두 적고, 버전 묻기·설정 읽기·정책 목록 보기뿐인지 확인합니다. 점검 항목을 더하면 이 목록도 함께 보세요.
-- **결함 사본:** 7단계는 12종을 만들고, 12종 모두 시험이 실패하는 것을 확인합니다.
+- **부른 명령 목록:** 5단계는 도구가 실제로 부른 명령과 덧붙인 환경 변수를 모두 적고, 버전 묻기·설정 읽기·정책 목록 보기뿐인지 확인합니다. 점검 항목을 더하면 이 목록도 함께 보세요. 버전 묻기만으로도 무엇을 설치하거나 내려받는 프로그램이 있는지 그 프로그램의 문서에서 확인하세요.
+- **결함 사본:** 7단계는 18종을 만들고, 18종 모두 시험이 실패하는 것을 확인합니다.
 
 ## 실행 결과 검증
 
 | 검증 항목 | 상태 | 증거 |
 |---|---|---|
-| 단위 테스트 8개(실행 정책 범위·기본값·조직 정책, Python 버전·별칭, Git·개인정보, 선택 도구, PATH 겹침·없는 폴더·가리기, Windows 빌드·긴 경로·디스크·인코딩, 종료 코드·JSON, 실제 PC 읽기만) | passed(건너뛴 것 없음) | `docs/practice/IN-001/evidence/run-2026-11-29.txt` 1단계 |
-| 이 PC 점검 13항목(준비됨 10·주의 1·참고 2, 종료 코드 1) | passed | 같은 파일 2·3단계 |
+| 단위 테스트 11개(실행 정책 범위·기본값·조직 정책, Python 버전·별칭, 자동 설치 끄기, Git·개인정보, 선택 도구, PATH 겹침·없는 폴더·가리기, Git Bash 창, 여러 꼴의 경로 가리기, Windows 빌드·긴 경로·디스크·인코딩, 종료 코드·JSON, 실제 PC 읽기만) | passed(건너뛴 것 없음) | `docs/practice/IN-001/evidence/run-2026-11-29.txt` 1단계 |
+| 이 PC 점검 13항목(PowerShell 창, 준비됨 10·주의 1·참고 2, 종료 코드 1) | passed | 같은 파일 2·3단계 |
 | 가짜 처음 산 PC에서 종료 코드 2와 고치는 명령 | passed | 같은 파일 4단계 |
-| 실제로 부른 명령 9개가 모두 읽기 | passed | 같은 파일 5단계 |
-| 사용자 폴더 `~`·다른 사용자 `<사용자>`·Git 이름·이메일 숨김 | passed | 같은 파일 6단계 |
-| 결함 사본 12종에서 시험 실패 | passed(열둘 다 검출) | 같은 파일 7단계 |
+| 실제로 부른 명령 9개가 모두 읽기, `python`·`py`는 자동 설치를 끈 채 | passed | 같은 파일 5단계 |
+| 사용자 폴더 `~`·다른 사용자와 내 이름 `<사용자>`(슬래시 경로·`C:\Users` 밖 포함)·회사 OneDrive `<조직>`·Git 이름·이메일 숨김, 가짜 Git Bash 창의 PATH 안내 | passed(한계 1개는 그대로 보임) | 같은 파일 6단계 |
+| 결함 사본 18종에서 시험 실패 | passed(열여덟 다 검출) | 같은 파일 7단계 |
 | UTF-8 모드 없이 출력 캡처(cp949) | passed | 같은 파일 8단계 |
 | 설치·설정 변경 명령 실행 | not-run | 이 가이드는 읽기만 함 |
 | Claude Code에서 점검·설명 | not-run | 이 PC에 claude CLI 없음 |
@@ -302,7 +330,8 @@ python -X utf8 -B run_practice.py --save
 | `python`을 입력하면 설치 안내가 뜨거나 버전이 안 나옴 | Python이 없음(별칭만 있음) | Python install manager로 설치 후 새 터미널 | 가짜 환경으로 재현(4단계), 결함 사본 검출 |
 | `.ps1` 스크립트가 실행되지 않음 | 실행 정책이 Restricted | 필요할 때만 CurrentUser에 RemoteSigned | 가짜 환경으로 재현(4단계), 결함 사본 검출 |
 | 설치했는데 명령을 못 찾음 | 터미널을 새로 열지 않아 PATH가 옛 값 | 터미널을 닫고 새로 열기 | 재현하지 않음 |
-| 엉뚱한 판이 실행됨 | PATH에 같은 프로그램 폴더가 여럿, 앞쪽이 먼저 | PATH 겹침·순서 정리 | 이 PC에서 겹침 8개 관찰(2단계) |
+| 엉뚱한 판이 실행됨 | PATH에 같은 프로그램 폴더가 여럿, 앞쪽이 먼저 | PATH 겹침·순서 정리 | 이 PC의 PowerShell 창에서 겹침 3개 관찰(2단계) |
+| PATH에서 지울 줄을 환경 변수 화면에서 못 찾음 | Git Bash 창에서 점검해, 그 창이 더한 폴더가 섞임 | 새 PowerShell 창에서 다시 점검 | 가짜 Git Bash 창으로 재현(6단계), 결함 사본 검출 |
 | 커밋할 때 이름·이메일을 물음 | Git 첫 설정을 안 함 | `git config --global user.name`·`user.email` | 가짜 환경으로 재현(시험), 결함 사본 검출 |
 | 결과 파일의 한글이 깨짐 | UTF-8 모드 꺼짐(locale cp949) | `python -X utf8`로 실행 | 재현(8단계) |
 
@@ -317,8 +346,8 @@ python -X utf8 -B run_practice.py --save
 
 ## 안전·개인정보·라이선스
 
-- **읽기만:** 점검 도구는 설치·설정 변경·레지스트리 쓰기를 하지 않습니다(5단계로 확인). 인터넷에서 받은 '자동 설정' 스크립트는 무엇을 바꾸는지 확인하기 전에는 돌리지 마세요.
-- **개인정보:** 사용자 폴더·다른 사용자 이름·Git 이름·이메일은 출력하지 않습니다. 점검 결과를 남에게 보낼 때도 PC 이름 같은 다른 정보가 붙지 않았는지 보세요.
+- **읽기만:** 점검 도구는 설치·설정 변경·레지스트리 쓰기를 하지 않고, `python`·`py`도 자동 설치를 끈 채로 부릅니다(5단계로 확인). 인터넷에서 받은 '자동 설정' 스크립트는 무엇을 바꾸는지 확인하기 전에는 돌리지 마세요.
+- **개인정보:** 사용자 폴더·`C:\Users` 아래 다른 사용자 이름·내 사용자 이름·회사 OneDrive 이름은 가리고, Git 이름·이메일은 출력하지 않습니다. `C:\Users` 밖의 다른 사람 이름은 그대로 나올 수 있으니, 점검 결과를 남에게 보낼 때는 한 번 읽어 보고 PC 이름 같은 다른 정보가 붙지 않았는지도 보세요.
 - **설치 명령:** 이 글의 설치 명령은 각 공식 문서에서 옮긴 것입니다. 실행하기 전에 주소와 명령을 다시 확인하세요.
 - **실습 범위:** 실습은 이 PC를 읽기만 하고, 증거 폴더에는 실행 기록만 저장합니다. 실습 폴더는 IN-006의 `envguard.py scan`으로 검사해 0건입니다.
 - 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/IN-001/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
@@ -329,11 +358,11 @@ python -X utf8 -B run_practice.py --save
 
 | 문서 | 확인한 섹션 |
 |---|---|
-| Microsoft Learn — about_Execution_Policies | 설정 파일·스크립트 실행 조건을 정하는 안전장치(보안 경계 아님), 어느 범위에도 없으면 Restricted(Windows 클라이언트 기본), RemoteSigned의 뜻, `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`, `Get-ExecutionPolicy -List`의 범위 |
+| Microsoft Learn — about_Execution_Policies | 설정 파일·스크립트 실행 조건을 정하는 안전장치(보안 경계 아님), 어느 범위에도 없으면 Restricted(PC용 Windows 기본, 명령은 되지만 스크립트는 실행하지 않음), RemoteSigned의 뜻, `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`, `Get-ExecutionPolicy -List`의 범위 |
 | Microsoft Learn — about_Environment_Variables | 운영 체제와 프로그램이 쓰는 값, PATH = 실행 파일을 찾는 폴더 목록 |
-| Python 문서 — Using Python on Windows / os(UTF-8 Mode) | Python install manager 권장, `py` 명령 / 3.15부터 UTF-8 모드 기본, `-X utf8=0`·`PYTHONUTF8=0`으로 끔, 바뀌는 것(출력·파일 기본 인코딩) |
+| Python 문서 — Using Python on Windows / os(UTF-8 Mode) | Python install manager로 받으라는 안내, `py` 명령, 런타임이 없을 때 실행 명령이 설치를 시도함, 설정 `automatic_install`(`PYTHON_MANAGER_AUTOMATIC_INSTALL`, 기본 true), 설정 파일에서 정하면 환경 변수를 더 쓰지 않음, `py install`과 `default` / 3.15부터 UTF-8 모드 기본, `-X utf8=0`·`PYTHONUTF8=0`으로 끔, 바뀌는 것(출력·파일 기본 인코딩) |
 | Microsoft Learn — WinGet | Windows 11·최근 Windows 10의 App Installer에 포함, 처음 로그인 전에는 쓸 수 없음 |
-| Pro Git — First-Time Git Setup / git-scm — Install for Windows | user.name·user.email을 먼저 정함(모든 커밋이 씀), `git config --list` / `winget install --id Git.Git -e --source winget` |
+| Pro Git — First-Time Git Setup / git-scm — Install for Windows | user.name·user.email을 먼저 정함(모든 커밋이 씀), `git config --list` / `winget install --id Git.Git -e --source winget`, winget의 `Git.Git` 패키지는 Git for Windows 프로젝트가 관리하지 않음 |
 | Microsoft Learn — Maximum Path Length Limitation | MAX_PATH 260자, `LongPathsEnabled`와 프로그램의 지원(AU-016 확인 때와 같은 내용) |
 | Claude Code Docs — Advanced setup | Windows 10 1809+·Server 2019+, Git for Windows 권장(없으면 PowerShell), WSL, 설치 명령(PowerShell·WinGet), 관리자 권한 필요 없음, 필요한 계정 |
 | Claude Code Docs — Permission modes / ChatGPT Learn — Agent approvals & security | plan 모드(바꾸지 않고 조사·제안, 승인 전 편집 막힘) / Codex 기본값(네트워크 없음, 쓰기는 작업 폴더 안) |
@@ -341,4 +370,4 @@ python -X utf8 -B run_practice.py --save
 
 라이선스: 이 글은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 실습 자료(`docs/practice/IN-001/`)는 MIT입니다(`docs/CONTENT_LICENSE.md`, `docs/practice/LICENSE`). 인용한 외부 문서의 내용은 각 문서의 라이선스를 따릅니다.
 
-변경 이력: 2026-11-29 2라운드 세 번째 순환 초안 작성(검토 대기, 관리자 승인 전).
+변경 이력: 2026-11-29 2라운드 세 번째 순환 초안 작성. 같은 날 검토 낮음 4건 반영(Python 자동 설치 끄기, Git Bash 창의 PATH 안내, 가리기 넓힘과 한계 밝힘, 용어 풀이) — 검토 대기, 관리자 승인 전.

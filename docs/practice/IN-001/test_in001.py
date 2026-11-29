@@ -4,8 +4,10 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import sys
 import unittest
+from unittest import mock
 
 import envcheck as ec
 
@@ -21,25 +23,27 @@ POLICY_OK = "MachinePolicy=Undefined\nUserPolicy=Undefined\nProcess=Bypass\nCurr
 
 class Fake(ec.Probe):
     def __init__(self, cmds=None, policy=POLICY_OK, path=None, dirs=None, win=("11", 26200), reg=1, free_gb=200,
-                 enc=("utf-8", 1)):
+                 enc=("utf-8", 1), env=None, home=HOME):
         super().__init__()
+        self.envmap, self.home_dir = dict(env or {}), home
         self.cmds = dict(GOOD if cmds is None else cmds)
         self.policy, self.dirs = policy, set(dirs or [])
         self.path = path if path is not None else r"C:\Windows\system32;C:\Program Files\Git\cmd"
         self.dirs |= set(self.path.split(";")) if dirs is None else set()
         self.win, self.regv, self.free, self.enc = win, reg, free_gb * 1024 ** 3, enc
 
-    def run(self, cmd, timeout=15.0):
+    def run(self, cmd, timeout=15.0, extra_env=None):
         self.calls.append(cmd)
+        self.call_env.append(dict(extra_env or {}))
         if cmd[0] == "powershell":
             return (0, self.policy) if self.policy is not None else None
         return self.cmds.get(" ".join(cmd))
 
     def env(self, name):
-        return self.path if name == "PATH" else None
+        return self.path if name == "PATH" else self.envmap.get(name)
 
     def home(self):
-        return HOME
+        return self.home_dir
 
     def is_dir(self, path):
         return path in self.dirs
@@ -94,6 +98,17 @@ class Tools(unittest.TestCase):
         self.assertEqual(c.status, ec.OK)
         self.assertIn("py 3.14.7", c.detail)
 
+    def test_python_never_installs(self):
+        p = Fake()
+        ec.run_all(p)
+        py_calls = [e for c, e in zip(p.calls, p.call_env) if c[0] in ("python", "py")]
+        self.assertEqual(len(py_calls), 2)
+        self.assertTrue(all(e == {"PYTHON_MANAGER_AUTOMATIC_INSTALL": "false"} for e in py_calls), py_calls)  # 자동 설치 끄기
+        with mock.patch.dict(os.environ, {"PYTHON_MANAGER_AUTOMATIC_INSTALL": "true"}):  # 바깥 값이 true여도 덮어씀
+            r = ec.Probe().run([sys.executable, "-c", "import os; print(os.environ.get('PYTHON_MANAGER_AUTOMATIC_INSTALL'))"],
+                               extra_env=ec.NO_AUTO_INSTALL)
+        self.assertEqual(r, (0, "false"))
+
     def test_git_and_privacy(self):
         no_git = {k: v for k, v in GOOD.items() if not k.startswith("git")}
         c = by_key(ec.run_all(Fake(cmds=no_git)))["git"]
@@ -132,6 +147,32 @@ class System(unittest.TestCase):
         self.assertEqual(ec.mask(HOME + r"\a;C:\Users\다른사람\b", HOME), r"~\a;C:\Users\<사용자>\b")
         self.assertEqual(by_key(ec.run_all(Fake()))["path"].status, ec.OK)
 
+    def test_path_git_bash_window(self):
+        path = r"C:\Windows\system32;C:\없는폴더"
+        c = by_key(ec.run_all(Fake(path=path, dirs=[r"C:\Windows\system32"], env={"MSYSTEM": "UCRT64"})))["path"]
+        self.assertIn("Git Bash 창의 값", c.detail)  # Git Bash가 그 창에만 더한 폴더가 섞였을 수 있음을 알림
+        self.assertIn("새 PowerShell 창에서 다시 점검해 같은 줄이 보일 때만", c.fix)
+        c = by_key(ec.run_all(Fake(path=path, dirs=[r"C:\Windows\system32"])))["path"]
+        self.assertNotIn("Git Bash", c.detail)
+
+    def test_mask_other_forms(self):
+        home = r"C:\Users\demouser"
+        cases = {
+            r"D:\demouser\tools": r"D:\<사용자>\tools",  # C:\Users 밖의 내 사용자 이름
+            r"D:\demouser-tools\bin": r"D:\<사용자>-tools\bin",  # 다른 글자와 붙은 내 사용자 이름(3자 이상)
+            "C:/Users/demouser/bin": "~/bin",  # 슬래시로 적은 내 폴더
+            "C:/Users/otheruser/bin": "C:/Users/<사용자>/bin",  # 슬래시로 적은 다른 사용자 폴더
+            r"C:\Users\DEMOUSER\x": r"~\x",  # 대소문자 무시
+            r"C:\Users\Kim Min\bin": r"C:\Users\<사용자>\bin",  # 이름에 빈칸
+            r"~\OneDrive - 예시회사\bin": r"~\OneDrive - <조직>\bin",  # 회사 OneDrive 이름
+            r"D:\otheruser\tools": r"D:\otheruser\tools",  # 한계: C:\Users 밖의 다른 사람 이름은 그대로
+        }
+        for raw, want in cases.items():
+            self.assertEqual(ec.mask(raw, home), want, raw)
+        self.assertEqual(ec.mask(r"D:\ab\tools;cab", r"C:\Users\ab"), r"D:\<사용자>\tools;cab")  # 짧은 이름은 경로 한 칸일 때만
+        c = by_key(ec.run_all(Fake(path=r"D:\demouser\tools;D:\demouser\tools", home=home)))["path"]
+        self.assertNotIn("demouser", c.detail)
+
     def test_windows_longpath_disk_encoding(self):
         self.assertEqual(by_key(ec.run_all(Fake(win=("10", 17134))))["windows"].status, ec.WARN)  # 1803 < 1809
         self.assertEqual(by_key(ec.run_all(Fake(win=("10", 17763))))["windows"].status, ec.OK)
@@ -165,7 +206,9 @@ class RealPc(unittest.TestCase):
         self.assertEqual(len(checks), 13)
         text = ec.render(checks)
         self.assertNotIn(p.home(), text)
-        for cmd in p.calls:
+        for cmd, extra in zip(p.calls, p.call_env):
+            if cmd[0] in ("python", "py"):
+                self.assertEqual(extra, ec.NO_AUTO_INSTALL)  # 실제 PC에서도 자동 설치를 끈 채로 부름
             joined = " ".join(cmd)
             self.assertTrue(joined.endswith("--version") or "--get" in cmd or joined.startswith("powershell -NoProfile -Command Get-ExecutionPolicy"),
                             joined)
