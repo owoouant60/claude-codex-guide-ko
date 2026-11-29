@@ -14,6 +14,7 @@ import re
 import socketserver
 import sys
 import threading
+import time
 from pathlib import Path
 
 
@@ -21,8 +22,8 @@ class Sink(socketserver.ThreadingTCPServer):
     daemon_threads = True
     allow_reuse_address = False
 
-    def __init__(self, save: Path, refuse=(), drop=(), port: int = 0):
-        self.save, self.refuse, self.drop = save, {a.lower() for a in refuse}, {a.lower() for a in drop}
+    def __init__(self, save: Path, refuse=(), drop=(), port: int = 0, delay: float = 0.0):
+        self.save, self.refuse, self.drop, self.delay = save, {a.lower() for a in refuse}, {a.lower() for a in drop}, delay
         self.lock, self.received = threading.Lock(), []
         save.mkdir(parents=True, exist_ok=True)
         super().__init__(("127.0.0.1", port), Handler)
@@ -78,6 +79,7 @@ class Handler(socketserver.StreamRequestHandler):
                     srv.received.append((sender, list(rcpts)))
                 if any(r.lower() in srv.drop for r in rcpts):
                     return  # 받아 두고도 답하지 않고 끊음 - 보낸 쪽은 전달됐는지 알 수 없음
+                time.sleep(srv.delay)  # 느린 서버 흉내(동시 실행 시험용)
                 self.reply("250 OK")
                 sender, rcpts = None, []
             elif up == "RSET":
@@ -92,8 +94,8 @@ class Handler(socketserver.StreamRequestHandler):
                 self.reply("502 Command not implemented")
 
 
-def start(save: Path, refuse=(), drop=(), port: int = 0) -> tuple[Sink, int]:
-    srv = Sink(save, refuse, drop, port)
+def start(save: Path, refuse=(), drop=(), port: int = 0, delay: float = 0.0) -> tuple[Sink, int]:
+    srv = Sink(save, refuse, drop, port, delay)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, srv.server_address[1]
 
