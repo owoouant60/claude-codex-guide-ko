@@ -106,6 +106,10 @@ class Study(Base):
             feapost.study(elems[:2], "stress", [2, 1])  # 격자 2개인데 차수 없음
         rows, res, _ = feapost.study(elems[1:], "stress", [2, 1], order=1.0)
         self.assertIn("Fs=3.0", res["status"])
+        for bad in (0.0, -1.0):
+            with self.assertRaises(feapost.InputError, msg=bad):
+                feapost.study(elems[1:], "stress", [2, 1], order=bad)  # 가정한 차수는 0보다 커야 함
+        self.assertEqual(self.cli("study", *elems[1:], "--value", "stress", "--h", "2,1", "--order", 0)[0], 2)
 
     def test_units(self):
         elems, nodes = self.files()
@@ -130,6 +134,21 @@ class Study(Base):
         with self.assertRaises(feapost.InputError):
             feapost.read_result(weird, "stress")
 
+    def test_position_unit_required(self):
+        # 흔한 내보내기처럼 위치 열 머리글이 'x'뿐이고 값은 mm 위치(0~1000)
+        bare = self.write("bare-x.csv", "elem,x,stress (MPa)\n" + "".join(f"{k},{x},{200 - 0.08 * x:g}\n"
+                                                                          for k, x in enumerate((0, 250, 500, 750, 1000), 1)))
+        with self.assertRaises(feapost.InputError) as cm:
+            feapost.read_result(bare, "stress")
+        self.assertIn("위치 열 'x'에 단위가 없음", str(cm.exception))  # m로 짐작하지 않음
+        res = feapost.read_result(bare, "stress", x_unit="mm")
+        self.assertAlmostEqual(feapost.qoi(res, "at:500mm")[0], 160e6)  # 짐작했다면 120.04 MPa(0.5 m 자리)
+        code, text = self.cli("qoi", bare, "--value", "stress", "--qoi", "at:500mm")
+        self.assertEqual(code, 2)
+        code, text = self.cli("qoi", bare, "--value", "stress", "--qoi", "at:500mm", "--x-unit", "mm")
+        self.assertEqual(code, 0)
+        self.assertIn("= 160 MPa", text)
+
     def test_bad_rows(self):
         cases = {
             "nan.csv": ("elem,x (mm),stress (MPa)\n1,0,10\n2,10,nan\n", "3행: NaN"),
@@ -150,6 +169,15 @@ class Study(Base):
         bom = self.base / "bom.csv"
         bom.write_bytes("﻿elem,x (mm),stress (MPa)\r\n1,0,10\r\n".encode("utf-8"))
         self.assertEqual(feapost.read_result(bom, "stress").v, [10e6])  # 엑셀 BOM·CRLF도 읽음
+        twice = self.write("twice.csv", "elem,x (mm),stress (MPa),stress (Pa)\n1,0,10,10000000\n")
+        with self.assertRaises(feapost.InputError) as cm:
+            feapost.read_result(twice, "stress")  # 이름이 같은 열 - 어느 쪽인지 모름
+        self.assertIn("이름이 같은 열", str(cm.exception))
+        ko = self.base / "cp949.csv"
+        ko.write_bytes("요소,x (mm),stress (MPa)\n1,0,10\n".encode("cp949"))
+        with self.assertRaises(feapost.InputError) as cm:
+            feapost.read_result(ko, "stress")  # 한국어 엑셀의 'CSV'(cp949)
+        self.assertIn("CSV UTF-8", str(cm.exception))
 
     def test_qoi_at(self):
         _, nodes = self.files()
@@ -182,6 +210,14 @@ class Cli(Base):
         self.assertEqual(self.cli("study", *wob, "--value", "stress", "--h", "4,2,1")[0], 1)
         self.assertEqual(self.cli("study", *elems, "--value", "stress", "--h", "4,2")[0], 2)
         self.assertEqual(self.cli("study", *elems, "--value", "stress", "--h", "4,2,1", "--allowable", "250mm")[0], 2)
+        code, text = self.cli("study", *elems, "--value", "stress", "--h", "4,2,1", "--allowable", "250MPa")
+        self.assertEqual(code, 0)  # 점근 비로는 수렴이지만
+        self.assertIn("이론 차수(--expected-order)와 견주지 않은 수렴", text)  # 여유는 내지 않음
+        dup = self.write("dup-nodes.csv", "node,x (mm),u (mm)\n1,0,0\n1,10,0.1\n")
+        code, text = self.cli("qoi", dup, "--value", "u", "--ident", "node")
+        self.assertEqual(code, 2)
+        self.assertIn("번호 1이(가) 두 번", text)
+        self.assertEqual(self.cli("qoi", dup, "--value", "u")[0], 0)  # --ident 없으면 검사하지 않음
         code, text = self.cli("gci", "0.97050", "0.96854", "0.96178", "--r", "2")
         self.assertEqual(code, 0)
         self.assertIn("p = 1.786170", text)

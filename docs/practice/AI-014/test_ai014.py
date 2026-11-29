@@ -5,7 +5,10 @@ import contextlib
 import datetime as dt
 import io
 import json
+import random
 import tempfile
+import threading
+import time
 import unittest
 from decimal import Decimal
 from pathlib import Path
@@ -81,6 +84,28 @@ class Pacing(Base):
             statuses, _, guard = scenario.guarded_burst(srv.url, 8, self.ledger_path(), 240, 60_000, 12_000)
         self.assertEqual(statuses, [200] * 8)
         self.assertNotIn(429, api.statuses())
+
+    def test_slots_keep_spacing(self):
+        # 앞선 응답 4개가 같은 순간에 끝나도(동시 실행 자리가 한꺼번에 빔), 다음 요청들은 간격(0.1초)을 지켜 나간다
+        sent, t0, lock = [], time.monotonic(), threading.Lock()
+
+        def slow(p):
+            with lock:
+                sent.append(time.monotonic())
+                k = len(sent)
+            if k <= 4:
+                time.sleep(max(0.0, t0 + 1.0 - time.monotonic()))
+            return llmguard.Response(200, {}, {"usage": {"input_tokens": 5, "output_tokens": 10}})
+        guard = llmguard.Guard(slow, MODEL, 600, 60_000, 12_000, llmguard.Ledger(self.ledger_path(), "5", llmguard.Clock()),
+                               max_concurrency=4, rng=random.Random(14))
+        threads = [threading.Thread(target=lambda: self.go(guard, est_output_tokens=64)) for _ in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        gaps = [b - a for a, b in zip(sent, sent[1:])]
+        self.assertEqual(len(sent), 8)
+        self.assertGreater(min(gaps), 0.07, [round(g, 3) for g in gaps])  # 60/600 = 0.1초 간격
 
     def test_itpm_cache_read_refund(self):
         clock, api, guard = self.setup_guard(api_kw={"itpm": 12_000}, itpm=12_000)
@@ -188,6 +213,40 @@ class Retry(Base):
         self.assertEqual(gaps[-2:], [1.0, 1.0])  # 1분 뒤 한 단계 되돌림
         self.assertEqual(guard.slowdown, 1.0)
 
+    def test_breaker_half_open_released_when_not_sent(self):
+        # 닫힘 -> (서버 쪽 실패 5번) 열림 -> (30초) 반쯤 열림. 시험을 맡은 요청이 보내지 못하고 끝나도 다음 요청이 다시 시험한다
+        clock, api, guard = self.setup_guard(script=["server"] * 5, max_retries=4, otpm=12_000)
+        with self.assertRaises(llmguard.ApiFailed):
+            self.go(guard)
+        self.assertIsNotNone(guard.breaker.open_until)
+        clock.t += 30
+        with self.assertRaises(llmguard.BudgetExceeded):
+            self.go(guard, payload(max_tokens=300_000))  # 최악 비용 $6 > 예산 $5 -> 보내지 않음
+        with self.assertRaises(llmguard.GuardError):
+            self.go(guard, payload(max_tokens=20_000), est_output_tokens=20_000)  # 출력 추정이 분당 한도보다 큼 -> 보내지 않음
+        plain = guard.send
+
+        def broken(p):
+            guard.send = plain
+            raise ValueError("모의: JSON이 아닌 200 응답")
+        guard.send = broken
+        with self.assertRaises(ValueError):
+            self.go(guard)  # 보냈지만 결과를 읽지 못함
+        self.assertEqual(api.seq, 5)  # 위 세 번은 모의 서버에 닿지 않음(마지막은 send 안에서 멈춤)
+        self.go(guard, est_output_tokens=64)  # 다시 시험 -> 성공 -> 닫힘
+        self.assertIsNone(guard.breaker.open_until)
+        self.assertEqual(api.seq, 6)
+        b = llmguard.Breaker(FakeClock(), threshold=1, cooldown=1)
+        b.failure()
+        b.clock.t += 1
+        self.assertTrue(b.check())  # 시험 권한
+        with self.assertRaises(llmguard.CircuitOpen) as cm:
+            b.check()  # 시험 하나가 진행 중이면 다른 요청은 기다림
+        self.assertIn("시험 요청", str(cm.exception))
+        b.failure()  # 시험 실패 -> 다시 열림
+        with self.assertRaises(llmguard.CircuitOpen):
+            b.check()
+
     def test_breaker(self):
         clock, api, guard = self.setup_guard(script=["server"] * 5, max_retries=4)
         with self.assertRaises(llmguard.ApiFailed):
@@ -239,6 +298,18 @@ class Budget(Base):
         self.assertEqual(led.reserved, {})  # 실패한 요청의 예약은 풀림
         with self.assertRaises(llmguard.GuardError):
             guard.call({"model": MODEL, "messages": []}, 10)  # max_tokens 없음
+
+    def test_cache_write_split_cost(self):
+        clock, api, guard = self.setup_guard()
+        resp = self.go(guard, payload("긴 지시문", cache_write=1000, cache_write_5m=3000), est_output_tokens=64)
+        u = resp.body["usage"]
+        self.assertEqual(u["cache_creation"], {"ephemeral_5m_input_tokens": 3000, "ephemeral_1h_input_tokens": 1000})
+        split = llmguard.cost(MODEL, input=u["input_tokens"], output=50, cache_write=1000, cache_write_5m=3000)
+        all_1h = llmguard.cost(MODEL, input=u["input_tokens"], output=50, cache_write=4000)
+        self.assertEqual(guard.ledger.spent, split)  # 5분 쓰기 3,000은 $5/백만, 1시간 쓰기 1,000은 $8/백만
+        self.assertEqual(all_1h - split, Decimal("0.009"))
+        self.go(guard, payload("긴 지시문", cache_write=4000), est_output_tokens=64)  # 나뉘어 오지 않으면 1시간 값으로
+        self.assertEqual(guard.ledger.spent, split + all_1h)
 
     def test_ledger_file(self):
         path = self.ledger_path()

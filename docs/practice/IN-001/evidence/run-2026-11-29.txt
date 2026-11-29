@@ -1,0 +1,121 @@
+# IN-001 실습 실행 기록 - 2026-11-29T13:23:01+09:00
+환경: Windows-11-10.0.26200-SP0 · Python 3.14.7
+
+## 1. 단위 테스트
+test_effective_policy (test_in001.Policy.test_effective_policy) ... ok
+test_reads_only_and_masks_home (test_in001.RealPc.test_reads_only_and_masks_home) ... ok
+test_exit_codes_and_json (test_in001.System.test_exit_codes_and_json) ... ok
+test_path_duplicates_missing_and_mask (test_in001.System.test_path_duplicates_missing_and_mask) ... ok
+test_windows_longpath_disk_encoding (test_in001.System.test_windows_longpath_disk_encoding) ... ok
+test_git_and_privacy (test_in001.Tools.test_git_and_privacy) ... ok
+test_optional_tools (test_in001.Tools.test_optional_tools) ... ok
+test_python (test_in001.Tools.test_python) ... ok
+Ran 8 tests in <시간>s
+OK
+  - 기대: 단위 테스트 8개 통과(실제 PC를 읽는 시험 포함, 건너뛴 것 없음) -> OK
+
+## 2. 이 PC 점검 - 읽기만(PATH는 이 도구를 실행한 창의 값이라, 직접 여는 PowerShell 창과 다를 수 있음)
+$ python envcheck.py   (종료 코드 1)
+[준비됨]    Windows 버전: Windows 11 빌드 26200
+[준비됨]    PowerShell 실행 정책: 새 터미널에서 RemoteSigned (CurrentUser)
+[준비됨]    Python: python 3.14.7, py 3.14.7
+[준비됨]    출력 인코딩: UTF-8 (locale cp949, UTF-8 모드 켜짐)
+[준비됨]    Git: Git 2.56.0 - user.name·user.email 정해짐(값은 출력하지 않음)
+[준비됨]    Node.js: 26.13.1
+[준비됨]    npm: 11.20.0
+[준비됨]    winget(패키지 관리자): v1.29.380
+[참고]     Claude Code: 없음
+           고치는 법: 공식 설치 안내(code.claude.com/docs/en/setup)를 따름 - Git for Windows가 있으면 Bash 도구를 씀
+[참고]     Codex CLI: 없음
+           고치는 법: 공식 안내를 따름
+[주의]     PATH: 폴더 33개 · 겹침 8개 · 없는 폴더 5개 (예: C:\Program Files\Git\usr\bin; C:\Program Files\Git\ucrt64\bin; ~\bin)
+           고치는 법: 설정 > 시스템 > 정보 > 고급 시스템 설정 > 환경 변수에서 겹치거나 없는 줄을 직접 지움
+[준비됨]    긴 경로(260자 넘음): LongPathsEnabled = 1
+[준비됨]    남은 디스크 공간: 134 GB
+결과: 주의할 것이 있음(실습은 대부분 할 수 있음) - 이 도구는 읽기만 했고, 아무것도 바꾸거나 설치하지 않았음
+  - 기대: Python·Git이 있어 종료 코드 0 또는 1, 사용자 폴더 경로는 출력에 없음 -> OK
+
+## 3. 같은 점검의 JSON(자동 점검용) 요약
+$ python envcheck.py --json   (종료 코드 1) -> 항목 13개 · info 2 · ok 10 · warn 1 · exit_code 1
+  - 기대: 항목 13개, JSON의 exit_code와 실제 종료 코드가 같음 -> OK
+
+## 4. 가짜 '처음 산 PC' - Python·Git·winget 없음, 실행 정책을 정하지 않음, 출력 인코딩 cp949
+(가짜 환경) python envcheck.py   (종료 코드 2)
+[준비됨]    Windows 버전: Windows 11 빌드 26200
+[주의]     PowerShell 실행 정책: 새 터미널에서 Restricted ((어느 범위에도 정하지 않음)) - 내가 만든 스크립트(.ps1)도 실행되지 않음
+           고치는 법: 필요할 때만 직접: Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+[없음]     Python: python·py 명령으로 버전이 나오지 않음(없거나, Store를 여는 별칭만 있을 수 있음)
+           고치는 법: python.org에서 Python install manager를 받아 설치(Python 문서의 권장 방법)
+[참고]     출력 인코딩: locale cp949, UTF-8 모드 꺼짐 - 한글을 파일·다른 프로그램에 넘길 때 깨질 수 있음
+           고치는 법: 실행할 때 python -X utf8 (Python 3.15부터는 UTF-8 모드가 기본)
+[없음]     Git: git 명령이 없음
+           고치는 법: winget install --id Git.Git -e --source winget (Git 공식 안내)
+[참고]     Node.js: 없음
+           고치는 법: 필요한 가이드에서만 설치(nodejs.org)
+[참고]     npm: 없음
+           고치는 법: Node.js와 함께 설치됨
+[주의]     winget(패키지 관리자): 없음
+           고치는 법: Microsoft Store에서 '앱 설치 관리자(App Installer)'를 업데이트(처음 로그인한 뒤부터 쓸 수 있음)
+[참고]     Claude Code: 없음
+           고치는 법: 공식 설치 안내(code.claude.com/docs/en/setup)를 따름 - Git for Windows가 있으면 Bash 도구를 씀
+[참고]     Codex CLI: 없음
+           고치는 법: 공식 안내를 따름
+[준비됨]    PATH: 폴더 2개 · 겹침 0개 · 없는 폴더 0개
+[준비됨]    긴 경로(260자 넘음): LongPathsEnabled = 1
+[준비됨]    남은 디스크 공간: 200 GB
+결과: 꼭 필요한 것(Python·Git)이 없음 - 이 도구는 읽기만 했고, 아무것도 바꾸거나 설치하지 않았음
+  - 기대: 꼭 필요한 Python·Git이 없으면 종료 코드 2, 고치는 법은 사람이 실행할 명령으로만 보여 줌 -> OK
+
+## 5. 실제로 부른 명령 - 읽기만인가
+  powershell -NoProfile -Command Get-ExecutionPolicy -List | ForEach-Object { $_.Scope.ToString() + '=' + $_.ExecutionPolicy.ToString() }
+  python --version
+  py --version
+  git --version
+  git config --global --get user.name
+  git config --global --get user.email
+  node --version
+  npm --version
+  winget --version
+  + 레지스트리 1곳 읽기(HKLM ... FileSystem\LongPathsEnabled), 환경 변수 PATH 읽기, 디스크 남은 공간 읽기
+  (없는 프로그램은 부르지 않음: claude·codex는 PATH에서 찾지 못해 건너뜀) · 부른 명령 9개
+  - 기대: 버전 묻기·설정 '읽기'(--get)·정책 '목록 보기'만 부르고, 바꾸거나 설치하는 명령은 없음 -> OK
+
+## 6. 개인정보 가리기 - 가짜 사용자 폴더·이름·이메일
+  [준비됨]    Git: Git 2.56.0 - user.name·user.email 정해짐(값은 출력하지 않음)
+  [주의]     PATH: 폴더 3개 · 겹침 1개 · 없는 폴더 1개 (예: ~\AppData\Local\bin; C:\Users\<사용자>\tools)
+  - 기대: 사용자 폴더는 ~, 다른 사용자 폴더는 <사용자>, Git 이름·이메일 값은 나오지 않음 -> OK
+
+## 7. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가
+$ python -m unittest Policy.test_effective_policy   (결함 사본: 지금 창의 Process 정책까지 새 터미널 정책으로 봄, 종료 코드 1) -> AssertionError: 'RemoteSigned (CurrentUser)' not found in '새 터미널에서 Bypass (Process)' / FAILED (failures=1)
+  - 기대: 결함 사본(지금 창의 Process 정책까지 새 터미널 정책으로 봄)에서 시험이 실패한다 -> OK
+$ python -m unittest Policy.test_effective_policy   (결함 사본: 아무 범위에도 없으면 Restricted라는 규칙을 바꿈, 종료 코드 1) -> AssertionError: 'ok' != 'warn' / FAILED (failures=1)
+  - 기대: 결함 사본(아무 범위에도 없으면 Restricted라는 규칙을 바꿈)에서 시험이 실패한다 -> OK
+$ python -m unittest Policy.test_effective_policy   (결함 사본: 조직(그룹 정책)이 정한 값도 바꾸라고 함, 종료 코드 1) -> AssertionError: 'warn' != 'info' / FAILED (failures=1)
+  - 기대: 결함 사본(조직(그룹 정책)이 정한 값도 바꾸라고 함)에서 시험이 실패한다 -> OK
+$ python -m unittest Tools.test_python   (결함 사본: 버전이 실제로 나오는지 보지 않음(Store 별칭도 통과), 종료 코드 1) -> TypeError: 'NoneType' object is not iterable / FAILED (errors=1)
+  - 기대: 결함 사본(버전이 실제로 나오는지 보지 않음(Store 별칭도 통과))에서 시험이 실패한다 -> OK
+$ python -m unittest Tools.test_python   (결함 사본: 3.11 미만도 통과, 종료 코드 1) -> AssertionError: 'ok' != 'warn' / FAILED (failures=1)
+  - 기대: 결함 사본(3.11 미만도 통과)에서 시험이 실패한다 -> OK
+$ python -m unittest Tools.test_git_and_privacy   (결함 사본: Git user.email을 보지 않음, 종료 코드 1) -> AssertionError: 'ok' != 'warn' / FAILED (failures=1)
+  - 기대: 결함 사본(Git user.email을 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest System.test_path_duplicates_missing_and_mask   (결함 사본: 출력의 사용자 폴더를 가리지 않음, 종료 코드 1) -> AssertionError: '~\\bin' not found in '폴더 6개 · 겹침 2개 · 없는 폴더 2개 (예: c:\\windows\\System32\\\\; C:\\Users\\예시사용자\\bin; C: …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(출력의 사용자 폴더를 가리지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest System.test_path_duplicates_missing_and_mask   (결함 사본: PATH 겹침에서 대소문자·끝의 역슬래시를 다르게 봄, 종료 코드 1) -> AssertionError: '폴더 6개 · 겹침 2개 · 없는 폴더 2개' not found in '폴더 6개 · 겹침 1개 · 없는 폴더 2개 (예: ~\\bin; C:\\Users\\<사용자>\\tools; C …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(PATH 겹침에서 대소문자·끝의 역슬래시를 다르게 봄)에서 시험이 실패한다 -> OK
+$ python -m unittest System.test_path_duplicates_missing_and_mask   (결함 사본: PATH의 없는 폴더를 보지 않음, 종료 코드 1) -> AssertionError: '폴더 6개 · 겹침 2개 · 없는 폴더 2개' not found in '폴더 6개 · 겹침 2개 · 없는 폴더 0개 (예: c:\\windows\\System32\\\\; ~\\bin) …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(PATH의 없는 폴더를 보지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest System.test_path_duplicates_missing_and_mask   (결함 사본: 다른 사용자 폴더를 가리지 않음, 종료 코드 1) -> AssertionError: 'C:\\Users\\<사용자>\\tools' not found in '폴더 6개 · 겹침 2개 · 없는 폴더 2개 (예: c:\\windows\\System32\\\\; ~\\bin;  …(생략) / FAILED (failures=1)
+  - 기대: 결함 사본(다른 사용자 폴더를 가리지 않음)에서 시험이 실패한다 -> OK
+$ python -m unittest System.test_exit_codes_and_json   (결함 사본: 꼭 필요한 것이 없어도 종료 코드 1, 종료 코드 1) -> AssertionError: 1 != 2 / FAILED (failures=1)
+  - 기대: 결함 사본(꼭 필요한 것이 없어도 종료 코드 1)에서 시험이 실패한다 -> OK
+$ python -m unittest System.test_windows_longpath_disk_encoding   (결함 사본: Windows 최소 빌드를 보지 않음, 종료 코드 1) -> AssertionError: 'ok' != 'warn' / FAILED (failures=1)
+  - 기대: 결함 사본(Windows 최소 빌드를 보지 않음)에서 시험이 실패한다 -> OK
+  결함 사본 12개 중 12개를 시험이 잡음
+
+## 8. 출력 캡처 상태(UTF-8 모드 없이)
+$ (UTF-8 모드 없이) python envcheck.py   (종료 코드 1, cp949로 읽은 인코딩 줄·끝 줄)
+[참고]     출력 인코딩: locale cp949, UTF-8 모드 꺼짐 - 한글을 파일·다른 프로그램에 넘길 때 깨질 수 있음
+결과: 주의할 것이 있음(실습은 대부분 할 수 있음) - 이 도구는 읽기만 했고, 아무것도 바꾸거나 설치하지 않았음
+  - 기대: 콘솔 인코딩으로 캡처해도 깨지지 않고, UTF-8 모드가 꺼진 것을 알림 -> OK
+
+결과: 모든 기대값 일치 (passed)

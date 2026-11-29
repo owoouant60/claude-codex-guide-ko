@@ -35,18 +35,22 @@ class FakeClock(llmguard.Clock):
         return self.start_wall + dt.timedelta(seconds=self.t)
 
 
-def payload(note: str = "요약해 줘", max_tokens: int = 256, out: int = 50, cache_read: int = 0, cache_write: int = 0) -> dict:
+def payload(note: str = "요약해 줘", max_tokens: int = 256, out: int = 50, cache_read: int = 0, cache_write: int = 0,
+            cache_write_5m: int | None = None) -> dict:
     p = {"model": MODEL, "max_tokens": max_tokens, "messages": [{"role": "user", "content": note}], "mock_output_tokens": out}  # envguard: allow (토큰 개수 필드, 비밀 아님)
     if cache_read:
         p["mock_cache_read"] = cache_read
     if cache_write:
         p["mock_cache_write"] = cache_write
+    if cache_write_5m is not None:  # 응답에 5분·1시간 캐시 쓰기를 나눠 받음
+        p["mock_cache_write_5m"] = cache_write_5m
     return p
 
 
 def estimate(p: dict) -> int:
     """프롬프트 전체 추정(실제로는 토큰 세기 API가 돌려주는 값 - 캐시를 쓰지 않은 셈)."""
-    return mockapi.estimate_tokens(p["messages"]) + p.get("mock_cache_read", 0) + p.get("mock_cache_write", 0)
+    return (mockapi.estimate_tokens(p["messages"]) + p.get("mock_cache_read", 0) + p.get("mock_cache_write", 0)
+            + p.get("mock_cache_write_5m", 0))
 
 
 def local_sender(api: mockapi.MockApi):

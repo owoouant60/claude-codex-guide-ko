@@ -281,6 +281,7 @@
 | 19 | DA-005 | 공정 품질 관리도 분석 (`control-chart-spc-weco`) | 중급 | in_review | passed | not-run | blocked | 9 | `docs/practice/DA-005/evidence/run-2026-11-29.txt` |
 | 20 | AI-014 | LLM API 예산·요청 제한 (`llm-api-budget-rate-limit`) | 전문가 | in_review | passed | not-run | blocked | 8 | `docs/practice/AI-014/evidence/run-2026-11-29.txt` |
 | 21 | EN-009 | FEA 해석 결과 후처리 (`fea-results-postprocessing-gci`) | 고급 | in_review | passed | not-run | blocked | 7 | `docs/practice/EN-009/evidence/run-2026-11-29.txt` |
+| 22 | IN-001 | Windows 개발 환경 초기 구성 (`windows-dev-environment-check`) | 입문 | in_review | passed | not-run | blocked | 12 | `docs/practice/IN-001/evidence/run-2026-11-29.txt` |
 
 ### SW-006 기록
 
@@ -507,6 +508,10 @@
 | SW-010 | `5b18461` | review/step02 `8b456f7` **승인 가능**(낮음 3) → 반영 | L-1 결제된 주문은 금액 다른 성공으로 바뀌지 않음(열린 주문만 `needs_review`), L-2 음수·숫자 아닌 `Content-Length` 400·64 KB 초과 413·서명 `t`·`v1` 형식 검사(ASCII 아닌 값 500 → 400)·nosniff, L-3 `add_product` 형 검사와 `CHECK(typeof(price) = 'integer')`. 참고 반영: 멱등 키·주문 번호 범위, 화면 이스케이프, 재고 부족 저장 선택, 콘솔 기호 문장. 시험 14개·결함 사본 18종, 증거를 `run-2026-11-29.txt`로 교체 | in_review |
 | AU-016 | `1386898` | review/step02 `3180862` **수정 후 승인**(중간 1·낮음 3) → 반영 | M-1 `prune --yes`가 백업과 같은 `lock`을 잡아 진행 중이면 거절(백업 도중 정리 시험·결함 사본, 실습 10-1단계), verify·restore-test·계획은 lock이 있으면 알림. L-1 목록마다 `<ID>.sha256` 확인 값(쓰기 순서: 확인 값 → 목록), load가 대조, 같은 경로·대소문자만 다른 경로 겹침은 복원 거절. L-2 저장소·원본에 닿지 못하면 종료 코드 2('멈춤'), 예약 예시를 `$env:LOCALAPPDATA` 아래로·스크립트 폴더 권한(이 PC `C:\` 상속 icacls로 확인)·`/it`·`schtasks /run`(문서 다시 확인, 놓친 실행은 문서에서 못 찾음 → 검증 필요). L-3 안전 절 문장을 CPG 2.0 3.O 권장 조치(복원 전 무결성 확인, 쓰기 전 침해 흔적·손상 점검)로. 시험 14개·결함 사본 17종 | in_review |
 | DA-005 | `e6cb87d` | review/step02 `3b6da21` **수정 후 승인**(중간 1·낮음 3) → 반영 | M-1 MR 상한·R 한계 밖도 신호로 세어 결과 줄(`신호 I n점 · MR m개`)·종료 코드에 넣고 '변동부터 볼 것' 알림(퍼짐만 커진 자료 시험·결함 사본, 실습 9-1단계). L-1 기준 구간 sigma 추정 0은 입력 오류(2). L-2 X̄-R 규격은 측정값 하나하나로(125개 중 50개). L-3 NIST 6.3.2.2의 'Phase 2 시작에는 이렇게'는 글 순서상 s/c4 방식(원문 다시 확인)으로 고침. 참고 반영: 콘솔 기호 MR-bar·R-bar·X-bar(cp949 `?` 없음을 실행기가 확인), 4단계 중심선 설명. 시험 14개·결함 사본 15종 | in_review |
+| AU-016 | `1386898` | 재확인 **승인 가능**(총괄 전달, 2026-11-29) | — | in_review |
+| DA-005 | `e6cb87d` | 재확인 **승인 가능**(총괄 전달, 2026-11-29) | — | in_review |
+| AI-014 | `8093c82` | review/step02 `628f79a` **수정 후 승인**(중간 1·낮음 3) → 반영 | M-1 회로 차단기: `check()`가 시험 권한을 알려 주고, 시험을 맡은 요청이 보내지 못하고 끝나면(예산 거절·크기 초과·예외) `release_probe()`로 돌려줌(상태 전이 시험·결함 사본 2, 실습 10단계). L-1 동시 실행 자리를 먼저 잡고 그 안에서 간격(느린 응답 시험·결함 사본, 실습 4-1단계). L-2 응답 `usage.cache_creation`(5분·1시간)으로 나눠 셈 — 프롬프트 캐싱 문서 원문 확인('cache_creation_input_tokens는 그 값들의 합'), 출처 추가. L-3 30초 요약 '한 줄로'·용어 풀이·전제·선행 지식 표기. 참고 반영: 시간 초과 시도의 비용을 '하지 못하는 것'에. 시험 19개·결함 사본 22종. 실시간 HTTP 단계의 최소 간격은 실행마다 0.23~0.25초로 흔들려 기준을 0.15초로 둠 | in_review |
+| EN-009 | `52d990f` | review/step02 `dd15075` **수정 후 승인**(중간 1·낮음 3) → 반영 | M-1 위치 열 단위가 없으면 멈추고 `--x-unit`으로 정함(시험·결함 사본, 실습 8단계). L-1 `--order`는 0보다 커야 함. L-2 `qoi`·`study`에 `--ident`. L-3 30초 요약 '한 줄로'·용어 풀이·전제·선행 지식 표기. 참고 반영: 같은 이름 열 거절, UTF-8로 못 읽으면 'CSV UTF-8' 안내(검토의 '한국어 엑셀 CSV는 cp949'는 원문으로 확인하지 못해 도구 문장에 넣지 않음), 이론 차수 없이 낸 수렴에는 여유를 내지 않음, 등가 응력 내보내기 설정 주의(이 가이드의 판단). 시험 11개·결함 사본 25종 | in_review |
 
 - AD-013 실습 첫 실행은 저장 전 실패(임시 폴더 정리 중 Windows 파일 잠금으로 추정, 확인 안 함) → `ignore_cleanup_errors=True`로 바꾸고 다시 실행해 passed.
 - 운영 방식 변경 안내(총괄, 2026-11-26): 관리자 워크플로가 운영에 올라가면 published 전환은 사용자가 `/admin/`에서 승인하고 총괄이 `publish:apply`로 맞춘다. **콘텐츠 담당은 in_review까지만 올린다.**
@@ -786,3 +791,38 @@
 - 확인하지 못한 것: 패스키 페이지는 앞부분만 원문으로 읽음('사이트·앱 계정에 묶인 자격 증명', '피싱에 강함'은 원문 확인, '사이트마다 다른 열쇠' 같은 표현은 쓰지 않음).
 - 검사: 묶음마다 check:content 통과, astro sync가 용어 스키마를 검사함을 일부러 틀린 항목으로 확인(지움), 마지막에 astro check 0 errors·build·lint·glossary 단위 시험 4개·envguard 0건. 항목 사이 표기 겹침·관련 가이드 실재는 직접 짠 검사로 0건.
 - 다음: 새 글(IN 세 번째 등)부터 쉬운 말 쓰기 규칙 적용. 자동 설명의 잘못 잡기는 §6 개발 요청 9.
+
+### AI-014·EN-009 검토 반영 (총괄 전달 2026-11-29)
+
+- 각 글 파일만 담은 별도 커밋: AI-014 `8093c82`, EN-009 `52d990f`. 이 기록은 별도 커밋. 두 글 모두 실습 재실행 passed, check:content·check:render·astro check·build·lint·envguard 통과, 결과 블록이 증거 파일 줄과 같음을 스크립트로 확인.
+- 쉬운 말 쓰기 규칙(CONTENT_STANDARD)을 두 글에 적용: 30초 요약 첫 항목 '한 줄로:', 처음 나오는 전문 용어 괄호 풀이, '전제'에 frontmatter 선행 지식, 선행 지식 표기를 용어 사전 이름(예: 'HTTP 상태 코드', 'CSV', 'Python(…)')에 맞춤.
+- 작성 중 발견: ① 셸 heredoc이 Python 문자열의 '\n'을 실제 줄바꿈으로 바꿔 실행기 결함 사본 문자열이 깨짐 → 편집 도구로 고침(앞으로 역슬래시가 든 고치기는 편집 도구로) ② EN-009 `_read`를 나누며 결함 사본 문자열의 들여쓰기도 함께 고침 ③ AI-014 mockapi의 새 캐시 쓰기 필드가 envguard에 잡혀 허용 표시.
+- 다음: IN 세 번째 글(쉬운 말 쓰기 규칙 적용).
+
+### 용어 사전 검토 반영 (review/step02 `a65a8e3` '수정 후 반영' — 47개 그대로, 13개 고침, 총괄 전달 2026-11-29)
+
+- 커밋 `1765229`(용어 파일만): 보고서 §2-1 권고대로 13개를 고치고, '훅'이 EN-009의 '훅의 법칙'에 걸리는 문제는 공학 항목 `hookes-law`('훅의 법칙', 별칭 Hooke's law)를 더해 가장 긴 일치가 이쪽을 고르게 함(항목 61개).
+  - 틀린 설명: `localhost`(127.0.0.1에만 열 때의 조건과 모든 주소로 열 때의 차이), `context-window`(대표 표기 '컨텍스트' = 참고하는 글, 담을 수 있는 양 = 컨텍스트 창).
+  - 별칭 빼기·바꾸기: `terminal`(console·콘솔), `environment-variable`(PATH — plain의 PATH 풀이는 둠), `agent`(agent), `library`(library), `index`(index), `test`('시험' → '단위 시험').
+  - 빠진 뜻·눈높이: `index`(Git의 인덱스), `path`(웹 주소의 경로), `encoding`(plain을 줄이고 BOM은 본문으로 — cp949는 출처에 없어 '이 사이트 실습에서 겪은 일'로 밝힘), `api-key`(API로 풀지 않음), `powershell`(PowerShell 7은 따로 설치·pwsh).
+- 남은 것(제외 필드 `exclude`가 개발에서 통합되면 넣음): `exception`의 일상어 첫 등장(AD-013 '예외는', CR-005 '큰 글자 예외'), `log`의 '로그 할인'(AI-006, 로그 함수). `hook`도 제외 필드가 생기면 '훅의 법칙'을 넣는 쪽을 함께 검토.
+- 자동 설명 조건(보고서 §5 — 한글은 어절 첫머리·조사만, 가장 긴 일치 먼저, 영문 약어는 대문자 그대로, 제외 표기)은 §6 개발 요청 9와 같은 내용이라 개발 담당 몫으로 둠.
+- 검사: 61개 표기 겹침 0·관련 가이드 실재(직접 검사), check:content 오류 0·경고 0, astro check 0 errors, build 통과, glossary 단위 시험 4개, envguard 0건.
+
+### IN-001 기록 (2라운드 세 번째 순환 여섯째 글, 쉬운 말 쓰기 규칙을 처음부터 적용)
+
+- 선정 이유: IN-002(입문, 1라운드)·IN-006(중급)·IN-012(고급)과 겹치지 않는 주제 중, 비전공자 지원 결정(2026-11-29)에 가장 맞는 **입문** IN-001 'Windows 개발 환경 초기 구성'. 설치·설정 변경 없이 이 PC를 읽기만 해서 끝까지 검증 가능.
+- 출처(2026-11-29 직접 확인 12개): Microsoft about_Execution_Policies(어느 범위에도 없으면 Restricted — Windows 클라이언트 기본, RemoteSigned, `-Scope CurrentUser` 예, `-List`)·about_Environment_Variables(PATH), Python 'Using Python on Windows'(Python install manager 권장, `py`)·os UTF-8 Mode(3.15부터 기본, `-X utf8=0`·`PYTHONUTF8=0`), WinGet(App Installer에 포함, 첫 로그인 전에는 안 됨), Pro Git 첫 설정·git-scm Windows 설치(`winget install --id Git.Git -e --source winget`), Microsoft 최대 경로 길이, Claude Code 설치(Windows 10 1809+, Git for Windows 권장·필수 아님, 설치 명령, 관리자 필요 없음), Claude Code 권한 모드, Codex 보안, 요금(비용 문장).
+  - 확인하지 못한 것: Python 문서의 'python이 Store를 연다' 문제 해결 줄은 요약으로만 봄(본문에 인용하지 않음), 실행 정책 문서에 'Default' 항목 설명이 둘로 읽히는 곳이 있어 '어느 범위에도 없으면 Restricted' 문장만 씀, 환경 변수 편집 화면 경로는 확인하지 않음(본문 표시).
+- 실습: 단위 테스트 8개(실제 PC 읽기 포함), 이 PC 점검 13항목(준비됨 10·주의 1·참고 2, 종료 코드 1 — PATH 겹침 8·없는 폴더 5, Claude Code가 연 Git Bash 창의 PATH), JSON, 가짜 처음 산 PC(종료 코드 2), 실제로 부른 명령 9개가 모두 읽기, 개인정보 가리기, 결함 사본 12종, cp949 캡처 — passed.
+- 작성 중 발견·수정: ① 이 PC의 `python`은 WindowsApps 폴더에 있지만 정상(새 Python install manager의 별칭으로 보임) → 경로가 아니라 버전이 실제로 나오는지로 판단 ② 사용자 폴더 가리기를 두 곳에서 해 결함 사본이 살아남음 → 한 곳으로 모음 ③ 실행기의 '부른 명령 수' 기준이 틀림(없는 프로그램은 부르지 않음) → 고침.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(표준 라이브러리·실행 정책·터미널·Git·인코딩·winget·PATH·CLI·커밋·권한 모드·에이전트·샌드박스·종료 코드·JSON·레지스트리), 선행 지식은 용어 사전 표기(터미널·PowerShell·경로).
+- 도구 지원: 두 도구 `integration`. 설치·설정 변경 명령은 not-run(문서 명령을 옮겨 적기만).
+- 검사: check:content 오류 0·경고 0(문서 30개) · check:render 30개 · astro check 0 errors · build·lint 통과 · envguard 0건.
+
+### 재확인 낮음 3건 반영 (총괄 전달 2026-11-29 — AI-014 c4b29cb·EN-009 cad1efd '승인 가능', 용어 1f0556b '반영 가능')
+
+- AI-014 `9336fb6`(그 글 파일만): R-1 30초 요약의 '다시 엽니다'가 성공 기준의 '열림(= 보내지 않음)'과 반대로 읽히던 것을 '서버가 답하면 다시 보냅니다'로, 성공 기준 8에 '열림 = 보내지 않음, 닫힘 = 보냄'.
+- 용어 사전 `4ae1a12`(용어 파일만): R-1 `hookes-law` plain을 권고 문장으로('조금 늘이거나 줄이면 … 가한 힘에 비례', '너무 크게 늘이면 맞지 않음'), 출처 OpenStax University Physics 12.3 원문 확인(낮은 응력에서만 비례, 비례 상수 = 탄성 계수 — 책의 라이선스는 CC BY-NC-SA라 문장은 옮기지 않고 링크만). EN-009 선행 지식 연결용 `fea` 항목 추가(62개).
+- EN-009 `8ef9dda`(그 글 파일만): R-1 선행 지식을 '훅의 법칙(응력·변형률)'·'FEA(격자·요소, 돌려 본 경험)'로, 본문 '전제'도 같게, '직선 보간'에 풀이.
+- 세 건 모두 코드·증거는 바뀌지 않음. AI-014·EN-009 실습 재실행 passed, check:content 오류 0·경고 0, check:render 30개. 상태 in_review.

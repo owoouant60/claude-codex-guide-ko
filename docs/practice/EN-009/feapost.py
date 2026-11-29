@@ -10,7 +10,8 @@
 단위 환산은 NIST SP 811 부록 B.8을 따른다(in = 0.0254 m, ft = 0.3048 m는 정확값, psi = 6 894.757 Pa, ksi = 6 894 757 Pa).
 결과 값이 NaN·무한대이거나 칸 수가 맞지 않으면 건너뛰지 않고 멈춘다(실패한 요소를 숨기지 않음).
 
-    python feapost.py qoi 결과.csv --value stress [--x x] [--qoi max|min|absmax|at:1000mm] [--assume-unit MPa]
+    python feapost.py qoi 결과.csv --value stress [--x x] [--qoi max|min|absmax|at:1000mm] [--assume-unit MPa] [--x-unit mm] [--ident node]
+    (값·위치 열의 머리글에 '이름 (단위)'가 없으면 멈춘다 - 짐작하지 않음. --assume-unit은 값, --x-unit은 위치 열의 단위)
     python feapost.py study a.csv b.csv c.csv --value stress --h 4,2,1 [--qoi max] [--expected-order 1] [--reference 200MPa] [--allowable 250MPa]
     python feapost.py study a.csv b.csv --value u --h 2,1 --order 2      # 격자 2개: 차수를 가정, Fs = 3.0
     python feapost.py gci 0.97050 0.96854 0.96178 --r 2                 # 값만으로(격자 1이 먼저)
@@ -79,53 +80,71 @@ def parse_quantity(text: str, kind: str | None = None) -> tuple[float, str]:
     return float(m.group(1)) * f, k
 
 
-def read_result(path: Path, value: str, x: str = "x", ident: str | None = None, assume_unit: str | None = None) -> Result:
+def require_x_unit(path: Path, xc: str) -> str:
+    raise InputError(f"{path.name}: 위치 열 '{xc}'에 단위가 없음 - 머리글에 'x (mm)'처럼 적거나 --x-unit으로 정할 것(m로 짐작하지 않음)")
+
+
+def read_result(path: Path, value: str, x: str = "x", ident: str | None = None, assume_unit: str | None = None,
+                x_unit: str | None = None) -> Result:
     path = Path(path)
     try:
         f = path.open(newline="", encoding="utf-8-sig")  # csv 문서: 파일은 newline=''로 열 것
     except OSError as e:
         raise InputError(f"{path.name}: 열 수 없음({type(e).__name__})") from None
-    with f:
-        reader = csv.DictReader(f, restkey=EXTRA, restval=None)
-        heads = reader.fieldnames or []
-        cols = {split_header(h)[0].lower(): h for h in heads}
+    try:
+        with f:
+            return _read(path, f, value, x, ident, assume_unit, x_unit)
+    except UnicodeDecodeError:
+        raise InputError(f"{path.name}: UTF-8로 읽지 못함 - 엑셀이면 'CSV UTF-8'로 다시 저장할 것") from None
 
-        def col(name: str) -> str:
-            if name.lower() not in cols:
-                raise InputError(f"{path.name}: '{name}' 열이 없음 - 있는 열: {', '.join(heads) or '(없음)'}")
-            return cols[name.lower()]
 
-        xc, vc = col(x), col(value)
-        ic = col(ident) if ident else None
-        xu, vu = split_header(xc)[1], split_header(vc)[1]
-        if vu is None:
-            if not assume_unit:
-                raise InputError(f"{path.name}: '{vc}' 열에 단위가 없음 - 머리글에 '이름 (단위)'로 적거나 --assume-unit으로 정할 것")
-            vu = assume_unit
-        xk, xf = unit_info(xu) if xu else ("length", 1.0)
-        if xk != "length":
-            raise InputError(f"{path.name}: 위치 열 '{xc}'의 단위가 길이가 아님")
-        vk, vf = unit_info(vu)
-        xs, vs, seen = [], [], set()
-        for row in reader:
-            line = reader.line_num
-            if EXTRA in row:
-                raise InputError(f"{path.name} {line}행: 칸이 머리글보다 많음")
-            if any(v is None for v in row.values()):
-                raise InputError(f"{path.name} {line}행: 칸이 모자람")
-            try:
-                xv, vv = float(row[xc]), float(row[vc])
-            except ValueError:
-                raise InputError(f"{path.name} {line}행: 숫자가 아님 ({row[xc]!r}, {row[vc]!r})") from None
-            if not (math.isfinite(xv) and math.isfinite(vv)):
-                raise InputError(f"{path.name} {line}행: NaN·무한대 값 - 해석이 실패한 곳일 수 있음, 건너뛰지 않음")
-            if ic:
-                num = row[ic].strip()
-                if num in seen:
-                    raise InputError(f"{path.name} {line}행: 번호 {num}이(가) 두 번 나옴")
-                seen.add(num)
-            xs.append(xv * xf)
-            vs.append(vv * vf)
+def _read(path: Path, f, value: str, x: str, ident: str | None, assume_unit: str | None, x_unit: str | None) -> Result:
+    reader = csv.DictReader(f, restkey=EXTRA, restval=None)
+    heads = reader.fieldnames or []
+    names = [split_header(h)[0].lower() for h in heads]
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        raise InputError(f"{path.name}: 이름이 같은 열이 둘 이상({', '.join(dup)}) - 어느 열을 쓸지 모름")
+    cols = {split_header(h)[0].lower(): h for h in heads}
+
+    def col(name: str) -> str:
+        if name.lower() not in cols:
+            raise InputError(f"{path.name}: '{name}' 열이 없음 - 있는 열: {', '.join(heads) or '(없음)'}")
+        return cols[name.lower()]
+
+    xc, vc = col(x), col(value)
+    ic = col(ident) if ident else None
+    xu, vu = split_header(xc)[1], split_header(vc)[1]
+    if vu is None:
+        if not assume_unit:
+            raise InputError(f"{path.name}: '{vc}' 열에 단위가 없음 - 머리글에 '이름 (단위)'로 적거나 --assume-unit으로 정할 것")
+        vu = assume_unit
+    if xu is None:
+        xu = x_unit or require_x_unit(path, xc)
+    xk, xf = unit_info(xu)
+    if xk != "length":
+        raise InputError(f"{path.name}: 위치 열 '{xc}'의 단위가 길이가 아님")
+    vk, vf = unit_info(vu)
+    xs, vs, seen = [], [], set()
+    for row in reader:
+        line = reader.line_num
+        if EXTRA in row:
+            raise InputError(f"{path.name} {line}행: 칸이 머리글보다 많음")
+        if any(v is None for v in row.values()):
+            raise InputError(f"{path.name} {line}행: 칸이 모자람")
+        try:
+            xv, vv = float(row[xc]), float(row[vc])
+        except ValueError:
+            raise InputError(f"{path.name} {line}행: 숫자가 아님 ({row[xc]!r}, {row[vc]!r})") from None
+        if not (math.isfinite(xv) and math.isfinite(vv)):
+            raise InputError(f"{path.name} {line}행: NaN·무한대 값 - 해석이 실패한 곳일 수 있음, 건너뛰지 않음")
+        if ic:
+            num = row[ic].strip()
+            if num in seen:
+                raise InputError(f"{path.name} {line}행: 번호 {num}이(가) 두 번 나옴")
+            seen.add(num)
+        xs.append(xv * xf)
+        vs.append(vv * vf)
     if not vs:
         raise InputError(f"{path.name}: 값이 없음")
     return Result(path, xs, vs, vk, vu)
@@ -186,6 +205,8 @@ def converge(f1: float, f2: float, f3: float, r: float, fs: float = FS_THREE, as
 
 
 def two_mesh(f1: float, f2: float, r: float, p: float) -> dict:
+    if not p > 0:
+        raise InputError(f"--order {p:g} - 가정한 차수는 0보다 커야 함")
     if f1 == 0:
         raise InputError("가장 촘촘한 격자의 값이 0 - 상대 오차를 셀 수 없음")
     rp = r ** p
@@ -203,15 +224,15 @@ def mesh_ratio(hs: list[float]) -> float:
 
 
 def study(files: list[Path], value: str, hs: list[float], spec: str = "max", x: str = "x", order: float | None = None,
-          assume_unit: str | None = None, asym_tol: float = 0.1,
-          expected: float | None = None) -> tuple[list[tuple[float, float, Result]], dict, str]:
+          assume_unit: str | None = None, asym_tol: float = 0.1, expected: float | None = None,
+          x_unit: str | None = None, ident: str | None = None) -> tuple[list[tuple[float, float, Result]], dict, str]:
     if len(files) not in (2, 3) or len(hs) != len(files):
         raise InputError("결과 파일 2~3개와 같은 수의 --h 값이 필요함")
     if any(h <= 0 for h in hs):
         raise InputError("--h 값은 0보다 커야 함")
     rows = []
     for path, h in zip(files, hs):
-        res = read_result(path, value, x, assume_unit=assume_unit)
+        res = read_result(path, value, x, ident=ident, assume_unit=assume_unit, x_unit=x_unit)
         rows.append((h, qoi(res, spec)[0], res))
     kinds = {res.kind for _, _, res in rows}
     if len(kinds) != 1:
@@ -226,6 +247,7 @@ def study(files: list[Path], value: str, hs: list[float], spec: str = "max", x: 
             raise InputError("격자 2개로는 차수를 셀 수 없음 - --order로 가정한 차수를 줄 것")
         res = two_mesh(vals[0], vals[1], r, order)
     res["r"] = r
+    res["expected"] = expected
     return rows, res, kinds.pop()
 
 
@@ -247,9 +269,11 @@ def report(rows, res: dict, kind: str, spec: str, value: str, reference: float |
         tail = f" · 외삽 오차 {(res['fext'] - reference) / reference * 100:+.4g}%" if res["fext"] is not None else ""
         lines.append(f"기준값 {show(reference, kind)}과 비교: 격자 1 오차 {(f1 - reference) / reference * 100:+.4g}%{tail}")
     if allowable is not None:
-        if res["ok"] and res["fext"]:
+        if res["ok"] and res["fext"] and res.get("expected") is not None:
             worst = max(abs(res["fext"]), abs(f1)) * (1 + res["gci12"])
             lines.append(f"허용 값 {show(allowable, kind)} 대비 여유 {allowable / worst:.3f}배(외삽 값·격자 1 중 큰 값에 GCI를 더한 값 기준)")
+        elif res["ok"]:
+            lines.append("허용 값 대비 여유: 계산하지 않음 - 이론 차수(--expected-order)와 견주지 않은 수렴은 약한 확인이라 여유를 말하지 않음")
         else:
             lines.append("허용 값 대비 여유: 계산하지 않음 - 수렴을 확인하지 못한 값으로는 여유를 말할 수 없음")
     return lines
@@ -272,7 +296,9 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--value", required=True)
         p.add_argument("--x", default="x")
         p.add_argument("--qoi", default="max")
-        p.add_argument("--assume-unit")
+        p.add_argument("--assume-unit", help="값 열의 머리글에 단위가 없을 때 그 단위")
+        p.add_argument("--x-unit", help="위치 열의 머리글에 단위가 없을 때 그 단위(예: mm)")
+        p.add_argument("--ident", help="번호 열 이름 - 주면 같은 번호가 두 번 나오는지 검사(예: node)")
     g = sub.add_parser("gci")
     g.add_argument("f", nargs=3, type=float, help="격자 1(가장 촘촘)·2·3의 값")
     g.add_argument("--r", type=float, required=True)
@@ -288,13 +314,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"판정: {res['status']}")
             return 0 if res["ok"] else 1
         if a.cmd == "qoi":
-            res = read_result(Path(a.file), a.value, a.x, assume_unit=a.assume_unit)
+            res = read_result(Path(a.file), a.value, a.x, ident=a.ident, assume_unit=a.assume_unit, x_unit=a.x_unit)
             v, where = qoi(res, a.qoi)
             print(f"{Path(a.file).name}: 행 {len(res.v)}개 · {a.qoi} {a.value} = {show(v, res.kind)} (위치 {show(where, 'length')})")
             return 0
         hs = [float(t) for t in a.h.split(",")]
         rows, res, kind = study([Path(f) for f in a.files], a.value, hs, a.qoi, a.x, a.order, a.assume_unit, a.asym_tol,
-                                a.expected_order)
+                                a.expected_order, x_unit=a.x_unit, ident=a.ident)
         ref = parse_quantity(a.reference, kind)[0] if a.reference else None
         allow = parse_quantity(a.allowable, kind)[0] if a.allowable else None
         print("\n".join(report(rows, res, kind, a.qoi, a.value, ref, allow)))

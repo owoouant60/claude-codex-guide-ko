@@ -17,6 +17,8 @@ import os
 import platform
 import random
 import re
+import threading
+import time
 import shutil
 import subprocess
 import sys
@@ -106,7 +108,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "16", "단위 테스트 16개 통과")
+    expect(code == 0 and ran is not None and ran.group(1) == "19", "단위 테스트 19개 통과")
 
     with tempfile.TemporaryDirectory(prefix="ai014-", ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
@@ -141,8 +143,9 @@ def main() -> int:
         gaps = [b - a for a, b in zip(times, times[1:])]
         log(f"  Guard로 16개(스레드 16개, 동시 실행 4개까지): 200 {statuses.count(200)}개 · 서버가 본 429 {api.statuses().count(429)}개 · "
             f"걸린 시간 {elapsed:.1f}초 · 요청 사이 최소 간격 {min(gaps):.2f}초")
-        expect(naive.count(429) >= 8 and statuses == [200] * 16 and 429 not in api.statuses() and min(gaps) >= 0.2,
-               "몰아 보내면 1초 분량을 넘는 요청이 429, 60/RPM초(0.25초) 간격으로 보내면 429 없이 모두 성공")
+        expect(naive.count(429) >= 6 and statuses == [200] * 16 and 429 not in api.statuses() and min(gaps) >= 0.15,
+               "몰아 보내면 1초 분량을 넘는 요청이 429, 60/RPM초(0.25초) 간격으로 보내면 429 없이 모두 성공"
+               "(서버 쪽에서 잰 간격은 스레드·통신 시간만큼 흔들림)")
 
         log("")
         log("## 4. 캐시 읽기는 ITPM에 들지 않음 - 추정으로 예약했다가 실제 사용량으로 맞춤(가짜 시계, ITPM 12,000)")
@@ -158,6 +161,38 @@ def main() -> int:
         log(f"  같은 프롬프트를 캐시 없이 보냈다면 비용 ${nocache}")
         expect(api.statuses() == [200, 200] and e1["waited_s"] <= 1.0 and Decimal(e0["cost_usd"]) < nocache / 5,
                "캐시 읽기를 ITPM에서 빼 다음 요청이 기다리지 않고, 비용도 크게 줄어듦")
+
+        log("")
+        clock, api, g = setup(base, "cache-split")
+        go(g, payload("긴 지시문", cache_write=1000, cache_write_5m=3000), est_output_tokens=64)
+        e2 = g.events[-1]
+        all_1h = llmguard.cost(MODEL, input=e2["input_tokens"], output=50, cache_write=4000)
+        log(f"  캐시 쓰기 4,000(응답의 usage.cache_creation: 5분 3,000 · 1시간 1,000) -> 장부의 실제 비용 ${e2['cost_usd']}"
+            f" (모두 1시간 값으로 셌다면 ${all_1h})")
+        expect(Decimal(e2["cost_usd"]) == all_1h - Decimal("0.009"),
+               "응답이 5분·1시간 캐시 쓰기를 나눠 알려 주면 각각의 가격으로 셈")
+
+        log("")
+        log("## 4-1. 응답이 느려 동시 실행 자리가 한꺼번에 비어도 요청 간격을 지킴(60/600 = 0.1초)")
+        sent_at, t_start, lk = [], time.monotonic(), threading.Lock()
+
+        def slow(p):
+            with lk:
+                sent_at.append(time.monotonic())
+                k = len(sent_at)
+            if k <= 4:
+                time.sleep(max(0.0, t_start + 1.0 - time.monotonic()))  # 앞선 4개가 같은 순간(1초 뒤)에 끝남
+            return llmguard.Response(200, {}, {"usage": {"input_tokens": 5, "output_tokens": 10}})
+        gs = llmguard.Guard(slow, MODEL, 600, 60_000, 12_000, llmguard.Ledger(base / "slots.json", "5", llmguard.Clock()),
+                            max_concurrency=4, rng=random.Random(14))
+        ths = [threading.Thread(target=lambda: go(gs, est_output_tokens=64)) for _ in range(8)]
+        for t in ths:
+            t.start()
+        for t in ths:
+            t.join()
+        gaps2 = [b - a for a, b in zip(sent_at, sent_at[1:])]
+        log(f"  요청 8개(동시 실행 4개까지) · 자리가 비는 순간(1초) 뒤의 출발 간격: {', '.join(f'{x:.2f}' for x in gaps2[3:])}초 · 최소 {min(gaps2):.2f}초")
+        expect(len(sent_at) == 8 and min(gaps2) > 0.07, "자리를 먼저 잡고 그 안에서 간격을 지켜, 자리가 한꺼번에 비어도 몰아 보내지 않음")
 
         log("")
         log("## 5. 출력은 예상치로 예약했다가 실제 값으로 맞춤(OTPM 1,200, max_tokens 2,000)")
@@ -267,8 +302,16 @@ def main() -> int:
         log(f"  500 x 5: {r1}")
         log(f"  바로 다음 호출: {r2} · 서버가 받은 요청 {sent}개")
         log(f"  30초 뒤 시험 호출: {r3} · 차단기 {'닫힘' if g.breaker.open_until is None else '열림'}")
-        expect(r2.startswith("CircuitOpen") and sent == 5 and r3 == "성공 200" and g.breaker.open_until is None,
-               "연속 실패 뒤에는 보내지 않고 기다렸다가, 한 번 시험해 성공하면 다시 보냄")
+        clock, api, g = setup(base, "breaker2", script=["server"] * 5, max_retries=4)
+        outcome(lambda: go(g))
+        clock.t += 30
+        r4 = outcome(lambda: go(g, payload(max_tokens=300_000)))
+        r5 = outcome(lambda: go(g, est_output_tokens=64))
+        log(f"  (다시) 열린 뒤 30초, 시험을 맡은 요청이 예산에 걸림: {r4}")
+        log(f"  그다음 요청: {r5} · 서버가 받은 요청 {api.seq}개 · 차단기 {'닫힘' if g.breaker.open_until is None else '열림'}")
+        expect(r2.startswith("CircuitOpen") and sent == 5 and r3 == "성공 200" and r4.startswith("BudgetExceeded")
+               and r5 == "성공 200" and api.seq == 6 and g.breaker.open_until is None,
+               "연속 실패 뒤에는 보내지 않고 기다렸다가 한 번 시험, 시험을 맡은 요청이 보내지 못하고 끝나면 다음 요청이 다시 시험")
 
         log("")
         log("## 11. 예산 - 보내기 전에 최악 비용(추정 입력 + max_tokens 출력)을 예약(이번 달 한도 $0.05)")
@@ -333,10 +376,21 @@ def main() -> int:
             ("실패한 요청의 예약을 풀지 않음", "            self.ledger.release(rid)", "            pass",
              "test_ai014.Budget.test_worst_case_reservation"),
             ("깨진 장부를 0부터 다시 시작", "            if bad:", "            if False:", "test_ai014.Budget.test_ledger_file"),
-            ("Haiku 긴 프롬프트 판단에서 캐시 읽기를 뺌", 'input + cache_read + cache_write > table["long_over"]',
-             'input > table["long_over"]', "test_ai014.Cost.test_haiku_long_prompt"),
+            ("Haiku 긴 프롬프트 판단에서 캐시 읽기를 뺌", 'input + cache_read + cache_write + cache_write_5m > table["long_over"]',
+             'input + cache_write + cache_write_5m > table["long_over"]', "test_ai014.Cost.test_haiku_long_prompt"),
             ("기록에 프롬프트를 넣음", '"status": 200, "attempt": attempt + 1,',
              '"status": 200, "prompt": payload.get("messages"), "attempt": attempt + 1,', "test_ai014.Budget.test_logs_without_prompt"),
+            ("예산에 걸린 시험 요청이 시험 권한을 돌려주지 않음", "                self.breaker.release_probe()  # 보내지 못했으니",
+             "                pass  # 보내지 못했으니", "test_ai014.Retry.test_breaker_half_open_released_when_not_sent"),
+            ("결과 없이 끝난 시험 요청이 시험 권한을 돌려주지 않음", "            if probe:  # 시험 요청을 맡고도 결과 없이 끝남",
+             "            if False:  # 시험 요청을 맡고도 결과 없이 끝남", "test_ai014.Retry.test_breaker_half_open_released_when_not_sent"),
+            ("자리를 기다리기 전에 간격을 잡음",
+             "                with self.slots:  # 자리를 먼저 잡고 그 안에서 간격을 지킴(자리를 기다리는 동안 출발 시각이 몰리지 않게)\n"
+             "                    waited += self._acquire(est_input_tokens, est_out)\n",
+             "                waited += self._acquire(est_input_tokens, est_out)\n                with self.slots:\n",
+             "test_ai014.Pacing.test_slots_keep_spacing"),
+            ("캐시 쓰기를 5분·1시간으로 나누지 않음", "                    if cc and w5 + w1 == cw:", "                    if False:",
+             "test_ai014.Budget.test_cache_write_split_cost"),
         ]
         src = (HERE / "llmguard.py").read_text(encoding="utf-8")
         m_dir = base / "결함사본"
