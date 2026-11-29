@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git *)",
+      "Bash(ls*)",
+      "WebFetch(domain:docs.python.org)"
+    ],
+    "defaultMode": "acceptEdits"
+  }
+}
