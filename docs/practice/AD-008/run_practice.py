@@ -81,8 +81,22 @@ MUTANTS = [
     ("../ 참조를 놓침", [('        if ".." in parts:', "        if False:")], T + "Lint.test_body_references_and_safety"),
     ("없는 참조 파일을 놓침", [("        if not (folder / t).exists():", "        if False:")], T + "Lint.test_body_references_and_safety"),
     ("따옴표 없는 값의 ': '를 받음(검토 M-1)", [('    if ": " in v or v.endswith(":"):', "    if False:")], T + "Frontmatter.test_values_standard_yaml_rejects"),
-    ("YAML 예약 문자로 시작하는 값을 받음(검토 M-1)", [("    if v[0] in YAML_RESERVED_START:", "    if False:")],
+    ("YAML 예약 문자로 시작하는 값을 받음(검토 M-1)", [("    if v[0] in YAML_INDICATORS and not (", "    if False and not (")],
      T + "Frontmatter.test_values_standard_yaml_rejects"),
+    ("탭이 든 줄을 받음(검토 R-1 N1·N9)", [('        if "\\t" in lines[k]:', "        if False:"),
+                                     ('        while j < end and (lines[j].startswith(" ") or not lines[j].strip()):',
+                                      '        while j < end and (lines[j].startswith((" ", "\\t")) or not lines[j].strip()):')],
+     T + "Frontmatter.test_only_listed_forms"),
+    ("콜론 뒤 빈칸을 보지 않음(검토 R-1 N6)", [('        if after[:1] not in ("", " "):', "        if False:")], T + "Frontmatter.test_only_listed_forms"),
+    ("작은따옴표 값 뒤에 남은 글을 보지 않음(검토 R-1 N7)", [('        _after_quote(rest, lineno, "작은따옴표', '        (rest, lineno, "작은따옴표')], T + "Frontmatter.test_only_listed_forms"),
+    ("큰따옴표 값 뒤에 남은 글을 보지 않음(검토 R-1 N8)", [("        _after_quote(rest, lineno, '큰따옴표", "        (rest, lineno, '큰따옴표")], T + "Frontmatter.test_only_listed_forms"),
+    ("'- '로 시작하는 값을 받음(검토 R-1 N10)", [('and len(v) > 1 and v[1] != " ")', "and len(v) > 1)")], T + "Frontmatter.test_only_listed_forms"),
+    ("블록 줄의 들여쓰기를 보지 않음(검토 R-1 N4)", [("        if ind < first:", "        if False:")], T + "Frontmatter.test_only_listed_forms"),
+    ("숫자·날짜로 읽히는 값을 글자로 받음", [("    if YAML_TYPED.match(v):", "    if False:")], T + "Frontmatter.test_only_listed_forms"),
+    ("> 블록의 더 들여쓴 줄을 받음", [('        if style.startswith(">") and ind > first:', "        if False:")], T + "Frontmatter.test_only_listed_forms"),
+    ("보이지 않는 글자를 받음", [('        if not lines[k].replace("\\t", " ").isprintable():', "        if False:")],
+     T + "Frontmatter.test_only_listed_forms"),
+    ("한 단계 map의 들여쓰기 차이를 받음", [("    if len({_indent(ln) for _, ln in items}) > 1:", "    if False:")], T + "Frontmatter.test_only_listed_forms"),
     ("여러 줄 명령 블록(```!)을 알리지 않음(검토 L-1)", [('        if not in_block and t.startswith("```!"):', "        if False:")],
      T + "Lint.test_body_references_and_safety"),
     ("!`명령` 을 알리지 않음", [("    cmds = [c.strip() for ln in lines for c in INJECT.findall(ln)]", "    cmds = []")],
@@ -128,7 +142,7 @@ def main() -> int:
         if re.search(r" \.\.\. (ok|FAIL|ERROR|skipped.*)$", line) or line.startswith(("Ran ", "OK", "FAILED")):
             log(re.sub(r"in [\d.]+s", "in <시간>s", line))
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
-    expect(code == 0 and ran is not None and ran.group(1) == "9" and " ... skipped" not in text, "단위 테스트 9개 통과(건너뛴 것 없음)")
+    expect(code == 0 and ran is not None and ran.group(1) == "10" and " ... skipped" not in text, "단위 테스트 10개 통과(건너뛴 것 없음)")
 
     log("")
     log("## 2. 예시 스킬 세 개 점검")
@@ -188,14 +202,16 @@ def main() -> int:
         (base / "use-when").mkdir()
         (base / "use-when" / "SKILL.md").write_text("---\nname: use-when\ndescription: Deploys the app. Use when: the user says deploy\n"
                                                     "disable-model-invocation: true\n---\n본문\n", encoding="utf-8")
-        checks = [["lint", str(base / "없음")], ["lint", str(base / "nofront")], ["lint", str(base / "open")], ["lint", str(base / "use-when")],
+        (base / "its").mkdir()
+        (base / "its" / "SKILL.md").write_text("---\nname: its\ndescription: 'It's a deploy helper.'\n---\n본문\n", encoding="utf-8")
+        checks = [["lint", str(base / "없음")], ["lint", str(base / "nofront")], ["lint", str(base / "open")], ["lint", str(base / "use-when")], ["lint", str(base / "its")],
                   ["discover", "--cwd", str(base), "--repo-root", str(repo)], ["new", "Weekly_Report", str(base)]]
         codes = []
         for c in checks:
             code, text = run(["skillcheck.py", *c])
             codes.append(code)
             log(f"$ python skillcheck.py {' '.join(c)}   (종료 코드 {code}) -> {text.splitlines()[-1] if text else ''}")
-        expect(codes == [2, 2, 2, 2, 2, 2], "여섯 가지 모두 종료 코드 2(따옴표 없는 'Use when:'은 표준 YAML이 읽지 못해 멈춤 - 검토 M-1)")
+        expect(codes == [2] * 7, "일곱 가지 모두 종료 코드 2(따옴표 없는 'Use when:'과 작은따옴표 안의 It's는 표준 YAML이 읽지 못해 멈춤 - 검토 M-1·R-1)")
 
         log("")
         log("## 8. 결함 사본 - 일부러 틀리게 고치면 시험이 잡는가")

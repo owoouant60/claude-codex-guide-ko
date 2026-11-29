@@ -31,7 +31,15 @@ CODEX_DEFAULT_BUDGET = 8000  # 문맥 창 크기를 모를 때 Codex 첫 목록�
 WHEN_HINT = re.compile(r"때|경우|사용|쓰|when|use|for ", re.IGNORECASE)
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 INJECT = re.compile(r"(?:^|\s)!`([^`]+)`")
-YAML_RESERVED_START = "`@*&!%{}|>#,?"  # 따옴표 없는 값이 이 글자로 시작하면 표준 YAML(PyYAML·npm yaml)이 다르게 읽거나 거부함
+YAML_INDICATORS = "-?:,[]{}#&*!|>'\"%@`"  # YAML 예약 문자 - 따옴표 없는 값이 이 글자로 시작하면 받지 않음(표준 YAML이 거부하거나 다르게 읽음)
+# 따옴표 없이 적으면 표준 YAML이 글자가 아닌 값(빈 값·참거짓·숫자·날짜)으로 읽는 꼴. 소문자 true·false만 참거짓으로 받는다.
+YAML_TYPED = re.compile(r"""(?x)^(?:~|null|Null|NULL|True|TRUE|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF
+    |[-+]?(?:\.[0-9]+|[0-9][0-9_]*(?:\.[0-9_]*)?)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)
+    |0x[0-9a-fA-F_]+|0o?[0-7_]+|0b[01_]+|[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+(?:\.[0-9_]*)?
+    |[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[Tt ].*)?)$""")
+DQ_ESCAPES = {'"': '"', "\\": "\\", "n": "\n", "t": "\t"}  # 큰따옴표 안에서 받는 이스케이프
+BLOCK_STYLES = ("|", ">", "|-", ">-")
+NO_FIELDS = "(Claude Code는 YAML이 읽히지 않으면 필드 없이 읽음 - 문서)"
 TOOL_TOKEN = re.compile(r"[A-Za-z_][\w.:-]*(?:\([^)]*\))?")
 
 
@@ -61,34 +69,102 @@ class Skill:
         return sum(f.level == "경고" for f in self.findings)
 
 
-# ---------------------------------------------------------------- frontmatter(YAML의 작은 부분)
+# ---------------------------------------------------------------- frontmatter(YAML의 작은 부분 - 읽을 꼴만 받음)
+# 막을 꼴을 하나씩 더하지 않고, 읽을 꼴을 정해 두고 나머지는 모두 형식 오류(종료 코드 2)로 멈춘다(검토 R-1).
+#   맨 위 줄   key: 값 · key: (아래에 - 목록이나 한 단계 map) · key: | · key: > · key: |- · key: >-
+#              key는 영문자로 시작하는 영문자·숫자·_·-, 콜론 뒤는 빈칸이나 줄 끝
+#   값         '작은따옴표'(안의 '는 '') · "큰따옴표"(안에서는 \" \\ \n \t 만) · [가, 나] · true · false · 따옴표 없는 한 줄 글
+#   따옴표 없는 글  YAML 예약 문자로 시작하지 않고, ': '나 끝의 ':'가 없고, 숫자·날짜·빈 값으로 읽히지 않는 것. ' #' 뒤는 주석
+#   블록(| >)  모든 줄이 첫 줄과 같은 칸 이상 들여씀(> 블록은 같은 칸만)
+#   어디서든   탭과 보이지 않는 글자(제어 문자 등)는 쓰지 않음
 
-def _scalar(v: str, lineno: int):
-    v = v.strip()
-    if not v:
-        return ""
-    if v[0] in "'\"":
-        q = v[0]
-        if len(v) < 2 or v[-1] != q:
-            raise InputError(f"{lineno}번째 줄: 따옴표가 닫히지 않음")
-        inner = v[1:-1]
-        return inner.replace("''", "'") if q == "'" else inner.replace('\\"', '"')
-    if v.startswith("["):
-        if not v.endswith("]"):
-            raise InputError(f"{lineno}번째 줄: [ 목록이 닫히지 않음")
-        return [_scalar(x, lineno) for x in v[1:-1].split(",") if x.strip()]
-    v = re.sub(r"\s+#.*$", "", v)
+
+def _after_quote(rest: str, lineno: int, hint: str) -> None:
+    if rest.strip() and not re.match(r"\s+#", rest):
+        raise InputError(f"{lineno}번째 줄: 따옴표 값이 끝난 뒤에 글이 더 있음 - {hint}{NO_FIELDS}")
+
+
+def _single(v: str, lineno: int) -> tuple[str, str]:
+    out, i = [], 1
+    while i < len(v):
+        if v[i] == "'":
+            if v[i + 1:i + 2] == "'":
+                out.append("'")
+                i += 2
+                continue
+            return "".join(out), v[i + 1:]
+        out.append(v[i])
+        i += 1
+    raise InputError(f"{lineno}번째 줄: 작은따옴표가 닫히지 않음")
+
+
+def _double(v: str, lineno: int) -> tuple[str, str]:
+    out, i = [], 1
+    while i < len(v):
+        ch = v[i]
+        if ch == "\\":
+            nxt = v[i + 1:i + 2]
+            if nxt not in DQ_ESCAPES:
+                raise InputError(f"{lineno}번째 줄: 큰따옴표 안의 \\{nxt}는 이 도구가 읽지 않음 - \\\" \\\\ \\n \\t 만 쓸 것")
+            out.append(DQ_ESCAPES[nxt])
+            i += 2
+            continue
+        if ch == '"':
+            return "".join(out), v[i + 1:]
+        out.append(ch)
+        i += 1
+    raise InputError(f"{lineno}번째 줄: 큰따옴표가 닫히지 않음")
+
+
+def _plain(v: str, lineno: int):
+    v = re.sub(r"\s+#.*$", "", v).strip()  # ' #' 뒤는 주석(표준 YAML과 같음)
+    if v[0] in YAML_INDICATORS and not (v[0] in "-?:" and len(v) > 1 and v[1] != " "):  # -·?·: 는 바로 뒤가 빈칸이 아닐 때만(표준 YAML과 같음)
+        raise InputError(f"{lineno}번째 줄: 따옴표 없는 값이 '{v[0]}'로 시작함 - YAML 예약 문자라 표준 YAML이 읽지 못하거나 다르게 읽음, "
+                         f"값을 따옴표로 감쌀 것{NO_FIELDS}")
     if ": " in v or v.endswith(":"):  # 따옴표 없는 값 안의 ': '는 표준 YAML에서 새 키로 읽혀 오류
-        raise InputError(f"{lineno}번째 줄: 따옴표 없는 값에 ': '가 있어 표준 YAML이 읽지 못함 - 값을 따옴표로 감쌀 것"
-                         "(Claude Code는 YAML이 읽히지 않으면 필드 없이 읽음 - 문서)")
-    if v[0] in YAML_RESERVED_START:
-        raise InputError(f"{lineno}번째 줄: 따옴표 없는 값이 '{v[0]}'로 시작해 표준 YAML이 읽지 못함 - 값을 따옴표로 감쌀 것"
-                         "(Claude Code는 YAML이 읽히지 않으면 필드 없이 읽음 - 문서)")
+        raise InputError(f"{lineno}번째 줄: 따옴표 없는 값에 ': '가 있어 표준 YAML이 읽지 못함 - 값을 따옴표로 감쌀 것{NO_FIELDS}")
+    if YAML_TYPED.match(v):
+        raise InputError(f"{lineno}번째 줄: 따옴표 없는 값 '{v}' - 표준 YAML이 글자가 아닌 값(빈 값·참거짓·숫자·날짜)으로 읽음, "
+                         "글자로 쓰려면 따옴표로 감쌀 것")
     return {"true": True, "false": False}.get(v, v)
 
 
+def _value(v: str, lineno: int):
+    v = v.strip()
+    if not v:
+        return ""
+    if v[0] == "'":
+        out, rest = _single(v, lineno)
+        _after_quote(rest, lineno, "작은따옴표 값 안의 '는 ''로 두 번 적을 것(예: 'It''s')")
+        return out
+    if v[0] == '"':
+        out, rest = _double(v, lineno)
+        _after_quote(rest, lineno, '큰따옴표 값 안의 "는 \\"로 적을 것')
+        return out
+    if v[0] == "[":
+        close = v.find("]")
+        if close < 0:
+            raise InputError(f"{lineno}번째 줄: [ 목록이 닫히지 않음")
+        inner, rest = v[1:close], v[close + 1:]
+        if rest.strip() or any(c in inner for c in "[]{}#"):
+            raise InputError(f"{lineno}번째 줄: [ 목록은 한 줄에 '[가, 나]' 꼴로만 읽음(겹친 목록·주석 없이)")
+        parts = [x.strip() for x in inner.split(",")]
+        if parts and not parts[-1]:
+            parts.pop()  # [가, 나,] 의 끝 쉼표
+        if parts == [""]:
+            return []
+        if any(not x for x in parts):
+            raise InputError(f"{lineno}번째 줄: [ 목록에 빈 항목이 있음")
+        return [_value(x, lineno) for x in parts]
+    return _plain(v, lineno)
+
+
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
+
+
 def parse_frontmatter(text: str) -> tuple[dict, str, int]:
-    """(메타데이터, 본문, 본문이 시작하는 줄 번호). 지원: key: 값, 따옴표, | 와 >, - 목록, [목록], 한 단계 map."""
+    """(메타데이터, 본문, 본문이 시작하는 줄 번호). 읽는 꼴은 위 주석의 허용 목록뿐이고 나머지는 InputError."""
     lines = text.split("\n")
     if not lines or lines[0].strip() != "---":
         raise InputError("첫 줄이 --- 가 아님(frontmatter 없음)")
@@ -96,51 +172,107 @@ def parse_frontmatter(text: str) -> tuple[dict, str, int]:
         end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
     except StopIteration:
         raise InputError("frontmatter가 --- 로 닫히지 않음") from None
+    for k in range(1, end):
+        if "\t" in lines[k]:
+            raise InputError(f"{k + 1}번째 줄: 탭을 씀 - frontmatter에는 탭 대신 빈칸을 쓸 것(이 도구는 탭이 든 줄을 읽지 않음, 표준 YAML도 들여쓰기의 탭은 받지 않음){NO_FIELDS}")
+        if not lines[k].replace("\t", " ").isprintable():  # 탭은 위에서 따로 알림
+            raise InputError(f"{k + 1}번째 줄: 보이지 않는 글자(제어 문자 등)가 있음")
     meta: dict = {}
     i = 1
     while i < end:
         raw = lines[i]
-        if not raw.strip() or raw.lstrip().startswith("#"):
+        if not raw.strip() or raw.startswith("#"):
             i += 1
             continue
-        if "\t" in raw[: len(raw) - len(raw.lstrip())]:
-            raise InputError(f"{i + 1}번째 줄: 들여쓰기에 탭을 씀")
         if raw[0] == " ":
             raise InputError(f"{i + 1}번째 줄: 앞 줄에 이어지지 않는 들여쓰기")
-        m = re.match(r"([A-Za-z0-9_-]+):(.*)$", raw)
+        m = re.match(r"([A-Za-z][A-Za-z0-9_-]*):(.*)$", raw)
         if not m:
             raise InputError(f"{i + 1}번째 줄: 'key: 값' 꼴이 아님")
-        key, rest = m.group(1), m.group(2).strip()
+        key, after = m.group(1), m.group(2)
+        if after[:1] not in ("", " "):
+            raise InputError(f"{i + 1}번째 줄: '{key}:' 뒤에 빈칸이 없음 - 콜론 뒤에 빈칸을 둘 것(표준 YAML은 '{key}:값'을 키로 읽지 않음){NO_FIELDS}")
+        rest = after.strip()
         if key in meta:
             raise InputError(f"{i + 1}번째 줄: '{key}'가 두 번 나옴")
         block = []
         j = i + 1
-        while j < end and (lines[j].startswith((" ", "\t")) or not lines[j].strip()):
-            block.append(lines[j])
+        while j < end and (lines[j].startswith(" ") or not lines[j].strip()):
+            block.append((j + 1, lines[j]))
             j += 1
-        while block and not block[-1].strip():
+        while block and not block[-1][1].strip():
             block.pop()
-        if rest in ("|", ">", "|-", ">-"):
-            body = [b.strip() for b in block]
-            meta[key] = "\n".join(body) if rest.startswith("|") else " ".join(x for x in body if x)
+        if rest in BLOCK_STYLES:
+            meta[key] = _block_scalar(rest, block)
+        elif re.match(r"[|>]", rest):
+            raise InputError(f"{i + 1}번째 줄: 블록 표시 '{rest}'는 이 도구가 읽지 않음 - | > |- >- 만 쓸 것")
         elif rest == "" and block:
-            items = [b.strip() for b in block if b.strip()]
-            if all(x.startswith("- ") or x == "-" for x in items):
-                meta[key] = [_scalar(x[1:], i + 1) for x in items]
-            else:
-                sub = {}
-                for x in items:
-                    mm = re.match(r"([A-Za-z0-9_.-]+):(.*)$", x)
-                    if not mm:
-                        raise InputError(f"{key} 아래 줄이 'key: 값' 꼴이 아님: {x[:30]}")
-                    sub[mm.group(1)] = _scalar(mm.group(2), i + 1)
-                meta[key] = sub
+            meta[key] = _nested(key, block)
         else:
             if block:
                 raise InputError(f"{i + 1}번째 줄: 값 뒤에 들여쓴 줄이 이어짐(| 나 > 를 쓸 것)")
-            meta[key] = _scalar(rest, i + 1)
+            meta[key] = _value(rest, i + 1)
         i = j
     return meta, "\n".join(lines[end + 1:]), end + 2
+
+
+def _block_scalar(style: str, block: list) -> str:
+    filled = [(n, ln) for n, ln in block if ln.strip()]
+    if not filled:
+        return ""
+    first = _indent(filled[0][1])
+    texts = []
+    for n, ln in block:
+        if not ln.strip():
+            texts.append("")
+            continue
+        ind = _indent(ln)
+        if ind < first:
+            raise InputError(f"{n}번째 줄: {style} 블록의 줄이 첫 줄보다 덜 들여써짐 - 블록 줄은 모두 첫 줄과 같은 칸 이상 들여쓸 것{NO_FIELDS}")
+        if style.startswith(">") and ind > first:
+            raise InputError(f"{n}번째 줄: > 블록 안에서 더 들여쓴 줄은 이 도구가 읽지 않음 - 들여쓰기를 맞추거나 | 를 쓸 것")
+        texts.append(ln[first:])
+    while texts and not texts[0]:
+        texts.pop(0)
+    if style.startswith("|"):
+        out = "\n".join(texts)
+    else:  # > : 이어진 줄은 빈칸 하나로, 빈 줄은 줄바꿈으로
+        paras, cur = [], []
+        for t in texts:
+            if t:
+                cur.append(t)
+            else:
+                paras.append(" ".join(cur))
+                cur = []
+        paras.append(" ".join(cur))
+        out = "\n".join(paras)
+    return out if style.endswith("-") else out + "\n"  # | > 는 끝 줄바꿈 하나를 남기고, |- >- 는 없앰(표준 YAML과 같음)
+
+
+def _nested(key: str, block: list):
+    items = [(n, ln) for n, ln in block if ln.strip()]
+    if len({_indent(ln) for _, ln in items}) > 1:
+        raise InputError(f"{items[0][0]}번째 줄: '{key}' 아래 줄의 들여쓰기가 서로 다름 - 같은 칸으로 맞출 것(이 도구는 한 단계만 읽음)")
+    stripped = [(n, ln.strip()) for n, ln in items]
+    dashes = [x.startswith("- ") for _, x in stripped]
+    if all(dashes):
+        return [_value(x[2:], n) for n, x in stripped]
+    if any(dashes) or any(x == "-" for _, x in stripped):
+        raise InputError(f"{items[0][0]}번째 줄: '{key}' 아래에 '- 값' 목록이 아닌 줄이 섞임(빈 '-' 항목 포함)")
+    sub = {}
+    for n, x in stripped:
+        mm = re.match(r"([A-Za-z0-9_][A-Za-z0-9_.-]*):(.*)$", x)
+        if not mm:
+            raise InputError(f"{n}번째 줄: '{key}' 아래 줄이 'key: 값' 꼴이 아님: {x[:30]}")
+        sk, after = mm.group(1), mm.group(2)
+        if after and not after.startswith(" "):
+            raise InputError(f"{n}번째 줄: '{sk}:' 뒤에 빈칸이 없음 - 콜론 뒤에 빈칸을 둘 것{NO_FIELDS}")
+        if not after.strip():
+            raise InputError(f"{n}번째 줄: '{sk}'의 값이 비어 있음 - 이 도구는 두 단계 이상을 읽지 않음")
+        if sk in sub:
+            raise InputError(f"{n}번째 줄: '{key}' 아래 '{sk}'가 두 번 나옴")
+        sub[sk] = _value(after, n)
+    return sub
 
 
 # ---------------------------------------------------------------- 점검
