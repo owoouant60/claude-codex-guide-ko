@@ -112,6 +112,9 @@ class MockApi:
             # "ok"나 모르는 값이면 보통대로 처리
         inp = estimate_tokens(messages)
         cache_read, cache_write = int(req.get("mock_cache_read", 0)), int(req.get("mock_cache_write", 0))
+        split = "mock_cache_write_5m" in req  # 있으면 응답에 5분·1시간 캐시 쓰기를 나눠 줌(usage.cache_creation)
+        write_5m = int(req.get("mock_cache_write_5m", 0))
+        cache_write += write_5m
         out = min(max_tokens, int(req.get("mock_output_tokens", 50)))
         need = {"requests": 1, "input-tokens": inp + cache_write, "output-tokens": out}  # 캐시 읽기는 ITPM에 넣지 않음
         for k, n in need.items():
@@ -128,6 +131,9 @@ class MockApi:
                 "content": [{"type": "text", "text": "모의 응답"}], "stop_reason": "end_turn",
                 "usage": {"input_tokens": inp, "output_tokens": out, "cache_creation_input_tokens": cache_write,  # envguard: allow (토큰 개수 필드, 비밀 아님)
                           "cache_read_input_tokens": cache_read}}
+        if split:  # 문서: 캐시 쓰기 합계 = cache_creation 값들의 합
+            body["usage"]["cache_creation"] = {  # envguard: allow (토큰 개수 필드, 비밀 아님)
+                "ephemeral_5m_input_tokens": write_5m, "ephemeral_1h_input_tokens": cache_write - write_5m}  # envguard: allow (토큰 개수 필드, 비밀 아님)
         return 200, {"request-id": rid, **self.rl_headers()}, body
 
     def rl_headers(self) -> dict[str, str]:

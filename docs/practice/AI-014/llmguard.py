@@ -79,15 +79,17 @@ class ApiFailed(GuardError):
         self.status = status
 
 
-def cost(model: str, input: int = 0, output: int = 0, cache_read: int = 0, cache_write: int = 0, cache_ttl: str = "1h") -> Decimal:
-    """토큰 수 -> USD. 캐시 쓰기는 기본으로 더 비싼 1시간 가격으로 셈(예산은 넉넉히 잡는 쪽)."""
+def cost(model: str, input: int = 0, output: int = 0, cache_read: int = 0, cache_write: int = 0, cache_ttl: str = "1h",
+         cache_write_5m: int = 0) -> Decimal:
+    """토큰 수 -> USD. cache_write는 cache_ttl 값(기본은 더 비싼 1시간, 예산은 넉넉히 잡는 쪽), cache_write_5m은 5분 값으로 셈.
+    응답에 5분·1시간이 나뉘어 오면(usage.cache_creation) 둘을 따로 넘긴다. Haiku 5.5의 길이 경계는 모든 입력을 합쳐 본다."""
     if model not in PRICES:
         raise GuardError(f"가격표에 없는 모델: {model} - PRICES에 직접 넣을 것")
     table = PRICES[model]
-    if "long_over" in table and input + cache_read + cache_write > table["long_over"]:
+    if "long_over" in table and input + cache_read + cache_write + cache_write_5m > table["long_over"]:
         table = table["long"]
     parts = ((input, table["input"]), (output, table["output"]), (cache_read, table["cache_read"]),
-             (cache_write, table[f"cache_write_{cache_ttl}"]))
+             (cache_write, table[f"cache_write_{cache_ttl}"]), (cache_write_5m, table["cache_write_5m"]))
     return sum((Decimal(n) * Decimal(p) / Decimal(1_000_000) for n, p in parts), Decimal(0)).quantize(USD, ROUND_HALF_UP)
 
 
@@ -252,14 +254,23 @@ class Breaker:
     probing: bool = False
     lock: threading.Lock = field(default_factory=threading.Lock)
 
-    def check(self) -> None:
+    def check(self) -> bool:
+        """보내도 되면 돌아옴. True면 이 호출이 '반쯤 열림'의 시험 요청을 맡은 것(끝나면 success·failure·release_probe 중 하나를 꼭 부름)."""
         with self.lock:
             if self.open_until is None:
-                return
-            if self.clock.now() < self.open_until or self.probing:
-                left = max(0.0, self.open_until - self.clock.now())
+                return False
+            if self.probing:
+                raise CircuitOpen("서버 쪽 실패가 이어져, 시험 요청 하나의 결과를 기다리는 중 - 잠시 뒤 다시")
+            if self.clock.now() < self.open_until:
+                left = self.open_until - self.clock.now()
                 raise CircuitOpen(f"서버 쪽 실패가 이어져 잠시 보내지 않음(남은 {left:.1f}초)")
             self.probing = True  # 반쯤 열림: 한 번만 시험
+            return True
+
+    def release_probe(self) -> None:
+        """시험 요청을 맡았지만 보내지 못하고 끝났을 때(예산 거절·크기 초과·예외): 다음 호출이 다시 시험하게 둠."""
+        with self.lock:
+            self.probing = False
 
     def success(self) -> None:
         with self.lock:
@@ -389,19 +400,22 @@ class Guard:
             raise GuardError("max_tokens를 정할 것 - 없으면 최악 비용을 셀 수 없음")
         est_out = min(max_tokens, est_output_tokens or DEFAULT_OUTPUT_GUESS)
         worst = cost(self.model, input=est_input_tokens - cache_write_tokens, cache_write=cache_write_tokens, output=max_tokens)
+        probe = False  # 이 호출이 '반쯤 열림'의 시험 요청을 맡았는가
         try:
-            self.breaker.check()
+            probe = self.breaker.check()
             rid = self.ledger.reserve(worst)  # 최악: 출력이 max_tokens까지 나옴
         except GuardError as e:
+            if probe:
+                self.breaker.release_probe()  # 보내지 못했으니 시험 권한을 돌려줌(안 그러면 영영 닫히지 않음)
             self._record({"status": None, "decision": "not_sent", "why": str(e)})
             raise
         waited = 0.0
         try:
             for attempt in range(self.max_retries + 1):
                 if attempt:
-                    self.breaker.check()
-                waited += self._acquire(est_input_tokens, est_out)
-                with self.slots:
+                    probe = self.breaker.check() or probe
+                with self.slots:  # 자리를 먼저 잡고 그 안에서 간격을 지킴(자리를 기다리는 동안 출발 시각이 몰리지 않게)
+                    waited += self._acquire(est_input_tokens, est_out)
                     try:
                         resp = self.send(payload)
                     except OSError:  # 연결 오류·시간 초과(TimeoutError, URLError 포함)
@@ -414,9 +428,15 @@ class Guard:
                         self.buckets["input-tokens"].adjust((i + cw) - est_input_tokens)
                         self.buckets["output-tokens"].adjust(o - est_out)
                     self._sync_headers(resp.headers)
-                    actual = cost(self.model, input=i, output=o, cache_read=cr, cache_write=cw)
+                    cc = u.get("cache_creation") if isinstance(u.get("cache_creation"), dict) else {}
+                    w5, w1 = int(cc.get("ephemeral_5m_input_tokens") or 0), int(cc.get("ephemeral_1h_input_tokens") or 0)
+                    if cc and w5 + w1 == cw:  # 응답이 5분·1시간 캐시 쓰기를 나눠 알려 줌(합 = cache_creation_input_tokens)
+                        actual = cost(self.model, input=i, output=o, cache_read=cr, cache_write=w1, cache_write_5m=w5)
+                    else:  # 나뉘어 오지 않았거나 합이 맞지 않음 - 비싼 1시간 값으로
+                        actual = cost(self.model, input=i, output=o, cache_read=cr, cache_write=cw)
                     self.ledger.commit(rid, actual)
                     self.breaker.success()
+                    probe = False
                     self._relax()
                     self._record({"request_id": resp.headers.get("request-id"), "status": 200, "attempt": attempt + 1,
                                   "waited_s": round(waited, 2), "input_tokens": i, "cache_write": cw, "cache_read": cr,
@@ -435,6 +455,7 @@ class Guard:
                     self.breaker.failure()
                 else:
                     self.breaker.success()  # 서버는 답했음(429·4xx)
+                probe = False  # success·failure가 시험 상태를 정리함
                 if kind == "stop":
                     self.ledger.block(why, next_month_utc(self.clock.wall()) if status == 429 else None)
                     raise SpendCapReached(why)
@@ -452,6 +473,8 @@ class Guard:
             raise AssertionError("도달하지 않음")
         finally:
             self.ledger.release(rid)
+            if probe:  # 시험 요청을 맡고도 결과 없이 끝남(크기 초과·send의 다른 예외 등)
+                self.breaker.release_probe()
 
 
 def http_sender(base_url: str, api_key: str, timeout: float = 30.0, version: str = "2023-06-01"):
