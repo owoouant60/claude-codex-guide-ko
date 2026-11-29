@@ -947,6 +947,7 @@
 | 8 | CR-010 | 퀴즈와 학습 체크리스트 (`quiz-spaced-repetition-checklist`) | 고급 | in_review | passed | not-run | blocked | 4 | `docs/practice/CR-010/evidence/run-2026-11-29.txt` |
 | 9 | SW-005 | 로그인·권한이 있는 CRUD 데모 (`login-permission-crud-demo`) | 중급 | in_review | passed | not-run | blocked | 14 | `docs/practice/SW-005/evidence/run-2026-11-29.txt` |
 | 10 | AU-010 | 이메일 초안 생성·승인 워크플로 (`email-draft-approval-workflow`) | 고급 | in_review | passed | not-run | blocked | 10 | `docs/practice/AU-010/evidence/run-2026-11-29.txt` |
+| 11 | DA-014 | SQLite 분석 프로젝트 (`sqlite-analysis-project`) | 전문가 | in_review | passed | not-run | blocked | 12 | `docs/practice/DA-014/evidence/run-2026-11-29.txt` |
 
 ### 용어 사전 추가 후보 (새 글에 나왔지만 사전에 없는 말 — 나중에 묶어서 추가)
 
@@ -1018,6 +1019,15 @@
 | base64 | Base64 | AU-010 | 글자를 영문·숫자로 바꿔 적는 방식 | 메일 본문·첨부에 씀 |
 | 승인 | approval, 사람 승인, human in the loop | AU-010 | 사람이 내용을 보고 '보내도 됨'을 기록하는 단계 | AI-010 후보 '승인 단계'와 합칠지 검토 |
 | 중복 실행 방지 | idempotency, 한 번만 | AU-010 | 같은 일을 다시 돌려도 결과가 한 번만 일어나게 하는 것 | SW-010(결제 모의)과 함께 정리 |
+| STRICT 표 | STRICT table | DA-014 | 열의 형을 엄격히 지키는 SQLite 표 | SQLite 3.37.0부터 |
+| 제약 | constraint, CHECK, NOT NULL, UNIQUE | DA-014 | 표에 들어갈 값의 규칙 | 이름 붙인 CHECK가 오류 문구에 나옴 |
+| 외래 키 | foreign key, REFERENCES | DA-014 | 다른 표에 있는 값만 가리키게 하는 제약 | SQLite는 기본으로 꺼짐 |
+| 형 맞춤 | type affinity | DA-014 | 열의 형이 '이 형으로 바꿔 보라'는 바람일 뿐인 SQLite의 규칙 | 본문에서 직접 풀이함 |
+| NULL | 널, 빈 값 | DA-014 | 값이 없음을 뜻하는 표시 | 집계·비교에서 따로 다뤄짐 |
+| 쿼리 | query, SELECT 문 | DA-014 | 데이터베이스에 묻는 SQL 문장 | 기존 'SQL' 항목의 별칭으로 둘지 검토 |
+| 창 함수 | window function, OVER, ROWS, RANGE | DA-014 | 앞뒤 줄을 보며 계산하는 함수(누적 합계 등) | 기본 틀 RANGE |
+| 실행 계획 | query plan, EXPLAIN QUERY PLAN, SCAN, SEARCH | DA-014 | 데이터베이스가 질문을 어떻게 풀지 적은 것 | 출력 꼴은 판마다 바뀔 수 있음 |
+| 기대값 파일 | snapshot, expected output | DA-014 | 바른 결과를 저장해 두고 새 결과와 비교하는 파일 | 처음부터 틀리면 틀린 것을 지킴 |
 
 ### SW-003 기록 (3라운드 첫 순환 첫 글)
 
@@ -1291,3 +1301,17 @@
   - 작성 중 있었던 일: 새 시험이 처음에는 동시 확인 수를 `ca.MAX_HASHING`과 비교해, 그 값을 바꾼 결함 사본이 살아남음 → 시험에 기대값 2를 직접 적음.
 - **다음에 고칠 때 함께(총괄 전달, 지금은 손대지 않음):** AU-002 재확인 2의 낮음(review/step02 `04eb031`) — `undo`가 원래 자리 경로에 나중에 생긴 정션을 보지 않음. AU-002는 승인 단계로 가므로 이번에는 기록만 함.
 - 다음: 3라운드 두 번째 순환 DA.
+
+### DA-014 기록 (3라운드 두 번째 순환 셋째 글)
+
+- 선정 이유: DA는 입문(DA-001·DA-002)·중급(DA-005)·고급(DA-010)·전문가(DA-015)가 있음. 두 번째 순환이 중급(SW-005)·고급(AU-010)으로 와서 **전문가** DA-014를 고름(첫 순환 기록의 예정 중 하나, DA-007 중급은 세 번째 순환). Python에 든 SQLite(이 PC 3.50.4)만으로 이 PC에서 끝까지 검증 가능.
+- 도구 지원: 두 도구 `integration`(데이터베이스가 내장된 것이 아니라 SQL·Python을 쓰고 시험을 돌림).
+- 출처(2026-11-29 직접 확인 12개, 내장 브라우저): SQLite 문서 여덟 — Datatypes(NUMERIC 형 맞춤·비교·날짜 전용 형 없음), STRICT Tables(3.37.0, 형 여섯, SQLITE_CONSTRAINT_DATATYPE, '123'·'xyz' 예), Aggregate Functions(avg는 글자를 0으로·결과는 실수, count(X)·count(*), sum NULL·total 0.0), Window Functions(기본 틀 RANGE·peer, 3.25.0), Foreign Keys(기본 꺼짐·연결마다·기본값을 짐작하지 말 것), EXPLAIN QUERY PLAN(SCAN·SEARCH, 출력 꼴은 바뀔 수 있음), Query Optimizer Overview(인덱스를 쓰는 WHERE 꼴), Date And Time Functions(date()는 YYYY-MM-DD) · Python sqlite3(isolation_level·autocommit, with는 커밋·되돌림만 하고 닫지 않음, sqlite_version) · 권한 모드·Codex 보안·요금.
+  - 이 PC에서 따로 확인: date('2026-02-30')은 '2026-03-02', date('2026-3-5')는 NULL(둘 다 날짜 검사에 걸림), 보통 표의 INTEGER 열에 'n/a'는 글자로 들어감.
+  - 확인하지 못한 것: 큰 자료에서의 속도, 다른 SQLite 판의 실행 계획 꼴, 다른 데이터베이스.
+- 실습: 단위 테스트 9개(분석 결과 5개를 SQL과 따로 Python으로 다시 계산해 맞춤), 정상 넣기·틀린 줄 7개 되돌림(DB 파일 없음)·거절 파일, 보고서 5개가 기대값과 같음, 실행 계획(범위 SEARCH·함수를 씌우면 SCAN 위반), 함정 8가지, 읽기 전용(DELETE 거절)·입력 오류 3종, 결함 사본 17종(코드 11·SQL 6) 모두 검출, cp949 캡처 — passed. 본문의 PowerShell 명령도 Windows PowerShell 5.1에서 그대로 실행(모두 종료 코드 0).
+- 이 도구가 정한 것(본문에 밝힘): 지역 여섯 곳, 금액은 원 단위 정수, 상태 셋, 날짜는 'YYYY-MM-DD'만, 이미 있는 DB에는 넣지 않음, 쿼리 파일 하나에 문장 하나.
+- 작성 중 발견: ① 없는 날짜(2026-02-30)도 date()가 다른 날로 바꿔 돌려줘 같은 CHECK가 잡음(본문에 밝힘) ② 결과 표의 한글 칸이 두 칸 너비라 줄이 어긋나 east_asian_width로 맞춤 ③ 실행기 5단계의 계획 발췌가 다른 쿼리의 SCAN 줄까지 섞어 04 블록만 잘라 보이게 고침 ④ 자동 설명 흉내에서 DB의 '커밋'이 Git '커밋'으로 잡혀 COMMIT·확정으로 바꿈.
+- 쉬운 말 쓰기: 30초 요약 '한 줄로', 처음 나오는 용어 풀이(STRICT 표·CHECK·외래 키·실행 계획·쿼리·CLI·NULL·형 맞춤·BLOB·ISO 8601·창 함수·자리표시자·에이전트·결함 사본), 선행 지식은 용어 사전 표기(SQL·데이터베이스·CSV·트랜잭션·인덱스·Python)와 가이드 제목(DA-001). 자동 설명 흉내로 첫 등장 확인.
+- 검사: check:content 오류 0·경고 0 · check:render 43개 · astro check 0 errors · build·lint 통과 · envguard 0건(글·실습 폴더).
+- 다음: 두 번째 순환 AI.
