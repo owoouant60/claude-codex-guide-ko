@@ -65,5 +65,6 @@ AI 코딩 에이전트에게 역할을 나눠 맡긴 프로젝트입니다.
 
 ## 라이선스
 
-- 코드: [MIT](LICENSE)
+- 코드: [MIT](LICENSE). `src/content/` 밖의 파일에 적용됩니다.
 - 가이드 글과 용어 사전(`src/content/`): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ko)
+  - 글을 옮기거나 고쳐 쓸 때는 출처(이 사이트 주소)를 밝혀 주세요.
