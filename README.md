@@ -1,46 +1,69 @@
-# Claude Code × Codex 활용 가이드 플랫폼 — 개발 지침 패키지
+# Claude Code·Codex 활용 가이드 (한국어)
 
-기준일: 2026-11-23 · 사용자 확정 요구사항 1~11단계 통합판 · 문서 버전 1.0
+Claude Code와 OpenAI Codex로 **웹 개발 밖에서도** 무엇을 할 수 있는지, 어떻게 따라 하고, 어떤 환경과 비용이 드는지를 정리한 한국어 가이드 사이트입니다. 글은 직접 실습해 확인한 내용을 바탕으로 쓰고, 공식 출처를 함께 답니다.
 
-## 사용 방법 (Windows PowerShell)
-1. 이 패키지의 `AGENTS.md`, `CLAUDE.md`, `docs/`, `prompts/`를 **신규 프로젝트 루트**에 복사한다.
-2. Git 저장소를 생성하고, 이 문서들을 첫 커밋으로 보존한다. 본 문서 패키지는 앱 코드가 아니다.
-3. Claude Code 또는 Codex를 프로젝트 루트에서 열고 `prompts/00_MASTER_KICKOFF.md`를 그대로 전달한다.
-4. AI가 `docs/ARCHITECTURE.md`를 바탕으로 기술 대안을 비교하고 구현 계획을 제안하면, **초기 전체 계획을 한 번 승인**한다.
-5. 승인 이후 AI는 승인 범위 안에서 프로토타입부터 자율 구현한다. 유료 리소스, 데이터 삭제, 비밀정보 변경, 프로덕션 배포, PR 병합은 별도 승인이다.
-6. 이어서 `prompts/01`~`07`을 필요한 순서대로 전달한다. AI가 단계별 기록을 실제 저장소에 남기도록 한다.
-7. 콘텐츠 작성에는 `prompts/CONTENT_AUTHOR.md`와 `docs/CONTENT_BACKLOG.md`를 적용한다. 목록의 128개 **제목**은 완료된 가이드가 아니다.
+**▶ 사이트: https://claude-codex-guide-ko.owoouant60.workers.dev**
 
-## 문서 지도
-- `AGENTS.md`: Codex가 읽는 프로젝트 입구
-- `CLAUDE.md`: Claude Code가 읽는 프로젝트 입구
-- `docs/AGENT_CORE.md`: 공통 개발 규칙, 권한 및 보고
-- `docs/PRODUCT_REQUIREMENTS.md`: 확정된 기능, UX, 운영 정책 및 수용 기준
-- `docs/ARCHITECTURE.md`: 비교해야 할 기술 대안, 제안 아키텍처, 0원 운영 제약
-- `docs/CONTENT_STANDARD.md`: 128개 가이드의 글 구조·메타데이터·출처·검증 기준
-- `docs/CONTENT_BACKLOG.md`: 8개 분야 × 16개 = 128개 계획 주제
-- `docs/EXECUTION_PLAN.md`: 전체 시제품 → 고도화 → 검증 및 공개 단계
-- `docs/QUALITY_RELEASE.md`: 기능·보안·접근성·성능·출처 검증 게이트
-- `prompts/00_MASTER_KICKOFF.md`: **처음 실행할 마스터 프롬프트**
-- `prompts/01`~`07`: 단계별 실행 지시문
-- `prompts/CONTENT_AUTHOR.md`: 상세 가이드 작성 프롬프트
-- `prompts/CROSS_REVIEW.md`: 다른 AI가 코드·콘텐츠를 독립 검토할 때 사용
+> Anthropic·OpenAI와 관계없는 **비공식** 개인 프로젝트입니다. Claude·Claude Code는 Anthropic의 상표이고, Codex는 OpenAI의 상표입니다.
 
-## 설계상 중요한 구분
-- 전체 기능을 시제품에 보여주는 것과 실제 서비스 수준으로 안정적으로 운영하는 것은 다르다.
-- 미구현 기능·모의 데이터·템플릿 기반 답변·실행 미검증 예제는 정확하게 라벨링한다.
-- 128개 문서 목록 ≠ 128개 검증 완료 문서. 정식 공개는 필수 검증 게이트 통과 후.
-- 월 운영비 0원은 **목표**이며 무료 한도, 인프라 일시 정지, API 비용을 항상 검토한다.
-- 별도 GitHub 저장소, 계정, API 키, 호스팅 계정, 도메인, AI API 이용료는 이 문서에 포함되지 않는다.
+![홈 화면](docs/evidence/step02/real-home-1280-light.jpg)
 
-## 관련 공식 자료 (기술 확인용)
-- Claude Code 프로젝트 지침: https://support.claude.com/en/articles/14553240-give-claude-context-claude-md-and-better-prompts
-- Codex 프로젝트 지침: https://developers.openai.com/cookbook/examples/codex/iterating-development-workflows-with-codex
-- Astro 콘텐츠 컬렉션: https://docs.astro.build/en/guides/content-collections/
-- Pagefind: https://pagefind.app/docs/
-- Cloudflare Pages 제한: https://developers.cloudflare.com/pages/platform/limits/
-- Supabase RLS: https://supabase.com/docs/guides/database/postgres/row-level-security
-- Supabase 무료 프로젝트 중지: https://supabase.com/docs/guides/platform/free-project-pausing
-- GitHub Actions 과금: https://docs.github.com/en/actions/concepts/billing-and-usage
+## 지금 있는 것
 
-기술 공식 문서의 현재 내용을 각 개발 단계 시작 시 다시 검증해야 한다.
+- **가이드 44편(공개 42편)**을 8개 분야로 나눴습니다.
+  - 소프트웨어 개발
+  - 업무 자동화
+  - 데이터·연구
+  - AI 시스템
+  - 공학·하드웨어
+  - 인프라
+  - 고급 활용
+  - 콘텐츠·생산성
+- 용어 사전 63개
+- 통합 검색(Pagefind)과 분야·도구·난이도 필터
+- 라이트·다크 모드
+- 패스키 로그인
+- 관리자 승인 흐름: 초안 → 검토 → 승인 → 공개. 비공개 초안은 검색 색인에 들어가지 않습니다.
+- 배포 전 자동 점검: 비밀 정보 검사, 비공개 문서 노출 검사, 깨진 링크와 렌더링 확인
+- 테스트: 단위 테스트 26개 파일, Playwright 브라우저 테스트
+
+**목표:** 128편(분야별 16편). 남은 주제와 작성 기준은 `docs/CONTENT_BACKLOG.md`, `docs/CONTENT_STANDARD.md`에 있습니다.
+
+## 기술 스택
+
+| 영역 | 사용 |
+|---|---|
+| 사이트 | Astro, React, MDX |
+| 검색 | Pagefind |
+| 서버·데이터 | Cloudflare Workers, D1 |
+| 인증 | WebAuthn 패스키(SimpleWebAuthn) |
+| 테스트 | Vitest, Playwright |
+
+## 실행 방법
+
+```powershell
+npm install
+npm run dev
+```
+
+| 명령 | 하는 일 |
+|---|---|
+| `npm run build` | 정적 사이트와 검색 색인을 만듭니다 |
+| `npm test` | 단위 테스트를 실행합니다 |
+| `npm run e2e` | 브라우저 테스트를 실행합니다 |
+| `npm run check` | 배포 전 점검을 실행합니다 |
+
+배포에는 본인의 Cloudflare 계정과 D1 데이터베이스가 필요합니다. 설정은 `wrangler.jsonc`에 있습니다.
+
+## 만든 방식
+
+AI 코딩 에이전트에게 역할을 나눠 맡긴 프로젝트입니다.
+
+- **직접 한 것:** 요구사항과 설계 결정, 단계별 계획 승인, 글 주제 선정, 실습 결과 확인, 공개 승인
+- **AI에게 맡긴 것:** 구현과 글 초안. Claude Code와 Codex가 나눠 맡았고, 한 도구가 만든 결과를 다른 도구가 교차 검토했습니다.
+- **참고 문서:** 작업 규칙은 `AGENTS.md`, `CLAUDE.md`, `docs/AGENT_CORE.md`에 있습니다. 처음 AI에게 준 개발 지침 패키지는 `docs/개발_지침_패키지.md`에 있습니다.
+
+## 라이선스
+
+- 코드: [MIT](LICENSE)
+- 가이드 글과 용어 사전(`src/content/`): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ko)
